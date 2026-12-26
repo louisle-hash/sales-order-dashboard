@@ -225,18 +225,31 @@ Còn lệch:
 
 | ID | Mức | Trạng thái | App cũ | App mới |
 |---|---|---|---|---|
-| E1 | P1 | LỆCH | Số liệu gửi cho AI: đếm sản phẩm theo tên rút gọn (`Uf`); xu hướng tính riêng từng mã rồi cộng (`eR`) | Đếm theo mã khi chưa có tên gộp, nên số sản phẩm mỗi nhóm lớn hơn; xu hướng lấy từ sản phẩm đã gộp của ma trận, nên doanh thu theo xu hướng khác. AI có thể trả lời sai số |
-| E2 | P2 | LỆCH | Tên lỗi dữ liệu gửi cho AI luôn là tiếng Anh | Luôn là tiếng Việt |
-| E3 | P1 | LỆCH | EN: số kiểu Mỹ ở Nhu cầu vật tư và MRP (`17,069.25`) | EN: vẫn kiểu Việt (`17.069,25`), dễ đọc nhầm |
-| E4 | P1 | LỆCH | EN: ngày tháng/ngày/năm | EN: ngày/tháng/năm (chân menu, BOM, Nhu cầu vật tư, Ongoing, NCC, Master Data, Quản trị dữ liệu). `04/08/2026` dễ hiểu nhầm tháng |
-| E5 | P1 | LỆCH | EN: Quản trị dữ liệu dịch đủ | Còn tiếng Việt: mô tả 5 nguồn dữ liệu, toàn bộ Chất lượng dữ liệu, phần lớn Từ điển chỉ số và Hướng dẫn sử dụng |
-| E6 | P1 | LỆCH | EN: các màn bán hàng dịch đủ | Còn tiếng Việt: trạng thái đơn (Báo giá, Hoàn tất, Đang xử lý), "doanh thu ·", Ma trận (số sản phẩm, nhóm mẹ, dải ASP, Tự động, chú thích), Khu vực ("KH" trên bản đồ, chú thích), màn hình phụ (tháng đầu → cuối, Độ dao động, Xu hướng) |
-| E7 | P2 | LỆCH | EN: tháng Jan–Dec, MRP dùng `2026-08`, Cài đặt Forecast dịch đủ | Tháng T1–T12 (Forecasting, Nhu cầu vật tư, Cài đặt Forecast, MRP); còn tiếng Việt: Sao chép, Mùa vụ theo SO/Qty, Dữ liệu đến; "dòng" ở Ongoing |
-| E8 | P2 | LỆCH | EN: Customers, Supply overview, Data administration, Quick period, Supplier overview, PO quantity, Avg price/unit, OPENING STOCK, No Master, Lifecycle, Sales user, Emergency shortage, lines, Skip to dashboard | Customer, Supply planning overview, Manage data, Quick time period, Supplier Overview, Ordered, Average price/unit, OPENING, Not in Master, Product status, Sales person, Emergency gap, rows, câu bỏ qua tới nội dung chưa dịch |
-| E9 | P2 | LỆCH | Câu trả lời của AI giữ nguyên | EN: "Doanh thu" ở đầu một đoạn trả lời bị đổi thành "Revenue". Khung AI đã đánh dấu không dịch, nhưng nội dung thêm sau vẫn bị dịch từng nút chữ |
+| E1 | P1 | ĐÃ KHỚP (lần 7) | Số liệu gửi cho AI: đếm sản phẩm theo tên rút gọn (`Uf`); xu hướng tính riêng từng mã rồi cộng (`eR`) | Đếm theo mã khi chưa có tên gộp, nên số sản phẩm mỗi nhóm lớn hơn; xu hướng lấy từ sản phẩm đã gộp của ma trận, nên doanh thu theo xu hướng khác. AI có thể trả lời sai số |
+| E2 | P2 | ĐÃ KHỚP (lần 7) | Tên lỗi dữ liệu gửi cho AI luôn là tiếng Anh | Luôn là tiếng Việt |
+| E3 | P1 | ĐÃ KHỚP (lần 7) | EN: số kiểu Mỹ ở Nhu cầu vật tư và MRP (`17,069.25`) | EN: vẫn kiểu Việt (`17.069,25`), dễ đọc nhầm |
+| E4 | P1 | ĐÃ KHỚP (lần 7) | EN: ngày tháng/ngày/năm | EN: ngày/tháng/năm (chân menu, BOM, Nhu cầu vật tư, Ongoing, NCC, Master Data, Quản trị dữ liệu). `04/08/2026` dễ hiểu nhầm tháng |
+| E5 | P1 | ĐÃ KHỚP (lần 7) | EN: Quản trị dữ liệu dịch đủ | Còn tiếng Việt: mô tả 5 nguồn dữ liệu, toàn bộ Chất lượng dữ liệu, phần lớn Từ điển chỉ số và Hướng dẫn sử dụng |
+| E6 | P1 | ĐÃ KHỚP (lần 7) | EN: các màn bán hàng dịch đủ | Còn tiếng Việt: trạng thái đơn (Báo giá, Hoàn tất, Đang xử lý), "doanh thu ·", Ma trận (số sản phẩm, nhóm mẹ, dải ASP, Tự động, chú thích), Khu vực ("KH" trên bản đồ, chú thích), màn hình phụ (tháng đầu → cuối, Độ dao động, Xu hướng) |
+| E7 | P2 | ĐÃ KHỚP (lần 7) | EN: tháng Jan–Dec, MRP dùng `2026-08`, Cài đặt Forecast dịch đủ | Tháng T1–T12 (Forecasting, Nhu cầu vật tư, Cài đặt Forecast, MRP); còn tiếng Việt: Sao chép, Mùa vụ theo SO/Qty, Dữ liệu đến; "dòng" ở Ongoing |
+| E8 | P2 | CÒN VÀI CHỮ, xem E11 | EN: Customers, Supply overview, Data administration, Quick period, Supplier overview, PO quantity, Avg price/unit, OPENING STOCK, No Master, Lifecycle, Sales user, Emergency shortage, lines, Skip to dashboard | Customer, Supply planning overview, Manage data, Quick time period, Supplier Overview, Ordered, Average price/unit, OPENING, Not in Master, Product status, Sales person, Emergency gap, rows, câu bỏ qua tới nội dung chưa dịch |
+| E9 | P2 | ĐÃ KHỚP (lần 7) | Câu trả lời của AI giữ nguyên | EN: "Doanh thu" ở đầu một đoạn trả lời bị đổi thành "Revenue". Khung AI đã đánh dấu không dịch, nhưng nội dung thêm sau vẫn bị dịch từng nút chữ |
 | E10 | P2 | CHỦ Ý | Lần đầu mở là tiếng Anh | Lần đầu mở là tiếng Việt |
 
 Chưa kiểm tra được: dịch vụ AI thật có trả lời hay không (máy chủ nằm ngoài quyền truy cập), link mời thật gửi qua email.
+
+### Lần 7: sau khi sửa tiếng Anh và trợ lý AI (commit `a2747fd`)
+
+- **Tiếng Anh**: so lại 18 màn, 4 thẻ còn lại của Quản trị dữ liệu và các màn hình phụ. E3–E7 đã khớp: số, ngày, tháng, các đoạn chưa dịch.
+- **Trợ lý AI**: số liệu gửi đi giống hệt app cũ ở cả 18 màn khi dùng tiếng Việt, và ở 6 màn bán hàng khi dùng tiếng Anh, kể cả sau khi lọc theo kỳ (E1, E2, E9).
+- **Chạy lại tiếng Việt trên bản mới**: 72 so sánh màn bán hàng, màn hình phụ khi bấm, 4 nhóm màn quản trị và 8 màn cung ứng không phát sinh lệch mới. Màn MRP có thêm dòng ghi chú có chủ ý.
+
+| ID | Mức | Trạng thái | App cũ | App mới |
+|---|---|---|---|---|
+| E11 | P2 | LỆCH NHẸ | EN: Quản lý NCC ghi Supplier overview, "4 NCC", PO quantity, Avg price/unit, CF-Part Groups; Tồn kho ghi No Master, Missing; Nhu cầu vật tư ghi "5 Raw Goods"; MRP ghi "day 1", "Emergency gap" trong bảng chi tiết | Supplier Overview, "4 Supplier", Ordered, Average price/unit; Not in Master; "days 1"; vài nhãn chưa đổi. Nhãn cho trình đọc màn hình ở NCC còn tiếng Việt. Không ảnh hưởng số liệu |
+| E12 | P1 | CẦN CẤU HÌNH | Trợ lý AI chạy từ địa chỉ của app cũ | Dịch vụ `sales-analyst` (dự án Supabase cũ `mfqptbdjkeggtykjjhgc`) chỉ nhận yêu cầu từ các địa chỉ được khai báo. Theo mã nguồn trong repo, địa chỉ app mới sẽ bị từ chối cho đến khi thêm `DASHBOARD_ALLOWED_ORIGINS=https://as-supply-chain-app.vercel.app` hoặc triển khai lại hàm từ nhánh này |
+
+"Not declared" ở Forecasting (app cũ để "Chưa khai báo" cả khi dùng tiếng Anh) là khác có chủ ý.
 
 ## 8. Chưa kiểm tra được
 
