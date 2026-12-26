@@ -1,6 +1,7 @@
 // Quản trị dữ liệu: status of every input source + sales file import (legacy U2e / Zpe, sales part).
 import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
+import { DATA_TABS, DictionaryTab, GuideTab, QualityTab, SyncTab } from "./DataTabs";
 import { Panel } from "../components/ui";
 import { dmy, num1 } from "../lib/format";
 import { rest, restAll } from "../lib/supabase";
@@ -23,7 +24,7 @@ const CARDS: { key: Kind; title: string; sub: string; accept: string; button: st
   { key: "bom", title: "Cấu trúc BOM", sub: "BillOfMaterialsDetails.csv: chỉ lưu BOM Active có thành phẩm được bật Forecast trong Part Master.", accept: ".csv", button: "Chọn file BOM" },
 ];
 
-export default function DataManagement({ canImport, onSalesImported }: { canImport: boolean; onSalesImported: () => void }) {
+function Sources({ canImport, onSalesImported }: { canImport: boolean; onSalesImported: () => void }) {
   const [status, setStatus] = useState<Record<string, any>>({});
   const [busy, setBusy] = useState(""), [msg, setMsg] = useState(""), [isErr, setIsErr] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -127,6 +128,25 @@ export default function DataManagement({ canImport, onSalesImported }: { canImpo
             ) : <p className="note">Tài khoản này không có quyền nhập dữ liệu.</p>}
           </Panel>
         ))}
+      </div>
+    </>
+  );
+}
+
+export default function DataManagement(props: { canImport: boolean; onSalesImported: () => void }) {
+  const [tab, setTab] = useState("sources");
+  return (
+    <>
+      <section className="data-management-head"><div><span>QUẢN TRỊ DỮ LIỆU</span><h2>Quản trị dữ liệu</h2><p>Kiểm tra chất lượng, tra cứu KPI, đồng bộ Supabase và hướng dẫn sử dụng tại một nơi.</p></div></section>
+      <div className="data-management-tabs" role="tablist" aria-label="Chọn chức năng dữ liệu">
+        {DATA_TABS.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}><t.icon /><span>{t.label}</span></button>)}
+      </div>
+      <div className="data-management-content" role="tabpanel">
+        {tab === "sources" && <Sources {...props} />}
+        {tab === "quality" && <QualityTab />}
+        {tab === "dictionary" && <DictionaryTab />}
+        {tab === "sync" && <SyncTab />}
+        {tab === "guide" && <GuideTab onImport={() => setTab("sources")} go={(p) => { if (p === "dataManagement") setTab("sources"); else location.hash = `#/${p}`; }} />}
       </div>
     </>
   );
