@@ -125,14 +125,14 @@ Công thức KPI (`Ga`, `kr`, `D4`, `L2e`, `QI`, `I4`, `use`, `nbe`, `rbe`, `tbe
 
 | ID | Mức | Trạng thái | App cũ | App mới lần 1 |
 |---|---|---|---|---|
-| SP1 | P1 | THIẾU | **BOM** (`H0e` 63695): 5 KPI, thẻ Cấu trúc / Nhiều tầng / Đã bỏ qua, lọc trạng thái, tìm; mở dòng xem các phương thức và từng lớp vật tư; **chọn BOM dùng cho MRP** (`ife`, bảng lựa chọn BOM) | Menu có, bấm vào báo "đang chuyển" |
-| SP2 | P1 | THIẾU | **Nhu cầu vật tư** (`K0e` 64726): 4 KPI, chọn năm, lọc nhóm, tìm, bảng theo tháng gom CF-Part Group, mở dòng xem thành phẩm tạo ra nhu cầu | Menu có, bấm vào báo "đang chuyển" |
-| SP3 | P1 | THIẾU | **Ongoing** (`p2e` 67195): 5 KPI, 3 thẻ trạng thái 10/20/40, lịch hàng về theo tháng, 3 ô lọc + tìm, bảng 12 cột, đánh dấu quá lịch | Menu có, bấm vào báo "đang chuyển" |
-| SP4 | P1 | THIẾU | **Quản lý NCC** (`v2e` 68507): thẻ Tổng quan NCC (4 KPI, 3 biểu đồ, danh sách mở rộng, NCC theo nhóm) và So sánh giá theo CF-Part Group (ma trận giá, mở tới từng Part), ô lọc, ẩn NCC ngưng giao dịch, **Xuất Excel 2 sheet** | Chỉ có Lead time & chính sách |
-| SP5 | P1 | THIẾU | **Màn hình phụ NCC** (`m2e` 67607), mở khi bấm cột biểu đồ, tên NCC hoặc ô giá: 6 KPI; thẻ Phân tích giá (giá trị theo tháng, lịch sử giá từng Part, cơ cấu nhóm, Part đổi giá mạnh), PO đã mua, Chi tiết dòng PO | Không có |
-| SP6 | P1 | THIẾU | **Tồn kho** (`x2e` 69980): 4 KPI, biểu đồ theo location, cơ cấu UOM, bảng lọc/tìm, phân trang 100 dòng | Chỉ có màn nạp file |
-| SP7 | P1 | LỆCH | **Forecast** (`B0e` 63028): bảng Actual + Forecast 2026–2027 theo Part, qty và $, gộp theo Collection, tổng năm, lọc danh mục/Collection, tìm, cảnh báo dữ liệu thưa, ghi chú mượn lịch sử | Có bảng forecast số lượng theo phiên bản, tìm theo mã. Xác nhận khi đọc `vForecast`: thiếu Actual cạnh Forecast, giá trị $, tổng từng năm, gộp theo Collection, lọc danh mục/Collection |
-| SP8 | P1 | LỆCH | **MRP** (`i2e` 66105): mức dịch vụ, sai số forecast, độ lệch lead time, tồn an toàn, MOQ và lead time sửa ngay trong bảng, lọc trạng thái/nhóm, bảng "Cách ra con số", cảnh báo thiếu khẩn và lệch UOM | Đã đọc `supply/app.js` và `packages/mrp-engine`: bộ tính có hỗ trợ tồn an toàn theo mức dịch vụ nhưng **màn hình không có chỗ chỉnh** mức dịch vụ, sai số forecast, độ lệch lead time. MOQ chỉ sửa được qua file Excel mẫu (`vLt` chỉ hiển thị). Bảng MRP không có tìm, lọc trạng thái, lọc nhóm. Không thấy cảnh báo lệch UOM |
+| SP1 | P1 | ĐÃ KHỚP (lần 5) | **BOM** (`H0e` 63695): 5 KPI, thẻ Cấu trúc / Nhiều tầng / Đã bỏ qua, lọc trạng thái, tìm; mở dòng xem các phương thức và từng lớp vật tư; **chọn BOM dùng cho MRP** (`ife`, bảng lựa chọn BOM) | Menu có, bấm vào báo "đang chuyển" |
+| SP2 | P1 | ĐÃ KHỚP (lần 5) | **Nhu cầu vật tư** (`K0e` 64726): 4 KPI, chọn năm, lọc nhóm, tìm, bảng theo tháng gom CF-Part Group, mở dòng xem thành phẩm tạo ra nhu cầu | Menu có, bấm vào báo "đang chuyển" |
+| SP3 | P1 | ĐÃ KHỚP (lần 5) | **Ongoing** (`p2e` 67195): 5 KPI, 3 thẻ trạng thái 10/20/40, lịch hàng về theo tháng, 3 ô lọc + tìm, bảng 12 cột, đánh dấu quá lịch | Menu có, bấm vào báo "đang chuyển" |
+| SP4 | P1 | ĐÃ KHỚP (lần 5) | **Quản lý NCC** (`v2e` 68507): thẻ Tổng quan NCC (4 KPI, 3 biểu đồ, danh sách mở rộng, NCC theo nhóm) và So sánh giá theo CF-Part Group (ma trận giá, mở tới từng Part), ô lọc, ẩn NCC ngưng giao dịch, **Xuất Excel 2 sheet** | Chỉ có Lead time & chính sách |
+| SP5 | P1 | ĐÃ KHỚP (lần 5) | **Màn hình phụ NCC** (`m2e` 67607), mở khi bấm cột biểu đồ, tên NCC hoặc ô giá: 6 KPI; thẻ Phân tích giá (giá trị theo tháng, lịch sử giá từng Part, cơ cấu nhóm, Part đổi giá mạnh), PO đã mua, Chi tiết dòng PO | Không có |
+| SP6 | P1 | ĐÃ KHỚP (lần 5) | **Tồn kho** (`x2e` 69980): 4 KPI, biểu đồ theo location, cơ cấu UOM, bảng lọc/tìm, phân trang 100 dòng | Chỉ có màn nạp file |
+| SP7 | P1 | ĐÃ KHỚP (lần 5) | **Forecast** (`B0e` 63028): bảng Actual + Forecast 2026–2027 theo Part, qty và $, gộp theo Collection, tổng năm, lọc danh mục/Collection, tìm, cảnh báo dữ liệu thưa, ghi chú mượn lịch sử | Có bảng forecast số lượng theo phiên bản, tìm theo mã. Xác nhận khi đọc `vForecast`: thiếu Actual cạnh Forecast, giá trị $, tổng từng năm, gộp theo Collection, lọc danh mục/Collection |
+| SP8 | P1 | ĐÃ KHỚP (lần 5) | **MRP** (`i2e` 66105): mức dịch vụ, sai số forecast, độ lệch lead time, tồn an toàn, MOQ và lead time sửa ngay trong bảng, lọc trạng thái/nhóm, bảng "Cách ra con số", cảnh báo thiếu khẩn và lệch UOM | Đã đọc `supply/app.js` và `packages/mrp-engine`: bộ tính có hỗ trợ tồn an toàn theo mức dịch vụ nhưng **màn hình không có chỗ chỉnh** mức dịch vụ, sai số forecast, độ lệch lead time. MOQ chỉ sửa được qua file Excel mẫu (`vLt` chỉ hiển thị). Bảng MRP không có tìm, lọc trạng thái, lọc nhóm. Không thấy cảnh báo lệch UOM |
 | SP9 | - | ĐẠT | Tổng quan cung ứng của app cũ chỉ là khung trống "Đang chờ format dữ liệu" | Bản mới đầy đủ hơn |
 
 ## 7. Lần 2: chạy hai app cạnh nhau (commit `b1847e6`)
@@ -189,12 +189,31 @@ Còn lệch:
 
 | ID | Mức | Trạng thái | App cũ | App mới |
 |---|---|---|---|---|
-| R1 | P1 | LỆCH | DM6, thẻ Đồng bộ Supabase: số "Dòng sẵn sàng" ở đầu; ô URL và khóa, ô tự động tải lên, nút Lưu cài đặt; khung "Đang sử dụng dữ liệu Supabase mới nhất" với nút Tải dữ liệu hiện tại; khối Mô hình lưu trữ và bảo mật | Chỉ có URL, nút Kiểm tra kết nối và bảng phiên nhập |
-| R2 | P2 | LỆCH | DM7, Hướng dẫn: "Dùng 3M, 6M, 12M, YTD 26, FY2025 hoặc Toàn kỳ"; "Nhấn Toàn kỳ hoặc Đặt lại"; hai câu trả lời dài hơn | Vẫn ghi "3T, 6T, 12T, Lũy kế hoặc Tất cả", không còn đúng tên nút |
-| R3 | P2 | LỆCH | Xuất Excel Master Data giữ nguyên khoảng trắng đôi trong mô tả | Gộp thành một khoảng trắng. Ảnh hưởng không đáng kể |
+| R1 | P1 | ĐÃ KHỚP (lần 5) | DM6, thẻ Đồng bộ Supabase: số "Dòng sẵn sàng" ở đầu; ô URL và khóa, ô tự động tải lên, nút Lưu cài đặt; khung "Đang sử dụng dữ liệu Supabase mới nhất" với nút Tải dữ liệu hiện tại; khối Mô hình lưu trữ và bảo mật | Chỉ có URL, nút Kiểm tra kết nối và bảng phiên nhập |
+| R2 | P2 | ĐÃ KHỚP (lần 5) | DM7, Hướng dẫn: "Dùng 3M, 6M, 12M, YTD 26, FY2025 hoặc Toàn kỳ"; "Nhấn Toàn kỳ hoặc Đặt lại"; hai câu trả lời dài hơn | Vẫn ghi "3T, 6T, 12T, Lũy kế hoặc Tất cả", không còn đúng tên nút |
+| R3 | P2 | ĐÃ KHỚP (lần 5) | Xuất Excel Master Data giữ nguyên khoảng trắng đôi trong mô tả | Gộp thành một khoảng trắng. Ảnh hưởng không đáng kể |
+
+### Lần 5: cung ứng (commit `e78d8f8`)
+
+Chạy với BOM, PO và tồn kho mẫu tự tạo, nạp giống nhau vào hai app. Mọi yêu cầu ghi bị chặn lại và so nội dung.
+
+- **8 màn cung ứng** (Tổng quan, Forecasting, BOM, Nhu cầu vật tư, Tồn kho, Ongoing, MRP, Quản lý NCC): chữ, số và chiều cao trang giống nhau, kể cả khi lọc, tìm và mở dòng (khác biệt duy nhất: R5). Ảnh chụp chỉ khác nút trợ lý AI và vài điểm ảnh ở biểu tượng.
+- **MRP**: đổi mức dịch vụ, sai số forecast, độ lệch lead time, sửa lead time và MOQ: kết quả và nội dung lưu giống hệt.
+- **BOM**: chọn BOM dùng cho MRP lưu cùng nội dung.
+- **Màn hình phụ NCC**: mở từ cột biểu đồ, tên NCC, ô giá; cả 3 thẻ đều khớp. File Excel cùng tên, cùng nội dung ô.
+- **R1, R2, R3**: đã khớp.
+
+| ID | Mức | Trạng thái | App cũ | App mới |
+|---|---|---|---|---|
+| R4 | P1 | THIẾU ĐƯỜNG VÀO | (không có trong app cũ) | Phần cung ứng thiết kế lại ở `supply/` (Chạy MRP, Kế hoạch đặt hàng theo NCC, Lead time và chính sách NCC, lưu và duyệt forecast, nạp file mẫu MRP) vẫn được build nhưng không còn mục menu nào dẫn tới |
+| R5 | P2 | KHÁC, không cần sửa | BOM: Part có khoảng trắng đôi trong mã thì không tìm thấy mô tả ở Part Master, hiện mô tả trong BOM | Tìm thấy và hiện mô tả của Part Master, đúng hơn app cũ |
+
+Khác có chủ ý: Tồn kho và MRP chỉ đọc tồn kho từ Supabase, không dùng file Inventory.xlsx nhúng sẵn trong app cũ. Khi chưa nạp tồn kho, hai màn này trống.
+
+Chưa chạy: hàm `sync_planning_master_from_imports` sau khi nhập file; trạng thái lỗi mạng ở các màn cung ứng.
 
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
 - Trợ lý AI của app cũ trả lời được hay không: app cũ gọi sang dự án Supabase khác, nằm ngoài quyền truy cập của phiên kiểm tra. Hàm `sales-analyst` chưa có trên dự án Supabase chính.
-- Lần 2 chưa phủ: bản in, bản tiếng Anh, chấm trên đường xu hướng (C1), các màn cung ứng khi có dữ liệu (mới mở được ở trạng thái trống, không lỗi).
+- Lần 2 chưa phủ: bản in, bản tiếng Anh, chấm trên đường xu hướng (C1). Các màn cung ứng có dữ liệu đã chạy ở lần 5.
