@@ -15,9 +15,9 @@ Bản đối chiếu lần 1: commit `f0fc820`.
 |---|---|---|---|---|
 | D1 | P0 | ĐÓNG | Phân loại sản phẩm lấy từ **Part Master** lần nhập hoàn tất mới nhất: ghép từng dòng bán với Part theo mã, mã chuẩn hoá, rồi tới các tên mô tả không trùng (`$2e` 72775, `Ac` 45233). Từ đó ra tên Collection, danh mục, ngành, trạng thái, nhóm mẹ (sắp theo ABC) và danh mục con (sắp theo nhóm mẹ rồi theo bậc giá) | Đọc `dashboard_shared_config.product_mappings`, bảng này **đang rỗng**. Hậu quả: Sản phẩm & SKU và Ma trận thành "Chưa phân loại" hết, tỷ trọng Foam/Nệm chỉ còn đoán theo tên, bộ lọc Ngành sai |
 | D2 | P0 | ĐÓNG | Cách ghép: một `productKey` có nhiều Part thì giữ giá trị khác rỗng đầu tiên của từng trường. Mã chuẩn hoá hoặc mô tả bị trùng thì bỏ qua, không ghép | Chưa có. Phải port đúng quy tắc này |
-| D3 | P1 | THIẾU | Lưu đệm bộ dữ liệu trong trình duyệt, chỉ tải lại khi có phiên mới (`Sde`, `gO`, `xde`) | Tải lại toàn bộ mỗi lần mở trang |
+| D3 | P1 | ĐÓNG | Lưu đệm bộ dữ liệu trong trình duyệt, chỉ tải lại khi có phiên mới (`Sde`, `gO`, `xde`) | Tải lại toàn bộ mỗi lần mở trang |
 | D4 | P1 | LỆCH | Bỏ qua phiên nhập không có dòng nào, lấy phiên hoàn tất kế tiếp (`Gb`) | Lấy phiên hoàn tất đầu tiên, không kiểm tra số dòng thực có |
-| D5 | P2 | LỆCH | Hiện số phiên bản dữ liệu `DỮ LIỆU: R{n} · CẬP NHẬT dd/mm/yyyy` ở chân thanh bên | Hiện chữ "BẢN MỚI · ĐANG CHUYỂN TỪNG MÀN" và một dòng "Dữ liệu: …" trên đầu mỗi màn mà app cũ không có |
+| D5 | P2 | ĐÓNG | Hiện số phiên bản dữ liệu `DỮ LIỆU: R{n} · CẬP NHẬT dd/mm/yyyy` ở chân thanh bên | Hiện chữ "BẢN MỚI · ĐANG CHUYỂN TỪNG MÀN" và một dòng "Dữ liệu: …" trên đầu mỗi màn mà app cũ không có |
 
 Công thức KPI (`Ga`, `kr`, `D4`, `L2e`, `QI`, `I4`, `use`, `nbe`, `rbe`, `tbe`): **ĐẠT**, khớp từng phép tính.
 
@@ -26,12 +26,12 @@ Công thức KPI (`Ga`, `kr`, `D4`, `L2e`, `QI`, `I4`, `use`, `nbe`, `rbe`, `tbe
 | ID | Mức | Trạng thái | App cũ (73002–73880) | App mới lần 1 |
 |---|---|---|---|---|
 | S1 | P1 | THIẾU | Đổi ngôn ngữ EN / VI ở thanh bên và màn đăng nhập, nhớ lựa chọn (`american-star-locale`), đổi `html lang`; mọi chữ trong app có 2 bản | Chỉ có tiếng Việt |
-| S2 | P1 | THIẾU | Nút **In** trên thanh trên: chụp biểu đồ thành SVG, thêm class `printing`, bản in riêng trong CSS; Ctrl+P cũng chạy (`vC`, `WI` 72957) | Không có |
-| S3 | P1 | THIẾU | Nút **Quản trị dữ liệu** trên thanh trên (người không có quyền nhập thì mở bảng tài khoản) | Không có |
-| S4 | P1 | THIẾU | Bấm tên người dùng mở **bảng tài khoản** bên phải: tên, email, vai trò, mô tả quyền, nút Đăng xuất (`C0e` 61225) | Nút có nhưng bấm không ra gì |
+| S2 | P1 | ĐÓNG | Nút **In** trên thanh trên: chụp biểu đồ thành SVG, thêm class `printing`, bản in riêng trong CSS; Ctrl+P cũng chạy (`vC`, `WI` 72957) | Không có |
+| S3 | P1 | ĐÓNG | Nút **Quản trị dữ liệu** trên thanh trên (người không có quyền nhập thì mở bảng tài khoản) | Không có |
+| S4 | P1 | ĐÓNG | Bấm tên người dùng mở **bảng tài khoản** bên phải: tên, email, vai trò, mô tả quyền, nút Đăng xuất (`C0e` 61225) | Nút có nhưng bấm không ra gì |
 | S5 | P1 | THIẾU | Nút nổi **Hỏi AI** ở mọi màn, mở bảng trợ lý: ngữ cảnh màn hình (số dòng, R, ngày), hội thoại, câu gợi ý riêng cho 18 màn (`aC` 60677), xoá hội thoại, Enter/Shift+Enter, Esc để đóng, trả lời chạy chữ dần, thông báo lỗi (`O0e` 60889, ngữ cảnh `z2e` 72851). Gửi tới dự án Supabase khác | Không có |
 | S6 | P2 | THIẾU | Số lỗi dữ liệu nghiêm trọng (đỏ) cạnh menu Quản trị dữ liệu | Không có |
-| S7 | P1 | LỆCH | Tài khoản không được xem Tổng quan thì tự chuyển sang màn đầu tiên được cấp | Hiện "Tài khoản chưa được cấp màn hình này" |
+| S7 | P1 | ĐÓNG | Tài khoản không được xem Tổng quan thì tự chuyển sang màn đầu tiên được cấp | Hiện "Tài khoản chưa được cấp màn hình này" |
 | S8 | P2 | LỆCH | Màn chờ có vòng xoay, tiêu đề và mô tả; màn lỗi có nút Chọn file dữ liệu | Chỉ có một dòng chữ |
 | S9 | P2 | LỆCH | Dòng lỗi chung có nút Đóng | Không có nút Đóng |
 | S10 | P1 | THIẾU | Kiểm tra lại phiên đăng nhập mỗi 30 phút và khi tab khác đăng nhập/đăng xuất | Chỉ kiểm tra lúc mở |
@@ -60,8 +60,8 @@ Công thức KPI (`Ga`, `kr`, `D4`, `L2e`, `QI`, `I4`, `use`, `nbe`, `rbe`, `tbe
 | ID | Mức | Trạng thái | App cũ | App mới lần 1 |
 |---|---|---|---|---|
 | O1 | - | ĐẠT | Tổng quan điều hành: 8 KPI, dải Foam/Nệm, Nhịp doanh thu, Tóm tắt tự động, 2 bảng xếp hạng, biểu đồ tròn (`K2e`). Các biểu đồ ở màn này **không** mở màn hình phụ ở app cũ | Mã khớp; số Foam/Nệm phụ thuộc D1 |
-| C1 | P1 | THIẾU | Hiệu suất bán hàng: bấm chấm trên đường của từng Sales mở màn hình phụ (`$2` 75709) | Không bấm được |
-| C2 | P2 | LỆCH | Bảng chi tiết: biểu tượng mở ở mỗi dòng, phím Space cũng mở; dòng phụ chỉ ghi "N đối tượng đã xếp hạng" | Thiếu biểu tượng, thiếu Space, thêm chữ |
+| C1 | P1 | ĐÓNG | Hiệu suất bán hàng: bấm chấm trên đường của từng Sales mở màn hình phụ (`$2` 75709) | Không bấm được |
+| C2 | P2 | ĐÓNG | Bảng chi tiết: biểu tượng mở ở mỗi dòng, phím Space cũng mở; dòng phụ chỉ ghi "N đối tượng đã xếp hạng" | Thiếu biểu tượng, thiếu Space, thêm chữ |
 | C3 | P2 | ĐÓNG | Tooltip xếp hạng hiện tên đầy đủ | Kiểm tra lại khi chạy |
 | M1 | P2 | LỆCH | Ma trận: câu mô tả đầy đủ "…số lượng đã giao sau khi gom." | Khác câu cuối |
 | G1 | P2 | LỆCH | Khu vực: dòng phụ có "· màu đậm theo doanh thu"; mô tả "dữ liệu thiếu thông tin địa lý" | Khác chữ |
@@ -70,11 +70,11 @@ Công thức KPI (`Ga`, `kr`, `D4`, `L2e`, `QI`, `I4`, `use`, `nbe`, `rbe`, `tbe
 
 | ID | Mức | Trạng thái | App cũ | App mới lần 1 |
 |---|---|---|---|---|
-| X1 | P1 | LỆCH | Biểu đồ dự báo: Thực tế là **vùng tô** xanh, Dự báo là đường đứt cam, có **vạch dọc** ở tháng thực tế cuối, trục `YY/MM`, cao 260. Không có dải dao động | Thực tế là đường, thêm dải dao động, thiếu vạch dọc, trục khác, cao 250 |
-| X2 | P2 | LỆCH | Ô "So với 3 tháng trước": chú thích "Độ dao động khoảng x%" ; dấu trừ "−" | "Xu hướng …" |
-| X3 | P2 | LỆCH | Chân biểu đồ 2 ý: tên phương pháp và "Xu hướng: tăng/giảm/đi ngang" | Một đoạn văn khác |
-| X4 | P2 | LỆCH | Biểu đồ tháng: tooltip không có chữ "Tháng", cột rộng tối đa 32, trục phải định dạng số | Rộng 34, trục phải để thô |
-| X5 | P2 | LỆCH | Ngày giao dịch dạng `YYYY-MM-DD` | `DD/MM/YYYY` |
+| X1 | P1 | ĐÓNG | Biểu đồ dự báo: Thực tế là **vùng tô** xanh, Dự báo là đường đứt cam, có **vạch dọc** ở tháng thực tế cuối, trục `YY/MM`, cao 260. Không có dải dao động | Thực tế là đường, thêm dải dao động, thiếu vạch dọc, trục khác, cao 250 |
+| X2 | P2 | ĐÓNG | Ô "So với 3 tháng trước": chú thích "Độ dao động khoảng x%" ; dấu trừ "−" | "Xu hướng …" |
+| X3 | P2 | ĐÓNG | Chân biểu đồ 2 ý: tên phương pháp và "Xu hướng: tăng/giảm/đi ngang" | Một đoạn văn khác |
+| X4 | P2 | ĐÓNG | Biểu đồ tháng: tooltip không có chữ "Tháng", cột rộng tối đa 32, trục phải định dạng số | Rộng 34, trục phải để thô |
+| X5 | P2 | ĐÓNG | Ngày giao dịch dạng `YYYY-MM-DD` | `DD/MM/YYYY` |
 | X6 | P1 | LỆCH | Bấm nhóm "(Chưa khai báo)" trong Ma trận: app cũ so tên không khớp nên ra trống | App mới đã sửa để ra đúng dữ liệu. Giữ bản mới |
 
 ## 5. Quản trị hệ thống
@@ -153,11 +153,11 @@ Lệch mới tìm thấy:
 | ID | Mức | Trạng thái | App cũ | App mới |
 |---|---|---|---|---|
 | V1 | P2 | LỆCH | Biểu tượng menu, nút Đặt lại, tài khoản, "Hành động" (Tóm tắt tự động), thẻ Quản trị dữ liệu | Dùng biểu tượng khác ở phần lớn mục |
-| V2 | P2 | LỆCH | Menu Quản trị hệ thống: Cài đặt Forecast đứng trước Master Data | Thứ tự ngược |
-| V3 | P2 | LỆCH | Không có dòng "Dữ liệu: …" trên đầu màn | Thừa dòng này, đẩy nội dung xuống (xem D5) |
+| V2 | P2 | ĐÓNG | Menu Quản trị hệ thống: Cài đặt Forecast đứng trước Master Data | Thứ tự ngược |
+| V3 | P2 | ĐÓNG | Không có dòng "Dữ liệu: …" trên đầu màn | Thừa dòng này, đẩy nội dung xuống (xem D5) |
 | V4 | P2 | LỆCH | Tiêu đề nhóm "Hoạch định cung ứng", "Quản trị hệ thống" luôn hiện, kể cả khi tài khoản không có màn nào trong nhóm | Ẩn nhóm trống. Đề nghị giữ bản mới |
-| V5 | P1 | LỆCH | Tài khoản chỉ được cấp Khách hàng + Ma trận: mở app ra ngay Khách hàng | Dừng ở "Tổng quan điều hành" không có nội dung (chính là S7, đã xác nhận khi chạy) |
-| V6 | P2 | LỆCH | Ma trận: "…số lượng đã giao sau khi gom."; Khu vực: "…thiếu thông tin địa lý." | "…trong phạm vi lọc."; "…thiếu thông tin khu vực." |
+| V5 | P1 | ĐÓNG | Tài khoản chỉ được cấp Khách hàng + Ma trận: mở app ra ngay Khách hàng | Dừng ở "Tổng quan điều hành" không có nội dung (chính là S7, đã xác nhận khi chạy) |
+| V6 | P2 | ĐÓNG | Ma trận: "…số lượng đã giao sau khi gom."; Khu vực: "…thiếu thông tin địa lý." | "…trong phạm vi lọc."; "…thiếu thông tin khu vực." |
 | V7 | P1 | LỆCH | Cài đặt Forecast: bảng 12 tháng đầy đủ | Ô nhập chưa có kiểu dáng của app cũ (ô mặc định của trình duyệt), thiếu bảng tham khảo (xem FS) |
 | V8 | P2 | LỆCH | Quản trị tài khoản: ô Vai trò có kiểu dáng, khung lỗi rộng bằng trang | Ô Vai trò là ô mặc định của trình duyệt, khung lỗi bị thụt |
 
@@ -165,6 +165,15 @@ Quyền truy cập phía máy chủ (chỉ đọc cấu hình, không thử bằ
 
 - Mọi bảng đều bật RLS, không bảng nào mở cho khách chưa đăng nhập. Giới hạn theo nhân viên bán hàng được chặn ở `sales_order_rows`.
 - Quyền theo màn hình chỉ là ẩn menu, giống app cũ: tài khoản đang hoạt động vẫn đọc được các bảng cung ứng qua API.
+
+### Lần 3 (commit `5b4e8cf`)
+
+- 72/72 lượt so (6 màn bán hàng × 12 cách lọc): không còn khác chữ hay số nào.
+- So điểm ảnh 6 màn ở khổ 1440 px: chiều cao trang bằng nhau, phần nội dung chỉ còn khác nút Hỏi AI (S5) và biểu tượng nút In.
+- Màn hình phụ mở từ cột, chấm đường xu hướng, dòng bảng, thẻ sản phẩm, nhóm ma trận: nội dung khớp.
+- Bản in Tổng quan, bảng tài khoản, nút Quản trị dữ liệu, chuyển màn đầu tiên theo quyền, lưu đệm: khớp khi chạy.
+- S6, S8, S9, S10, D4, L3, L4: đã sửa trong mã, chưa thử khi chạy.
+- V1: còn biểu tượng nút In (app cũ dùng mũi tên tải xuống).
 
 ## 8. Chưa kiểm tra được
 
