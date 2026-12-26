@@ -1,0 +1,253 @@
+// Fishbowl source files: Part Master, Inventory, Purchasing (PO) and BOM.
+// Parsing and upload ported from the old app (legacy X_/zde, Rpe/f3, Fpe, Gpe/og/Kpe; nfe, efe, Jde, afe)
+// so the files are read and stored exactly as before. After upload the planning master is re-synced for MRP.
+import readXlsxFile from "read-excel-file";
+import { api, readSession, rest } from "./supabase";
+import { clean, modelFromPart, normCategory, normParent } from "./partMaster";
+
+type Cell = unknown;
+const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").replace(/_/g, "").replace(/[^a-z0-9]+/gi, " ").trim().toUpperCase();
+export const normPart = (s: string) => s.normalize("NFKC").trim().replace(/\s+/g, " ").replace(/\s*&\s*/g, "&").toUpperCase();
+
+function csv(text: string, skipBlank = true) {
+  const rows: string[][] = [];
+  let row: string[] = [], cell = "", q = false;
+  const push = () => { row.push(cell); cell = ""; if (!skipBlank || row.some((c) => c !== "")) rows.push(row); row = []; };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; push(); }
+    else cell += c;
+  }
+  if (cell || row.length) push();
+  return rows;
+}
+const decodeUtf8 = (b: ArrayBuffer) => new TextDecoder("utf-8").decode(b).replace(/^\uFEFF/, "");
+const decodeMac = (b: ArrayBuffer) => { try { return new TextDecoder("macintosh").decode(b); } catch { return new TextDecoder("windows-1252").decode(b); } };
+async function sha256(b: ArrayBuffer) { const h = await crypto.subtle.digest("SHA-256", b); return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, "0")).join(""); }
+async function sheet(file: File, name?: string): Promise<Cell[][]> {
+  if (name) { try { return (await readXlsxFile(file, { sheet: name })) as Cell[][]; } catch { /* fall back to first sheet */ } }
+  return (await readXlsxFile(file, { sheet: 1 })) as Cell[][];
+}
+
+// ---------- shared upload: header row "uploading" -> chunks -> count verify -> "complete" (or "failed") ----------
+async function upload(head: string, rowsTable: string, header: Record<string, unknown>, rows: Record<string, unknown>[], chunk: number, onProgress?: (d: number, t: number) => void) {
+  const s = readSession();
+  if (!s) throw new Error("Hãy đăng nhập bằng tài khoản có quyền trước khi tải dữ liệu.");
+  const created = await rest<{ id: string }[]>(`${head}?select=id`, { method: "POST", headers: { Prefer: "return=representation" }, body: { ...header, imported_by: s.user.id, import_status: "uploading" } });
+  const id = created[0]?.id;
+  if (!id) throw new Error("Supabase không trả về mã phiên nhập dữ liệu.");
+  try {
+    for (let i = 0; i < rows.length; i += chunk) {
+      await api(`/rest/v1/${rowsTable}`, { method: "POST", body: rows.slice(i, i + chunk).map((r) => ({ import_id: id, ...r })) })
+        .catch((e) => { throw new Error(`Tải lên dừng tại dòng ${i + 1}: ${e instanceof Error ? e.message : e}`); });
+      onProgress?.(Math.min(i + chunk, rows.length), rows.length);
+    }
+    const { headers } = await api(`/rest/v1/${rowsTable}?select=id&import_id=eq.${encodeURIComponent(id)}&limit=1`, { headers: { Prefer: "count=exact", Range: "0-0" } });
+    const stored = Number((headers.get("content-range") || "").split("/").pop());
+    if (stored !== rows.length) throw new Error(`Kiểm tra sau tải lên thất bại: cần ${rows.length} dòng nhưng Supabase lưu ${stored}.`);
+    await api(`/rest/v1/${head}?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { import_status: "complete" } });
+    return id;
+  } catch (e) {
+    await api(`/rest/v1/${head}?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { import_status: "failed" } }).catch(() => {});
+    throw e;
+  }
+}
+
+/** Refresh item master / BOM / suppliers / open POs used by MRP from the latest imports. */
+export async function syncPlanningMaster(): Promise<Record<string, number> | null> {
+  return rest<Record<string, number>>("rpc/sync_planning_master_from_imports", { method: "POST", body: {} });
+}
+
+// ---------- Part Master ----------
+const PART_COLS = ["PartNumber", "PartDescription", "PartDetails", "UOM", "UPC", "PartType", "Active", "ABCCode", "Weight", "WeightUOM", "Width", "Height", "Length", "SizeUOM", "ConsumptionRate", "PrimaryTracking", "AlertNote", "PictureUrl", "Revision", "POItemType", "DefaultOutsourcedReturnItem", "Tracks-Lot Number", "Next Value-Lot Number", "Tracks-Revision Level", "Next Value-Revision Level", "Tracks-Expiration Date", "Next Value-Expiration Date", "Tracks-Serial Number", "Next Value-Serial Number", "CF-Part Group", "Leadtime", "Ngành", "Collection", "Product Model", "Nhóm mẹ", "Danh mục đã khai báo", "Trạng thái sản phẩm", "Forecast"];
+const industry = (v: string) => { const t = fold(v); return t === "FOAM" ? "Foam" : t === "NM" || t === "NEM" || t === "MATTRESS" ? "Mattress" : ""; };
+const lifecycle = (v: string) => { const t = fold(v); if (!t) return ""; if (t === "KHAI T" || t.includes("KHAI TU") || t.includes("DISCONTINU")) return "death"; if (t.includes("MOI") || t.includes("NEW")) return "new"; if (t.includes("TANG") || t.includes("GROW")) return "growth"; if (t.includes("SUY") || t.includes("DECLIN")) return "decline"; if (t.includes("ON DINH") || t.includes("STABLE")) return "stable"; return ""; };
+
+export interface PartParsed { sourceRow: number; partNumber: string; normalizedPartNumber: string; isActive: boolean; partGroup: string; leadTimeDays: number | null; industry: string; consolidatedProductName: string; productModelName: string; forecastEnabled: boolean; parentGroup: string; declaredCategory: string; lifecycleStatus: string; payload: Record<string, string> }
+function parsePartRows(aoa: Cell[][]): PartParsed[] {
+  if (aoa.length < 2) throw new Error("Part Master không có dòng dữ liệu.");
+  const head = aoa[0].map((h) => clean(h));
+  const idx = (names: string[], fb: number) => { const set = new Set(names.map(fold)); const i = head.findIndex((h) => set.has(fold(h))); return i >= 0 ? i : fb; };
+  const c = {
+    part: idx(["PartNumber"], 0), active: idx(["Active"], 6), group: idx(["CF-Part Group"], 29), lt: idx(["Leadtime"], 30), ind: idx(["Ngành", "Industry"], 31),
+    coll: idx(["Collection", "Tên sản phẩm đã gom", "Consolidated Product Name"], 32), model: idx(["Product Model", "Sản phẩm", "Tên sản phẩm", "Mẫu sản phẩm"], -1),
+    parent: idx(["Nhóm mẹ", "Parent Group"], 34), cat: idx(["Danh mục đã khai báo", "Declared Category"], 35), life: idx(["Trạng thái sản phẩm", "Lifecycle Status"], 36), fc: idx(["Forecast"], 37),
+  };
+  const colOf = (k: string) => (k === "Collection" ? c.coll : k === "Product Model" ? c.model : idx([k], PART_COLS.indexOf(k)));
+  const out: PartParsed[] = [];
+  aoa.slice(1).forEach((raw, i) => {
+    const u = raw.map((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "")));
+    const pn = clean(u[c.part]);
+    if (!pn) return;
+    const lt = Number.parseInt(clean(u[c.lt]), 10);
+    const payload: Record<string, string> = {};
+    for (const k of PART_COLS) { const j = colOf(k); payload[k] = j >= 0 ? clean(u[j]) : ""; }
+    const model = (c.model >= 0 ? clean(u[c.model]) : "") || modelFromPart(pn);
+    payload["Product Model"] = model;
+    out.push({
+      sourceRow: i + 2, partNumber: pn, normalizedPartNumber: normPart(pn), isActive: fold(u[c.active] || "") === "TRUE",
+      partGroup: clean(u[c.group]), leadTimeDays: Number.isFinite(lt) && lt >= 0 ? lt : null, industry: industry(u[c.ind] || ""),
+      consolidatedProductName: clean(u[c.coll]), productModelName: model, forecastEnabled: fold(u[c.fc] || "") === "YES",
+      parentGroup: normParent(u[c.parent] || ""), declaredCategory: normCategory(u[c.cat] || ""), lifecycleStatus: lifecycle(u[c.life] || ""), payload,
+    });
+  });
+  return out;
+}
+export async function parsePartFile(file: File) {
+  const buf = await file.arrayBuffer();
+  const rows = /\.xlsx?$/i.test(file.name) ? parsePartRows(await sheet(file)) : parsePartRows(csv(decodeMac(buf), false));
+  return { rows, hash: await sha256(buf) };
+}
+export async function uploadPart(fileName: string, parsed: { rows: PartParsed[]; hash: string }, onProgress?: (d: number, t: number) => void) {
+  const active = parsed.rows.filter((r) => r.isActive);
+  if (!active.length) throw new Error("Part Master không có dòng nào Active=TRUE.");
+  return upload("part_master_imports", "part_master_rows", { file_name: fileName, row_count: active.length, active_row_count: active.length, content_hash: parsed.hash || null },
+    active.map((o) => ({
+      source_row: o.sourceRow, part_number: o.partNumber, normalized_part_number: o.normalizedPartNumber, is_active: o.isActive, part_group: o.partGroup || null, industry: o.industry || null,
+      consolidated_product_name: o.consolidatedProductName || null, product_model_name: o.productModelName || null, parent_group: o.parentGroup || null, declared_category: o.declaredCategory || null,
+      lifecycle_status: o.lifecycleStatus || null, forecast_enabled: o.forecastEnabled, lead_time_days: o.leadTimeDays, payload: o.payload,
+    })), 200, onProgress);
+}
+
+// ---------- Inventory (latest period, six approved locations) ----------
+export const INVENTORY_LOCATIONS = ["WC-Stock", "WC-Receiving", "WC-Production", "WC-Shipping", "WC-Material", "MNX-Production"];
+const LOC = new Map(INVENTORY_LOCATIONS.map((l) => [l.toLowerCase(), l]));
+const numOrNull = (v: Cell) => { const t = Number(typeof v === "string" ? v.replace(/[$,\s]/g, "") : v); return Number.isFinite(t) ? t : null; };
+export async function parseInventoryFile(file: File) {
+  const aoa = await sheet(file, "Inventory Data");
+  if (aoa.length < 2) throw new Error("File tồn kho không có dòng dữ liệu.");
+  const head = aoa[0].map((h) => String(h ?? "").trim());
+  const col = new Map(head.map((h, i) => [h, i]));
+  const miss = ["PartNumber", "PartDescription", "Location", "Qty", "UOM", "Cost", "Month", "Year"].filter((h) => !col.has(h));
+  if (miss.length) throw new Error(`File tồn kho thiếu cột: ${miss.join(", ")}.`);
+  const g = (r: Cell[], k: string) => r[col.get(k)!];
+  const lines: { partNumber: string; description: string; location: string; quantity: number; uom: string; cost: number; year: number; month: number }[] = [];
+  for (const r of aoa.slice(1)) {
+    const pn = String(g(r, "PartNumber") ?? "").trim();
+    if (!pn || pn.toLowerCase() === "partnumber") continue;
+    const q = numOrNull(g(r, "Qty")), cost = numOrNull(g(r, "Cost")), m = numOrNull(g(r, "Month")), y = numOrNull(g(r, "Year"));
+    if (q === null || cost === null || m === null || y === null || m < 1 || m > 12) continue;
+    lines.push({ partNumber: pn, description: String(g(r, "PartDescription") ?? "").trim(), location: String(g(r, "Location") ?? "").trim(), quantity: q, uom: String(g(r, "UOM") ?? "").trim(), cost, year: Math.trunc(y), month: Math.trunc(m) });
+  }
+  if (!lines.length) throw new Error("File tồn kho không có dòng Month/Year hợp lệ.");
+  const latest = Math.max(...lines.map((l) => l.year * 100 + l.month)), year = Math.trunc(latest / 100), month = latest % 100;
+  const period = lines.filter((l) => l.year === year && l.month === month);
+  const used = period.flatMap((l) => { const loc = LOC.get(l.location.toLowerCase()); return loc ? [{ ...l, location: loc }] : []; });
+  if (!used.length) throw new Error(`Kỳ tồn kho mới nhất ${year}-${String(month).padStart(2, "0")} không có dòng nào ở các location được duyệt.`);
+  const items = new Map<string, any>();
+  for (const l of used) {
+    const n = normPart(l.partNumber), k = `${n}\u0000${l.uom}`, v = l.quantity * l.cost;
+    const it = items.get(k) || { partNumber: l.partNumber, normalizedPartNumber: n, description: l.description, uom: l.uom, quantity: 0, unitCost: 0, value: 0, cost: 0, locs: new Map() };
+    it.quantity += l.quantity; it.value += v; it.cost += v;
+    if (!it.description && l.description) it.description = l.description;
+    const lc = it.locs.get(l.location) || { location: l.location, quantity: 0, value: 0 };
+    lc.quantity += l.quantity; lc.value += v; it.locs.set(l.location, lc);
+    items.set(k, it);
+  }
+  const list = [...items.values()].map(({ cost, locs, ...it }) => ({ ...it, unitCost: it.quantity ? cost / it.quantity : 0, locations: INVENTORY_LOCATIONS.flatMap((l) => (locs.get(l) ? [locs.get(l)] : [])) }))
+    .sort((a, b) => a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true }));
+  const locations = INVENTORY_LOCATIONS.map((loc) => {
+    const rs = used.filter((l) => l.location === loc), q: Record<string, number> = {};
+    rs.forEach((l) => { q[l.uom] = (q[l.uom] || 0) + l.quantity; });
+    return { location: loc, rowCount: rs.length, partCount: new Set(rs.map((l) => normPart(l.partNumber))).size, value: rs.reduce((a, l) => a + l.quantity * l.cost, 0), quantitiesByUom: q };
+  });
+  const ex = new Map<string, { location: string; rowCount: number; value: number }>();
+  period.forEach((l) => { if (LOC.has(l.location.toLowerCase())) return; const e = ex.get(l.location) || { location: l.location || "(Blank)", rowCount: 0, value: 0 }; e.rowCount++; e.value += l.quantity * l.cost; ex.set(l.location, e); });
+  return {
+    year, month, rawPeriodRowCount: period.length, includedRowCount: used.length, excludedRowCount: period.length - used.length,
+    totalValue: list.reduce((a, i) => a + i.value, 0), items: list, locations,
+    excludedLocations: [...ex.values()].sort((a, b) => b.rowCount - a.rowCount || a.location.localeCompare(b.location)),
+  };
+}
+export async function uploadInventory(fileName: string, inv: Awaited<ReturnType<typeof parseInventoryFile>>, onProgress?: (d: number, t: number) => void) {
+  return upload("inventory_imports", "inventory_import_rows", {
+    file_name: fileName, snapshot_year: inv.year, snapshot_month: inv.month, raw_period_row_count: inv.rawPeriodRowCount, included_row_count: inv.includedRowCount,
+    excluded_row_count: inv.excludedRowCount, item_count: inv.items.length, total_value: inv.totalValue, summary: { locations: inv.locations, excludedLocations: inv.excludedLocations },
+  }, inv.items.map((x, i) => ({ source_row: i + 1, part_number: x.partNumber, normalized_part_number: x.normalizedPartNumber, uom: x.uom, quantity: x.quantity, inventory_value: x.value, payload: x })), 250, onProgress);
+}
+
+// ---------- Purchasing (Fishbowl PurchaseOrder.csv, two header rows) ----------
+const PO_HEAD = ["Flag", "PONum", "Status", "VendorName", "VendorContact", "RemitToName", "RemitToAddress", "RemitToCity", "RemitToState", "RemitToZip", "RemitToCountry", "ShipToName", "DeliverToName", "ShipToAddress", "ShipToCity", "ShipToState", "ShipToZip", "ShipToCountry", "CarrierName", "CarrierService", "VendorSONum", "CustomerSONum", "CreatedDate", "CompletedDate", "ConfirmedDate", "FulfillmentDate", "IssuedDate", "Buyer", "ShippingTerms", "PaymentTerms", "FOB", "Note", "QuickBooksClassName", "LocationGroupName", "URL", "Phone", "Email"];
+const money = (v: unknown) => { const t = Number(String(v || "").replace(/[$,\s]/g, "")); return Number.isFinite(t) ? t : 0; };
+const usDate = (v: unknown) => {
+  const t = String(v || "").trim(); if (!t) return null;
+  const p = t.split(/[/-]/).map(Number); if (p.length !== 3 || p.some((x) => !Number.isFinite(x))) return null;
+  const [m, d, y0] = p, y = y0 < 100 ? 2000 + y0 : y0, dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d ? null : `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+};
+export async function parsePurchasingFile(file: File) {
+  const n = csv(decodeUtf8(await file.arrayBuffer()));
+  if (n.length < 3) throw new Error("PurchaseOrder.csv thiếu hai dòng tiêu đề bắt buộc.");
+  if (!PO_HEAD.every((h, i) => n[0]?.[i] === h)) throw new Error("Dòng tiêu đề thứ nhất của PurchaseOrder.csv không đúng định dạng PO của Fishbowl.");
+  if (n[1]?.[0] !== "Flag" || n[1]?.[1] !== "POItemTypeID" || n[1]?.[2] !== "PartNumber") throw new Error("Dòng tiêu đề thứ hai của PurchaseOrder.csv không đúng định dạng dòng hàng của Fishbowl.");
+  const rows: any[] = [], warnings: string[] = [], pos = new Set<string>();
+  let po: any = null, line = 0;
+  n.slice(2).forEach((d, f) => {
+    const src = f + 3, s = (i: number) => d[i]?.trim() || "";
+    if (d[0] === "PO") {
+      po = { poNumber: s(1), statusId: money(d[2]), vendorName: s(3) || "(Missing supplier)", vendorContact: s(4), shipToName: s(11), locationGroup: s(33), createdDate: usDate(d[22]), completedDate: usDate(d[23]), confirmedDate: usDate(d[24]), scheduledReceiptDate: usDate(d[25]), issuedDate: usDate(d[26]), buyer: s(27), shippingTerms: s(28), paymentTerms: s(29), fob: s(30), poNote: s(31) };
+      line = 0; if (po.poNumber) pos.add(po.poNumber); return;
+    }
+    if (d[0] !== "Item") return;
+    if (!po) { warnings.push(`Dòng hàng ${src} không có PO cha nên bị bỏ qua.`); return; }
+    line++;
+    const ord = money(d[4]), ful = money(d[5]), rem = Math.max(ord - ful, 0), price = money(d[8]);
+    rows.push({ ...po, sourceRow: src, itemLine: line, poItemTypeId: money(d[1]), partNumber: s(2), vendorPartNumber: s(3), description: s(12) || s(2), orderedQuantity: ord, fulfilledQuantity: ful, pickedQuantity: money(d[6]), remainingQuantity: rem, uom: s(7), unitPrice: price, remainingValue: rem * price, itemScheduledDate: usDate(d[9]), lastFulfillmentDate: usDate(d[10]), itemNote: s(12), itemClass: s(13) });
+  });
+  if (!rows.length) throw new Error("Không tìm thấy dòng hàng PO nào của Fishbowl.");
+  return { rows, poCount: pos.size, warnings };
+}
+export async function uploadPurchasing(fileName: string, p: Awaited<ReturnType<typeof parsePurchasingFile>>, onProgress?: (d: number, t: number) => void) {
+  const dates = p.rows.flatMap((r) => [r.createdDate, r.scheduledReceiptDate, r.lastFulfillmentDate]).filter(Boolean).sort();
+  return upload("purchase_order_imports", "purchase_order_rows", { file_name: fileName, row_count: p.rows.length, po_count: p.poCount, data_through_date: dates.at(-1) || null },
+    p.rows.map((r) => ({ source_row: r.sourceRow, po_number: r.poNumber, source_status_id: r.statusId, scheduled_date: r.scheduledReceiptDate, payload: r })), 250, onProgress);
+}
+
+// ---------- BOM (BillOfMaterialsDetails.csv; Active BOMs whose finished good is Forecast-enabled) ----------
+const BOM_HEAD = ["BOM NUMBER", "BOM DESCRIPTION", "BOM ACTIVE", "REVISION", "ITEM TYPE", "ITEM DESCRIPTION", "PART NUMBER", "QUANTITY", "UOM", "CONFIGURATION SORT ORDER"];
+const bomKey = (b: string, r: string) => `${b}\u0000${r}`;
+export async function parseBomFile(file: File, forecastParts: Set<string>) {
+  const buf = await file.arrayBuffer(), n = csv(decodeUtf8(buf));
+  if (n.length < 2) throw new Error("File BOM không có dòng dữ liệu.");
+  const col = new Map(n[0].map((h, i) => [h.trim(), i]));
+  const miss = BOM_HEAD.filter((h) => !col.has(h));
+  if (miss.length) throw new Error(`File BOM thiếu cột: ${miss.join(", ")}.`);
+  const g = (r: string[], k: string) => String(r[col.get(k)!] ?? "").trim(), num = (v: string) => { const t = Number(v.replace(/,/g, "")); return Number.isFinite(t) ? t : 0; };
+  const rows: any[] = [];
+  let active = 0, notes = 0;
+  n.slice(1).forEach((r, i) => {
+    if (g(r, "BOM ACTIVE").toUpperCase() !== "TRUE") return;
+    active++;
+    const type = g(r, "ITEM TYPE");
+    if (type === "Note") { notes++; return; }
+    if (type !== "Finished Good" && type !== "Raw Good") return;
+    const pn = g(r, "PART NUMBER"), q = num(g(r, "QUANTITY"));
+    if (!pn || q <= 0) return;
+    rows.push({ sourceRow: i + 2, bomNumber: g(r, "BOM NUMBER"), bomDescription: g(r, "BOM DESCRIPTION"), revision: g(r, "REVISION") || "0", itemType: type, itemDescription: g(r, "ITEM DESCRIPTION"), partNumber: pn, quantity: q, uom: g(r, "UOM"), sortOrder: num(g(r, "CONFIGURATION SORT ORDER")) });
+  });
+  const groups = new Map<string, any[]>();
+  rows.forEach((r) => { const k = bomKey(r.bomNumber, r.revision); (groups.get(k) || groups.set(k, []).get(k)!).push(r); });
+  const defs: { key: string; output: any; components: any[] }[] = [], excluded: any[] = [];
+  groups.forEach((rs, key) => {
+    const fg = rs.filter((r) => r.itemType === "Finished Good");
+    if (fg.length !== 1) { excluded.push({ bomNumber: rs[0]?.bomNumber || "", revision: rs[0]?.revision || "", finishedGoods: fg.map((r) => r.partNumber), reason: fg.length > 1 ? "multiple_outputs" : "missing_output" }); return; }
+    defs.push({ key, output: fg[0], components: rs.filter((r) => r.itemType === "Raw Good") });
+  });
+  const kept = defs.filter((d) => forecastParts.has(normPart(d.output.partNumber)));
+  const keys = new Set(kept.map((d) => d.key));
+  return {
+    rows: rows.filter((r) => keys.has(bomKey(r.bomNumber, r.revision))), definitions: kept, excluded,
+    sourceRowCount: n.length - 1, activeRowCount: active, noteRowCount: notes, allBomCount: defs.length, hash: await sha256(buf),
+  };
+}
+export async function uploadBom(fileName: string, b: Awaited<ReturnType<typeof parseBomFile>>, onProgress?: (d: number, t: number) => void) {
+  if (!b.rows.length || !b.definitions.length) throw new Error("Không có BOM Active nào khớp thành phẩm được bật Forecast trong Part Master.");
+  return upload("bom_imports", "bom_import_rows", {
+    file_name: fileName, source_row_count: b.sourceRowCount, active_row_count: b.activeRowCount, stored_row_count: b.rows.length, bom_count: b.definitions.length,
+    output_count: new Set(b.definitions.map((d) => d.output.partNumber)).size, component_line_count: b.definitions.reduce((a, d) => a + d.components.length, 0),
+    excluded_bom_count: b.excluded.length, excluded_boms: b.excluded, content_hash: b.hash || null,
+  }, b.rows.map((o) => ({ source_row: o.sourceRow, bom_number: o.bomNumber, bom_description: o.bomDescription || null, revision: o.revision, item_type: o.itemType, item_description: o.itemDescription || null, part_number: o.partNumber, quantity: o.quantity, uom: o.uom, configuration_sort_order: o.sortOrder })), 250, onProgress);
+}
