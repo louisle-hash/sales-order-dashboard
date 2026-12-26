@@ -8,6 +8,7 @@ import {
 import Login from "./components/Login";
 import FilterBar from "./components/Filters";
 import Overview from "./screens/Overview";
+import Scorecard from "./screens/Scorecard";
 import { dmy, num1 } from "./lib/format";
 import { loadAccess, signOut, validSession, type Access } from "./lib/supabase";
 import { applyFilters, EMPTY_FILTERS, loadMappings, loadSales, priorPeriod, type Filters, type Mappings, type SalesDataset } from "./lib/sales";
@@ -18,9 +19,9 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
   {
     id: "sales", vi: "Phân tích bán hàng", items: [
       { id: "overview", vi: "Tổng quan điều hành", icon: LayoutDashboard, ready: true },
-      { id: "sales", vi: "Hiệu suất bán hàng", icon: BarChart3 },
-      { id: "customers", vi: "Khách hàng", icon: Users },
-      { id: "products", vi: "Sản phẩm & SKU", icon: Package },
+      { id: "sales", ready: true, vi: "Hiệu suất bán hàng", icon: BarChart3 },
+      { id: "customers", ready: true, vi: "Khách hàng", icon: Users },
+      { id: "products", ready: true, vi: "Sản phẩm & SKU", icon: Package },
       { id: "matrix", vi: "Ma trận sản phẩm", icon: Grid3x3 },
       { id: "geography", vi: "Khu vực & địa điểm", icon: Map },
     ],
@@ -203,6 +204,9 @@ function SalesArea({ page, access }: { page: string; access: Access }) {
           Dữ liệu: {data.meta.file_name} · {num1.format(data.rows.length)} dòng · đến ngày {dmy(data.meta.data_through_date)} · nhập lúc {dmy(data.meta.imported_at)}
         </p>
         {page === "overview" && <Overview rows={rows} priorRows={prior} mappings={maps} />}
+        {page === "sales" && <Scorecard rows={rows} dimension="salesPerson" title="Bảng điểm nhân viên bán hàng" mappings={maps} />}
+        {page === "customers" && <Scorecard rows={rows} dimension="customer" title="Danh mục khách hàng" mappings={maps} />}
+        {page === "products" && <Scorecard rows={rows} dimension="product" title="Hiệu suất sản phẩm" mappings={maps} />}
       </div>
     </>
   );

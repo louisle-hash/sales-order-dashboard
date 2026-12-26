@@ -193,3 +193,75 @@ export function monthlyByIndustry(rows: SalesRow[], m: Mappings) {
   return [...out.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
 export const distinct = (rows: SalesRow[], k: keyof SalesRow) => [...new Set(rows.map((r) => String(r[k] ?? "")).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
+/** Model name used when Master Data has no display name (legacy Uf). */
+export function modelName(key: string) {
+  return (key.replace(/\b(MATTRESS|FOUNDATION|BOX|ADJ BASE|ADJUSTABLE BASE)\b.*$/i, "").trim().split(/\s+/)[0] || key).replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+}
+/** Ranking by product display name (legacy XI). */
+export function topProducts(rows: SalesRow[], m: Mappings): Ranked[] {
+  const out = new Map<string, { name: string; revenue: number; ordered: number; backlog: number; units: number; orders: Set<string>; customers: Set<string> }>();
+  for (const r of rows) {
+    const k = productKey(r.product, r.description);
+    const name = m[k]?.displayName?.trim() || modelName(k);
+    const g = out.get(name) || { name, revenue: 0, ordered: 0, backlog: 0, units: 0, orders: new Set(), customers: new Set() };
+    g.revenue += r.revenue;
+    g.ordered += r.orderedPrice;
+    g.backlog += r.remainingPrice;
+    g.units += r.shippedQty;
+    g.orders.add(r.so);
+    g.customers.add(r.customer);
+    out.set(name, g);
+  }
+  return [...out.values()].map((g) => ({ ...g, orders: g.orders.size, customers: g.customers.size })).sort((a, b) => b.revenue - a.revenue);
+}
+/** Revenue by Master Data category (unclassified kept separately). */
+export function byCategory(rows: SalesRow[], m: Mappings) {
+  const out = new Map<string, { name: string; revenue: number }>();
+  for (const r of rows) {
+    const name = m[productKey(r.product, r.description)]?.category || "Chưa phân loại";
+    const g = out.get(name) || { name, revenue: 0 };
+    g.revenue += r.revenue;
+    out.set(name, g);
+  }
+  return [...out.values()].sort((a, b) => b.revenue - a.revenue);
+}
+/** New / lost / active customers per month (legacy use). */
+export function customerMovement(rows: SalesRow[]) {
+  const byMonth = new Map<string, Set<string>>();
+  for (const r of rows) {
+    if (!(r.revenue > 0) || !r.customer) continue;
+    const d = rowDate(r);
+    if (!d) continue;
+    const k = monthKey(d);
+    (byMonth.get(k) || byMonth.set(k, new Set()).get(k)!).add(r.customer);
+  }
+  const keys = [...byMonth.keys()].sort();
+  if (!keys.length) return [];
+  const [y0, m0] = keys[0].split("-").map(Number), [y1, m1] = keys[keys.length - 1].split("-").map(Number);
+  const months: string[] = [];
+  for (let d = new Date(y0, m0 - 1, 1); d <= new Date(y1, m1 - 1, 1); d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) months.push(monthKey(d));
+  const seen = new Set<string>();
+  let prev = new Set<string>();
+  return months.map((month) => {
+    const cur = byMonth.get(month) || new Set<string>();
+    const newCustomers = [...cur].filter((c) => !seen.has(c)).length;
+    const lostCustomers = [...prev].filter((c) => !cur.has(c)).length;
+    cur.forEach((c) => seen.add(c));
+    prev = cur;
+    return { month, newCustomers, lostCustomers, activeCustomers: cur.size };
+  });
+}
+/** Monthly revenue for a set of salespeople. */
+export function monthlyBySeller(rows: SalesRow[], names: string[]) {
+  const out = new Map<string, Record<string, number | string>>();
+  for (const r of rows) {
+    const d = rowDate(r);
+    if (!d) continue;
+    const k = monthKey(d);
+    const g = out.get(k) || { month: k };
+    if (names.includes(r.salesPerson)) g[r.salesPerson] = Number(g[r.salesPerson] || 0) + r.revenue;
+    out.set(k, g);
+  }
+  return [...out.values()].sort((a, b) => String(a.month).localeCompare(String(b.month)));
+}
