@@ -1,6 +1,7 @@
 // Quản trị dữ liệu: status of every input source + sales file import (legacy U2e / Zpe, sales part).
 import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
+import type { SalesRow } from "../lib/sales";
 import { DATA_TABS, DictionaryTab, GuideTab, QualityTab, SyncTab } from "./DataTabs";
 import { Panel } from "../components/ui";
 import { dmy, num1 } from "../lib/format";
@@ -24,7 +25,7 @@ const CARDS: { key: Kind; title: string; sub: string; accept: string; button: st
   { key: "bom", title: "Cấu trúc BOM", sub: "BillOfMaterialsDetails.csv: chỉ lưu BOM Active có thành phẩm được bật Forecast trong Part Master.", accept: ".csv", button: "Chọn file BOM" },
 ];
 
-function Sources({ canImport, onSalesImported }: { canImport: boolean; onSalesImported: () => void }) {
+function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: boolean; onSalesImported: () => void; onPartsChanged: () => void }) {
   const [status, setStatus] = useState<Record<string, any>>({});
   const [busy, setBusy] = useState(""), [msg, setMsg] = useState(""), [isErr, setIsErr] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -63,6 +64,7 @@ function Sources({ canImport, onSalesImported }: { canImport: boolean; onSalesIm
       }
       setMsg(`Đã cập nhật ${f.name} lên Supabase thành công: ${done}.${sync}`);
       await load();
+      if (kind === "part") onPartsChanged();
     } catch (e) { setIsErr(true); setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(""); const el = files.current[kind]; if (el) el.value = ""; }
   };
   const load = async () => {
@@ -133,7 +135,7 @@ function Sources({ canImport, onSalesImported }: { canImport: boolean; onSalesIm
   );
 }
 
-export default function DataManagement(props: { canImport: boolean; onSalesImported: () => void }) {
+export default function DataManagement({ rows, ...props }: { canImport: boolean; rows: SalesRow[]; onSalesImported: () => void; onPartsChanged: () => void }) {
   const [tab, setTab] = useState("sources");
   return (
     <>
@@ -143,7 +145,7 @@ export default function DataManagement(props: { canImport: boolean; onSalesImpor
       </div>
       <div className="data-management-content" role="tabpanel">
         {tab === "sources" && <Sources {...props} />}
-        {tab === "quality" && <QualityTab />}
+        {tab === "quality" && <QualityTab rows={rows} />}
         {tab === "dictionary" && <DictionaryTab />}
         {tab === "sync" && <SyncTab />}
         {tab === "guide" && <GuideTab onImport={() => setTab("sources")} go={(p) => { if (p === "dataManagement") setTab("sources"); else location.hash = `#/${p}`; }} />}

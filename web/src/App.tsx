@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import {
   BarChart3, Boxes, Building2, ClipboardList, Database, Factory, Gauge, Grid3x3, LayoutDashboard, LineChart, LogOut, Map,
-  Menu, Package, Settings2, ShieldCheck, Truck, UserCircle, Users, Warehouse, X, ExternalLink, Lock,
+  Menu, Package, Settings2, ShieldCheck, Truck, UserCircle, Users, Warehouse, X, ExternalLink, Lock, Printer, Upload, AlertTriangle,
 } from "lucide-react";
 import Login from "./components/Login";
 import FilterBar from "./components/Filters";
@@ -15,9 +15,11 @@ import Accounts from "./screens/Accounts";
 import MasterData from "./screens/MasterData";
 import ForecastSettings from "./screens/ForecastSettings";
 import DataManagement from "./screens/DataManagement";
-import { dmy, num1 } from "./lib/format";
+import { num1 } from "./lib/format";
 import { loadAccess, signOut, validSession, type Access } from "./lib/supabase";
-import { applyFilters, deriveClassification, industryOf, EMPTY_FILTERS, loadPartClasses, loadSales, priorPeriod, type Classification, type Filters, type SalesDataset } from "./lib/sales";
+import { applyFilters, deriveClassification, industryOf, EMPTY_FILTERS, loadPartClasses, loadSales, priorPeriod, type Classification, type Filters, type PartClass, type SalesDataset } from "./lib/sales";
+import { AccountPanel, clearPrintSnapshots, makePrintSnapshots, printPage } from "./components/Shell";
+import { qualityChecks } from "./screens/DataTabs";
 
 const OLD_APP = "https://louisle-hash.github.io/sales-order-dashboard/";
 type Page = { id: string; vi: string; icon: ComponentType; ready?: boolean; href?: string };
@@ -58,40 +60,84 @@ const ALL = SECTIONS.flatMap((s) => s.items);
 const SALES_PAGES = new Set(SECTIONS[0].items.map((p) => p.id));
 
 const pageFromHash = () => location.hash.replace(/^#\/?/, "") || "overview";
+const ADMIN_PAGES = new Set(["masterData", "forecastSettings", "dataManagement", "accountManagement"]);
+const IMPORT_ROLES = new Set(["admin", "sales_admin", "supply_admin", "planner"]);
+
+export interface AppData { sales: SalesDataset; parts: PartClass[]; cls: Classification }
 
 export default function App() {
-  const [phase, setPhase] = useState<"boot" | "login" | "app" | "error">("boot");
+  const [phase, setPhase] = useState<"boot" | "login" | "app">("boot");
   const [notice, setNotice] = useState("");
   const [access, setAccess] = useState<Access | null>(null);
   const [page, setPage] = useState(pageFromHash);
   const [navOpen, setNavOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [data, setData] = useState<AppData | null>(null);
+  const [progress, setProgress] = useState<[number, number]>([0, 0]);
+  const [err, setErr] = useState("");
+  const [reload, setReload] = useState(0);
 
   const start = useCallback(async () => {
     try {
       const s = await validSession();
-      if (!s) return setPhase("login");
-      setAccess(await loadAccess(s));
+      if (!s) { setAccess(null); return setPhase("login"); }
+      const a = await loadAccess(s);
+      setAccess((prev) => (prev && JSON.stringify(prev) === JSON.stringify(a) ? prev : a));
       setPhase("app");
     } catch (e) {
       setNotice(e instanceof Error ? e.message : String(e));
       await signOut();
+      setAccess(null);
       setPhase("login");
     }
   }, []);
-  useEffect(() => void start(), [start]);
+  useEffect(() => {
+    void start();
+    // Re-check the session every 30 minutes and when another tab signs in or out (legacy B2e).
+    const t = window.setInterval(() => void start(), 1800 * 1000);
+    const on = () => void start();
+    addEventListener("american-star-auth-changed", on);
+    addEventListener("storage", on);
+    return () => { clearInterval(t); removeEventListener("american-star-auth-changed", on); removeEventListener("storage", on); };
+  }, [start]);
   useEffect(() => {
     const on = () => setPage(pageFromHash());
     addEventListener("hashchange", on);
     return () => removeEventListener("hashchange", on);
   }, []);
+  useEffect(() => {
+    const before = () => { makePrintSnapshots(); document.body.classList.add("printing"); };
+    const after = () => { document.body.classList.remove("printing"); clearPrintSnapshots(); };
+    addEventListener("beforeprint", before);
+    addEventListener("afterprint", after);
+    return () => { removeEventListener("beforeprint", before); removeEventListener("afterprint", after); };
+  }, []);
+  const userId = access?.profile.user_id || "";
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    setErr("");
+    Promise.all([loadSales((d, t) => alive && setProgress([d, t]), userId), loadPartClasses()])
+      .then(([sales, parts]) => { if (alive) setData({ sales, parts, cls: deriveClassification(sales.rows, parts) }); })
+      .catch((e) => alive && setErr(e instanceof Error ? e.message : String(e)));
+    return () => { alive = false; };
+  }, [userId, reload]);
+  const criticalFlags = useMemo(() => (data ? qualityChecks(data.sales.rows).filter((c) => c.sev === "critical").reduce((a, c) => a + c.count, 0) : 0), [data]);
 
-  if (phase === "boot") return <div className="boot">Đang kiểm tra phiên đăng nhập…</div>;
+  if (phase === "boot") return <div className="boot"><div className="loader" /><strong>Đang kiểm tra phiên đăng nhập</strong><span>Đang xác thực quyền truy cập với Supabase…</span></div>;
   if (phase === "login" || !access) return <Login notice={notice} onDone={() => { setNotice(""); setPhase("boot"); void start(); }} />;
+  if (!data && !err) return <div className="boot"><div className="loader" /><strong>Đang đối soát dữ liệu bán hàng</strong><span>{progress[1] ? `Đang tải ${num1.format(progress[0])} / ${num1.format(progress[1])} dòng từ Supabase…` : "Đang đọc file và kiểm tra các cân đối…"}</span></div>;
 
   const allowed = (id: string) => access.profile.role_key === "admin" || access.pages.includes(id);
   const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((p) => allowed(p.id)) })).filter((s) => s.items.length);
+  const firstAllowed = sections[0]?.items[0];
   const current = ALL.find((p) => p.id === page) || ALL[0];
-  const logout = async () => { await signOut(); setAccess(null); setPhase("login"); };
+  if (!allowed(current.id) && firstAllowed && firstAllowed.id !== current.id) {
+    if (firstAllowed.href) location.href = firstAllowed.href; else location.hash = `#/${firstAllowed.id}`;
+  }
+  const logout = async () => { await signOut(); setAccess(null); setData(null); setAccountOpen(false); setNotice("Bạn đã đăng xuất an toàn."); setPhase("login"); };
+  const canImport = IMPORT_ROLES.has(access.profile.role_key);
+  const meta = data?.sales.meta;
 
   return (
     <div className="app-shell">
@@ -118,6 +164,7 @@ export default function App() {
                   <button key={p.id} className={page === p.id ? "nav-item active" : "nav-item"} onClick={() => { location.hash = `#/${p.id}`; setNavOpen(false); }}>
                     <p.icon />
                     <span>{p.vi}</span>
+                    {p.id === "dataManagement" && criticalFlags > 0 ? <b>{criticalFlags}</b> : null}
                   </button>
                 ),
               )}
@@ -128,7 +175,7 @@ export default function App() {
           <div className="source-governance">
             <b>PHÒNG SUPPLY CHAIN — AMERICANSTARUS</b>
             <p>Tài liệu chỉ được lưu hành nội bộ</p>
-            <em>BẢN MỚI · ĐANG CHUYỂN TỪNG MÀN</em>
+            <em>DỮ LIỆU: R{data?.sales.revision ?? 0} · CẬP NHẬT {meta ? new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(meta.imported_at)) : "—"}</em>
           </div>
         </div>
       </aside>
@@ -141,7 +188,7 @@ export default function App() {
             <h1>{current.vi}</h1>
           </div>
           <div className="top-actions">
-            <button className="secondary account-button">
+            <button className="secondary account-button" onClick={() => setAccountOpen(true)}>
               <UserCircle />
               <span>{access.profile.full_name || access.profile.email || "Tài khoản"}</span>
             </button>
@@ -149,76 +196,62 @@ export default function App() {
               <LogOut />
               <span>Đăng xuất</span>
             </button>
+            <button className="secondary" onClick={printPage}><Printer />In</button>
+            <button className="primary" title={canImport ? undefined : "Đăng nhập bằng tài khoản có quyền để nhập dữ liệu"} onClick={() => (canImport ? (location.hash = "#/dataManagement") : setAccountOpen(true))}><Upload />Quản trị dữ liệu</button>
           </div>
         </header>
-        {!allowed(current.id) ? (
-          <div className="page-wrap">
-            <section className="panel account-access-denied">
-              <Lock />
-              <h2>Tài khoản chưa được cấp màn hình này</h2>
-              <p>Liên hệ quản trị viên để được gắn màn hình báo cáo cần xem.</p>
-            </section>
-          </div>
-        ) : SALES_PAGES.has(current.id) && current.ready ? (
-          <SalesArea page={current.id} access={access} />
-        ) : current.ready ? (
-          <div className="page-wrap"><AdminArea page={current.id} access={access} /></div>
-        ) : (
-          <div className="page-wrap">
-            <NotYet page={current} />
-          </div>
+        {SALES_PAGES.has(current.id) && data && allowed(current.id) ? <SalesArea page={current.id} access={access} data={data} err={err} setErr={setErr} /> : (
+          <>
+            {err && <div className="inline-error"><AlertTriangle />{err}<button onClick={() => setErr("")}>Đóng</button></div>}
+            <div className="page-wrap">
+              {!allowed(current.id) ? (
+                <section className="panel account-access-denied">
+                  <Lock />
+                  <h2>Tài khoản chưa được cấp màn hình này</h2>
+                  <p>Liên hệ quản trị viên để được gắn màn hình báo cáo cần xem.</p>
+                </section>
+              ) : ADMIN_PAGES.has(current.id) ? (
+                <AdminArea page={current.id} access={access} data={data} onSalesImported={() => setReload((r) => r + 1)} onPartsChanged={() => setReload((r) => r + 1)} />
+              ) : (
+                <NotYet page={current} />
+              )}
+            </div>
+          </>
         )}
       </main>
+      <AccountPanel open={accountOpen} access={access} onClose={() => setAccountOpen(false)} onSignOut={logout} />
     </div>
   );
 }
 
-/** Loads the latest complete sales import once, then applies filters for the sales screens. */
-function SalesArea({ page, access }: { page: string; access: Access }) {
+/** Sales screens: filters and the six analysis pages over the shared dataset. */
+function SalesArea({ page, access, data, err, setErr }: { page: string; access: Access; data: AppData; err: string; setErr: (s: string) => void }) {
   const locked = access.salesPersonScope && access.salesPersonScope !== "*" ? access.salesPersonScope : "";
-  const [data, setData] = useState<SalesDataset | null>(null);
-  const [cls, setCls] = useState<Classification>({ mappings: {}, parents: [], definitions: [] });
+  const { cls } = data;
   const maps = cls.mappings;
-  const [progress, setProgress] = useState<[number, number]>([0, 0]);
-  const [err, setErr] = useState("");
   const [f, setF] = useState<Filters>({ ...EMPTY_FILTERS, salesperson: locked });
-  useEffect(() => {
-    let alive = true;
-    Promise.all([loadSales((d, t) => alive && setProgress([d, t])), loadPartClasses()])
-      .then(([d, parts]) => { if (alive) { setData(d); setCls(deriveClassification(d.rows, parts)); } })
-      .catch((e) => alive && setErr(e instanceof Error ? e.message : String(e)));
-    return () => { alive = false; };
-  }, []);
-  const scoped = useMemo(() => (data ? (locked ? data.rows.filter((r) => r.salesPerson === locked) : data.rows) : []), [data, locked]);
+  const scoped = useMemo(() => (locked ? data.sales.rows.filter((r) => r.salesPerson === locked) : data.sales.rows), [data, locked]);
   const byIndustry = useMemo(() => (f.industry ? scoped.filter((r) => industryOf(r, maps) === f.industry) : scoped), [scoped, f.industry, maps]);
   const rows = useMemo(() => applyFilters(scoped, f, maps), [scoped, f, maps]);
   const prior = useMemo(() => priorPeriod(scoped, f, maps), [scoped, f, maps]);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF((x) => ({ ...x, [k]: v }));
-
-  if (err) return <div className="page-wrap"><div className="inline-error">Không tải được dữ liệu bán hàng: {err}</div></div>;
-  if (!data)
-    return (
-      <div className="page-wrap">
-        <section className="panel">
-          <h2>Đang tải dữ liệu bán hàng từ Supabase…</h2>
-          <p>{progress[1] ? `${num1.format(progress[0])} / ${num1.format(progress[1])} dòng` : "Đang đọc lần nhập mới nhất…"}</p>
-        </section>
-      </div>
-    );
-  if (!data.meta) return <div className="page-wrap"><section className="panel"><h2>Chưa có dữ liệu bán hàng</h2><p>Hãy nhập file bán hàng ở màn Quản trị dữ liệu của app cũ.</p></section></div>;
   return (
     <>
       <FilterBar rows={byIndustry} f={f} set={set} reset={() => setF({ ...EMPTY_FILTERS, salesperson: locked })} locked={locked} />
+      {err && <div className="inline-error"><AlertTriangle />{err}<button onClick={() => setErr("")}>Đóng</button></div>}
       <div className="page-wrap">
-        <p className="data-freshness-note">
-          Dữ liệu: {data.meta.file_name} · {num1.format(data.rows.length)} dòng · đến ngày {dmy(data.meta.data_through_date)} · nhập lúc {dmy(data.meta.imported_at)}
-        </p>
-        {page === "overview" && <Overview rows={rows} priorRows={prior} mappings={maps} />}
-        {page === "sales" && <Scorecard rows={rows} dimension="salesPerson" title="Bảng điểm nhân viên bán hàng" mappings={maps} definitions={cls?.definitions} />}
-        {page === "customers" && <Scorecard rows={rows} dimension="customer" title="Danh mục khách hàng" mappings={maps} definitions={cls?.definitions} />}
-        {page === "geography" && <Geography rows={rows} />}
-        {page === "matrix" && <Matrix rows={rows} cls={cls} />}
-        {page === "products" && <Scorecard rows={rows} dimension="product" title="Hiệu suất sản phẩm" mappings={maps} definitions={cls?.definitions} />}
+        {!data.sales.meta ? (
+          <section className="panel"><h2>Chưa có dữ liệu bán hàng</h2><p>Hãy nhập file bán hàng ở màn Quản trị dữ liệu.</p></section>
+        ) : (
+          <>
+            {page === "overview" && <Overview rows={rows} priorRows={prior} mappings={maps} />}
+            {page === "sales" && <Scorecard rows={rows} dimension="salesPerson" title="Bảng điểm nhân viên bán hàng" mappings={maps} definitions={cls.definitions} />}
+            {page === "customers" && <Scorecard rows={rows} dimension="customer" title="Danh mục khách hàng" mappings={maps} definitions={cls.definitions} />}
+            {page === "geography" && <Geography rows={rows} />}
+            {page === "matrix" && <Matrix rows={rows} cls={cls} />}
+            {page === "products" && <Scorecard rows={rows} dimension="product" title="Hiệu suất sản phẩm" mappings={maps} definitions={cls.definitions} />}
+          </>
+        )}
       </div>
     </>
   );
@@ -237,26 +270,15 @@ function NotYet({ page }: { page: Page }) {
   );
 }
 
-
 const EDIT_ROLES = ["admin", "supply_admin", "planner"];
-/** Admin screens. Sales-derived pick lists (salespeople, products) come from the latest sales import, loaded on demand. */
-function AdminArea({ page, access }: { page: string; access: Access }) {
-  const [lists, setLists] = useState<{ salespeople: string[]; products: string[] }>({ salespeople: [], products: [] });
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (page !== "accountManagement" && page !== "forecastSettings") return;
-    let alive = true;
-    Promise.all([loadSales(), loadPartClasses()]).then(([d, parts]) => {
-      if (!alive) return;
-      const collections = parts.map((p) => p.consolidatedProductName).filter(Boolean);
-      setLists({ salespeople: [...new Set(d.rows.map((r) => r.salesPerson).filter(Boolean))].sort(), products: [...new Set(collections)].sort((a, b) => a.localeCompare(b)) });
-    }).catch(() => undefined);
-    return () => { alive = false; };
-  }, [page, tick]);
+/** Admin screens over the shared dataset. */
+function AdminArea({ page, access, data, onSalesImported, onPartsChanged }: { page: string; access: Access; data: AppData | null; onSalesImported: () => void; onPartsChanged: () => void }) {
+  const salespeople = useMemo(() => (data ? [...new Set(data.sales.rows.map((r) => r.salesPerson).filter(Boolean))].sort() : []), [data]);
+  const collections = useMemo(() => (data ? [...new Set(data.parts.map((p) => p.consolidatedProductName).filter(Boolean))].sort((a, b) => a.localeCompare(b)) : []), [data]);
   const canEdit = EDIT_ROLES.includes(access.profile.role_key);
-  if (page === "accountManagement") return access.profile.role_key === "admin" ? <Accounts salespeople={lists.salespeople} /> : <section className="panel account-access-denied"><Lock /><h2>Chỉ quản trị hệ thống được dùng màn này</h2></section>;
-  if (page === "masterData") return <MasterData canEdit={canEdit} />;
-  if (page === "forecastSettings") return <ForecastSettings canEdit={canEdit} products={lists.products} />;
-  if (page === "dataManagement") return <DataManagement canImport={canEdit || access.profile.role_key === "sales_admin"} onSalesImported={() => setTick((t) => t + 1)} />;
+  if (page === "accountManagement") return access.profile.role_key === "admin" ? <Accounts salespeople={salespeople} /> : <section className="panel account-access-denied"><Lock /><h2>Chỉ quản trị hệ thống được dùng màn này</h2></section>;
+  if (page === "masterData") return <MasterData canEdit={canEdit} onChanged={onPartsChanged} />;
+  if (page === "forecastSettings") return <ForecastSettings canEdit={canEdit} products={collections} salesRows={data?.sales.rows || []} />;
+  if (page === "dataManagement") return <DataManagement canImport={IMPORT_ROLES.has(access.profile.role_key)} rows={data?.sales.rows || []} onSalesImported={onSalesImported} onPartsChanged={onPartsChanged} />;
   return null;
 }
