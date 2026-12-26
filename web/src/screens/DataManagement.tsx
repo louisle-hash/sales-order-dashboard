@@ -1,137 +1,128 @@
 // Quản trị dữ liệu: status of every input source + sales file import (legacy U2e / Zpe, sales part).
 import { useEffect, useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import { Boxes, CircleCheck, CloudUpload, Database, FileSpreadsheet, PackageSearch, RefreshCw, ShoppingCart, Upload } from "lucide-react";
 import type { SalesRow } from "../lib/sales";
 import { DATA_TABS, DictionaryTab, GuideTab, QualityTab, SyncTab } from "./DataTabs";
-import { Panel } from "../components/ui";
-import { dmy, num1 } from "../lib/format";
-import { rest, restAll } from "../lib/supabase";
+import { api, rest, restAll } from "../lib/supabase";
 import { parseSalesFile, uploadSales } from "../lib/salesImport";
 import { normPart, parseBomFile, parseInventoryFile, parsePartFile, parsePurchasingFile, syncPlanningMaster, uploadBom, uploadInventory, uploadPart, uploadPurchasing } from "../lib/sourceImports";
 
-interface Src { key: string; name: string; table: string; select: string; note: (r: any) => string; where: string }
-const SOURCES: Src[] = [
-  { key: "sales", name: "Bán hàng (Sales Order Summary)", table: "dashboard_imports", select: "file_name,row_count,imported_at,data_through_date", note: (r) => `${num1.format(r.row_count)} dòng${r.data_through_date ? ` · đến ${dmy(r.data_through_date)}` : ""}`, where: "Nhập ngay tại đây" },
-  { key: "part", name: "Part Master", table: "part_master_imports", select: "file_name,row_count,active_row_count,imported_at", note: (r) => `${num1.format(r.active_row_count ?? r.row_count)} Part Active`, where: "Nhập ngay tại đây" },
-  { key: "bom", name: "BOM", table: "bom_imports", select: "file_name,bom_count,imported_at", note: (r) => `${num1.format(r.bom_count)} BOM`, where: "Nhập ngay tại đây" },
-  { key: "po", name: "PO đang mở (Purchasing)", table: "purchase_order_imports", select: "file_name,row_count,po_count,imported_at,data_through_date", note: (r) => `${num1.format(r.po_count)} PO · ${num1.format(r.row_count)} dòng`, where: "Nhập ngay tại đây" },
-  { key: "inv", name: "Tồn kho", table: "inventory_imports", select: "file_name,item_count,snapshot_year,snapshot_month,imported_at", note: (r) => `${String(r.snapshot_month).padStart(2, "0")}/${r.snapshot_year} · ${num1.format(r.item_count ?? 0)} mã`, where: "Nhập ngay tại đây (hoặc file mẫu MRP)" },
+type Kind = "part" | "inventory" | "purchasing" | "sales" | "bom";
+type Status = Record<string, any> & { revision: number };
+// Same order, names, icons and texts as legacy Qpe.
+const SOURCES: { id: Kind; icon: typeof Boxes; name: string; desc: string; accept: string; sample: string; q: string }[] = [
+  { id: "part", icon: PackageSearch, name: "Part Master", desc: "Nguồn chuẩn Part, UOM, CF-Part Group, ngành, Collection và Lead time.", accept: ".csv,.xlsx,.xls", sample: "Part.csv / American-Star-Part-Master.xlsx", q: "part_master_imports?select=id,file_name,row_count,active_row_count,imported_at" },
+  { id: "inventory", icon: Boxes, name: "Tồn kho", desc: "Tự chọn kỳ mới nhất và chỉ lấy sáu location được phê duyệt cho MRP.", accept: ".xlsx,.xls", sample: "Inventory.xlsx", q: "inventory_imports?select=id,file_name,snapshot_year,snapshot_month,included_row_count,item_count,imported_at" },
+  { id: "purchasing", icon: ShoppingCart, name: "Mua hàng", desc: "PO Fishbowl dùng cho Ongoing, giá NCC, NCC ưu tiên và hàng đang về.", accept: ".csv", sample: "PurchaseOrder.csv", q: "purchase_order_imports?select=id,file_name,row_count,po_count,imported_at" },
+  { id: "sales", icon: FileSpreadsheet, name: "Bán hàng", desc: "Nguồn Sales Order cho toàn bộ phân tích bán hàng, Forecast và Demand.", accept: ".csv,.xlsx,.xls", sample: "Sales Order Summary.csv", q: "dashboard_imports?select=id,file_name,row_count,imported_at" },
+  { id: "bom", icon: Database, name: "Cấu trúc BOM", desc: "Chỉ lưu BOM Active, giữ đủ dòng vật tư lặp để tính Demand và MRP cấp 1.", accept: ".csv", sample: "BillOfMaterialsDetails.csv", q: "bom_imports?select=id,file_name,stored_row_count,bom_count,output_count,imported_at" },
 ];
-type Kind = "part" | "inv" | "po" | "bom";
-const CARDS: { key: Kind; title: string; sub: string; accept: string; button: string }[] = [
-  { key: "part", title: "Part Master", sub: "Nguồn chuẩn Part, UOM, CF-Part Group, ngành, Collection và Lead time (Part.csv hoặc .xlsx). Chỉ lưu Part Active=TRUE.", accept: ".csv,.xlsx,.xls", button: "Chọn file Part Master" },
-  { key: "inv", title: "Tồn kho", sub: "Inventory.xlsx: tự chọn kỳ mới nhất và chỉ lấy sáu location được duyệt cho MRP.", accept: ".xlsx,.xls", button: "Chọn file tồn kho" },
-  { key: "po", title: "Mua hàng (PO)", sub: "PurchaseOrder.csv của Fishbowl: dùng cho hàng đang về, giá NCC và NCC ưu tiên.", accept: ".csv", button: "Chọn file PO" },
-  { key: "bom", title: "Cấu trúc BOM", sub: "BillOfMaterialsDetails.csv: chỉ lưu BOM Active có thành phẩm được bật Forecast trong Part Master.", accept: ".csv", button: "Chọn file BOM" },
-];
+const n0 = (v: unknown) => (Number(v) || 0).toLocaleString();
+/** Legacy Xpe: the scope line of a source card. */
+function scope(id: Kind, s: Status | null) {
+  if (!s) return "Chưa có snapshot trên Supabase";
+  if (id === "inventory") return `${String(s.snapshot_month).padStart(2, "0")}/${s.snapshot_year} · ${n0(s.included_row_count)} dòng được tính`;
+  if (id === "purchasing") return `${n0(s.po_count)} PO · ${n0(s.row_count)} dòng vật tư`;
+  if (id === "part") return `${n0(s.active_row_count ?? s.row_count)} Part Active`;
+  if (id === "bom") return `${n0(s.bom_count)} BOM · ${n0(s.output_count)} thành phẩm`;
+  return `${n0(s.row_count ?? s.stored_row_count)} dòng dữ liệu`;
+}
 
 function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: boolean; onSalesImported: () => void; onPartsChanged: () => void }) {
-  const [status, setStatus] = useState<Record<string, any>>({});
-  const [busy, setBusy] = useState(""), [msg, setMsg] = useState(""), [isErr, setIsErr] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useState<Record<string, Status | null>>({});
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<Kind | "">(""), [progress, setProgress] = useState(""), [msg, setMsg] = useState(""), [isErr, setIsErr] = useState(false);
   const files = useRef<Record<string, HTMLInputElement | null>>({});
-  const importSource = async (kind: Kind, f: File) => {
-    setIsErr(false); setMsg("");
-    const prog = (d: number, t: number) => setBusy(`Đang tải ${num1.format(d)} / ${num1.format(t)} dòng lên Supabase…`);
-    try {
-      setBusy(`Đang kiểm tra ${f.name}…`);
-      let done = "";
-      if (kind === "part") {
-        const p = await parsePartFile(f);
-        await uploadPart(f.name, p, prog);
-        done = `${num1.format(p.rows.filter((r) => r.isActive).length)} Part Active`;
-      } else if (kind === "inv") {
-        const inv = await parseInventoryFile(f);
-        await uploadInventory(f.name, inv, prog);
-        done = `kỳ ${String(inv.month).padStart(2, "0")}/${inv.year}, ${num1.format(inv.items.length)} mã${inv.excludedRowCount ? `, bỏ ${num1.format(inv.excludedRowCount)} dòng ngoài location được duyệt` : ""}`;
-      } else if (kind === "po") {
-        const p = await parsePurchasingFile(f);
-        await uploadPurchasing(f.name, p, prog);
-        done = `${num1.format(p.poCount)} PO, ${num1.format(p.rows.length)} dòng hàng${p.warnings.length ? `, ${p.warnings.length} cảnh báo` : ""}`;
-      } else {
-        const meta = (await rest<{ id: string; row_count: number }[]>("part_master_imports?select=id,row_count&import_status=eq.complete&order=imported_at.desc&limit=1"))[0];
-        if (!meta) throw new Error("Cần nhập Part Master trước để biết thành phẩm nào được bật Forecast.");
-        const parts = (await restAll<{ part_number: string; forecast_enabled: boolean }>(`part_master_rows?select=part_number,forecast_enabled&import_id=eq.${meta.id}&order=source_row.asc`, meta.row_count)).filter((p) => p.forecast_enabled);
-        const b = await parseBomFile(f, new Set(parts.map((p) => normPart(p.part_number))));
-        await uploadBom(f.name, b, prog);
-        done = `${num1.format(b.definitions.length)} BOM (bỏ ${num1.format(b.allBomCount - b.definitions.length)} BOM không thuộc thành phẩm Forecast${b.excluded.length ? `, ${b.excluded.length} BOM lỗi thành phẩm` : ""})`;
-      }
-      let sync = "";
-      if (kind !== "inv") {
-        setBusy("Đang cập nhật dữ liệu nền cho MRP…");
-        try { await syncPlanningMaster(); sync = " Dữ liệu nền MRP đã được cập nhật."; }
-        catch (e) { sync = ` Lưu ý: chưa cập nhật được dữ liệu nền MRP (${e instanceof Error ? e.message : e}).`; }
-      }
-      setMsg(`Đã cập nhật ${f.name} lên Supabase thành công: ${done}.${sync}`);
-      await load();
-      if (kind === "part") onPartsChanged();
-    } catch (e) { setIsErr(true); setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(""); const el = files.current[kind]; if (el) el.value = ""; }
-  };
   const load = async () => {
-    const out: Record<string, any> = {};
+    setLoading(true);
+    const out: Record<string, Status | null> = {};
     await Promise.all(SOURCES.map(async (s) => {
-      try { out[s.key] = (await rest<any[]>(`${s.table}?select=${s.select}&import_status=eq.complete&order=imported_at.desc&limit=1`))[0] || null; }
-      catch { out[s.key] = null; }
+      try {
+        const r = await api<any[]>(`/rest/v1/${s.q}&import_status=eq.complete&order=imported_at.desc&limit=1`, { headers: { Prefer: "count=exact" } });
+        const rev = Math.max(1, Number((r.headers.get("content-range") || "").split("/").pop()) || 0);
+        out[s.id] = r.data?.[0] ? { ...r.data[0], revision: rev } : null;
+      } catch { out[s.id] = null; }
     }));
-    setStatus(out);
+    setStatus(out); setLoading(false);
   };
   useEffect(() => { void load(); }, []);
-  const importSales = async (f: File) => {
-    setIsErr(false); setMsg("");
+  const run = async (kind: Kind, f: File) => {
+    setBusy(kind); setIsErr(false); setProgress(""); setMsg(`Đang kiểm tra ${f.name}…`);
+    const prog = (d: number, t: number) => setProgress(`${d.toLocaleString()} / ${t.toLocaleString()}`);
     try {
-      setBusy(`Đang kiểm tra ${f.name}…`);
-      const rows = await parseSalesFile(f);
-      if (!rows.length) throw new Error("File dữ liệu không có dòng dữ liệu nào.");
-      await uploadSales(f.name, rows, (d, t) => setBusy(`Đang tải ${num1.format(d)} / ${num1.format(t)} dòng lên Supabase…`));
-      setMsg(`Đã cập nhật ${f.name} lên Supabase thành công (${num1.format(rows.length)} dòng). Các màn bán hàng sẽ dùng file này.`);
+      if (kind === "sales") {
+        const rows = await parseSalesFile(f);
+        if (!rows.length) throw new Error("File dữ liệu không có dòng dữ liệu nào.");
+        await uploadSales(f.name, rows, prog);
+      } else if (kind === "part") {
+        await uploadPart(f.name, await parsePartFile(f), prog);
+      } else if (kind === "inventory") {
+        await uploadInventory(f.name, await parseInventoryFile(f), prog);
+      } else if (kind === "purchasing") {
+        await uploadPurchasing(f.name, await parsePurchasingFile(f), prog);
+      } else {
+        const meta = (await rest<{ id: string; row_count: number }[]>("part_master_imports?select=id,row_count&import_status=eq.complete&order=imported_at.desc&limit=1"))[0];
+        const parts = meta ? (await restAll<{ part_number: string; forecast_enabled: boolean }>(`part_master_rows?select=part_number,forecast_enabled&import_id=eq.${meta.id}&order=source_row.asc`, meta.row_count)).filter((p) => p.forecast_enabled) : [];
+        const b = await parseBomFile(f, new Set(parts.map((p) => normPart(p.part_number))));
+        if (!b.definitions.length) throw new Error("Không có BOM Active nào khớp thành phẩm được bật Forecast trong Part Master.");
+        await uploadBom(f.name, b, prog);
+      }
+      // Keeps the supply-planning master tables (items, BOM, suppliers, open POs) in step with the new file.
+      if (kind === "part" || kind === "purchasing" || kind === "bom") await syncPlanningMaster().catch(() => undefined);
       await load();
-      onSalesImported();
-    } catch (e) { setIsErr(true); setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(""); if (file.current) file.current.value = ""; }
+      setMsg(`Đã cập nhật ${f.name} lên Supabase thành công.`);
+      if (kind === "sales") onSalesImported();
+      if (kind === "part") onPartsChanged();
+    } catch (e) {
+      setIsErr(true); setMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(""); setProgress("");
+      const el = files.current[kind]; if (el) el.value = "";
+    }
   };
   return (
-    <>
-      <div className="section-lead">
+    <section className="data-source-admin">
+      <div className="data-source-toolbar">
         <div>
           <span>KHO DỮ LIỆU ĐẦU VÀO</span>
-          <h2>Nguồn dữ liệu dùng chung</h2>
-          <p>Mọi file vận hành được nhập rồi kiểm tra xong mới kích hoạt thành phiên mới trên Supabase. Mọi người mở app đều thấy cùng một bộ dữ liệu.</p>
+          <h3>Nguồn dữ liệu dùng chung</h3>
+          <p>Mọi file vận hành được nhập tại đây, kiểm tra xong mới kích hoạt thành phiên mới trên Supabase.</p>
         </div>
+        <button type="button" className="secondary" onClick={() => void load()} disabled={loading || !!busy}><RefreshCw />Làm mới trạng thái</button>
       </div>
-      {msg && <div className="inline-error" style={isErr ? undefined : { background: "#eef6f1", borderColor: "#c1dfca", color: "#1f5a35" }}>{msg}</div>}
-      {busy && <div className="inline-error" style={{ background: "#eef4fa", borderColor: "#c9d9ea", color: "#163e6c" }}>{busy}</div>}
-      <Panel title="Trạng thái các nguồn" sub="Lần nhập hoàn tất gần nhất của từng loại file">
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Nguồn</th><th>File</th><th>Nhập lúc</th><th>Nội dung</th><th>Nhập ở đâu</th></tr></thead>
-            <tbody>
-              {SOURCES.map((s) => { const r = status[s.key]; return (
-                <tr key={s.key}><td><strong>{s.name}</strong></td><td>{r ? r.file_name || "—" : <span className="muted">Chưa có</span>}</td><td>{r ? dmy(r.imported_at) : "—"}</td><td>{r ? s.note(r) : "—"}</td><td>{s.where}</td></tr>
-              ); })}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
-      <div className="grid-2">
-        <Panel title="Nhập file bán hàng" sub="File Fishbowl Sales Order Summary (.xlsx hoặc .csv), cùng định dạng app cũ">
-          {canImport ? (
-            <>
-              <input ref={file} type="file" accept=".csv,.xlsx,.xls" hidden onChange={(e) => e.target.files?.[0] && void importSales(e.target.files[0])} />
-              <button className="primary" disabled={!!busy} onClick={() => file.current?.click()}><Upload />Chọn file bán hàng</button>
-            </>
-          ) : <p className="note">Tài khoản này không có quyền nhập dữ liệu.</p>}
-        </Panel>
-        {CARDS.map((c) => (
-          <Panel key={c.key} title={c.title} sub={c.sub}>
-            {canImport ? (
-              <>
-                <input ref={(el) => { files.current[c.key] = el; }} type="file" accept={c.accept} hidden onChange={(e) => e.target.files?.[0] && void importSource(c.key, e.target.files[0])} />
-                <button className="primary" disabled={!!busy} onClick={() => files.current[c.key]?.click()}><Upload />{c.button}</button>
-              </>
-            ) : <p className="note">Tài khoản này không có quyền nhập dữ liệu.</p>}
-          </Panel>
-        ))}
+      {msg ? <div className={`data-source-message ${isErr ? "error" : "success"}`}>{isErr ? <Database /> : <CircleCheck />}<span>{msg}</span></div> : null}
+      <div className="data-source-grid">
+        {SOURCES.map((s) => {
+          const st = status[s.id] || null, active = busy === s.id, Icon = s.icon;
+          return (
+            <article className="data-source-card" key={s.id}>
+              <header>
+                <div className="data-source-icon"><Icon /></div>
+                <div><strong>{s.name}</strong><span>{s.sample}</span></div>
+                <b className={st ? "ready" : "missing"}>{st ? `R${st.revision}` : "CHƯA CÓ"}</b>
+              </header>
+              <p>{s.desc}</p>
+              <dl>
+                <div><dt>FILE HIỆN TẠI</dt><dd>{st?.file_name || "—"}</dd></div>
+                <div><dt>CẬP NHẬT LÚC</dt><dd>{st ? new Date(st.imported_at).toLocaleString("vi-VN") : "—"}</dd></div>
+                <div><dt>PHẠM VI</dt><dd>{loading ? "Đang kiểm tra…" : scope(s.id, st)}</dd></div>
+              </dl>
+              <footer>
+                <span>{active && progress ? progress : "Chỉ phiên hoàn tất mới được dùng"}</span>
+                <button type="button" disabled={!canImport || !!busy} onClick={() => files.current[s.id]?.click()}>
+                  {active ? <RefreshCw className="spin" /> : <CloudUpload />}{active ? "Đang tải…" : "Tải file mới"}
+                </button>
+                <input ref={(el) => { files.current[s.id] = el; }} hidden type="file" accept={s.accept} onChange={(e) => { const f = e.target.files?.[0]; if (f) void run(s.id, f); }} />
+              </footer>
+            </article>
+          );
+        })}
       </div>
-    </>
+      <aside className="data-source-note">
+        <Upload />
+        <div><strong>Quy tắc quản trị</strong><span>Cài đặt Forecast, lựa chọn BOM cho MRP, Lead time/MOQ và quyền tài khoản là cấu hình hệ thống — không phải file dữ liệu đầu vào.</span></div>
+      </aside>
+    </section>
   );
 }
 
