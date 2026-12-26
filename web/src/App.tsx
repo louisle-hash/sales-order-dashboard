@@ -17,7 +17,7 @@ import ForecastSettings from "./screens/ForecastSettings";
 import DataManagement from "./screens/DataManagement";
 import { dmy, num1 } from "./lib/format";
 import { loadAccess, signOut, validSession, type Access } from "./lib/supabase";
-import { applyFilters, deriveClassification, EMPTY_FILTERS, loadPartClasses, loadSales, priorPeriod, type Classification, type Filters, type SalesDataset } from "./lib/sales";
+import { applyFilters, deriveClassification, industryOf, EMPTY_FILTERS, loadPartClasses, loadSales, priorPeriod, type Classification, type Filters, type SalesDataset } from "./lib/sales";
 
 const OLD_APP = "https://louisle-hash.github.io/sales-order-dashboard/";
 type Page = { id: string; vi: string; icon: ComponentType; ready?: boolean; href?: string };
@@ -190,6 +190,7 @@ function SalesArea({ page, access }: { page: string; access: Access }) {
     return () => { alive = false; };
   }, []);
   const scoped = useMemo(() => (data ? (locked ? data.rows.filter((r) => r.salesPerson === locked) : data.rows) : []), [data, locked]);
+  const byIndustry = useMemo(() => (f.industry ? scoped.filter((r) => industryOf(r, maps) === f.industry) : scoped), [scoped, f.industry, maps]);
   const rows = useMemo(() => applyFilters(scoped, f, maps), [scoped, f, maps]);
   const prior = useMemo(() => priorPeriod(scoped, f, maps), [scoped, f, maps]);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -207,7 +208,7 @@ function SalesArea({ page, access }: { page: string; access: Access }) {
   if (!data.meta) return <div className="page-wrap"><section className="panel"><h2>Chưa có dữ liệu bán hàng</h2><p>Hãy nhập file bán hàng ở màn Quản trị dữ liệu của app cũ.</p></section></div>;
   return (
     <>
-      <FilterBar rows={scoped} f={f} set={set} reset={() => setF({ ...EMPTY_FILTERS, salesperson: locked })} locked={locked} />
+      <FilterBar rows={byIndustry} f={f} set={set} reset={() => setF({ ...EMPTY_FILTERS, salesperson: locked })} locked={locked} />
       <div className="page-wrap">
         <p className="data-freshness-note">
           Dữ liệu: {data.meta.file_name} · {num1.format(data.rows.length)} dòng · đến ngày {dmy(data.meta.data_through_date)} · nhập lúc {dmy(data.meta.imported_at)}
