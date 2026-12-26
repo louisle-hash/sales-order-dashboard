@@ -205,12 +205,38 @@ Chạy với BOM, PO và tồn kho mẫu tự tạo, nạp giống nhau vào hai
 
 | ID | Mức | Trạng thái | App cũ | App mới |
 |---|---|---|---|---|
-| R4 | P1 | THIẾU ĐƯỜNG VÀO | (không có trong app cũ) | Phần cung ứng thiết kế lại ở `supply/` (Chạy MRP, Kế hoạch đặt hàng theo NCC, Lead time và chính sách NCC, lưu và duyệt forecast, nạp file mẫu MRP) vẫn được build nhưng không còn mục menu nào dẫn tới |
+| R4 | P1 | ĐÃ SỬA (lần 6) | (không có trong app cũ) | Phần cung ứng thiết kế lại ở `supply/` (Chạy MRP, Kế hoạch đặt hàng theo NCC, Lead time và chính sách NCC, lưu và duyệt forecast, nạp file mẫu MRP) vẫn được build nhưng không còn mục menu nào dẫn tới |
 | R5 | P2 | KHÁC, không cần sửa | BOM: Part có khoảng trắng đôi trong mã thì không tìm thấy mô tả ở Part Master, hiện mô tả trong BOM | Tìm thấy và hiện mô tả của Part Master, đúng hơn app cũ |
 
 Khác có chủ ý: Tồn kho và MRP chỉ đọc tồn kho từ Supabase, không dùng file Inventory.xlsx nhúng sẵn trong app cũ. Khi chưa nạp tồn kho, hai màn này trống.
 
 Chưa chạy: hàm `sync_planning_master_from_imports` sau khi nhập file; trạng thái lỗi mạng ở các màn cung ứng.
+
+### Lần 6: EN/VI, trợ lý AI, đặt mật khẩu, lối vào `supply/` (commit `0d1e2f1`)
+
+Đã khớp:
+
+- **Đặt mật khẩu**: mở từ link mời, hai lần nhập không trùng, tải lại trang giữa chừng, lưu xong quay về đăng nhập: chữ và yêu cầu gửi đi giống app cũ ở cả EN và VI. Khi link hỏng, app mới báo lỗi trên màn đăng nhập, app cũ không báo gì.
+- **Trợ lý AI, giao diện**: bảng hỏi đáp, câu gợi ý ở 18 màn, trả lời dạng dòng chảy, báo hết hạn mức, báo lỗi: giống app cũ (chạy với dịch vụ AI giả lập).
+- **R4**: 6 mục mới mở đúng màn trong `supply/`. Người chỉ có quyền màn bán hàng không thấy nhóm này. Phần `supply/` chỉ có tiếng Việt.
+- **Đổi EN về VI**: chữ trở lại đúng như ban đầu ở 6 màn đã thử.
+
+Còn lệch:
+
+| ID | Mức | Trạng thái | App cũ | App mới |
+|---|---|---|---|---|
+| E1 | P1 | LỆCH | Số liệu gửi cho AI: đếm sản phẩm theo tên rút gọn (`Uf`); xu hướng tính riêng từng mã rồi cộng (`eR`) | Đếm theo mã khi chưa có tên gộp, nên số sản phẩm mỗi nhóm lớn hơn; xu hướng lấy từ sản phẩm đã gộp của ma trận, nên doanh thu theo xu hướng khác. AI có thể trả lời sai số |
+| E2 | P2 | LỆCH | Tên lỗi dữ liệu gửi cho AI luôn là tiếng Anh | Luôn là tiếng Việt |
+| E3 | P1 | LỆCH | EN: số kiểu Mỹ ở Nhu cầu vật tư và MRP (`17,069.25`) | EN: vẫn kiểu Việt (`17.069,25`), dễ đọc nhầm |
+| E4 | P1 | LỆCH | EN: ngày tháng/ngày/năm | EN: ngày/tháng/năm (chân menu, BOM, Nhu cầu vật tư, Ongoing, NCC, Master Data, Quản trị dữ liệu). `04/08/2026` dễ hiểu nhầm tháng |
+| E5 | P1 | LỆCH | EN: Quản trị dữ liệu dịch đủ | Còn tiếng Việt: mô tả 5 nguồn dữ liệu, toàn bộ Chất lượng dữ liệu, phần lớn Từ điển chỉ số và Hướng dẫn sử dụng |
+| E6 | P1 | LỆCH | EN: các màn bán hàng dịch đủ | Còn tiếng Việt: trạng thái đơn (Báo giá, Hoàn tất, Đang xử lý), "doanh thu ·", Ma trận (số sản phẩm, nhóm mẹ, dải ASP, Tự động, chú thích), Khu vực ("KH" trên bản đồ, chú thích), màn hình phụ (tháng đầu → cuối, Độ dao động, Xu hướng) |
+| E7 | P2 | LỆCH | EN: tháng Jan–Dec, MRP dùng `2026-08`, Cài đặt Forecast dịch đủ | Tháng T1–T12 (Forecasting, Nhu cầu vật tư, Cài đặt Forecast, MRP); còn tiếng Việt: Sao chép, Mùa vụ theo SO/Qty, Dữ liệu đến; "dòng" ở Ongoing |
+| E8 | P2 | LỆCH | EN: Customers, Supply overview, Data administration, Quick period, Supplier overview, PO quantity, Avg price/unit, OPENING STOCK, No Master, Lifecycle, Sales user, Emergency shortage, lines, Skip to dashboard | Customer, Supply planning overview, Manage data, Quick time period, Supplier Overview, Ordered, Average price/unit, OPENING, Not in Master, Product status, Sales person, Emergency gap, rows, câu bỏ qua tới nội dung chưa dịch |
+| E9 | P2 | LỆCH | Câu trả lời của AI giữ nguyên | EN: "Doanh thu" ở đầu một đoạn trả lời bị đổi thành "Revenue". Khung AI đã đánh dấu không dịch, nhưng nội dung thêm sau vẫn bị dịch từng nút chữ |
+| E10 | P2 | CHỦ Ý | Lần đầu mở là tiếng Anh | Lần đầu mở là tiếng Việt |
+
+Chưa kiểm tra được: dịch vụ AI thật có trả lời hay không (máy chủ nằm ngoài quyền truy cập), link mời thật gửi qua email.
 
 ## 8. Chưa kiểm tra được
 
