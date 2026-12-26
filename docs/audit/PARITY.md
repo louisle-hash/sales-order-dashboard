@@ -232,7 +232,7 @@ Còn lệch:
 | E5 | P1 | ĐÃ KHỚP (lần 7) | EN: Quản trị dữ liệu dịch đủ | Còn tiếng Việt: mô tả 5 nguồn dữ liệu, toàn bộ Chất lượng dữ liệu, phần lớn Từ điển chỉ số và Hướng dẫn sử dụng |
 | E6 | P1 | ĐÃ KHỚP (lần 7) | EN: các màn bán hàng dịch đủ | Còn tiếng Việt: trạng thái đơn (Báo giá, Hoàn tất, Đang xử lý), "doanh thu ·", Ma trận (số sản phẩm, nhóm mẹ, dải ASP, Tự động, chú thích), Khu vực ("KH" trên bản đồ, chú thích), màn hình phụ (tháng đầu → cuối, Độ dao động, Xu hướng) |
 | E7 | P2 | ĐÃ KHỚP (lần 7) | EN: tháng Jan–Dec, MRP dùng `2026-08`, Cài đặt Forecast dịch đủ | Tháng T1–T12 (Forecasting, Nhu cầu vật tư, Cài đặt Forecast, MRP); còn tiếng Việt: Sao chép, Mùa vụ theo SO/Qty, Dữ liệu đến; "dòng" ở Ongoing |
-| E8 | P2 | CÒN VÀI CHỮ, xem E11 | EN: Customers, Supply overview, Data administration, Quick period, Supplier overview, PO quantity, Avg price/unit, OPENING STOCK, No Master, Lifecycle, Sales user, Emergency shortage, lines, Skip to dashboard | Customer, Supply planning overview, Manage data, Quick time period, Supplier Overview, Ordered, Average price/unit, OPENING, Not in Master, Product status, Sales person, Emergency gap, rows, câu bỏ qua tới nội dung chưa dịch |
+| E8 | P2 | ĐÃ KHỚP (d03264d) | EN: Customers, Supply overview, Data administration, Quick period, Supplier overview, PO quantity, Avg price/unit, OPENING STOCK, No Master, Lifecycle, Sales user, Emergency shortage, lines, Skip to dashboard | Customer, Supply planning overview, Manage data, Quick time period, Supplier Overview, Ordered, Average price/unit, OPENING, Not in Master, Product status, Sales person, Emergency gap, rows, câu bỏ qua tới nội dung chưa dịch |
 | E9 | P2 | ĐÃ KHỚP (lần 7) | Câu trả lời của AI giữ nguyên | EN: "Doanh thu" ở đầu một đoạn trả lời bị đổi thành "Revenue". Khung AI đã đánh dấu không dịch, nhưng nội dung thêm sau vẫn bị dịch từng nút chữ |
 | E10 | P2 | CHỦ Ý | Lần đầu mở là tiếng Anh | Lần đầu mở là tiếng Việt |
 
@@ -246,8 +246,10 @@ Chưa kiểm tra được: dịch vụ AI thật có trả lời hay không (má
 
 | ID | Mức | Trạng thái | App cũ | App mới |
 |---|---|---|---|---|
-| E11 | P2 | LỆCH NHẸ | EN: Quản lý NCC ghi Supplier overview, "4 NCC", PO quantity, Avg price/unit, CF-Part Groups; Tồn kho ghi No Master, Missing; Nhu cầu vật tư ghi "5 Raw Goods"; MRP ghi "day 1", "Emergency gap" trong bảng chi tiết | Supplier Overview, "4 Supplier", Ordered, Average price/unit; Not in Master; "days 1"; vài nhãn chưa đổi. Nhãn cho trình đọc màn hình ở NCC còn tiếng Việt. Không ảnh hưởng số liệu |
+| E11 | P2 | ĐÃ KHỚP (d03264d) | EN: Quản lý NCC ghi Supplier overview, "4 NCC", PO quantity, Avg price/unit, CF-Part Groups; Tồn kho ghi No Master, Missing; Nhu cầu vật tư ghi "5 Raw Goods"; MRP ghi "day 1", "Emergency gap" trong bảng chi tiết | Supplier Overview, "4 Supplier", Ordered, Average price/unit; Not in Master; "days 1"; vài nhãn chưa đổi. Nhãn cho trình đọc màn hình ở NCC còn tiếng Việt. Không ảnh hưởng số liệu |
 | E12 | P1 | CẦN CẤU HÌNH | Trợ lý AI chạy từ địa chỉ của app cũ | Dịch vụ `sales-analyst` (dự án Supabase cũ `mfqptbdjkeggtykjjhgc`) chỉ nhận yêu cầu từ các địa chỉ được khai báo. Theo mã nguồn trong repo, địa chỉ app mới sẽ bị từ chối cho đến khi thêm `DASHBOARD_ALLOWED_ORIGINS=https://as-supply-chain-app.vercel.app` hoặc triển khai lại hàm từ nhánh này |
+
+Chạy lại ở `d03264d`: E8 và E11 đã khớp trên các màn cung ứng, tiếng Việt không đổi. Còn đúng một nhãn trong màn hình phụ NCC khi dùng tiếng Anh: app cũ ghi "CF-Part Groups" (số nhiều), app mới ghi khác. Không cần sửa.
 
 "Not declared" ở Forecasting (app cũ để "Chưa khai báo" cả khi dùng tiếng Anh) là khác có chủ ý.
 
