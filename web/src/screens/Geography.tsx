@@ -5,6 +5,7 @@ import { feature } from "topojson-client";
 import statesTopo from "us-atlas/states-10m.json";
 import type { FeatureCollection, Geometry } from "geojson";
 import { Panel } from "../components/ui";
+import { isEn } from "../lib/i18n";
 import { money, money2, num1, pct } from "../lib/format";
 import { topBy, type SalesRow } from "../lib/sales";
 
@@ -48,7 +49,7 @@ function UsaMap({ rows }: { rows: SalesRow[] }) {
               const name = f.properties?.name || "", code = STATES[name] || name, s = byState.get(code);
               const rev = s?.revenue || 0, cus = s?.customers.size || 0;
               return (
-                <path key={code} data-state={code} d={PATH(f) || ""} fill={fill(rev)} tabIndex={0} aria-label={`${name}: ${cus} khách hàng, ${money.format(rev)}`}>
+                <path key={code} data-state={code} d={PATH(f) || ""} fill={fill(rev)} tabIndex={0} aria-label={`${name}: ${cus} ${isEn() ? "customers" : "khách hàng"}, ${money.format(rev)}`}>
                   <title>{`${name} · ${cus} khách hàng · ${money2.format(rev)}`}</title>
                 </path>
               );
@@ -64,7 +65,7 @@ function UsaMap({ rows }: { rows: SalesRow[] }) {
               return (
                 <text key={code} x={cx} y={cy - (tiny ? 0 : 8)} className={`${tiny ? "tiny" : ""}${s.revenue / max > 0.45 ? " on-dark" : ""}`}>
                   <tspan x={cx} dy="0" className="state-code">{code}</tspan>
-                  {!tiny && (<><tspan x={cx} dy="13">{s.customers.size} KH</tspan><tspan x={cx} dy="12">{label}</tspan></>)}
+                  {!tiny && (<><tspan x={cx} dy="13">{s.customers.size} {isEn() ? "CUS" : "KH"}</tspan><tspan x={cx} dy="12">{label}</tspan></>)}
                 </text>
               );
             })}

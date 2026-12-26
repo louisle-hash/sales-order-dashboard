@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { CalendarClock, DollarSign, FileSpreadsheet, Search, TriangleAlert, Truck } from "lucide-react";
 import type { PartRow } from "../../lib/partMaster";
 import { partResolver } from "../../lib/supplyCommon";
-import { ONGOING, dayVi, moneyK, num2, statusName, sumOf, usd0, usd2, type PoRow } from "../../lib/purchasing";
+import { ONGOING, dayVi, linesWord, moneyK, num2, statusName, sumOf, usd0, usd2, type PoRow } from "../../lib/purchasing";
 import { Kpi } from "./Purchasing";
 
 export default function Ongoing({ rows, parts }: { rows: PoRow[]; parts: PartRow[] }) {
@@ -42,14 +42,14 @@ export default function Ongoing({ rows, parts }: { rows: PoRow[]; parts: PartRow
         <Kpi icon={CalendarClock} label="Về trong 30 ngày" value={soon.length.toLocaleString()} note={moneyK(sumOf(soon.map((r) => r.remainingValue)))} tone="amber" />
       </div>
       <section className="po-status-grid">
-        {byStatus.map((s) => <article key={s.id} className={`status-${s.id}`}><span>{s.id}</span><div><strong>{statusName(s.id)}</strong><small>{s.po} PO · {s.lines} dòng · {moneyK(s.value)}</small></div></article>)}
+        {byStatus.map((s) => <article key={s.id} className={`status-${s.id}`}><span>{s.id}</span><div><strong>{statusName(s.id)}</strong><small>{s.po} PO · {s.lines} {linesWord()} · {moneyK(s.value)}</small></div></article>)}
       </section>
       <section className="po-month-strip">
         <header><div><span>LỊCH NGUỒN CUNG</span><h3>Giá trị đang về theo Date Scheduled</h3></div></header>
         <div>{byMonth.map((m) => <article key={m.month}><span>{m.month}</span><strong>{moneyK(m.value)}</strong><small>{num2.format(m.quantity)} đơn vị</small></article>)}</div>
       </section>
       <section className="po-table-card">
-        <header><div><span>CHI TIẾT ONGOING</span><h3>PO và vật tư chưa nhận đủ</h3></div><b>{list.length.toLocaleString()} dòng</b></header>
+        <header><div><span>CHI TIẾT ONGOING</span><h3>PO và vật tư chưa nhận đủ</h3></div><b>{list.length.toLocaleString()} {linesWord()}</b></header>
         <div className="po-table-scroll">
           <table>
             <thead><tr><th>CF-Part Group</th><th>Trạng thái</th><th>PO</th><th>Nhà cung cấp</th><th>Part Number</th><th>Đặt</th><th>Đã nhận</th><th>Còn lại</th><th>Đơn giá</th><th>Giá trị còn lại</th><th>Date Scheduled</th><th>Kho nhận</th></tr></thead>

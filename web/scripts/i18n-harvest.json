@@ -1,0 +1,909 @@
+{
+"exact": {
+"Tổng quan điều hành": "Executive overview",
+"Đăng xuất": "Sign out",
+"Phạm vi phân tích": "Analysis scope",
+"Đặt lại": "Reset all",
+"Lũy kế 2026": "YTD 26",
+"Toàn kỳ": "All time",
+"Từ ngày": "From",
+"Đến ngày": "To",
+"Ngành": "Industry",
+"Tất cả ngành": "All industries",
+"Nệm": "Mattress",
+"Tất cả": "All",
+"Tiểu bang": "State",
+"Địa điểm": "Location",
+"Trạng thái đơn": "Order status",
+"Báo giá": "Estimate",
+"Hoàn tất": "Fulfilled",
+"Đang xử lý": "In Progress",
+"Đã phát hành": "Issued",
+"ĐVT": "UOM",
+"Tìm kiếm": "Search",
+"Bao gồm dữ liệu thực tế có ngày tương lai": "Include future-dated actuals",
+"PHÂN LOẠI XU HƯỚNG": "TREND CLASSIFICATION",
+"Mới phát triển": "Newly developed",
+"Đang tăng trưởng": "Growing",
+"Đang suy giảm": "Declining",
+"Ổn định": "Stable",
+"Kỳ chọn": "Selected",
+"So với": "Compared with",
+"Chọn một kỳ để so sánh": "Select a period to compare",
+"Lịch sử": "History",
+"Kỳ đang chọn": "Selected period",
+"Nhấp cột để chọn tháng": "Click a bar to select a month",
+"Chọn kỳ để so sánh": "Select a period to compare",
+"Tổng doanh thu; mặc định loại dữ liệu tương lai": "Sum of Revenue; future actuals excluded by default",
+"Tổng giá trị đặt hàng": "Sum of Ordered Price",
+"Giá trị còn lại trong phạm vi hiện tại": "Remaining Price in current scope",
+"Tỷ lệ hoàn thành": "Value fulfillment",
+"Doanh thu đã giao ÷ Giá trị đặt hàng": "Shipped Revenue ÷ Ordered Value",
+"Đếm SO # duy nhất, không đếm dòng": "Distinct SO #, not line count",
+"Doanh thu ÷ số đơn hàng": "Revenue ÷ distinct orders",
+"Khách hàng hoạt động": "Active customers",
+"Khách hàng có doanh thu khác 0": "Customers with non-zero revenue",
+"Dòng giao đúng hạn": "On-time lines",
+"PHÂN TÁCH DOANH THU NHÀ MÁY": "FACTORY REVENUE SPLIT",
+"khách hàng": "customers",
+"Nhịp doanh thu": "Revenue cadence",
+"Theo tháng dựa trên ngày giao": "Monthly fulfilled-date view",
+"Tóm tắt tự động": "Automated briefing",
+"Theo quy tắc · truy vết theo phạm vi lọc": "Rule-based · traceable to the active scope",
+"DÒNG GIÁ TRỊ": "VALUE FLOW",
+"giá trị đặt hàng đã giao": "of ordered value shipped",
+"Nguồn doanh thu lớn nhất": "Largest revenue driver",
+"Theo dõi giao hàng": "Delivery watch",
+"dòng được giao trễ hơn ngày hẹn.": "fulfilled lines were later than their item schedule.",
+"Hành động": "Action",
+"Khách hàng hàng đầu": "Top customers",
+"Xếp theo doanh thu đã giao": "Ranked by shipped revenue",
+"đơn hàng": "orders",
+"Đóng góp bán hàng": "Sales contribution",
+"Tỷ trọng doanh số theo ngành": "Revenue share by industry",
+"Mở điều hướng": "Open navigation",
+"Doanh thu theo tháng. Kỳ chọn Toàn kỳ.": "Monthly revenue. Selected period All time.",
+"Doanh thu theo ngành": "Revenue by industry",
+"Chú giải biểu đồ": "Chart legend",
+"Hiệu suất bán hàng": "Sales performance",
+"GÓC NHÌN HIỆU SUẤT": "PERFORMANCE LENS",
+"Bảng điểm nhân viên bán hàng": "Salesperson scorecard",
+"Doanh thu, hoạt động đơn hàng và giá trị còn lại dùng cùng một phạm vi lọc.": "Revenue, order activity and remaining value use the same active filter context.",
+"Xếp hạng doanh thu": "Revenue ranking",
+"Doanh số theo thời gian của từng Sales": "Salesperson revenue over time",
+"Bảng chi tiết": "Detail ledger",
+"Hạng": "Rank",
+"Đối tượng": "Entity",
+"Đơn hàng": "Orders",
+"Tồn đơn": "Backlog",
+"Hoàn thành": "Fulfillment",
+"Phân tích trong phạm vi bộ lọc hiện tại": "Analysis within the current filter scope",
+"Số lượng bán ra": "Quantity sold",
+"Tổng Shipped Qty": "Total shipped quantity",
+"Có phát sinh doanh thu": "With shipped revenue",
+"đã hoàn thành": "fulfilled",
+"Mức tập trung": "Concentration",
+"Đối tượng dẫn đầu": "Top related entity",
+"Doanh thu và số lượng bán theo tháng": "Monthly revenue and quantity sold",
+"Cột: doanh thu · Đường: số lượng bán ra": "Bars: revenue · Line: quantity sold",
+"Tháng tới": "Next month",
+"Dự báo doanh thu run-rate": "Run-rate revenue projection",
+"Tổng dự báo theo baseline": "Baseline cumulative forecast",
+"Xu hướng: giảm": "Trend: softening",
+"Khách hàng chủ lực": "Core customers",
+"Theo doanh thu đã giao": "By shipped revenue",
+"Sản phẩm bán chạy": "Top-selling products",
+"Giao dịch gần nhất": "Latest transactions",
+"Dùng để truy vết về dòng dữ liệu nguồn": "Traceable to source rows",
+"Ngày": "Date",
+"Sản phẩm": "Product",
+"Số lượng bán": "Quantity sold",
+"Đóng phân tích": "Close analysis",
+"Chỉ số chính": "Key metrics",
+"Tóm tắt dự báo": "Forecast summary",
+"Danh mục khách hàng": "Customer portfolio",
+"Khách hàng mới và mất đi": "New vs lost customers",
+"Mới lần đầu phát sinh · Mất khi ngừng hoạt động so với tháng trước": "First activity · Lost after prior-month activity",
+"Khách hàng mới": "New customers",
+"Khách hàng mất": "Lost customers",
+"Khách hàng đang hoạt động": "Active customers",
+"Sản phẩm mua nhiều nhất": "Most purchased products",
+"Doanh thu theo nhân viên bán hàng": "Revenue by salesperson",
+"Hiệu suất sản phẩm": "Product performance",
+"Doanh thu theo phân loại sản phẩm": "Revenue by product classification",
+"Theo nhóm chi tiết đã khai báo · giữ riêng sản phẩm chưa phân loại": "Declared detailed categories · unclassified products retained",
+"Chưa phân loại": "Unclassified",
+"Khách hàng mua nhiều nhất": "Top buying customers",
+"Nhân viên bán hàng dẫn đầu": "Top salespeople",
+"Ma trận sản phẩm": "Product matrix",
+"MA TRẬN SẢN PHẨM · VỊ TRÍ ASP THỰC TẾ": "PRODUCT MATRIX · REALIZED ASP POSITION",
+"Sản phẩm được gom theo các kích thước Twin, Full, Queen và King. Các dòng danh mục lấy từ Master Data; ASP được tính lại từ doanh thu và số lượng đã giao sau khi gom.": "Products are consolidated across sizes (Twin, Full, Queen, King). Category rows come from Master Data; ASP is recalculated from consolidated revenue and shipped quantity.",
+"Tất cả trạng thái": "All statuses",
+"Khai tử": "Discontinued",
+"Tìm sản phẩm": "Find product",
+"Dẫn đầu doanh thu": "Revenue leader",
+"Luồng ổn định": "Healthy flow",
+"Cần theo dõi tồn đơn": "Backlog watch",
+"Chưa có số lượng giao": "No shipped quantity",
+"sản phẩm": "products",
+"nhóm mẹ": "parent groups",
+"chưa khai báo": "undeclared",
+"Danh mục đã khai báo": "Declared category",
+"· Tự động": "· Automatic",
+"(Chưa gán nhóm mẹ)": "(No parent group)",
+"(Chưa khai báo)": "(Not declared)",
+"Sản phẩm hoặc danh mục": "Product or category",
+"Mở phân tích nhóm: (Chưa khai báo)": "Open category analysis: (Not declared)",
+"Khu vực & địa điểm": "Geography & location",
+"ĐỘ PHỦ THỊ TRƯỜNG": "MARKET FOOTPRINT",
+"Hiệu quả theo khu vực": "Territory economics",
+"So sánh độ phủ doanh thu và áp lực tồn đơn, đồng thời vẫn giữ lại dữ liệu thiếu thông tin địa lý.": "Compare revenue reach and backlog pressure without hiding missing geography.",
+"Khách hàng và doanh thu theo bang": "Customers and revenue by state",
+"Doanh thu thấp": "Low revenue",
+"Rê chuột hoặc dùng bàn phím để xem chi tiết. Trên điện thoại, vuốt ngang để giữ nhãn dễ đọc.": "Hover or use the keyboard for details. On mobile, swipe horizontally to keep labels readable.",
+"Có thể cuộn ngang bản đồ trên màn hình nhỏ": "The map can be scrolled horizontally on small screens",
+"Bản đồ khách hàng và doanh thu theo bang của Mỹ": "Map of customers and revenue by US state",
+"Danh sách số liệu theo bang": "State metrics list",
+"TRUNG TÂM HOẠCH ĐỊNH": "SUPPLY PLANNING CONTROL TOWER",
+"Kết nối nhu cầu, tồn kho, đơn hàng đang thực hiện và đề xuất MRP thành một góc nhìn điều hành.": "Connect demand, inventory, ongoing orders, and MRP recommendations in one executive view.",
+"TRẠNG THÁI THIẾT KẾ": "DESIGN STATUS",
+"Đang chờ format dữ liệu": "Awaiting data format",
+"Mục tiêu ra quyết định": "Decision objective",
+"Quyết định cần ưu tiên: mua, đẩy nhanh, hoãn, điều chuyển hoặc xử lý tồn dư.": "Priority decisions: buy, expedite, defer, reallocate, or clear excess stock.",
+"Tháng · SKU · Kho": "Month · SKU · Warehouse",
+"Nhu cầu kế hoạch": "Planned demand",
+"Giá trị tồn kho": "Inventory value",
+"Tồn hiện tại theo kho": "Current stock by warehouse",
+"Nguồn cung đang về": "Inbound supply",
+"PO và đơn đang thực hiện": "POs and ongoing supply",
+"Rủi ro dịch vụ": "Service risk",
+"SKU có nguy cơ thiếu hàng": "SKUs exposed to stockout",
+"Cân đối nhu cầu và nguồn cung": "Demand and supply balance",
+"Sẽ hiển thị sau khi hoàn tất cấu trúc và ánh xạ dữ liệu.": "This view will populate after the data structure and mapping are confirmed.",
+"Ngoại lệ cần hành động": "Actionable exceptions",
+"Thiếu hàng, dư hàng, giao trễ và chênh lệch kế hoạch.": "Shortage, excess, late supply, and plan variance.",
+"Ưu tiên": "Priority",
+"Rủi ro": "Risk",
+"Nhịp S&OP hàng tháng": "Monthly S&OP cadence",
+"Một luồng phê duyệt thống nhất từ nhu cầu đến kế hoạch mua.": "One governed approval flow from demand to purchasing plan.",
+"Chốt nhu cầu": "Demand review",
+"Kiểm tra cung ứng": "Supply review",
+"Cân đối kịch bản": "Scenario balance",
+"Phê duyệt kế hoạch": "Plan approval",
+"Dữ liệu cần cung cấp": "Required data inputs",
+"Danh sách này sẽ được chốt lại sau khi bạn gửi file mẫu.": "This checklist will be finalized after sample files are provided.",
+"Tồn kho theo kho": "Inventory by warehouse",
+"PO/đơn hàng đang thực hiện": "Open POs and ongoing orders",
+"HOẠCH ĐỊNH NHU CẦU THÀNH PHẨM": "FINISHED-GOOD DEMAND PLANNING",
+"Phương pháp forecast cơ sở": "Baseline forecast method",
+"Actual tháng chốt của Product Model × tỷ trọng Part/size lũy kế × hệ số mùa vụ tháng. Sản phẩm mới có thể dùng lịch sử của Product Model thay thế đã cài đặt.": "Latest Product Model actual × cumulative Part/size mix × monthly seasonality factor. New products may use a configured replacement Product Model as history.",
+"Chỉ Forecast = Yes · Không gồm Khai tử": "Forecast=Yes only · Discontinued excluded",
+"FORECAST QTY TƯƠNG LAI": "FUTURE FORECAST QTY",
+"PART ĐANG HIỂN THỊ": "VISIBLE PARTS",
+"sản phẩm đã gom": "consolidated products",
+"DỮ LIỆU THƯA": "SPARSE HISTORY",
+"Danh mục khai báo": "Declared category",
+"Tất cả danh mục": "All categories",
+"Tất cả Collection": "All collections",
+"Thực tế": "Actual",
+"BẢNG FORECAST THEO PART NUMBER": "PART NUMBER FORECAST TABLE",
+"Tháng nằm ngang · Sản phẩm và size nằm dọc": "Months across · Products and sizes down",
+"TỔNG TẤT CẢ SẢN PHẨM": "ALL PRODUCTS TOTAL",
+"Tìm Part Number hoặc sản phẩm…": "Search Part Number or product…",
+"SNAPSHOT HIỆN TẠI": "CURRENT SNAPSHOT",
+"Chưa có dữ liệu BOM": "No BOM data",
+"Nhập BOM tại Quản trị dữ liệu": "Import BOM in Data administration",
+"THÀNH PHẨM": "FINISHED GOODS",
+"Finished Good hợp lệ": "Valid Finished Goods",
+"BOM ACTIVE HỢP LỆ": "VALID ACTIVE BOMS",
+"Đã bỏ BOM có 2 đầu ra": "Two-output BOMs excluded",
+"CẦN CHỌN BOM MRP": "MRP BOM REQUIRED",
+"BOM LẶP VẬT TƯ": "REPEATED COMPONENT BOMS",
+"Giữ đủ từng lớp và cộng tổng": "Every layer retained and summed",
+"BOM NHIỀU TẦNG": "MULTILEVEL PARTS",
+"Vừa là đầu ra, vừa là vật tư": "Both output and component",
+"Chưa có snapshot BOM": "No BOM snapshot yet",
+"Nhu cầu vật tư": "Material demand",
+"HOẠCH ĐỊNH NHU CẦU VẬT TƯ": "MATERIAL DEMAND PLANNING",
+"Liên kết Forecast thành phẩm với Finished Good theo Part Number và nhân trực tiếp với Raw Good trong BOM.": "Join finished-good Forecast to BOM Finished Good by Part Number and multiply directly by its Raw Goods.",
+"QUY TẮC ĐÃ KHÓA": "LOCKED RULE",
+"Không truy BOM của Raw Good": "Never expand a Raw Good BOM",
+"Công thức duy nhất đang áp dụng": "The only formula applied",
+"Nhu cầu Raw Good = Số lượng Forecast/Actual của Finished Good × Định mức Raw Good trực tiếp ÷ Số lượng đầu ra BOM.": "Raw Good demand = Finished Good Forecast/Actual × direct Raw Good usage ÷ BOM output quantity.",
+"KHÔNG NỔ BOM CON": "NO CHILD BOM EXPLOSION",
+"THÀNH PHẨM ĐÃ NỐI BOM": "LINKED FINISHED GOODS",
+"RAW GOOD CẤP 1": "LEVEL-ONE RAW GOODS",
+"CẦN CHỌN BOM": "BOM SELECTION REQUIRED",
+"Thành phẩm có nhiều BOM": "Finished goods with multiple BOMs",
+"NĂM KẾ HOẠCH": "PLANNING YEAR",
+"Tất cả nhóm": "All groups",
+"TÌM VẬT TƯ": "FIND MATERIAL",
+"Chưa có dữ liệu": "No data",
+"Tháng nằm ngang · Raw Good cấp 1 nằm dọc": "Months across · Level-one Raw Goods down",
+"tháng dự báo": "forecast months",
+"Raw Good có BOM riêng vẫn dừng tại dòng này. Hệ thống không tự động nổ xuống cấp 2.": "A Raw Good with its own BOM still stops here. The system never expands it to level 2 automatically.",
+"Tồn kho": "Inventory",
+"KIỂM SOÁT TỒN KHO": "INVENTORY CONTROL",
+"Tồn kho phục vụ MRP": "MRP inventory snapshot",
+"Tự động lấy kỳ mới nhất và chỉ cộng tồn trong sáu location đã được phê duyệt.": "Automatically uses the latest period and includes only the six approved locations.",
+"KỲ TỒN ĐANG DÙNG": "ACTIVE SNAPSHOT",
+"Dữ liệu tồn đã sẵn sàng": "Inventory data is ready",
+"Nhập file tại Quản trị dữ liệu": "Import files in Data administration",
+"Location được tính": "Included locations",
+"Tồn đầu kỳ = tổng Qty theo Part Number + UOM tại kỳ mới nhất.": "Opening stock = total Qty by Part Number + UOM in the latest period.",
+"PART CÓ TỒN": "PARTS ON HAND",
+"GIÁ TRỊ TỒN": "INVENTORY VALUE",
+"KHỚP MASTER DATA": "MASTER DATA MATCH",
+"DÒNG BỊ LOẠI": "EXCLUDED ROWS",
+"Location ngoài phạm vi MRP": "Locations outside MRP scope",
+"Phân bổ tồn kho đang được tính": "Included inventory distribution",
+"CƠ CẤU UOM": "UOM MIX",
+"Số lượng theo đúng đơn vị gốc": "Quantity in source units",
+"Không cộng chéo các UOM. MRP phải quy đổi UOM trước khi bù trừ tồn.": "UOMs are never mixed. MRP must convert units before netting inventory.",
+"Tồn đầu kỳ dùng cho MRP": "MRP opening inventory",
+"Tất cả CF-Part Group": "All CF-Part Groups",
+"Tất cả location": "All locations",
+"LOCATION CÓ TỒN": "STOCK LOCATIONS",
+"TỒN ĐẦU KỲ": "OPENING STOCK",
+"GIÁ VỐN / UOM": "UNIT COST",
+"Chưa có": "Linked",
+"Phạm vi dữ liệu hiện tại": "Current data scope",
+"File chỉ có Qty tồn vật lý và Cost; chưa có Allocated/Reserved. Vì vậy màn hình chưa suy diễn tồn khả dụng.": "The file contains physical Qty and Cost only; Allocated/Reserved is unavailable, so available stock is not inferred.",
+"Tìm Part Number hoặc mô tả…": "Search Part Number or description…",
+"NGUỒN CUNG ĐANG THỰC HIỆN": "ONGOING SUPPLY",
+"Theo dõi đúng Status ID 10, 20, 40; ngày nhận dự kiến lấy từ Date Scheduled của PO.": "Track status IDs 10, 20 and 40; expected receipt uses the PO Date Scheduled.",
+"NGUỒN DỮ LIỆU CLOUD": "CLOUD DATA SOURCE",
+"Tải file tại màn hình Quản trị dữ liệu.": "Upload the file in Data administration.",
+"Nguồn được quản lý tập trung": "Centrally managed source",
+"Chưa có dữ liệu Purchase Order": "No purchase-order data yet",
+"Nhập PurchaseOrder.csv tại nút phía trên để tạo báo cáo.": "Import PurchaseOrder.csv above to build the report.",
+"HOẠCH ĐỊNH NHU CẦU NGUYÊN VẬT LIỆU": "MATERIAL REQUIREMENTS PLANNING",
+"NGUỒN ĐANG DÙNG": "ACTIVE SOURCES",
+"THÁNG CHẠY": "RUN MONTH",
+"MỨC DỊCH VỤ": "SERVICE FACTOR",
+"SAI SỐ FORECAST %": "FORECAST ERROR %",
+"ĐỘ LỆCH LEAD TIME": "LEAD-TIME SIGMA",
+"NHỊP ĐẶT HÀNG": "REVIEW PERIOD",
+"ngày": "days",
+"ĐỦ LEAD TIME & MOQ": "POLICY READY",
+"MÃ CẦN MUA": "ITEMS TO BUY",
+"THIẾU CẤU HÌNH": "MISSING POLICY",
+"RỦI RO KHẨN": "EMERGENCY RISK",
+"TRẠNG THÁI": "STATUS",
+"Cần quy đổi UOM": "UOM conversion needed",
+"Thiếu khẩn": "Emergency shortage",
+"Cần mua": "Buy",
+"Đủ hàng": "Covered",
+"TÌM VẬT TƯ / NCC": "FIND ITEM / SUPPLIER",
+"KẾT QUẢ MRP THẬT": "LIVE MRP RESULT",
+"Không có vật tư khớp bộ lọc.": "No materials match the filters.",
+"Lượng mua chỉ được xem là đề xuất hoàn chỉnh khi Lead time, MOQ và UOM đều hợp lệ. Order Multiple không được sử dụng.": "A recommendation is final only when Lead time, MOQ, and UOM are valid. Order Multiple is not used.",
+"Quản lý NCC": "Supplier management",
+"VẬN HÀNH & HOẠCH ĐỊNH": "OPERATIONS & PLANNING",
+"Quản lý Nhà cung cấp (NCC)": "Supplier management",
+"Cài đặt Forecast": "Forecast settings",
+"QUẢN TRỊ NHU CẦU": "DEMAND GOVERNANCE",
+"Cài đặt tính Forecast": "Forecast calculation settings",
+"Cấu hình mặc định": "Default settings",
+"HỆ SỐ MÙA VỤ THEO THÁNG": "MONTHLY SEASONALITY FACTORS",
+"Thông số đang dùng và dữ liệu tham khảo": "Active parameters and actual references",
+"Mặc định": "Defaults",
+"Lưu cấu hình": "Save settings",
+"Chỉ tiêu": "Metric",
+"Hệ số đang cài đặt": "Configured factor",
+"Số SO tháng này ÷ tháng trước": "Current-month SO ÷ prior-month SO",
+"Qty tháng này ÷ tháng trước": "Current-month qty ÷ prior-month qty",
+"Sản phẩm mới dùng lịch sử của sản phẩm thay thế": "New products borrowing replacement-product history",
+"Thêm ánh xạ": "Add mapping",
+"Ví dụ:": "Example:",
+"Chưa có sản phẩm nào mượn lịch sử. Mặc định mỗi sản phẩm dùng lịch sử bán của chính nó.": "No borrowed history is configured. Each product uses its own sales history by default.",
+"Quy tắc được lưu chung trên Supabase. Mapping chỉ thay nguồn dữ liệu tính baseline, tỷ trọng size và ASP; Actual của sản phẩm mới vẫn là Actual thật của chính sản phẩm đó.": "The rule is shared through Supabase. Mapping changes only the baseline, size mix, and ASP source; actuals shown for the new product remain its own actuals.",
+"CÁCH TÍNH DỄ HIỂU": "PLAIN-LANGUAGE CALCULATION",
+"Lấy mức bán nền": "Take the base run rate",
+"Tính tỷ trọng Part/size": "Calculate Part/size mix",
+"Actual lũy kế của Part từ đầu năm ÷ Actual lũy kế của Product Model.": "Part year-to-date actual ÷ Product Model year-to-date actual.",
+"Nhân hệ số tháng": "Apply monthly factor",
+"Hệ số trên bảng cài đặt phản ánh tháng cao điểm hoặc thấp điểm.": "The configured factor represents peak or low-demand months.",
+"CÔNG THỨC": "FORMULA",
+"Forecast Part = Actual tháng chốt Product Model × Tỷ trọng Part YTD × Hệ số mùa vụ": "Part forecast = Latest Product Model actual × Part YTD mix × Seasonality factor",
+"Kết quả Qty luôn làm tròn lên": "Forecast Qty is always rounded up",
+"VÍ DỤ THEO FILE EXCEL": "EXCEL-FORMULA EXAMPLE",
+"Actual Product Model tháng chốt": "Latest Product Model actual",
+"Tỷ trọng Part YTD": "Part YTD mix",
+"Hệ số tháng": "Month factor",
+"Sản phẩm không mapping: nếu tháng chốt không có bán, hệ thống dùng bình quân tối đa 3 tháng có bán gần nhất. Sản phẩm có mapping: baseline lấy bình quân 3 tháng gần nhất của sản phẩm lịch sử; tỷ trọng và ASP được ghép theo đúng size. Nếu YTD chưa có dữ liệu, tỷ trọng chuyển sang 12 tháng gần nhất; nếu vẫn chưa có, chia đều cho các Part trong Product Model.": "Without a mapping, a zero cutoff month falls back to the average of up to three latest positive months. With a mapping, baseline uses the history product's latest 3-month average while mix and ASP are matched by size. If YTD has no history, mix falls back to trailing 12 months; if still unavailable, it is split equally across Product Model parts.",
+"QUẢN TRỊ HỆ THỐNG · NGUỒN DỮ LIỆU CHUẨN": "SYSTEM ADMINISTRATION · SINGLE SOURCE OF TRUTH",
+"Nguồn chuẩn từ Fishbowl Part. PartNumber là khóa nối xuyên suốt hệ thống; Collection dùng để gom nhóm, còn Product Model là cấp sản phẩm dùng cho Forecast và liên kết lịch sử sản phẩm thay thế. Chỉ Active = TRUE được sử dụng và chỉ Forecast = Yes mới được dự báo.": "The governed Fishbowl Part source. PartNumber links the system; Collection is the roll-up level, while Product Model is the forecast and replacement-history level. Only Active=TRUE parts are used and only Forecast=Yes parts are forecast.",
+"Part đang hoạt động": "Active parts",
+"Đã phân loại": "Classified",
+"Có Lead time": "With lead time",
+"Được Forecast": "Forecast enabled",
+"Danh sách Part Master": "Part Master list",
+"Tất cả CF Part Group": "All CF Part Groups",
+"dòng": "rows",
+"Mô tả": "Description",
+"Loại Part": "Part type",
+"Nhóm mẹ": "Parent group",
+"Tìm Part Number, Product Model, mô tả, nhóm…": "Find Part Number, Product Model, description, group…",
+"Chỉnh sửa Part": "Edit part",
+"Chưa khai báo": "Not declared",
+"Cấp sản phẩm dùng để tính forecast và liên kết sản phẩm thay thế.": "Product level used for forecasting and replacement-product history mapping.",
+"Cho phép mã này tham gia tính forecast": "Include this part in forecast calculations",
+"Hủy": "Cancel",
+"Đóng": "Close",
+"QUẢN TRỊ DỮ LIỆU": "DATA GOVERNANCE",
+"Kiểm tra chất lượng, tra cứu KPI, đồng bộ Supabase và hướng dẫn sử dụng tại một nơi.": "Review data quality, KPI definitions, Supabase synchronization, and user guidance in one workspace.",
+"Nguồn dữ liệu đầu vào": "Input data sources",
+"Chất lượng dữ liệu": "Data quality",
+"Từ điển chỉ số": "Metric dictionary",
+"Đồng bộ Supabase": "Supabase sync",
+"Hướng dẫn sử dụng": "User guide",
+"KHO DỮ LIỆU ĐẦU VÀO": "INPUT DATA CATALOG",
+"Nguồn dữ liệu dùng chung": "Shared data sources",
+"Mọi file vận hành được nhập tại đây, kiểm tra xong mới kích hoạt thành phiên mới trên Supabase.": "All operational files are imported here and activated as a new Supabase revision only after verification.",
+"Làm mới trạng thái": "Refresh status",
+"Nguồn chuẩn Part, UOM, CF-Part Group, ngành, Collection và Lead time.": "Governed Part, UOM, CF-Part Group, industry, Collection, and lead-time source.",
+"FILE HIỆN TẠI": "CURRENT FILE",
+"CẬP NHẬT LÚC": "UPLOADED AT",
+"PHẠM VI": "SCOPE",
+"Chỉ phiên hoàn tất mới được dùng": "Only complete revisions become active",
+"Tải file mới": "Upload new file",
+"CHƯA CÓ": "MISSING",
+"Tự chọn kỳ mới nhất và chỉ lấy sáu location được phê duyệt cho MRP.": "Uses the latest period and only the six approved MRP locations.",
+"Chưa có snapshot trên Supabase": "No Supabase snapshot yet",
+"Mua hàng": "Purchasing",
+"PO Fishbowl dùng cho Ongoing, giá NCC, NCC ưu tiên và hàng đang về.": "Fishbowl POs for ongoing supply, supplier pricing, preferred supplier, and receipts.",
+"Bán hàng": "Sales",
+"Chỉ lưu BOM Active, giữ đủ dòng vật tư lặp để tính Demand và MRP cấp 1.": "Stores Active BOMs and retains repeated component lines for level-one Demand and MRP.",
+"Quy tắc quản trị": "Governance rule",
+"Cài đặt Forecast, lựa chọn BOM cho MRP, Lead time/MOQ và quyền tài khoản là cấu hình hệ thống — không phải file dữ liệu đầu vào.": "Forecast settings, MRP BOM selections, lead time/MOQ, and account permissions are system configuration—not input files.",
+"Chọn chức năng dữ liệu": "Choose a data workspace",
+"TRUNG TÂM KIỂM SOÁT": "CONTROL TOWER",
+"Kiểm tra tính toàn vẹn dữ liệu nguồn": "Source integrity before interpretation",
+"Cảnh báo không làm thay đổi file nguồn. Hãy đối chiếu file Excel gốc khi cần kiểm tra chi tiết.": "Warnings do not mutate the workbook. Compare against the source workbook when detailed validation is required.",
+"Tổng số cảnh báo": "Total flags",
+"Nghiêm trọng": "critical",
+"Dữ liệu thực tế có ngày tương lai": "Future-dated actual records",
+"Ngày hoàn tất nằm sau ngày hiện tại. Mặc định các dòng này bị loại khỏi KPI thực tế.": "Fulfilled date is later than today. Excluded from actual KPIs by default.",
+"trên tổng số dòng nguồn": "of source rows",
+"Cảnh báo": "warning",
+"Phân tích theo Class chưa đáng tin cậy cho đến khi dữ liệu nguồn được bổ sung.": "Class-based analysis is not reliable until the source is completed.",
+"Thiếu mã sản phẩm": "Missing product number",
+"Các dòng vẫn được giữ trong tổng doanh thu dưới nhóm Thiếu SKU.": "Rows remain in revenue totals under a Missing SKU bucket.",
+"Dòng có doanh thu bằng 0": "Zero revenue lines",
+"Bao gồm các dòng đang mở, đã nhập, báo giá hoặc đã hủy.": "Includes open, entered, estimate and cancelled lines.",
+"Thông tin": "info",
+"Dòng trùng khớp hoàn toàn": "Exact duplicate rows",
+"Chỉ gắn cờ cảnh báo; không có dòng nguồn nào bị xóa.": "Flagged only; no source rows are removed.",
+"Doanh thu ≠ giá trị đã giao": "Revenue ≠ shipped value",
+"Sai cân đối giá trị": "Value balance mismatch",
+"Kỳ vọng: Giá trị đặt hàng = đã giao + còn lại.": "Expected: Ordered = Shipped + Remaining.",
+"Sai cân đối số lượng": "Quantity balance mismatch",
+"Kỳ vọng theo từng dòng và ĐVT: số lượng đặt = đã giao + còn lại.": "Expected per line and UOM: Ordered = Shipped + Remaining.",
+"LỚP NGỮ NGHĨA": "SEMANTIC LAYER",
+"Mỗi chỉ số đều có công thức, cấp độ dữ liệu, cơ sở ngày và giới hạn sử dụng.": "Every number carries its formula, grain, date basis and limitation.",
+"Chỉ số được quản trị": "Governed metrics",
+"Chỉ số": "Metric",
+"Công thức": "Formula",
+"Cấp độ dữ liệu": "Grain",
+"Cơ sở ngày": "Date basis",
+"Diễn giải": "Interpretation",
+"Dòng dữ liệu": "Line item",
+"Ngày hoàn tất sản phẩm": "Item Date Fulfilled",
+"Góc nhìn đặt hàng/hoàn tất": "Order/fulfilled view",
+"Tổng giá trị các dòng đơn hàng trong phạm vi.": "Gross order-line value in scope.",
+"Phạm vi dự kiến/đang hoạt động": "Scheduled/active scope",
+"Không yêu cầu dữ liệu tồn kho.": "Does not require inventory data.",
+"Đơn bán hàng": "Sales order",
+"Góc nhìn đang chọn": "Selected view",
+"Không bao giờ đếm dòng dữ liệu thành số đơn hàng.": "Never counts line items as orders.",
+"Doanh thu đã giao ÷ Số đơn hàng": "Shipped Revenue ÷ Order Count",
+"Góc nhìn hoàn tất": "Fulfilled view",
+"Mẫu số là số SO duy nhất.": "Uses distinct SO denominator.",
+"Tỷ lệ hoàn thành theo giá trị": "Value Fulfillment",
+"Hiển thị Không áp dụng khi giá trị đặt hàng bằng 0.": "Returns N/A when ordered value is zero.",
+"Tỷ lệ dòng giao đúng hạn": "On-time Line Rate",
+"Hoàn tất ≤ Dự kiến ÷ số dòng đủ điều kiện": "Fulfilled ≤ Scheduled ÷ eligible lines",
+"Ngày của sản phẩm": "Item dates",
+"Chỉ các dòng có đủ cả hai ngày mới được đưa vào mẫu số.": "Only rows with both dates enter denominator.",
+"Số lượng": "Units",
+"Không cộng chung đơn vị ea và bf.": "ea and bf are never combined.",
+"Mô-đun dữ liệu tương lai": "Future data modules",
+"Chưa tính toán vì file dữ liệu chưa có các trường hỗ trợ": "Not calculated because the workbook has no supporting fields",
+"Tồn kho & số ngày phủ hàng": "Inventory & stock cover",
+"Lợi nhuận gộp & biên lợi nhuận": "Gross profit & margin",
+"Mục tiêu & dự báo": "Targets & forecast",
+"Đồng bộ dữ liệu Supabase": "Supabase data sync",
+"Lưu mỗi file được nhập thành một bản ghi phiên nhập cùng các dòng dữ liệu JSON tương ứng.": "Store each imported workbook as one import record plus line-item JSON payloads.",
+"Dòng sẵn sàng": "Rows ready",
+"Cài đặt kết nối": "Connection settings",
+"Sử dụng URL dự án và khóa anon/public. Tuyệt đối không nhập khóa service-role tại đây.": "Use the Project URL and anon/public key. Never paste a service-role key here.",
+"URL dự án Supabase": "Supabase project URL",
+"Khóa anon / public": "Anon / public key",
+"Tự động tải lên sau mỗi lần nhập Excel thành công": "Automatically upload after every successful Excel import",
+"Kiểm tra kết nối": "Test connection",
+"Lưu cài đặt": "Save settings",
+"Tải bộ dữ liệu hiện tại": "Upload current dataset",
+"Đang sử dụng dữ liệu Supabase mới nhất": "Using latest Supabase dataset",
+"Tải dữ liệu hiện tại": "Upload current data",
+"Mô hình lưu trữ và bảo mật": "Storage model and security",
+"File HTML độc lập trên GitHub kết nối trực tiếp với Supabase thông qua bảo mật cấp dòng.": "The standalone GitHub HTML talks directly to Supabase through Row Level Security.",
+"Một bản ghi kiểm soát cho mỗi file được tải lên: tên file, số dòng và thời gian.": "One audit record per uploaded workbook: filename, row count and timestamp.",
+"Khóa anon được thiết kế để công khai. Chỉ bật các chính sách insert/select trong supabase-schema.sql; tuyệt đối không để lộ khóa service-role.": "The anon key is public by design. Enable only the insert/select policies supplied in supabase-schema.sql; never expose the service-role key.",
+"TRUNG TÂM HƯỚNG DẪN": "OPERATIONS PLAYBOOK",
+"Quy trình ngắn gọn từ nhập dữ liệu đến phân tích sản phẩm, kiểm tra chất lượng và đồng bộ Supabase.": "A practical path from data import to product analysis, quality control and Supabase synchronization.",
+"Nhập dữ liệu ngay": "Import data now",
+"Nhập dữ liệu": "Import data",
+"Chọn phạm vi phân tích": "Set the analysis scope",
+"Đọc kết quả": "Read the results",
+"Tổng quan điều hành cho biết doanh thu, giá trị đặt hàng, tồn đơn, tỷ lệ hoàn thành và giao đúng hạn trong cùng phạm vi lọc.": "Executive overview shows revenue, ordered value, backlog, fulfillment and on-time delivery under one consistent filter context.",
+"Khai báo sản phẩm": "Declare products",
+"Vào Master Data để khai báo nhóm mẹ, nhóm chi tiết và gộp Twin/Full/Queen/King thành một tên sản phẩm.": "Use Master Data to define parent groups, detailed categories, and consolidate Twin/Full/Queen/King into one product.",
+"Dùng Ma trận sản phẩm": "Use Product Matrix",
+"Ma trận được tách theo nhóm mẹ, nhóm theo danh mục đã khai báo và phân dải giá ASP để so sánh danh mục sản phẩm.": "The matrix separates parent groups, uses declared categories and calculates ASP price bands for portfolio comparison.",
+"Kiểm tra dữ liệu": "Check data quality",
+"Mở Quản trị dữ liệu để kiểm tra dòng thiếu, ngày tương lai, sai cân đối, từ điển chỉ số và trạng thái đồng bộ Supabase.": "Open Data administration to review missing fields, future dates, balance issues, metric definitions and Supabase sync status.",
+"Đi nhanh đến công cụ": "Open a workspace",
+"Chọn màn hình phù hợp với việc cần làm.": "Choose the screen that matches your task.",
+"Theo dõi KPI và xu hướng": "Monitor KPIs and trends",
+"Quản lý danh mục và sản phẩm": "Manage categories and products",
+"Kiểm tra lỗi, KPI và đồng bộ": "Review issues, KPIs, and sync",
+"Câu hỏi thường gặp": "Frequently asked questions",
+"File nào được hỗ trợ?": "Which files are supported?",
+"Dữ liệu có được lưu không?": "Is imported data saved?",
+"Khai báo danh mục lưu ở đâu?": "Where are category declarations stored?",
+"Khai báo sản phẩm, nhóm mẹ và nhóm chi tiết được lưu dùng chung trên Supabase; trình duyệt giữ một bản đệm để dự phòng.": "Product, parent and detailed category declarations are shared through Supabase; the browser keeps a local fallback cache.",
+"Làm sao quay về toàn bộ dữ liệu?": "How do I return to the full dataset?",
+"Nhấn Toàn kỳ hoặc Đặt lại trong phần Phạm vi phân tích.": "Select All time or Reset all in Analysis scope.",
+"Quản trị tài khoản": "Account management",
+"QUẢN TRỊ TRUY CẬP": "ACCESS ADMINISTRATION",
+"Tạo người dùng, gán vai trò và khóa quyền truy cập trên toàn hệ thống.": "Create users, assign roles, and control system-wide access.",
+"tài khoản": "accounts",
+"Tạo tài khoản mới": "Create a new account",
+"Tài khoản dùng được ngay. Chuyển tên đăng nhập và mật khẩu cho người dùng.": "The account works immediately. Hand the username and password to the user.",
+"Họ và tên": "Full name",
+"Tên đăng nhập": "Username",
+"Mật khẩu": "Password",
+"Vai trò": "Role",
+"Quản trị hệ thống": "System administrator",
+"Quản trị bán hàng": "Sales administrator",
+"Quản trị cung ứng": "Supply administrator",
+"Nhân viên kế hoạch": "Planner",
+"Người xem": "Viewer",
+"Tạo tài khoản": "Create account",
+"Danh sách tài khoản": "Account directory",
+"Vô hiệu hóa tài khoản sẽ chặn đăng nhập và thu hồi quyền dữ liệu.": "Deactivating an account blocks sign-in and removes data access.",
+"Làm mới": "Refresh",
+"Người dùng": "User",
+"Trạng thái": "Status",
+"Quyền báo cáo": "Report access",
+"Đăng nhập gần nhất": "Last sign-in",
+"Thao tác": "Action"
+},
+"patterns": [
+[
+"^Năm\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)$",
+"FY$1"
+],
+[
+"^([^À-ỹ]+?)dòng\\ có\\ đủ\\ ngày\\ hẹn\\ và\\ ngày\\ giao$",
+"$1lines with both scheduled and fulfilled dates"
+],
+[
+"^([^À-ỹ]+?)đóng\\ góp\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ doanh\\ thu\\ trong\\ phạm\\ vi\\.$",
+"$1contributes $2 of scoped revenue."
+],
+[
+"^Ưu\\ tiên\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ giá\\ trị\\ còn\\ lại\\ theo\\ tuổi\\ quá\\ hạn\\ và\\ mức\\ tập\\ trung\\ khách\\ hàng\\.$",
+"Prioritize the $1 remaining value by overdue age and customer concentration."
+],
+[
+"^([^À-ỹ]+?)và\\ Nệm\\ ·\\ theo\\ doanh\\ thu\\ đã\\ giao$",
+"$1and Mattress · by shipped revenue"
+],
+[
+"^Tập\\ trung\\ top\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)$",
+"Top $1 concentration"
+],
+[
+"^([^À-ỹ]+?)sản\\ phẩm/đối\\ tượng\\ hàng\\ đầu$",
+"$1top products/entities"
+],
+[
+"^([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Sales\\ dẫn\\ đầu\\ ·\\ doanh\\ thu\\ đã\\ giao\\ theo\\ tháng$",
+"Top $1 salespeople · monthly shipped revenue"
+],
+[
+"^([^À-ỹ]+?)đối\\ tượng\\ đã\\ xếp\\ hạng$",
+"$1ranked entities"
+],
+[
+"^([^À-ỹ]+?)tháng\\ đầu\\ →\\ cuối$",
+"$1first → latest month"
+],
+[
+"^Dự\\ báo\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ tháng\\ tới$",
+"$1-month forecast"
+],
+[
+"^([^À-ỹ]+?)trung\\ bình\\ lũy\\ kế\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ tháng\\ gần\\ nhất$",
+"$1trailing $2-month average"
+],
+[
+"^([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ tháng\\ tới$",
+"Next $1 months"
+],
+[
+"^So\\ với\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ tháng\\ trước$",
+"Vs prior $1 months"
+],
+[
+"^Độ\\ dao\\ động\\ khoảng([^À-ỹ]+?)$",
+"Variance band around$1"
+],
+[
+"^Sản\\ phẩm([^À-ỹ]+?)$",
+"Products$1"
+],
+[
+"^Xuất([^À-ỹ]+?)$",
+"Export$1"
+],
+[
+"^([^À-ỹ]+?)sản\\ phẩm\\ đã\\ gom\\ ·\\ Dải\\ ASP\\ được\\ tính\\ trong\\ nhóm\\ mẹ\\ này\\.$",
+"$1consolidated products · ASP bands calculated within this parent group."
+],
+[
+"^Mở\\ phân\\ tích\\ nhóm:([^À-ỹ]+?)$",
+"Open category analysis:$1"
+],
+[
+"^([^À-ỹ]+?)Trạng\\ thái:\\ Khai\\ tử\\ \\(đã\\ khai\\ báo\\)\\ ASP\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Doanh\\ thu\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Tồn\\ đơn([^À-ỹ]+?)$",
+"$1Status: Discontinued (declared) ASP $2 Revenue $3 Backlog$4"
+],
+[
+"^Mở\\ phân\\ tích\\ sản\\ phẩm:([^À-ỹ]+?)$",
+"Open product analysis:$1"
+],
+[
+"^([^À-ỹ]+?)Trạng\\ thái:\\ Ổn\\ định\\ \\(đã\\ khai\\ báo\\)\\ ASP\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Doanh\\ thu\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Tồn\\ đơn([^À-ỹ]+?)$",
+"$1Status: Stable (declared) ASP $2 Revenue $3 Backlog$4"
+],
+[
+"^([^À-ỹ]+?)Trạng\\ thái:\\ Đang\\ suy\\ giảm\\ \\(đã\\ khai\\ báo\\)\\ ASP\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Doanh\\ thu\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Tồn\\ đơn([^À-ỹ]+?)$",
+"$1Status: Declining (declared) ASP $2 Revenue $3 Backlog$4"
+],
+[
+"^([^À-ỹ]+?)Trạng\\ thái:\\ Đang\\ tăng\\ trưởng\\ \\(đã\\ khai\\ báo\\)\\ ASP\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Doanh\\ thu\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Tồn\\ đơn([^À-ỹ]+?)$",
+"$1Status: Growing (declared) ASP $2 Revenue $3 Backlog$4"
+],
+[
+"^([^À-ỹ]+?)Trạng\\ thái:\\ Mới\\ phát\\ triển\\ \\(đã\\ khai\\ báo\\)\\ ASP\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Doanh\\ thu\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Tồn\\ đơn([^À-ỹ]+?)$",
+"$1Status: Newly developed (declared) ASP $2 Revenue $3 Backlog$4"
+],
+[
+"^([^À-ỹ]+?)Trạng\\ thái:\\ Ổn\\ định\\ \\(tự\\ động\\)\\ ASP\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Doanh\\ thu\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Tồn\\ đơn([^À-ỹ]+?)$",
+"$1Status: Stable (automatic) ASP $2 Revenue $3 Backlog$4"
+],
+[
+"^([^À-ỹ]+?)Trạng\\ thái:\\ Đang\\ suy\\ giảm\\ \\(tự\\ động\\)\\ ASP\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Doanh\\ thu\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ Tồn\\ đơn([^À-ỹ]+?)$",
+"$1Status: Declining (automatic) ASP $2 Revenue $3 Backlog$4"
+],
+[
+"^([^À-ỹ]+?)khách\\ hàng\\ trong\\ phạm\\ vi\\ đang\\ lọc\\ ·\\ màu\\ đậm\\ theo\\ doanh\\ thu$",
+"$1customers in the filtered scope · darker color indicates higher revenue"
+],
+[
+"^([^À-ỹ]+?)trong\\ kỳ\\ hoạch\\ định$",
+"$1within the planning horizon"
+],
+[
+"^([^À-ỹ]+?)tồn\\ đầu\\ kỳ,\\ nguồn\\ cung\\ xác\\ nhận\\ và\\ tồn\\ cuối\\ kỳ\\ dự\\ kiến\\.$",
+"$1opening stock, confirmed supply, and projected ending inventory."
+],
+[
+"^([^À-ỹ]+?)Vật\\ tư$",
+"$1Item"
+],
+[
+"^Forecast\\ theo\\ tháng\\ và([^À-ỹ]+?)$",
+"Monthly forecast by$1"
+],
+[
+"^([^À-ỹ]+?)và\\ mức\\ dịch\\ vụ$",
+"$1and service targets"
+],
+[
+"^Actual\\ đến\\ kỳ\\ dữ\\ liệu\\ mới\\ nhất;\\ các\\ tháng\\ tương\\ lai\\ là\\ forecast\\ theo([^À-ỹ]+?)$",
+"Actuals through the latest data period; future months are forecast by$1"
+],
+[
+"^([^À-ỹ]+?)ĐẾN$",
+"$1THROUGH"
+],
+[
+"^Dưới\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ tháng\\ có\\ bán$",
+"Fewer than $1 selling months"
+],
+[
+"^Số\\ lớn:\\ Qty\\ ·\\ Số\\ nhỏ:([^À-ỹ]+?)$",
+"Large: Qty · Small:$1"
+],
+[
+"^TỔNG\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ NĂM$",
+"$1-YEAR TOTAL"
+],
+[
+"^([^À-ỹ]+?)Part\\ có\\ dưới\\ 3\\ tháng\\ phát\\ sinh\\ bán\\ hàng;\\ forecast\\ của\\ các\\ Part\\ này\\ là\\ run\\-rate\\ và\\ cần\\ planner\\ kiểm\\ tra\\.$",
+"$1parts have fewer than three selling months; their run-rate forecast requires planner review."
+],
+[
+"^CẤU\\ TRÚC\\ SẢN\\ PHẨM([^À-ỹ]+?)$",
+"PRODUCT STRUCTURE$1"
+],
+[
+"^([^À-ỹ]+?)là\\ mã\\ thành\\ phẩm\\ liên\\ kết\\ Forecast/MRP\\.\\ Chỉ\\ BOM\\ Active\\ được\\ nhập;\\ toàn\\ bộ\\ lớp\\ vật\\ tư\\ lặp\\ được\\ giữ\\ và\\ cộng\\ đầy\\ đủ\\.$",
+"$1is the Forecast/MRP product key. Only Active BOMs are imported; every repeated material layer is retained and fully summed."
+],
+[
+"^([^À-ỹ]+?)thành\\ phẩm\\ có\\ nhiều\\ phương\\ thức\\ ·\\ Bấm\\ để\\ lọc\\ nhanh$",
+"$1products have multiple methods · Click to filter"
+],
+[
+"^BOM\\ nhiều\\ tầng([^À-ỹ]+?)$",
+"Multilevel BOM$1"
+],
+[
+"^Đã\\ bỏ\\ qua([^À-ỹ]+?)$",
+"Excluded$1"
+],
+[
+"^Nhấn\\ Nhập\\ BOM\\ để\\ tải\\ file\\ Fishbowl\\ lên([^À-ỹ]+?)$",
+"Use Import BOM to upload the Fishbowl file to$1"
+],
+[
+"^Tìm\\ Part\\ Number\\ hoặc([^À-ỹ]+?)$",
+"Search Part Number or$1"
+],
+[
+"^Demand\\ vật\\ tư\\ —\\ BOM\\ cấp([^À-ỹ]+?)$",
+"Material demand — BOM level$1"
+],
+[
+"^Chỉ\\ BOM\\ cấp\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)$",
+"Level $1 only"
+],
+[
+"^Có\\ nhu\\ cầu\\ trong([^À-ỹ]+?)$",
+"With demand in$1"
+],
+[
+"^([^À-ỹ]+?)CHƯA\\ CÓ([^À-ỹ]+?)$",
+"$1WITHOUT$2"
+],
+[
+"^Không\\ tham\\ gia([^À-ỹ]+?)$",
+"Excluded from$1"
+],
+[
+"^Chưa\\ có\\ BOM\\ để\\ tính([^À-ỹ]+?)$",
+"No BOM available for$1"
+],
+[
+"^([^À-ỹ]+?)hoặc\\ mô\\ tả\\.\\.\\.$",
+"$1or description..."
+],
+[
+"^([^À-ỹ]+?)dòng\\ được\\ tính\\ ·\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ dòng\\ ngoài\\ phạm\\ vi$",
+"$1included rows · $2 excluded rows"
+],
+[
+"^([^À-ỹ]+?)trong\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ kho$",
+"$1across $2 locations"
+],
+[
+"^GIÁ\\ TRỊ\\ TỒN\\ THEO([^À-ỹ]+?)$",
+"VALUE BY$1"
+],
+[
+"^CHI\\ TIẾT\\ TỒN\\ THEO([^À-ỹ]+?)$",
+"INVENTORY BY$1"
+],
+[
+"^Tất\\ cả([^À-ỹ]+?)$",
+"All$1"
+],
+[
+"^Hiển\\ thị\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)–([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ /([^À-ỹ]+?)$",
+"Showing $1–$2 of$3"
+],
+[
+"^([^À-ỹ]+?)—\\ PO\\ đang\\ về$",
+"$1purchase orders"
+],
+[
+"^Chưa\\ có\\ PurchaseOrder\\.csv\\ trên([^À-ỹ]+?)$",
+"No PurchaseOrder.csv in$1"
+],
+[
+"^([^À-ỹ]+?)Bảng\\ tính\\ mua\\ nguyên\\ vật\\ liệu$",
+"$1Material purchase plan"
+],
+[
+"^Demand\\ BOM\\ cấp\\ 1\\ −\\ tồn\\ kho\\ tháng\\ mới\\ nhất\\ −\\ PO\\ status\\ 10/20/40\\.\\ Lead\\ time\\ và\\ MOQ\\ được\\ nhập\\ trực\\ tiếp\\ và\\ tự\\ lưu\\ trên([^À-ỹ]+?)$",
+"Level-one BOM demand minus latest inventory and open POs (10/20/40). Lead time and MOQ auto-save to$1"
+],
+[
+"^Chưa\\ có\\ BOM\\ trên([^À-ỹ]+?)$",
+"No BOM is available in$1"
+],
+[
+"^TỔNG\\ MÃ\\ CÓ([^À-ỹ]+?)$",
+"MATERIALS WITH$1"
+],
+[
+"^Thiếu([^À-ỹ]+?)$",
+"Missing$1"
+],
+[
+"^([^À-ỹ]+?)và\\ MOQ\\ tự\\ lưu\\ sau\\ khi\\ nhập\\.$",
+"$1and MOQ auto-save after entry."
+],
+[
+"^Đề\\ xuất\\ mua\\ và\\ lịch\\ nhận\\ theo([^À-ỹ]+?)$",
+"Purchase and receipt plan by$1"
+],
+[
+"^([^À-ỹ]+?)mô\\ tả\\ hoặc\\ NCC\\.\\.\\.$",
+"$1description, or supplier..."
+],
+[
+"^Phân\\ tích\\ lịch\\ sử\\ mua\\ hàng,\\ mức\\ tập\\ trung\\ NCC\\ và\\ so\\ sánh\\ giá\\ theo([^À-ỹ]+?)$",
+"Analyze purchasing history, supplier concentration, and prices by$1"
+],
+[
+"^Điều\\ chỉnh\\ hệ\\ số\\ mùa\\ vụ\\ dùng\\ chung\\ cho\\ toàn\\ hệ\\ thống\\.\\ Forecast\\ được\\ tính\\ theo\\ Product\\ Model\\ rồi\\ phân\\ bổ\\ xuống\\ từng([^À-ỹ]+?)$",
+"Manage system-wide seasonality factors. Forecast is calculated at Product Model level, then allocated to each$1"
+],
+[
+"^Sao\\ chép([^À-ỹ]+?)$",
+"Copy$1"
+],
+[
+"^Mùa\\ vụ\\ theo\\ SO\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)$",
+"$1 order seasonality"
+],
+[
+"^Mùa\\ vụ\\ theo\\ Qty\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)$",
+"$1 quantity seasonality"
+],
+[
+"^Dữ\\ liệu\\ đến([^À-ỹ]+?)$",
+"Data through$1"
+],
+[
+"^([^À-ỹ]+?)NGUỒN\\ LỊCH\\ SỬ$",
+"$1HISTORY SOURCE"
+],
+[
+"^Cài\\ đặt\\ ở\\ cấp\\ Product\\ Model,\\ không\\ phải\\ Collection\\.\\ Hệ\\ thống\\ tự\\ ghép\\ đúng\\ size\\ tương\\ ứng\\ khi\\ tính\\ tỷ\\ trọng\\ và([^À-ỹ]+?)$",
+"Configured at Product Model level, not Collection. Matching sizes are aligned automatically for mix and$1"
+],
+[
+"^([^À-ỹ]+?)vẫn\\ được\\ xuất\\ cho\\ Part\\ Number\\ của\\ sản\\ phẩm\\ mới\\.$",
+"$1remains assigned to the new product's Part Numbers."
+],
+[
+"^Từ\\ Product\\ Model\\ xuống\\ từng([^À-ỹ]+?)$",
+"From Product Model to each$1"
+],
+[
+"^Bình\\ thường\\ dùng\\ tháng\\ chốt\\ của\\ chính\\ Product\\ Model\\.\\ Nếu\\ có\\ mapping\\ thay\\ thế,\\ dùng\\ bình\\ quân\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ tháng\\ gần\\ nhất\\ của\\ Product\\ Model\\ lịch\\ sử\\.$",
+"Normally use the target Product Model's cutoff month. When a replacement mapping exists, use the history Product Model's latest $1-month average."
+],
+[
+"^([^À-ỹ]+?)được\\ làm\\ tròn\\ lên\\ thành\\ số\\ nguyên,\\ sau\\ đó\\ nhân\\ ASP\\ gần\\ nhất\\ để\\ ra\\ doanh\\ thu\\ dự\\ kiến\\.$",
+"$1is rounded up to a whole unit, then multiplied by latest ASP for forecast revenue."
+],
+[
+"^([^À-ỹ]+?)làm\\ tròn\\ lên$",
+"$1round up"
+],
+[
+"^([^À-ỹ]+?)ngày$",
+"$1days"
+],
+[
+"^CHỈNH\\ SỬA([^À-ỹ]+?)$",
+"EDIT$1"
+],
+[
+"^([^À-ỹ]+?)là\\ khóa\\ liên\\ kết\\ nên\\ không\\ thể\\ thay\\ đổi\\.$",
+"$1is the integration key and cannot be changed."
+],
+[
+"^Lưu\\ lên([^À-ỹ]+?)$",
+"Save to$1"
+],
+[
+"^Chỉnh\\ sửa([^À-ỹ]+?)$",
+"Edit$1"
+],
+[
+"^Nguồn\\ Sales\\ Order\\ cho\\ toàn\\ bộ\\ phân\\ tích\\ bán\\ hàng,\\ Forecast\\ và([^À-ỹ]+?)$",
+"Sales Order source for sales analytics, Forecast, and$1"
+],
+[
+"^([^À-ỹ]+?)dòng\\ dữ\\ liệu$",
+"$1data rows"
+],
+[
+"^Đối\\ soát\\ kỳ\\ vọng:\\ Revenue\\ bằng([^À-ỹ]+?)$",
+"Expected reconciliation: Revenue equals$1"
+],
+[
+"^Phiên\\ bản([^À-ỹ]+?)$",
+"Version$1"
+],
+[
+"^Doanh\\ thu\\ được\\ đối\\ soát\\ với([^À-ỹ]+?)$",
+"Revenue reconciles to$1"
+],
+[
+"^([^À-ỹ]+?)theo\\ ĐVT$",
+"$1by UOM"
+],
+[
+"^Tiếp\\ thị([^À-ỹ]+?)$",
+"Marketing$1"
+],
+[
+"^LUỒNG\\ DỮ\\ LIỆU([^À-ỹ]+?)$",
+"DATA PIPELINE$1"
+],
+[
+"^([^À-ỹ]+?)dòng$",
+"$1rows"
+],
+[
+"^Đã\\ khôi\\ phục\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ dòng\\ từ\\ phiên\\ dữ\\ liệu\\ Supabase\\ mới\\ nhất\\.$",
+"Restored $1 rows from the latest Supabase dataset."
+],
+[
+"^Mỗi\\ dòng\\ Excel\\ là\\ một\\ bản\\ ghi\\ liên\\ kết\\ với\\ phiên\\ nhập\\ và\\ được\\ lưu\\ dưới\\ dạng([^À-ỹ]+?)$",
+"One record per Excel line linked to its import, stored as$1"
+],
+[
+"^Bắt\\ đầu\\ với([^À-ỹ]+?)$",
+"Get started with$1"
+],
+[
+"^Nhấn\\ “Nhập\\ dữ\\ liệu”\\ và\\ chọn\\ CSV,\\ XLSX\\ hoặc\\ XLS\\.\\ Hệ\\ thống\\ kiểm\\ tra\\ cột,\\ đọc\\ số\\ tiền/ngày\\ tháng\\ và\\ tự\\ đồng\\ bộ\\ lên([^À-ỹ]+?)$",
+"Select “Import workbook” and choose CSV, XLSX or XLS. The app validates columns, parses currency/dates and automatically syncs the import to$1"
+],
+[
+"^Dùng\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?),\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?),\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?),\\ YTD\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ FY([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ hoặc\\ Toàn\\ kỳ\\.\\ Có\\ thể\\ tiếp\\ tục\\ lọc\\ nhân\\ viên,\\ khách\\ hàng,\\ tiểu\\ bang,\\ địa\\ điểm\\ và\\ trạng\\ thái\\ đơn\\.$",
+"Use $1, $2, $3, YTD $4 FY$5 or All time. Refine further by salesperson, customer, state, location and order status."
+],
+[
+"^So\\ sánh\\ danh\\ mục\\ theo([^À-ỹ]+?)$",
+"Compare the portfolio by$1"
+],
+[
+"^([^À-ỹ]+?)và\\ XLS\\ theo\\ cấu\\ trúc\\ cột\\ của\\ file\\ Sale\\ AS\\ 25,26\\.\\ Nếu\\ không\\ có\\ Revenue,\\ hệ\\ thống\\ dùng\\ Shipped\\ Price\\.$",
+"$1and XLS following the Sale AS 25,26 column structure. When Revenue is absent, Shipped Price is used."
+],
+[
+"^Có\\.\\ Khi\\ tự\\ động\\ tải\\ lên\\ được\\ bật,\\ mỗi\\ lần\\ import\\ tạo\\ một\\ bản\\ ghi\\ dashboard_imports\\ và\\ các\\ dòng\\ sales_order_rows\\ trên([^À-ỹ]+?)$",
+"Yes. With automatic upload enabled, each import creates one dashboard_imports record and its sales_order_rows in$1"
+],
+[
+"^Từ\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ ký\\ tự,\\ chỉ\\ dùng\\ chữ,\\ số,\\ dấu\\ chấm,\\ gạch\\ dưới\\ hoặc\\ gạch\\ ngang\\.$",
+"At least $1 characters using letters, digits, dot, underscore or hyphen."
+],
+[
+"^Tối\\ thiểu\\ ([$+\\-−]?\\d[\\d,.]*[%KMB]?)\\ ký\\ tự$",
+"At least $1 characters"
+]
+]
+}

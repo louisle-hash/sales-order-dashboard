@@ -6,7 +6,7 @@ import {
   Download, Languages, Menu, Truck, Play, Clock3, FileSpreadsheet, PackageSearch, RefreshCw, Settings2, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
 } from "lucide-react";
 import Login, { LanguageButtons } from "./components/Login";
-import { getLocale, setLocale, type Locale } from "./lib/i18n";
+import { getLocale, isEn, loc, setLocale, type Locale } from "./lib/i18n";
 import FilterBar from "./components/Filters";
 import Overview from "./screens/Overview";
 import Scorecard from "./screens/Scorecard";
@@ -215,7 +215,7 @@ export default function App() {
           <div className="source-governance">
             <b>PHÒNG SUPPLY CHAIN — AMERICANSTARUS</b>
             <p>Tài liệu chỉ được lưu hành nội bộ</p>
-            <em>DỮ LIỆU: R{data?.sales.revision ?? 0} · CẬP NHẬT {meta ? new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(meta.imported_at)) : "—"}</em>
+            <em>{isEn() ? "DATA" : "DỮ LIỆU"}: R{data?.sales.revision ?? 0} · {isEn() ? "UPDATED" : "CẬP NHẬT"} {meta ? new Intl.DateTimeFormat(loc(), { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(meta.imported_at)) : "—"}</em>
           </div>
         </div>
       </aside>

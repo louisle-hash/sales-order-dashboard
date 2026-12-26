@@ -356,7 +356,7 @@ export async function loadClassification(rows: SalesRow[]): Promise<Classificati
 export type Lifecycle = "new" | "growth" | "decline" | "stable" | "death";
 export const LIFECYCLE_ORDER: Lifecycle[] = ["death", "decline", "new", "growth", "stable"];
 export const LIFECYCLE_VI: Record<Lifecycle, string> = { new: "Mới phát triển", growth: "Đang tăng trưởng", decline: "Đang suy giảm", stable: "Ổn định", death: "Khai tử" };
-function autoLifecycle(rows: SalesRow[], ref: Date): Lifecycle {
+export function autoLifecycle(rows: SalesRow[], ref: Date): Lifecycle {
   const dated = rows.map((r) => ({ r, d: rowDate(r) })).filter((x) => x.d) as { r: SalesRow; d: Date }[];
   if (!dated.length) return "stable";
   const first = Math.min(...dated.map((x) => x.d.getTime())), a = ref.getTime() - 90 * 864e5, b = ref.getTime() - 180 * 864e5;

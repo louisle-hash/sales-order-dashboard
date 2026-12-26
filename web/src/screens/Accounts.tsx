@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { ChevronDown, ChevronRight, CircleCheck, KeyRound, RefreshCw, Save, ShieldCheck, UserCog, UserPlus } from "lucide-react";
 import { CFG, EMAIL_DOMAIN, readSession, rest, validSession } from "../lib/supabase";
+import { loc } from "../lib/i18n";
 
 const MIN_PW = 8;
 const ROLE_ORDER = ["admin", "sales_admin", "supply_admin", "planner", "sales_user", "viewer"];
@@ -38,7 +39,7 @@ async function listUsers(): Promise<User[]> {
   });
 }
 const username = (e: string) => { const t = (e || "").trim().toLowerCase(), d = `@${EMAIL_DOMAIN}`; return t.endsWith(d) ? t.slice(0, -d.length) : t; };
-const when = (d: string | null) => { if (!d) return "—"; const t = new Date(d); return Number.isNaN(t.getTime()) ? "—" : new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(t); };
+const when = (d: string | null) => { if (!d) return "—"; const t = new Date(d); return Number.isNaN(t.getTime()) ? "—" : new Intl.DateTimeFormat(loc(), { dateStyle: "medium", timeStyle: "short" }).format(t); };
 
 export default function Accounts({ salespeople }: { salespeople: string[] }) {
   const me = readSession()?.user.id;

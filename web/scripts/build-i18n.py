@@ -35,5 +35,10 @@ for m in re.finditer(r'\?\s*`((?:[^`\\]|\\.)*)`\s*:\s*`((?:[^`\\]|\\.)*)`', s):
     i = iter(range(1, len(a) + 1))
     out = PH.sub(lambda _: "$" + str(next(i)), en)
     patterns.append([rx, out])
+# Pairs read off the old app's rendered screens (same screen in VI and EN, text matched by position; figures and names
+# turned into placeholders), web/scripts/i18n-harvest.json. They show what the old app really displayed, so they win.
+h = json.loads((root / "web/scripts/i18n-harvest.json").read_text())
+exact.update(h["exact"])
+patterns += [p for p in h["patterns"] if p not in patterns]
 (root / "web/src/lib/i18n-en.json").write_text(json.dumps({"exact": exact, "patterns": patterns}, ensure_ascii=False, indent=0))
 print(len(exact), "strings,", len(patterns), "patterns")

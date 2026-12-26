@@ -3,6 +3,7 @@ import { useEffect, useMemo } from "react";
 import { X } from "lucide-react";
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { tooltipStyle } from "./ui";
+import { isEn } from "../lib/i18n";
 import { isoDay, money, money2, num1, pct, shortMoney } from "../lib/format";
 import { modelName, productKey, rowDate, summarize, topBy, type CategoryDef, type Mappings, type Ranked, type SalesRow } from "../lib/sales";
 
@@ -139,7 +140,7 @@ export default function Drilldown({ sel, rows, mappings, definitions = [], onClo
                 <div className="forecast-summary" aria-label="Tóm tắt dự báo">
                   <article><span>Tháng tới</span><strong>{money.format(fc.nextMonth)}</strong><small>Dự báo doanh thu run-rate</small></article>
                   <article><span>3 tháng tới</span><strong>{money.format(fc.next3)}</strong><small>Tổng dự báo theo baseline</small></article>
-                  <article><span>So với 3 tháng trước</span><strong>{fc.change == null ? "—" : `${fc.change >= 0 ? "+" : "−"}${pct.format(Math.abs(fc.change))}`}</strong><small>Độ dao động khoảng {pct.format(fc.variance)}</small></article>
+                  <article><span>So với 3 tháng trước</span><strong>{fc.change == null ? "—" : `${fc.change >= 0 ? "+" : "−"}${pct.format(Math.abs(fc.change))}`}</strong><small>{`Độ dao động khoảng ${pct.format(fc.variance)}`}</small></article>
                 </div>
                 <ResponsiveContainer width="100%" height={260}>
                   <ComposedChart data={fc.series} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
@@ -152,7 +153,7 @@ export default function Drilldown({ sel, rows, mappings, definitions = [], onClo
                     <Line type="monotone" dataKey="forecastRevenue" name="Dự báo" stroke="#d97706" strokeWidth={2.4} strokeDasharray="7 5" dot={{ r: 3, fill: "#d97706", stroke: "#fff", strokeWidth: 1.4 }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />
                   </ComposedChart>
                 </ResponsiveContainer>
-                <div className="forecast-footnote"><span>{fc.method}</span><span>Xu hướng: {fc.direction}</span></div>
+                <div className="forecast-footnote"><span>{fc.method}</span><span>{isEn() ? `Trend: ${fc.direction === "tăng" ? "rising" : fc.direction === "giảm" ? "softening" : "flat"}` : `Xu hướng: ${fc.direction}`}</span></div>
               </>
             ) : <div className="drilldown-empty">Chưa đủ dữ liệu để dựng forecast.</div>}
           </section>

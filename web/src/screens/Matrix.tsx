@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { Download, LayoutGrid, Search } from "lucide-react";
 import { Panel } from "../components/ui";
+import { isEn, toEn } from "../lib/i18n";
 import Drilldown, { type DrillSel } from "../components/Drilldown";
 import { money, money2, num1 } from "../lib/format";
 import { aspBands, familyOrder, LIFECYCLE_ORDER, LIFECYCLE_VI, matrixItems, productKey, type Classification, type Lifecycle, type SalesRow } from "../lib/sales";
@@ -56,7 +57,7 @@ export default function Matrix({ rows, cls }: { rows: SalesRow[]; cls: Classific
         <span><i className="watch" />Cần theo dõi tồn đơn</span>
         <span><i className="inactive" />Chưa có số lượng giao</span>
         <span><i className="death" />{LIFECYCLE_VI.death}</span>
-        <b>{num1.format(items.length)} sản phẩm · {num1.format(parents.length)} nhóm mẹ · {undeclared} chưa khai báo</b>
+        <b>{`${num1.format(items.length)} sản phẩm · ${num1.format(parents.length)} nhóm mẹ · ${undeclared} chưa khai báo`}</b>
       </div>
       <div className="parent-matrices">
         {parents.map((parent) => {
@@ -81,7 +82,7 @@ export default function Matrix({ rows, cls }: { rows: SalesRow[]; cls: Classific
                     return [
                       <div key={`${fam}-h`} className="matrix-family drillable-matrix-family" role="button" tabIndex={0} aria-label={`Mở phân tích nhóm: ${fam}`} onClick={() => setSel({ type: "category", name: fam })} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel({ type: "category", name: fam }); } }}>
                         <strong>{lbl(fam)}</strong>
-                        <span>{fi.length} sản phẩm · {money.format(fi.reduce((a, i) => a + i.revenue, 0))}</span>
+                        <span>{`${fi.length} sản phẩm · ${money.format(fi.reduce((a, i) => a + i.revenue, 0))}`}</span>
                       </div>,
                       ...bands.map((b) => (
                         <div key={`${fam}-${b.label}`} className="matrix-cell">
@@ -89,7 +90,7 @@ export default function Matrix({ rows, cls }: { rows: SalesRow[]; cls: Classific
                             const bl = d.ordered ? d.backlog / d.ordered : 0;
                             const tone = d.lifecycleStatus === "death" ? "death" : d.qty <= 0 ? "inactive" : bl > 0.15 ? "watch" : d.revenue / max > 0.35 ? "leader" : "healthy";
                             return (
-                              <article key={d.product} className={`matrix-product drillable-matrix-product ${tone}`} role="button" tabIndex={0} onClick={() => setSel({ type: "product", name: d.product })} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel({ type: "product", name: d.product }); } }} title={`${d.product}\nTrạng thái: ${LIFECYCLE_VI[d.lifecycleStatus]}${d.lifecycleDeclared ? " (đã khai báo)" : " (tự động)"}\nASP ${money2.format(d.asp)}\nDoanh thu ${money2.format(d.revenue)}\nTồn đơn ${money2.format(d.backlog)}`}>
+                              <article key={d.product} className={`matrix-product drillable-matrix-product ${tone}`} role="button" tabIndex={0} onClick={() => setSel({ type: "product", name: d.product })} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel({ type: "product", name: d.product }); } }} aria-label={`${isEn() ? "Open product analysis" : "Mở phân tích sản phẩm"}: ${d.product}`} title={isEn() ? `${d.product}\nStatus: ${toEn(LIFECYCLE_VI[d.lifecycleStatus])}${d.lifecycleDeclared ? " (declared)" : " (automatic)"}\nASP ${money2.format(d.asp)}\nRevenue ${money2.format(d.revenue)}\nBacklog ${money2.format(d.backlog)}` : `${d.product}\nTrạng thái: ${LIFECYCLE_VI[d.lifecycleStatus]}${d.lifecycleDeclared ? " (đã khai báo)" : " (tự động)"}\nASP ${money2.format(d.asp)}\nDoanh thu ${money2.format(d.revenue)}\nTồn đơn ${money2.format(d.backlog)}`}>
                                 <strong>{d.product}</strong>
                                 <b className={`product-lifecycle ${d.lifecycleStatus}`}>{LIFECYCLE_VI[d.lifecycleStatus]}{!d.lifecycleDeclared && " · Tự động"}</b>
                                 <span>{money2.format(d.asp)} · {num1.format(d.qty)} {d.uom}</span>

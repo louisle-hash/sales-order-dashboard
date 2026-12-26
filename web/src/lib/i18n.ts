@@ -11,10 +11,32 @@ export const getLocale = (): Locale => (localStorage.getItem(KEY) === "en" ? "en
 const exact = new Map(Object.entries((dict as unknown as { exact: Record<string, string> }).exact));
 const patterns = (dict as unknown as { patterns: [string, string][] }).patterns.map(([rx, out]) => [new RegExp(rx), out] as const);
 const VI = /[À-ỹđĐ]|[A-Za-z]/;
-function translate(text: string): string | null {
+// Labels the old app worded differently by place (read off its English screens): [where, English]; the first match wins,
+// "@" means an attribute (placeholder/title/aria-label), otherwise a CSS selector the text sits in; the dictionary is the fallback.
+const CTX: Record<string, [string, string][]> = {
+  "Quản trị dữ liệu": [["main > header button, .page-header button", "Manage data"], ["*", "Data administration"]],
+  "Chọn kỳ nhanh": [["@", "Quick time period"], ["*", "Quick period"]],
+  "Nhân viên bán hàng": [["option", "Sales user"], ["label", "Sales person"], ["*", "Salesperson"]],
+  "Khách hàng": [["[role=dialog]", "Customer"], ["label", "Customer"], ["*", "Customers"]],
+  "Doanh thu đã giao": [["td", "Shipped Revenue"], ["*", "Shipped revenue"]],
+  "Giá trị đặt hàng": [["td", "Ordered Value"], ["*", "Ordered value"]],
+  "Giá trị tồn đơn": [["td", "Backlog Value"], ["*", "Backlog value"]],
+  "Giá trị đơn trung bình": [["td", "Average Order Value"], ["*", "Average order value"]],
+  "Số đơn hàng": [["td", "Order Count"], ["*", "Distinct orders"]],
+  "Trạng thái sản phẩm": [["th, aside, [role=dialog]", "Lifecycle"], ["*", "Product status"]],
+  "Tổng quan cung ứng": [["main section", "Supply planning overview"], ["*", "Supply overview"]],
+  "Cấu trúc BOM": [["button", "BOM structures"], ["*", "BOM structure"]],
+};
+function inContext(t: string, el: Element | null, attr: boolean): string | undefined {
+  for (const [where, en] of CTX[t] ?? []) {
+    if (where === "*" || (where === "@" ? attr : !attr && el?.closest(where))) return en;
+  }
+  return undefined;
+}
+function translate(text: string, el: Element | null = null, attr = false): string | null {
   const t = text.trim();
   if (!t || !VI.test(t)) return null;
-  const hit = exact.get(t);
+  const hit = inContext(t, el, attr) ?? exact.get(t);
   let out = hit;
   if (out === undefined) {
     for (const [rx, o] of patterns) {
@@ -51,21 +73,24 @@ const textOrig = new WeakMap<Text, { vi: string; en: string }>();
 const attrOrig = new WeakMap<Element, Map<string, { vi: string; en: string }>>();
 let locale: Locale = "vi", observer: MutationObserver | null = null;
 
+const skip = (el: Element | null) => !el || el.tagName === "SCRIPT" || el.tagName === "STYLE" || el.tagName === "TEXTAREA" || !!el.closest("[data-no-i18n]");
 function doText(n: Text) {
+  if (skip(n.parentElement)) return;
   const rec = textOrig.get(n), cur = n.data;
   if (rec && cur === rec.en) return;
-  const vi = cur, en = translate(vi);
+  const vi = cur, en = translate(vi, n.parentElement);
   if (en == null) { textOrig.delete(n); return; }
   textOrig.set(n, { vi, en });
   n.data = en;
 }
 function doAttr(el: Element, a: string) {
+  if (skip(el)) return;
   const v = el.getAttribute(a);
   if (v == null) return;
   let m = attrOrig.get(el);
   const rec = m?.get(a);
   if (rec && v === rec.en) return;
-  const en = translate(v);
+  const en = translate(v, el, true);
   if (en == null) { m?.delete(a); return; }
   if (!m) attrOrig.set(el, (m = new Map()));
   m.set(a, { vi: v, en });
@@ -79,7 +104,7 @@ function walk(root: Node) {
   ATTRS.forEach((a) => doAttr(el, a));
   const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   for (let n = w.nextNode(); n; n = w.nextNode()) {
-    if (n.nodeType === 3) { const p = n.parentElement; if (p && p.tagName !== "SCRIPT" && p.tagName !== "STYLE" && p.tagName !== "TEXTAREA") doText(n as Text); }
+    if (n.nodeType === 3) doText(n as Text);
     else ATTRS.forEach((a) => doAttr(n as Element, a));
   }
 }
@@ -117,3 +142,10 @@ export function initLocale() { setLocale(getLocale()); }
 export const currentLocale = () => locale;
 /** A label in the active language (for text sent outside the page, e.g. to the AI). */
 export const tr = (vi: string) => (locale === "en" ? translate(vi)?.trim() ?? vi : vi);
+/** Number/date locale of the active language (the old app used en-US in English, vi-VN in Vietnamese). */
+export const loc = () => (locale === "en" ? "en-US" : "vi-VN");
+/** The old app's English text for a Vietnamese label, whatever the active language. */
+export const toEn = (vi: string) => translate(vi)?.trim() ?? vi;
+export const isEn = () => locale === "en";
+/** "Jan"…"Dec" (the old app's English month labels). */
+export const monShort = (n: number) => new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2026, n - 1, 1)));
