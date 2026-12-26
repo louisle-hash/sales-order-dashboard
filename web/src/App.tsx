@@ -213,11 +213,11 @@ function SalesArea({ page, access }: { page: string; access: Access }) {
           Dữ liệu: {data.meta.file_name} · {num1.format(data.rows.length)} dòng · đến ngày {dmy(data.meta.data_through_date)} · nhập lúc {dmy(data.meta.imported_at)}
         </p>
         {page === "overview" && <Overview rows={rows} priorRows={prior} mappings={maps} />}
-        {page === "sales" && <Scorecard rows={rows} dimension="salesPerson" title="Bảng điểm nhân viên bán hàng" mappings={maps} />}
-        {page === "customers" && <Scorecard rows={rows} dimension="customer" title="Danh mục khách hàng" mappings={maps} />}
+        {page === "sales" && <Scorecard rows={rows} dimension="salesPerson" title="Bảng điểm nhân viên bán hàng" mappings={maps} definitions={cls?.definitions} />}
+        {page === "customers" && <Scorecard rows={rows} dimension="customer" title="Danh mục khách hàng" mappings={maps} definitions={cls?.definitions} />}
         {page === "geography" && <Geography rows={rows} />}
         {page === "matrix" && <Matrix rows={rows} cls={cls} />}
-        {page === "products" && <Scorecard rows={rows} dimension="product" title="Hiệu suất sản phẩm" mappings={maps} />}
+        {page === "products" && <Scorecard rows={rows} dimension="product" title="Hiệu suất sản phẩm" mappings={maps} definitions={cls?.definitions} />}
       </div>
     </>
   );

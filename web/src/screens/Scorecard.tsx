@@ -1,19 +1,22 @@
 // Hiệu suất bán hàng / Khách hàng / Sản phẩm & SKU: ported from legacy $2 + JI.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import Drilldown, { type DrillSel } from "../components/Drilldown";
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Panel, tooltipStyle } from "../components/ui";
 import { money2, num1, pct, shortMoney } from "../lib/format";
-import { byCategory, customerMovement, monthlyBySeller, summarize, topBy, topProducts, type Mappings, type Ranked, type SalesRow } from "../lib/sales";
+import { type CategoryDef, byCategory, customerMovement, monthlyBySeller, summarize, topBy, topProducts, type Mappings, type Ranked, type SalesRow } from "../lib/sales";
 
 const PALETTE = ["#163e6c", "#2f6da1", "#d97706", "#5f7f9b", "#8da4b8", "#b1c0cc", "#139c8c", "#7c5aa6"];
 const short = (s: string) => { const c = s.replace(/\s+/g, " ").trim(); return c.length > 24 ? `${c.slice(0, 22)}…` : c; };
 const monthTick = (m: string) => m.replace("-", "/").slice(2);
 type Dim = "salesPerson" | "customer" | "product";
 
-export default function Scorecard({ rows, dimension, title, mappings }: { rows: SalesRow[]; dimension: Dim; title: string; mappings: Mappings }) {
+export default function Scorecard({ rows, dimension, title, mappings, definitions }: { rows: SalesRow[]; dimension: Dim; title: string; mappings: Mappings; definitions?: CategoryDef[] }) {
   const ranked = useMemo<Ranked[]>(() => (dimension === "product" ? topProducts(rows, mappings) : topBy(rows, dimension, 50)), [rows, dimension, mappings]);
   const total = useMemo(() => summarize(rows).revenue, [rows]);
   const n = dimension === "product" ? 12 : 15;
+  const [sel, setSel] = useState<DrillSel | null>(null);
+  const drill = (name?: string) => name && setSel({ type: dimension, name });
   const top5 = total ? ranked.slice(0, 5).reduce((a, r) => a + r.revenue, 0) / total : 0;
   const sellers = useMemo(() => (dimension === "salesPerson" ? ranked.slice(0, 8).map((r) => r.name) : []), [ranked, dimension]);
   const sellerTrend = useMemo(() => (dimension === "salesPerson" ? monthlyBySeller(rows, sellers) : []), [rows, sellers, dimension]);
@@ -41,7 +44,7 @@ export default function Scorecard({ rows, dimension, title, mappings }: { rows: 
               <XAxis type="number" tickFormatter={shortMoney} />
               <YAxis type="category" dataKey="name" width={185} tick={{ fontSize: 10, fill: "#526d82" }} tickFormatter={short} tickMargin={10} interval={0} />
               <Tooltip formatter={(v) => money2.format(Number(v ?? 0))} contentStyle={tooltipStyle} />
-              <Bar isAnimationActive={false} dataKey="revenue" name="Doanh thu" fill="#163e6c" radius={[0, 4, 4, 0]} maxBarSize={24} />
+              <Bar isAnimationActive={false} dataKey="revenue" name="Doanh thu" fill="#163e6c" radius={[0, 4, 4, 0]} maxBarSize={24} className="drillable-bar" cursor="pointer" onClick={(d: any) => drill(d?.name ?? d?.payload?.name)} />
             </BarChart>
           </ResponsiveContainer>
         </Panel>
@@ -54,7 +57,7 @@ export default function Scorecard({ rows, dimension, title, mappings }: { rows: 
                   <XAxis type="number" tickFormatter={shortMoney} />
                   <YAxis type="category" dataKey="name" width={190} tick={{ fontSize: 10, fill: "#526d82" }} tickFormatter={short} tickMargin={10} interval={0} />
                   <Tooltip contentStyle={tooltipStyle} formatter={(v) => [money2.format(Number(v ?? 0)), "Doanh thu"]} />
-                  <Bar isAnimationActive={false} dataKey="revenue" radius={[0, 4, 4, 0]} maxBarSize={24}>
+                  <Bar isAnimationActive={false} dataKey="revenue" radius={[0, 4, 4, 0]} maxBarSize={24} className="drillable-bar" cursor="pointer" onClick={(d: any) => { const nm = d?.name ?? d?.payload?.name; if (nm) setSel({ type: "category", name: nm }); }}>
                     {cats.map((c, i) => <Cell key={c.name} fill={c.name === "Chưa phân loại" ? "#d97706" : PALETTE[i % PALETTE.length]} />)}
                   </Bar>
                 </BarChart>
@@ -103,7 +106,7 @@ export default function Scorecard({ rows, dimension, title, mappings }: { rows: 
           </Panel>
         )}
       </div>
-      <Panel title="Bảng chi tiết" sub={`${ranked.length} đối tượng đã xếp hạng`}>
+      <Panel title="Bảng chi tiết" sub={`${ranked.length} đối tượng đã xếp hạng · bấm một dòng để xem chi tiết`}>
         <div className="table-wrap">
           <table>
             <thead>
@@ -111,7 +114,7 @@ export default function Scorecard({ rows, dimension, title, mappings }: { rows: 
             </thead>
             <tbody>
               {ranked.map((r, i) => (
-                <tr key={r.name}>
+                <tr key={r.name} className="drillable-row" tabIndex={0} onClick={() => drill(r.name)} onKeyDown={(e) => e.key === "Enter" && drill(r.name)}>
                   <td>{i + 1}</td>
                   <td><strong>{r.name}</strong></td>
                   <td className="num">{money2.format(r.revenue)}</td>
@@ -125,6 +128,7 @@ export default function Scorecard({ rows, dimension, title, mappings }: { rows: 
           </table>
         </div>
       </Panel>
+      {sel && <Drilldown sel={sel} rows={rows} mappings={mappings} definitions={definitions} onClose={() => setSel(null)} />}
     </>
   );
 }

@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { Download, LayoutGrid, Search } from "lucide-react";
 import { Panel } from "../components/ui";
+import Drilldown, { type DrillSel } from "../components/Drilldown";
 import { money, money2, num1 } from "../lib/format";
 import { aspBands, familyOrder, LIFECYCLE_ORDER, LIFECYCLE_VI, matrixItems, productKey, type Classification, type Lifecycle, type SalesRow } from "../lib/sales";
 
@@ -9,6 +10,7 @@ const LABEL: Record<string, string> = { "(Chưa khai báo)": "(Chưa khai báo)"
 const lbl = (s: string) => LABEL[s] || s;
 
 export default function Matrix({ rows, cls }: { rows: SalesRow[]; cls: Classification }) {
+  const [sel, setSel] = useState<DrillSel | null>(null);
   const all = useMemo(() => matrixItems(rows, cls.mappings, cls.definitions), [rows, cls]);
   const [status, setStatus] = useState<"" | Lifecycle>("");
   const [q, setQ] = useState("");
@@ -77,7 +79,7 @@ export default function Matrix({ rows, cls }: { rows: SalesRow[]; cls: Classific
                   {fams.map((fam) => {
                     const fi = its.filter((i) => i.family === fam);
                     return [
-                      <div key={`${fam}-h`} className="matrix-family">
+                      <div key={`${fam}-h`} className="matrix-family drillable-matrix-family" role="button" tabIndex={0} aria-label={`Mở phân tích nhóm: ${fam}`} onClick={() => setSel({ type: "category", name: fam })} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel({ type: "category", name: fam }); } }}>
                         <strong>{lbl(fam)}</strong>
                         <span>{fi.length} sản phẩm · {money.format(fi.reduce((a, i) => a + i.revenue, 0))}</span>
                       </div>,
@@ -87,7 +89,7 @@ export default function Matrix({ rows, cls }: { rows: SalesRow[]; cls: Classific
                             const bl = d.ordered ? d.backlog / d.ordered : 0;
                             const tone = d.lifecycleStatus === "death" ? "death" : d.qty <= 0 ? "inactive" : bl > 0.15 ? "watch" : d.revenue / max > 0.35 ? "leader" : "healthy";
                             return (
-                              <article key={d.product} className={`matrix-product ${tone}`} title={`${d.product}\nTrạng thái: ${LIFECYCLE_VI[d.lifecycleStatus]}${d.lifecycleDeclared ? " (đã khai báo)" : " (tự động)"}\nASP ${money2.format(d.asp)}\nDoanh thu ${money2.format(d.revenue)}\nTồn đơn ${money2.format(d.backlog)}`}>
+                              <article key={d.product} className={`matrix-product drillable-matrix-product ${tone}`} role="button" tabIndex={0} onClick={() => setSel({ type: "product", name: d.product })} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel({ type: "product", name: d.product }); } }} title={`${d.product}\nTrạng thái: ${LIFECYCLE_VI[d.lifecycleStatus]}${d.lifecycleDeclared ? " (đã khai báo)" : " (tự động)"}\nASP ${money2.format(d.asp)}\nDoanh thu ${money2.format(d.revenue)}\nTồn đơn ${money2.format(d.backlog)}`}>
                                 <strong>{d.product}</strong>
                                 <b className={`product-lifecycle ${d.lifecycleStatus}`}>{LIFECYCLE_VI[d.lifecycleStatus]}{!d.lifecycleDeclared && " · Tự động"}</b>
                                 <span>{money2.format(d.asp)} · {num1.format(d.qty)} {d.uom}</span>
@@ -105,6 +107,7 @@ export default function Matrix({ rows, cls }: { rows: SalesRow[]; cls: Classific
           );
         })}
       </div>
+      {sel && <Drilldown sel={sel} rows={rows} mappings={cls.mappings} definitions={cls.definitions} onClose={() => setSel(null)} />}
     </>
   );
 }
