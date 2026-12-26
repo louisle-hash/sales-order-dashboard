@@ -281,7 +281,7 @@ function SupplierDrill({ supplier, rows, initialPartKey, initialView, scopeLabel
         <div className="supplier-inside-body">
           <section className="supplier-inside-kpis">
             <article><span>GIÁ TRỊ PO</span><strong>{moneyK(N)}</strong><small>{pos.length} PO</small></article>
-            <article><span>CF-PART GROUP</span><strong>{mix.length}</strong><small>{partsList.length} Part + UOM</small></article>
+            <article><span>{isEn() ? "CF-PART GROUPS" : "CF-PART GROUP"}</span><strong>{mix.length}</strong><small>{partsList.length} Part + UOM</small></article>
             <article><span>SL ĐẶT</span><strong>{num2.format(P)}</strong><small>{rows.length.toLocaleString()} {isEn() ? "PO lines" : "dòng PO"}</small></article>
             <article><span>TỶ LỆ ĐÃ NHẬN</span><strong>{(rate * 100).toFixed(1)}%</strong><small>{num2.format(recv)} đã nhận</small></article>
             <article className={ups ? "warning" : ""}><span>PART TĂNG GIÁ</span><strong>{ups}</strong><small>So với lần mua trước</small></article>
