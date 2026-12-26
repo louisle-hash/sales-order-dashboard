@@ -7,8 +7,10 @@ import { DEFAULT_FACTORS, loadForecastSettings, supplyParts, type ForecastSettin
 import Forecasting from "./Forecasting";
 import Bom from "./Bom";
 import Demand from "./Demand";
+import Inventory from "./Inventory";
+import Purchasing from "./Purchasing";
 
-export const SUPPLY_READY = new Set(["forecasting", "bom", "demand"]);
+export const SUPPLY_READY = new Set(["forecasting", "bom", "demand", "inventory", "ongoing", "supplierPricing"]);
 export const SUPPLY_MANAGE_ROLES = new Set(["admin", "supply_admin", "planner"]);
 
 export default function SupplyArea({ page, access, salesRows }: { page: string; access: Access; salesRows: SalesRow[] | null }) {
@@ -20,10 +22,12 @@ export default function SupplyArea({ page, access, salesRows }: { page: string; 
     loadForecastSettings().then(setSettings).catch(() => undefined);
   }, []);
   if (err) return <div className="inline-error">Không tải được Part Master: {err}</div>;
+  if (parts && (page === "ongoing" || page === "supplierPricing")) return <Purchasing page={page} parts={parts} />;
   if (!parts || !salesRows) return <section className="panel"><h2>Đang tải dữ liệu từ Supabase…</h2></section>;
   if (page === "forecasting") return <Forecasting salesRows={salesRows} parts={parts} settings={settings} />;
   const canManage = SUPPLY_MANAGE_ROLES.has(access.profile.role_key);
   if (page === "demand") return <Demand salesRows={salesRows} parts={parts} settings={settings} />;
+  if (page === "inventory") return <Inventory parts={parts} />;
   if (page === "bom") return <Bom parts={parts} canManage={canManage} />;
   return null;
 }

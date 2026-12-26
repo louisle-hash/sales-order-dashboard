@@ -42,10 +42,10 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
       { id: "forecasting", vi: "Forecasting", icon: TrendingUp, ready: true },
       { id: "bom", vi: "BOM", icon: ListPlus, ready: true },
       { id: "demand", vi: "Nhu cầu vật tư", icon: Layers, ready: true },
-      { id: "inventory", vi: "Tồn kho", icon: Boxes, href: "supply/#nap-du-lieu" },
-      { id: "ongoing", vi: "Ongoing", icon: RefreshCw },
+      { id: "inventory", vi: "Tồn kho", icon: Boxes, ready: true },
+      { id: "ongoing", vi: "Ongoing", icon: RefreshCw, ready: true },
       { id: "mrp", vi: "MRP", icon: Settings2, href: "supply/#chay-mrp" },
-      { id: "supplierPricing", vi: "Quản lý NCC", icon: CircleDollarSign, href: "supply/#lead-time" },
+      { id: "supplierPricing", vi: "Quản lý NCC", icon: CircleDollarSign, ready: true },
     ],
   },
   {
