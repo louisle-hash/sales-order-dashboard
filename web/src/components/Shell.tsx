@@ -1,5 +1,5 @@
 // Shell helpers ported from the old app: account side panel (legacy C0e) and print snapshots (vC / WI).
-import { LogOut, ShieldCheck, UserCircle, X } from "lucide-react";
+import { LogOut, ShieldCheck, UserRound, X } from "lucide-react";
 import { useState } from "react";
 import { readSession, type Access } from "../lib/supabase";
 
@@ -16,7 +16,7 @@ export function AccountPanel({ open, access, onClose, onSignOut }: { open: boole
         <button className="icon" onClick={onClose} aria-label="Đóng"><X /></button>
       </header>
       <div className="account-profile">
-        <div className="account-avatar"><UserCircle /></div>
+        <div className="account-avatar"><UserRound /></div>
         <strong>{access.profile.full_name || email}</strong>
         <span>{email}</span>
         <div className="account-role"><ShieldCheck /><div><small>Vai trò</small><b>{ROLE_VI[access.profile.role_key] || access.profile.role_key}</b></div></div>

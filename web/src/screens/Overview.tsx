@@ -1,7 +1,7 @@
 // Tổng quan điều hành: ported from legacy K2e / V2e / Y2e.
 import { useMemo } from "react";
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AlertTriangle, ClipboardCheck, TrendingUp } from "lucide-react";
+import { AlertTriangle, CircleDollarSign, TrendingUp } from "lucide-react";
 import { Kpi, Panel, RankList, tooltipStyle } from "../components/ui";
 import { change, money, money2, num1, pct, shortMoney } from "../lib/format";
 import { industryOf, monthlyByIndustry, summarize, topBy, type Mappings, type SalesRow } from "../lib/sales";
@@ -153,7 +153,7 @@ function Briefing({ rows }: { rows: SalesRow[] }) {
           </span>
         </p>
         <p>
-          <ClipboardCheck />
+          <CircleDollarSign />
           <span>
             <b>Hành động</b>
             {`Ưu tiên ${money.format(s.backlog)} giá trị còn lại theo tuổi quá hạn và mức tập trung khách hàng.`}

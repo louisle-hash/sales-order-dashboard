@@ -1,9 +1,9 @@
 // Click-through detail for a salesperson, customer, product or category (legacy ZI).
 import { useEffect, useMemo } from "react";
 import { X } from "lucide-react";
-import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { tooltipStyle } from "./ui";
-import { dmy, money, money2, num1, pct, shortMoney } from "../lib/format";
+import { isoDay, money, money2, num1, pct, shortMoney } from "../lib/format";
 import { modelName, productKey, rowDate, summarize, topBy, type CategoryDef, type Mappings, type Ranked, type SalesRow } from "../lib/sales";
 
 export type DrillType = "salesPerson" | "customer" | "product" | "category";
@@ -28,27 +28,28 @@ function monthly(rows: SalesRow[]) {
   return [...out.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
 
-/** Trailing 3-month run-rate with momentum (legacy X2e). */
+/** Trailing 3-month run-rate with momentum adjustment (legacy X2e). */
 function runRate(series: { month: string; revenue: number }[]) {
   if (series.length < 2) return null;
   const n = series.map((s) => s.revenue).slice(-6);
-  const base = mean(n.slice(-3));
+  const base = mean(n.slice(-3).length ? n.slice(-3) : n);
   const mom = mean(n.slice(1).map((v, i) => v - n[i]).slice(-3));
   const cv = base ? sd(n) / base : 0;
-  const band = Math.min(0.35, Math.max(0.08, cv || 0.15));
+  const variance = Math.min(0.35, Math.max(0.08, cv || 0.15));
   const hist = [...n];
   const last = series[series.length - 1].month;
   const fc = [1, 2, 3].map((k) => {
-    const v = Math.max(0, mean(hist.slice(-3)) + mom * 0.5);
+    const o = hist.slice(-3), v = Math.max(0, mean(o.length ? o : [base]) + mom * 0.5);
     hist.push(v);
-    return { month: addMonth(last, k), actualRevenue: null as number | null, forecastRevenue: v, band: [v * (1 - band), v * (1 + band)] as [number, number] };
+    return { month: addMonth(last, k), actualRevenue: null as number | null, forecastRevenue: v as number | null };
   });
   const prior3 = series.slice(-3).reduce((a, s) => a + s.revenue, 0);
-  const next3 = fc.reduce((a, f) => a + f.forecastRevenue, 0);
+  const next3 = fc.reduce((a, f) => a + (f.forecastRevenue || 0), 0);
   return {
-    series: [...series.map((s, i) => ({ month: s.month, actualRevenue: s.revenue as number | null, forecastRevenue: (i === series.length - 1 ? s.revenue : null) as number | null, band: null as [number, number] | null })), ...fc],
-    nextMonth: fc[0].forecastRevenue, next3, prior3, band,
+    series: [...series.map((s) => ({ month: s.month, actualRevenue: s.revenue as number | null, forecastRevenue: null as number | null })), ...fc],
+    nextMonth: fc[0].forecastRevenue || 0, next3, prior3, variance,
     change: prior3 ? (next3 - prior3) / prior3 : null,
+    method: "Trailing 3-month run-rate with momentum adjustment",
     direction: mom > base * 0.01 ? "tăng" : mom < -base * 0.01 ? "giảm" : "đi ngang",
   };
 }
@@ -122,9 +123,9 @@ export default function Drilldown({ sel, rows, mappings, definitions = [], onClo
                   <CartesianGrid vertical={false} stroke="#e4eaf0" />
                   <XAxis dataKey="month" tick={{ fontSize: 10 }} />
                   <YAxis yAxisId="value" tickFormatter={shortMoney} tick={{ fontSize: 10 }} />
-                  <YAxis yAxisId="units" orientation="right" tick={{ fontSize: 10 }} />
-                  <Tooltip contentStyle={tooltipStyle} labelFormatter={(m) => `Tháng ${m}`} formatter={(val, k) => (k === "units" ? [num1.format(Number(val ?? 0)), "Số lượng bán ra"] : [money2.format(Number(val ?? 0)), "Doanh thu"])} />
-                  <Bar isAnimationActive={false} yAxisId="value" dataKey="revenue" fill="#1b4d7a" radius={[4, 4, 0, 0]} maxBarSize={34} />
+                  <YAxis yAxisId="units" orientation="right" tickFormatter={(t) => num1.format(Number(t || 0))} tick={{ fontSize: 10 }} />
+                  <Tooltip contentStyle={tooltipStyle} formatter={(val, k) => (k === "units" ? [num1.format(Number(val ?? 0)), "Số lượng bán ra"] : [money2.format(Number(val ?? 0)), "Doanh thu"])} />
+                  <Bar isAnimationActive={false} yAxisId="value" dataKey="revenue" fill="#1b4d7a" radius={[4, 4, 0, 0]} maxBarSize={32} />
                   <Line isAnimationActive={false} yAxisId="units" type="monotone" dataKey="units" stroke="#d97706" strokeWidth={2.5} dot={{ r: 3, fill: "#d97706" }} />
                 </ComposedChart>
               </ResponsiveContainer>
@@ -138,20 +139,20 @@ export default function Drilldown({ sel, rows, mappings, definitions = [], onClo
                 <div className="forecast-summary" aria-label="Tóm tắt dự báo">
                   <article><span>Tháng tới</span><strong>{money.format(fc.nextMonth)}</strong><small>Dự báo doanh thu run-rate</small></article>
                   <article><span>3 tháng tới</span><strong>{money.format(fc.next3)}</strong><small>Tổng dự báo theo baseline</small></article>
-                  <article><span>So với 3 tháng trước</span><strong>{fc.change == null ? "—" : `${fc.change >= 0 ? "+" : ""}${pct.format(fc.change)}`}</strong><small>Xu hướng {fc.direction}</small></article>
+                  <article><span>So với 3 tháng trước</span><strong>{fc.change == null ? "—" : `${fc.change >= 0 ? "+" : "−"}${pct.format(Math.abs(fc.change))}`}</strong><small>Độ dao động khoảng {pct.format(fc.variance)}</small></article>
                 </div>
-                <ResponsiveContainer width="100%" height={250}>
-                  <ComposedChart data={fc.series} margin={{ top: 14, right: 12, left: 0, bottom: 4 }}>
+                <ResponsiveContainer width="100%" height={260}>
+                  <ComposedChart data={fc.series} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke="#e4eaf0" />
-                    <XAxis dataKey="month" tick={{ fontSize: 10 }} />
+                    <XAxis dataKey="month" tick={{ fontSize: 10 }} tickFormatter={(m: string) => m.replace("-", "/").slice(2)} />
                     <YAxis tickFormatter={shortMoney} tick={{ fontSize: 10 }} />
-                    <Tooltip contentStyle={tooltipStyle} labelFormatter={(m) => `Tháng ${m}`} formatter={(val, k) => (k === "band" ? [Array.isArray(val) ? `${money.format(Number(val[0]))} – ${money.format(Number(val[1]))}` : "", "Khoảng dao động"] : [money2.format(Number(val ?? 0)), k === "actualRevenue" ? "Thực tế" : "Dự báo"])} />
-                    <Area isAnimationActive={false} dataKey="band" stroke="none" fill="#d97706" fillOpacity={0.12} />
-                    <Line isAnimationActive={false} dataKey="actualRevenue" name="Thực tế" stroke="#163e6c" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} />
-                    <Line isAnimationActive={false} dataKey="forecastRevenue" name="Dự báo" stroke="#d97706" strokeWidth={2.5} strokeDasharray="6 4" dot={{ r: 3 }} />
+                    <Tooltip contentStyle={tooltipStyle} labelFormatter={(m) => `Tháng ${m}`} formatter={(val, k) => [money2.format(Number(val ?? 0)), k === "actualRevenue" ? "Thực tế" : k === "forecastRevenue" ? "Dự báo" : String(k)]} />
+                    <ReferenceLine x={v.months[v.months.length - 1]?.month} stroke="#d97706" strokeDasharray="5 5" />
+                    <Area type="monotone" dataKey="actualRevenue" name="Thực tế" stroke="#1b4d7a" fill="#d9e7f3" fillOpacity={0.95} strokeWidth={2.2} connectNulls={false} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="forecastRevenue" name="Dự báo" stroke="#d97706" strokeWidth={2.4} strokeDasharray="7 5" dot={{ r: 3, fill: "#d97706", stroke: "#fff", strokeWidth: 1.4 }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />
                   </ComposedChart>
                 </ResponsiveContainer>
-                <p className="forecast-footnote">Khoảng dao động ±{pct.format(fc.band)} theo độ biến động 6 tháng gần nhất. Đây là ước tính run-rate để tham khảo, không phải forecast chính thức của Hoạch định cung ứng.</p>
+                <div className="forecast-footnote"><span>{fc.method}</span><span>Xu hướng: {fc.direction}</span></div>
               </>
             ) : <div className="drilldown-empty">Chưa đủ dữ liệu để dựng forecast.</div>}
           </section>
@@ -184,7 +185,7 @@ export default function Drilldown({ sel, rows, mappings, definitions = [], onClo
                 <tbody>
                   {v.latest.map((r) => { const d = rowDate(r); return (
                     <tr key={`${r.sourceRow}-${r.so}`}>
-                      <td>{d ? dmy(d) : "—"}</td><td>{r.so || "—"}</td><td>{r.customer || "—"}</td><td>{r.salesPerson || "—"}</td><td>{v.prodName(r)}</td>
+                      <td>{d ? isoDay(d) : "—"}</td><td>{r.so || "—"}</td><td>{r.customer || "—"}</td><td>{r.salesPerson || "—"}</td><td>{v.prodName(r)}</td>
                       <td className="num">{num1.format(r.shippedQty)}</td><td className="num">{money2.format(r.revenue)}</td>
                     </tr>
                   ); })}
