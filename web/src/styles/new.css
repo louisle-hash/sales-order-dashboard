@@ -1,0 +1,4 @@
+/* Small additions for the rebuilt app (everything else comes from app.css, the old app's styles). */
+.data-freshness-note { margin: 0 0 14px; color: #627d98; font-size: 12px; }
+a.nav-item { text-decoration: none; }
+.panel a.primary { display: inline-flex; gap: 6px; align-items: center; text-decoration: none; padding: 9px 14px; border-radius: 8px; }
