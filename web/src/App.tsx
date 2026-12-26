@@ -17,7 +17,7 @@ import ForecastSettings from "./screens/ForecastSettings";
 import DataManagement from "./screens/DataManagement";
 import { dmy, num1 } from "./lib/format";
 import { loadAccess, signOut, validSession, type Access } from "./lib/supabase";
-import { applyFilters, EMPTY_FILTERS, loadClassification, loadSales, modelName, priorPeriod, productKey, type Classification, type Filters, type SalesDataset } from "./lib/sales";
+import { applyFilters, deriveClassification, EMPTY_FILTERS, loadPartClasses, loadSales, priorPeriod, type Classification, type Filters, type SalesDataset } from "./lib/sales";
 
 const OLD_APP = "https://louisle-hash.github.io/sales-order-dashboard/";
 type Page = { id: string; vi: string; icon: ComponentType; ready?: boolean; href?: string };
@@ -184,8 +184,8 @@ function SalesArea({ page, access }: { page: string; access: Access }) {
   const [f, setF] = useState<Filters>({ ...EMPTY_FILTERS, salesperson: locked });
   useEffect(() => {
     let alive = true;
-    Promise.all([loadSales((d, t) => alive && setProgress([d, t])), loadClassification()])
-      .then(([d, m]) => { if (alive) { setData(d); setCls(m); } })
+    Promise.all([loadSales((d, t) => alive && setProgress([d, t])), loadPartClasses()])
+      .then(([d, parts]) => { if (alive) { setData(d); setCls(deriveClassification(d.rows, parts)); } })
       .catch((e) => alive && setErr(e instanceof Error ? e.message : String(e)));
     return () => { alive = false; };
   }, []);
@@ -245,10 +245,10 @@ function AdminArea({ page, access }: { page: string; access: Access }) {
   useEffect(() => {
     if (page !== "accountManagement" && page !== "forecastSettings") return;
     let alive = true;
-    Promise.all([loadSales(), loadClassification()]).then(([d, c]) => {
+    Promise.all([loadSales(), loadPartClasses()]).then(([d, parts]) => {
       if (!alive) return;
-      const names = d.rows.map((r) => c.mappings[productKey(r.product, r.description)]?.displayName?.trim() || modelName(productKey(r.product, r.description)));
-      setLists({ salespeople: [...new Set(d.rows.map((r) => r.salesPerson).filter(Boolean))].sort(), products: [...new Set(names)].sort() });
+      const collections = parts.map((p) => p.consolidatedProductName).filter(Boolean);
+      setLists({ salespeople: [...new Set(d.rows.map((r) => r.salesPerson).filter(Boolean))].sort(), products: [...new Set(collections)].sort((a, b) => a.localeCompare(b)) });
     }).catch(() => undefined);
     return () => { alive = false; };
   }, [page, tick]);

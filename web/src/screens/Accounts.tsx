@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { KeyRound, RefreshCw, UserPlus } from "lucide-react";
 import { Panel } from "../components/ui";
-import { ALL_PAGES, api, CFG, EMAIL_DOMAIN, rest, validSession } from "../lib/supabase";
+import { ALL_PAGES, api, CFG, EMAIL_DOMAIN, readSession, rest, validSession } from "../lib/supabase";
 
 export const ROLES: Record<string, string> = { admin: "Quản trị hệ thống", sales_admin: "Quản trị bán hàng", supply_admin: "Quản trị cung ứng", planner: "Nhân viên kế hoạch", sales_user: "Nhân viên bán hàng", viewer: "Người xem" };
 export const PAGE_VI: Record<string, string> = {
@@ -35,6 +35,7 @@ export default function Accounts({ salespeople }: { salespeople: string[] }) {
   const [msg, setMsg] = useState("");
   const [sel, setSel] = useState<User | null>(null);
   const [busy, setBusy] = useState(false);
+  const me = readSession()?.user.id;
   const [nu, setNu] = useState({ username: "", fullName: "", password: "", roleKey: "viewer" });
   const [pw, setPw] = useState("");
 
@@ -69,7 +70,8 @@ export default function Accounts({ salespeople }: { salespeople: string[] }) {
     if (pw && pw.length < 10) return setMsg("Mật khẩu mới tối thiểu 10 ký tự.");
     setBusy(true); setMsg("");
     try {
-      await adminUsers({ action: "update", userId: sel.id, fullName: sel.fullName, roleKey: sel.roleKey, isActive: sel.isActive, ...(pw ? { password: pw } : {}) });
+      const self = sel.id === me, orig = users?.find((u) => u.id === sel.id);
+      await adminUsers({ action: "update", userId: sel.id, fullName: sel.fullName, roleKey: self && orig ? orig.roleKey : sel.roleKey, isActive: self ? true : sel.isActive, ...(pw ? { password: pw } : {}) });
       await api("/rest/v1/rpc/set_user_report_access", { method: "POST", body: { target_user_id: sel.id, allowed_page_ids: sel.allowedPages, sales_person_scope: !sel.salesPersonScope || sel.salesPersonScope === "*" ? null : sel.salesPersonScope } });
       setMsg(`Đã lưu tài khoản ${username(sel.email)}.`); setPw("");
       await load();
@@ -103,8 +105,8 @@ export default function Accounts({ salespeople }: { salespeople: string[] }) {
           {sel ? (
             <div style={{ display: "grid", gap: 10 }}>
               <label>Họ tên<input value={sel.fullName} onChange={(e) => setSel({ ...sel, fullName: e.target.value })} /></label>
-              <label>Vai trò<select value={sel.roleKey} onChange={(e) => setSel({ ...sel, roleKey: e.target.value })}>{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-              <label className="check"><input type="checkbox" checked={sel.isActive} onChange={(e) => setSel({ ...sel, isActive: e.target.checked })} /><span>Đang hoạt động</span></label>
+              <label>Vai trò<select disabled={sel.id === me} title={sel.id === me ? "Không thể tự đổi vai trò của tài khoản đang dùng" : undefined} value={sel.roleKey} onChange={(e) => setSel({ ...sel, roleKey: e.target.value })}>{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+              <label className="check"><input type="checkbox" disabled={sel.id === me} checked={sel.isActive} onChange={(e) => setSel({ ...sel, isActive: e.target.checked })} /><span>Đang hoạt động</span></label>
               <label>Đặt lại mật khẩu (để trống nếu không đổi)<input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></label>
               <label>Chỉ xem dữ liệu của nhân viên bán hàng
                 <select value={sel.salesPersonScope} onChange={(e) => setSel({ ...sel, salesPersonScope: e.target.value })}>

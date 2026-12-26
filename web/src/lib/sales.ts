@@ -269,21 +269,59 @@ export function monthlyBySeller(rows: SalesRow[], names: string[]) {
 /* ---------------- Product classification (Master Data) and product matrix (legacy nbe/rbe/tbe/abe) ---------------- */
 export interface CategoryDef { name: string; parent: string }
 export interface Classification { mappings: Mappings; parents: string[]; definitions: CategoryDef[] }
-export async function loadClassification(): Promise<Classification> {
-  try {
-    const r = await rest<{ product_mappings: Mappings; parent_groups: unknown[]; category_definitions: unknown[] }[]>(
-      "dashboard_shared_config?select=product_mappings,parent_groups,category_definitions&id=eq.product-classification&limit=1",
-    );
-    const x = r[0];
-    const nameOf = (v: any) => (typeof v === "string" ? v : String(v?.name ?? ""));
-    return {
-      mappings: x?.product_mappings || {},
-      parents: (x?.parent_groups || []).map(nameOf).filter(Boolean),
-      definitions: (x?.category_definitions || []).map((d: any) => ({ name: String(d?.name ?? ""), parent: String(d?.parent ?? "") })).filter((d) => d.name),
-    };
-  } catch {
-    return { mappings: {}, parents: [], definitions: [] };
+const foldVi = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/\s+/g, " ").trim();
+/** Tier order of a category name: premium, mid, entry, other, undeclared (legacy ev). */
+export function tierRank(name: string) {
+  const t = foldVi(name);
+  if (t.includes("cao cap") || t.includes("premium") || t.includes("high end")) return 0;
+  if (t.includes("trung cap") || t.includes("mid") || t.includes("medium")) return 1;
+  if (t.includes("thap cap") || t.includes("basic") || t.includes("entry")) return 2;
+  if (t.includes("chua khai bao") || t.includes("not declared") || t.includes("unclassified")) return 9;
+  return 3;
+}
+const normPartNo = (s: string) => s.normalize("NFKC").trim().replace(/\s+/g, " ").replace(/\s*&\s*/g, "&").toUpperCase();
+export interface PartClass { partNumber: string; normalizedPartNumber: string; consolidatedProductName: string; declaredCategory: string; industry: string; lifecycleStatus: string; parentGroup: string }
+/** Product classification derived from the latest Part Master, exactly as the old app ($2e + Ac.get). */
+export function deriveClassification(rows: SalesRow[], parts: PartClass[]): Classification {
+  const byPart = new Map<string, PartClass>(), byNorm = new Map<string, PartClass | null>();
+  for (const p of parts) {
+    byPart.set(p.partNumber, p);
+    byNorm.set(p.normalizedPartNumber, byNorm.has(p.normalizedPartNumber) ? null : p);
   }
+  const get = (pn: string) => byPart.get(pn) || byNorm.get(normPartNo(pn)) || null;
+  const mappings: Mappings = {};
+  for (const r of rows) {
+    const u = get(r.product);
+    if (!u) continue;
+    const k = productKey(r.product, r.description), f = mappings[k] || { displayName: "", category: "", industry: "", lifecycleStatus: "" };
+    mappings[k] = { displayName: f.displayName || u.consolidatedProductName, category: f.category || u.declaredCategory, industry: f.industry || u.industry, lifecycleStatus: f.lifecycleStatus || u.lifecycleStatus };
+  }
+  const parents = [...new Set(parts.map((p) => p.parentGroup).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  const defs = new Map<string, CategoryDef>();
+  for (const p of parts) if (p.declaredCategory && p.parentGroup && !defs.has(p.declaredCategory)) defs.set(p.declaredCategory, { name: p.declaredCategory, parent: p.parentGroup });
+  const definitions = [...defs.values()].sort((a, b) => a.parent.localeCompare(b.parent, undefined, { sensitivity: "base" }) || tierRank(a.name) - tierRank(b.name));
+  return { mappings, parents, definitions };
+}
+const LIFE_OK = new Set(["new", "growth", "decline", "stable", "death"]);
+/** Latest complete Part Master import (skipping imports whose rows are missing, legacy Kb). */
+export async function loadPartClasses(): Promise<PartClass[]> {
+  try {
+    const imps = await rest<{ id: string; row_count: number }[]>("part_master_imports?select=id,row_count&import_status=eq.complete&order=imported_at.desc&limit=25");
+    for (const imp of imps) {
+      if (!imp.id || !(imp.row_count > 0)) continue;
+      const raw = await restAll<any>(`part_master_rows?select=source_row,part_number,normalized_part_number,industry,consolidated_product_name,parent_group,declared_category,lifecycle_status&import_id=eq.${encodeURIComponent(imp.id)}&order=source_row.asc`, imp.row_count);
+      if (raw.length !== imp.row_count) continue;
+      return raw.map((u) => ({
+        partNumber: u.part_number || "", normalizedPartNumber: u.normalized_part_number || normPartNo(u.part_number || ""),
+        consolidatedProductName: u.consolidated_product_name || "", declaredCategory: u.declared_category || "",
+        industry: u.industry === "Foam" || u.industry === "Mattress" ? u.industry : "", lifecycleStatus: LIFE_OK.has(u.lifecycle_status) ? u.lifecycle_status : "", parentGroup: u.parent_group || "",
+      }));
+    }
+  } catch { /* no Part Master access: fall back to name-based rules */ }
+  return [];
+}
+export async function loadClassification(rows: SalesRow[]): Promise<Classification> {
+  return deriveClassification(rows, await loadPartClasses());
 }
 
 export type Lifecycle = "new" | "growth" | "decline" | "stable" | "death";
