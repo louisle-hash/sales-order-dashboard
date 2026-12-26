@@ -265,3 +265,89 @@ export function monthlyBySeller(rows: SalesRow[], names: string[]) {
   }
   return [...out.values()].sort((a, b) => String(a.month).localeCompare(String(b.month)));
 }
+
+/* ---------------- Product classification (Master Data) and product matrix (legacy nbe/rbe/tbe/abe) ---------------- */
+export interface CategoryDef { name: string; parent: string }
+export interface Classification { mappings: Mappings; parents: string[]; definitions: CategoryDef[] }
+export async function loadClassification(): Promise<Classification> {
+  try {
+    const r = await rest<{ product_mappings: Mappings; parent_groups: unknown[]; category_definitions: unknown[] }[]>(
+      "dashboard_shared_config?select=product_mappings,parent_groups,category_definitions&id=eq.product-classification&limit=1",
+    );
+    const x = r[0];
+    const nameOf = (v: any) => (typeof v === "string" ? v : String(v?.name ?? ""));
+    return {
+      mappings: x?.product_mappings || {},
+      parents: (x?.parent_groups || []).map(nameOf).filter(Boolean),
+      definitions: (x?.category_definitions || []).map((d: any) => ({ name: String(d?.name ?? ""), parent: String(d?.parent ?? "") })).filter((d) => d.name),
+    };
+  } catch {
+    return { mappings: {}, parents: [], definitions: [] };
+  }
+}
+
+export type Lifecycle = "new" | "growth" | "decline" | "stable" | "death";
+export const LIFECYCLE_ORDER: Lifecycle[] = ["death", "decline", "new", "growth", "stable"];
+export const LIFECYCLE_VI: Record<Lifecycle, string> = { new: "Mới phát triển", growth: "Đang tăng trưởng", decline: "Đang suy giảm", stable: "Ổn định", death: "Khai tử" };
+function autoLifecycle(rows: SalesRow[], ref: Date): Lifecycle {
+  const dated = rows.map((r) => ({ r, d: rowDate(r) })).filter((x) => x.d) as { r: SalesRow; d: Date }[];
+  if (!dated.length) return "stable";
+  const first = Math.min(...dated.map((x) => x.d.getTime())), a = ref.getTime() - 90 * 864e5, b = ref.getTime() - 180 * 864e5;
+  if (first >= a) return "new";
+  const recent = dated.filter((x) => x.d.getTime() >= a).reduce((s, x) => s + x.r.revenue, 0);
+  const before = dated.filter((x) => x.d.getTime() >= b && x.d.getTime() < a).reduce((s, x) => s + x.r.revenue, 0);
+  if (!before) return recent > 0 ? "growth" : "stable";
+  const g = (recent - before) / Math.abs(before);
+  return g > 0.1 ? "growth" : g < -0.1 ? "decline" : "stable";
+}
+export interface MatrixItem { product: string; family: string; parent: string; uom: string; revenue: number; ordered: number; backlog: number; qty: number; orders: number; asp: number; lifecycleStatus: Lifecycle; lifecycleDeclared: boolean }
+export function matrixItems(rows: SalesRow[], m: Mappings, defs: CategoryDef[]): MatrixItem[] {
+  const ref = new Date(Math.max(...rows.map((r) => rowDate(r)?.getTime() || 0), Date.now()));
+  const byKey = new Map<string, SalesRow[]>();
+  for (const r of rows) { const k = productKey(r.product, r.description); (byKey.get(k) || byKey.set(k, []).get(k)!).push(r); }
+  const life = new Map([...byKey].map(([k, rs]) => [k, (m[k]?.lifecycleStatus as Lifecycle) || autoLifecycle(rs, ref)]));
+  const out = new Map<string, any>();
+  for (const r of rows) {
+    if (!r.product || r.product === "(Missing SKU)") continue;
+    const k = productKey(r.product, r.description), x = m[k];
+    const product = x?.displayName?.trim() || modelName(k), family = x?.category || "(Chưa khai báo)";
+    const parent = defs.find((d) => d.name === family)?.parent || "(Chưa gán nhóm mẹ)";
+    const id = `${product}|${family}|${parent}|${r.uom}`;
+    const g = out.get(id) || { product, family, parent, uom: r.uom || "(Missing)", revenue: 0, ordered: 0, backlog: 0, qty: 0, orders: new Set(), statuses: new Set(), declared: new Set() };
+    g.revenue += r.revenue; g.ordered += r.orderedPrice; g.backlog += r.remainingPrice; g.qty += r.shippedQty;
+    g.orders.add(r.so); g.statuses.add(life.get(k) || "stable");
+    if (x?.lifecycleStatus) g.declared.add(x.lifecycleStatus);
+    out.set(id, g);
+  }
+  return [...out.values()].map((g) => ({
+    product: g.product, family: g.family, parent: g.parent, uom: g.uom, revenue: g.revenue, ordered: g.ordered, backlog: g.backlog, qty: g.qty,
+    orders: g.orders.size, asp: g.qty > 0 ? g.revenue / g.qty : 0,
+    lifecycleStatus: LIFECYCLE_ORDER.find((s) => g.declared.has(s)) || LIFECYCLE_ORDER.find((s) => g.statuses.has(s)) || "stable",
+    lifecycleDeclared: g.declared.size > 0,
+  })).sort((a, b) => b.revenue - a.revenue);
+}
+/** ASP bands by quintile within a parent group (legacy rbe). */
+export function aspBands(items: MatrixItem[]) {
+  const v = items.map((i) => i.asp).filter((x) => x > 0).sort((a, b) => a - b);
+  if (!v.length) return [{ min: 0, max: Infinity, label: "Không có ASP" }];
+  const q = (p: number) => v[Math.min(v.length - 1, Math.floor((v.length - 1) * p))];
+  const raw = [0, q(0.2), q(0.4), q(0.6), q(0.8), Infinity];
+  const cuts = raw.filter((x, i) => i === 0 || x === Infinity || x > raw[i - 1]);
+  const f = (x: number) => (x >= 1e3 ? `$${(x / 1e3).toFixed(x >= 1e4 ? 0 : 1)}K` : `$${Math.round(x)}`);
+  return cuts.slice(0, -1).map((min, i) => ({ min, max: cuts[i + 1], label: i === 0 ? `< ${f(cuts[i + 1])}` : cuts[i + 1] === Infinity ? `≥ ${f(min)}` : `${f(min)}–${f(cuts[i + 1])}` }));
+}
+const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/\s+/g, " ").trim();
+const tier = (s: string) => { const t = fold(s); return t.includes("cao cap") || t.includes("premium") || t.includes("high end") ? 0 : t.includes("trung cap") || t.includes("mid") || t.includes("medium") ? 1 : t.includes("thap cap") || t.includes("basic") || t.includes("entry") ? 2 : t.includes("chua khai bao") || t.includes("not declared") || t.includes("unclassified") ? 9 : 3; };
+/** Order of category rows inside a parent group (legacy tbe). */
+export function familyOrder(parent: string, families: string[], items: MatrixItem[], defs: CategoryDef[]) {
+  const pos = new Map(defs.filter((d) => d.parent === parent).map((d, i) => [d.name, i]));
+  const rev = new Map<string, number>();
+  items.forEach((i) => rev.set(i.family, (rev.get(i.family) || 0) + i.revenue));
+  return [...families].sort((a, b) => {
+    const t = tier(a) - tier(b); if (t) return t;
+    const pa = pos.has(a), pb = pos.has(b);
+    if (pa && pb) { const d = (pos.get(a) || 0) - (pos.get(b) || 0); if (d) return d; }
+    if (pa !== pb) return pa ? -1 : 1;
+    return (rev.get(b) || 0) - (rev.get(a) || 0) || a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  });
+}

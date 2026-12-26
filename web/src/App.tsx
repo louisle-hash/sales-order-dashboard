@@ -10,9 +10,10 @@ import FilterBar from "./components/Filters";
 import Overview from "./screens/Overview";
 import Scorecard from "./screens/Scorecard";
 import Geography from "./screens/Geography";
+import Matrix from "./screens/Matrix";
 import { dmy, num1 } from "./lib/format";
 import { loadAccess, signOut, validSession, type Access } from "./lib/supabase";
-import { applyFilters, EMPTY_FILTERS, loadMappings, loadSales, priorPeriod, type Filters, type Mappings, type SalesDataset } from "./lib/sales";
+import { applyFilters, EMPTY_FILTERS, loadClassification, loadSales, priorPeriod, type Classification, type Filters, type SalesDataset } from "./lib/sales";
 
 const OLD_APP = "https://louisle-hash.github.io/sales-order-dashboard/";
 type Page = { id: string; vi: string; icon: ComponentType; ready?: boolean; href?: string };
@@ -23,7 +24,7 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
       { id: "sales", ready: true, vi: "Hiệu suất bán hàng", icon: BarChart3 },
       { id: "customers", ready: true, vi: "Khách hàng", icon: Users },
       { id: "products", ready: true, vi: "Sản phẩm & SKU", icon: Package },
-      { id: "matrix", vi: "Ma trận sản phẩm", icon: Grid3x3 },
+      { id: "matrix", ready: true, vi: "Ma trận sản phẩm", icon: Grid3x3 },
       { id: "geography", ready: true, vi: "Khu vực & địa điểm", icon: Map },
     ],
   },
@@ -170,14 +171,15 @@ export default function App() {
 function SalesArea({ page, access }: { page: string; access: Access }) {
   const locked = access.salesPersonScope && access.salesPersonScope !== "*" ? access.salesPersonScope : "";
   const [data, setData] = useState<SalesDataset | null>(null);
-  const [maps, setMaps] = useState<Mappings>({});
+  const [cls, setCls] = useState<Classification>({ mappings: {}, parents: [], definitions: [] });
+  const maps = cls.mappings;
   const [progress, setProgress] = useState<[number, number]>([0, 0]);
   const [err, setErr] = useState("");
   const [f, setF] = useState<Filters>({ ...EMPTY_FILTERS, salesperson: locked });
   useEffect(() => {
     let alive = true;
-    Promise.all([loadSales((d, t) => alive && setProgress([d, t])), loadMappings()])
-      .then(([d, m]) => { if (alive) { setData(d); setMaps(m); } })
+    Promise.all([loadSales((d, t) => alive && setProgress([d, t])), loadClassification()])
+      .then(([d, m]) => { if (alive) { setData(d); setCls(m); } })
       .catch((e) => alive && setErr(e instanceof Error ? e.message : String(e)));
     return () => { alive = false; };
   }, []);
@@ -208,6 +210,7 @@ function SalesArea({ page, access }: { page: string; access: Access }) {
         {page === "sales" && <Scorecard rows={rows} dimension="salesPerson" title="Bảng điểm nhân viên bán hàng" mappings={maps} />}
         {page === "customers" && <Scorecard rows={rows} dimension="customer" title="Danh mục khách hàng" mappings={maps} />}
         {page === "geography" && <Geography rows={rows} />}
+        {page === "matrix" && <Matrix rows={rows} cls={cls} />}
         {page === "products" && <Scorecard rows={rows} dimension="product" title="Hiệu suất sản phẩm" mappings={maps} />}
       </div>
     </>
