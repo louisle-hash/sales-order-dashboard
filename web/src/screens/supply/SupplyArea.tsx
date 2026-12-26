@@ -1,0 +1,24 @@
+// Supply-planning screens (legacy A2e): loads Part Master and Forecast settings once, then routes to each screen.
+import { useEffect, useState } from "react";
+import type { SalesRow } from "../../lib/sales";
+import type { PartRow } from "../../lib/partMaster";
+import type { Access } from "../../lib/supabase";
+import { DEFAULT_FACTORS, loadForecastSettings, supplyParts, type ForecastSettingsData } from "../../lib/supplyCommon";
+import Forecasting from "./Forecasting";
+
+export const SUPPLY_READY = new Set(["forecasting"]);
+export const SUPPLY_MANAGE_ROLES = new Set(["admin", "supply_admin", "planner"]);
+
+export default function SupplyArea({ page, salesRows }: { page: string; access: Access; salesRows: SalesRow[] | null }) {
+  const [parts, setParts] = useState<PartRow[] | null>(null);
+  const [settings, setSettings] = useState<ForecastSettingsData>({ monthlyFactors: [...DEFAULT_FACTORS], historyMappings: [] });
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    supplyParts().then((r) => setParts(r.rows)).catch((e) => setErr(e instanceof Error ? e.message : String(e)));
+    loadForecastSettings().then(setSettings).catch(() => undefined);
+  }, []);
+  if (err) return <div className="inline-error">Không tải được Part Master: {err}</div>;
+  if (!parts || !salesRows) return <section className="panel"><h2>Đang tải dữ liệu từ Supabase…</h2></section>;
+  if (page === "forecasting") return <Forecasting salesRows={salesRows} parts={parts} settings={settings} />;
+  return null;
+}

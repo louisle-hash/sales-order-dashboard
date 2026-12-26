@@ -15,6 +15,8 @@ import Accounts from "./screens/Accounts";
 import MasterData from "./screens/MasterData";
 import ForecastSettings from "./screens/ForecastSettings";
 import DataManagement from "./screens/DataManagement";
+import SupplyArea, { SUPPLY_READY } from "./screens/supply/SupplyArea";
+import { supplyParts } from "./lib/supplyCommon";
 import { num1 } from "./lib/format";
 import { loadAccess, signOut, validSession, type Access } from "./lib/supabase";
 import { applyFilters, deriveClassification, industryOf, EMPTY_FILTERS, loadPartClasses, loadSales, priorPeriod, type Classification, type Filters, type PartClass, type SalesDataset } from "./lib/sales";
@@ -37,7 +39,7 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
   {
     id: "supply", vi: "Hoạch định cung ứng", items: [
       { id: "supplyOverview", vi: "Tổng quan cung ứng", icon: ChartColumn, href: "supply/#tong-quan" },
-      { id: "forecasting", vi: "Forecasting", icon: TrendingUp, href: "supply/#forecast" },
+      { id: "forecasting", vi: "Forecasting", icon: TrendingUp, ready: true },
       { id: "bom", vi: "BOM", icon: ListPlus },
       { id: "demand", vi: "Nhu cầu vật tư", icon: Layers },
       { id: "inventory", vi: "Tồn kho", icon: Boxes, href: "supply/#nap-du-lieu" },
@@ -210,7 +212,9 @@ export default function App() {
                   <p>Liên hệ quản trị viên để được gắn màn hình báo cáo cần xem.</p>
                 </section>
               ) : ADMIN_PAGES.has(current.id) ? (
-                <AdminArea page={current.id} access={access} data={data} onSalesImported={() => setReload((r) => r + 1)} onPartsChanged={() => setReload((r) => r + 1)} />
+                <AdminArea page={current.id} access={access} data={data} onSalesImported={() => setReload((r) => r + 1)} onPartsChanged={() => { void supplyParts(true); setReload((r) => r + 1); }} />
+              ) : SUPPLY_READY.has(current.id) ? (
+                <SupplyArea page={current.id} access={access} salesRows={data?.sales.rows || null} />
               ) : (
                 <NotYet page={current} />
               )}
