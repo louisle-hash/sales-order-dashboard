@@ -44,7 +44,7 @@ function Detail({ result: e, input: t }: { result: MrpResult; input: MrpInput })
               <tr><td>Hàng đã đặt về</td>{a.map((i) => <td key={i.periodKey}>{i.scheduledReceipt ? `+${Yt(i.scheduledReceipt)}` : "—"}</td>)}</tr>
               <tr><td>Nhu cầu</td>{a.map((i) => <td key={i.periodKey}>{Yt(i.demand)}</td>)}</tr>
               <tr><td>Lô mua mới</td>{a.map((i) => <td key={i.periodKey} className={i.plannedReceipt ? "positive" : ""}>{i.plannedReceipt ? `+${Yt(i.plannedReceipt)}` : "—"}</td>)}</tr>
-              <tr><td>Thiếu khẩn</td>{a.map((i) => <td key={i.periodKey} className={i.emergencyShortage ? "negative" : ""}>{i.emergencyShortage ? Yt(i.emergencyShortage) : "—"}</td>)}</tr>
+              <tr><td>{isEn() ? "Emergency gap" : "Thiếu khẩn"}</td>{a.map((i) => <td key={i.periodKey} className={i.emergencyShortage ? "negative" : ""}>{i.emergencyShortage ? Yt(i.emergencyShortage) : "—"}</td>)}</tr>
               <tr className="ending"><td>Tồn cuối</td>{a.map((i) => <td key={i.periodKey}>{Yt(i.ending)}</td>)}</tr>
             </tbody>
           </table>
@@ -158,7 +158,7 @@ export default function Mrp({ salesRows, parts, settings, canManage }: { salesRo
         {shown.length ? (
           <div className="live-mrp-table-scroll">
             <table className="live-mrp-main-table">
-              <thead><tr><th>MÃ VẬT TƯ</th><th>CHIẾU TỒN THEO THÁNG</th><th>LEAD TIME</th><th>MOQ</th><th>NHU CẦU GỘP</th><th>TỒN AN TOÀN</th><th>TỒN ĐẦU KỲ</th><th>ĐÃ ĐẶT CHƯA NHẬN</th><th>NHU CẦU THUẦN</th><th>LƯỢNG ĐẶT</th><th>LỊCH GIAO</th><th>TRẠNG THÁI</th></tr></thead>
+              <thead><tr><th>MÃ VẬT TƯ</th><th>CHIẾU TỒN THEO THÁNG</th><th>LEAD TIME</th><th>MOQ</th><th>NHU CẦU GỘP</th><th>TỒN AN TOÀN</th><th>{isEn() ? "OPENING" : "TỒN ĐẦU KỲ"}</th><th>ĐÃ ĐẶT CHƯA NHẬN</th><th>NHU CẦU THUẦN</th><th>LƯỢNG ĐẶT</th><th>LỊCH GIAO</th><th>TRẠNG THÁI</th></tr></thead>
               <tbody>
                 {shown.flatMap(({ line: Z, result: ve }) => {
                   const ex = open === Z.key, uomBad = Z.demandUomMismatch || Z.inventoryUomMismatch || Z.purchaseOrderUomMismatch, ss = saveState[Z.key] || "idle", st = statusOf(Z, ve);
@@ -174,7 +174,7 @@ export default function Mrp({ salesRows, parts, settings, canManage }: { salesRo
                       <td>{Yt(ve.scheduledReceiptTotal)}{Z.overduePoLines ? <small className="overdue">{Z.overduePoLines} dòng quá hạn</small> : null}</td>
                       <td className="live-mrp-emphasis"><strong>{Yt(ve.rawNetRequirement)}</strong></td>
                       <td className="live-mrp-emphasis"><strong>{Z.policyComplete && !uomBad ? Yt(ve.plannedOrderQuantity) : "—"}</strong></td>
-                      <td className="live-mrp-receipts">{ve.plannedReceipts.length ? ve.plannedReceipts.map((r, i) => <span key={`${r.periodKey}-${r.startDay}-${i}`}>{monthVi(r.periodKey)} ngày {r.startDay}: <b>{Yt(r.quantity)}</b></span>) : "—"}</td>
+                      <td className="live-mrp-receipts">{ve.plannedReceipts.length ? ve.plannedReceipts.map((r, i) => <span key={`${r.periodKey}-${r.startDay}-${i}`}>{monthVi(r.periodKey)} {isEn() ? "day" : "ngày"} {r.startDay}: <b>{Yt(r.quantity)}</b></span>) : "—"}</td>
                       <td><span className={`live-mrp-status ${st}`}>{STATUS_VI[st]}</span>{ve.hasInferredForecast ? <span className="live-mrp-status inferred">Suy diễn forecast</span> : null}</td>
                     </tr>,
                     ex ? <tr key={`${Z.key}-detail`} className="live-mrp-expanded"><td colSpan={12}><Detail result={ve} input={Z.input} /></td></tr> : null,

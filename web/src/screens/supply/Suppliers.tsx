@@ -80,7 +80,7 @@ export default function Suppliers({ rows, parts }: { rows: PoRow[]; parts: PartR
   return (
     <>
       <section className="supplier-tabs">
-        <button type="button" className={tab === "overview" ? "active" : ""} onClick={() => setTab("overview")}><ChartColumn />Tổng quan NCC</button>
+        <button type="button" className={tab === "overview" ? "active" : ""} onClick={() => setTab("overview")}><ChartColumn />{isEn() ? "Supplier overview" : "Tổng quan NCC"}</button>
         <button type="button" className={tab === "comparison" ? "active" : ""} onClick={() => setTab("comparison")}><Layers />So sánh giá theo CF-Part Group</button>
         <button type="button" className="supplier-export" onClick={() => void exportXlsx()}><Download />Excel</button>
       </section>
@@ -99,7 +99,7 @@ export default function Suppliers({ rows, parts }: { rows: PoRow[]; parts: PartR
             <Kpi icon={TriangleAlert} label="Nhóm cần cập nhật giá" value={staleGroups.length.toLocaleString()} note="PO gần nhất trên 6 tháng" tone="amber" />
           </div>
           <section className="supplier-chart-card supplier-top-chart">
-            <header><div><span>TOP NCC THEO GIÁ TRỊ PO</span><h3>Xếp hạng theo tổng giá trị đặt hàng</h3></div><b>{suppliers.length} NCC</b></header>
+            <header><div><span>TOP NCC THEO GIÁ TRỊ PO</span><h3>Xếp hạng theo tổng giá trị đặt hàng</h3></div><b data-no-i18n>{suppliers.length} NCC</b></header>
             <div className="supplier-chart tall">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={topChart} layout="vertical" margin={{ top: 4, right: 46, left: 18, bottom: 4 }}>
@@ -143,10 +143,10 @@ export default function Suppliers({ rows, parts }: { rows: PoRow[]; parts: PartR
             </section>
           </div>
           <section className="po-table-card supplier-list-card">
-            <header><div><span>DANH SÁCH NCC</span><h3>Bấm tên NCC để phân tích đào sâu; dùng mũi tên để xem nhóm đang cung cấp</h3></div><b>{suppliers.length} NCC</b></header>
+            <header><div><span>DANH SÁCH NCC</span><h3>Bấm tên NCC để phân tích đào sâu; dùng mũi tên để xem nhóm đang cung cấp</h3></div><b data-no-i18n>{suppliers.length} NCC</b></header>
             <div className="po-table-scroll">
               <table>
-                <thead><tr><th>Nhà cung cấp</th><th>CF-Part Group</th><th>Số Part</th><th>Giá trị PO</th><th>SL đặt</th><th>Đã nhận</th><th>Giá BQ/U</th><th>PO gần nhất</th></tr></thead>
+                <thead><tr><th>Nhà cung cấp</th><th>CF-Part Group</th><th>Số Part</th><th>Giá trị PO</th><th>{isEn() ? "PO quantity" : "SL đặt"}</th><th>Đã nhận</th><th>{isEn() ? "Avg price/unit" : "Giá BQ/U"}</th><th>PO gần nhất</th></tr></thead>
                 <tbody>
                   {suppliers.map((w) => (
                     <Fragment key={w.name}>
@@ -205,7 +205,7 @@ export default function Suppliers({ rows, parts }: { rows: PoRow[]; parts: PartR
                           <td className="number">{num2.format(w.quantity)}</td>
                           <td className="number">{w.supplierCount}</td>
                           <td className={w.latestDate < stale ? "late" : ""}>{w.latestDate.slice(0, 7)}{w.latestDate < stale ? " ⚠" : ""}</td>
-                          <PriceCells cells={w.supplierCells} cols={cols.map((c) => c.name)} multi={w.supplierCount > 1} onPick={(s) => go(s, w.name, "", "poDetail")} />
+                          <PriceCells cells={w.supplierCells} cols={cols.map((c) => c.name)} multi={w.supplierCount > 1} of={w.name} onPick={(s) => go(s, w.name, "", "poDetail")} />
                         </tr>
                         {expanded ? (partStats[w.name] || []).map((p) => (
                           <tr key={p.key} className="supplier-part-row">
@@ -215,7 +215,7 @@ export default function Suppliers({ rows, parts }: { rows: PoRow[]; parts: PartR
                             <td className="number">{num2.format(p.quantity)}</td>
                             <td className="number">{p.supplierCount}</td>
                             <td className={p.latestDate < stale ? "late" : ""}>{p.latestDate.slice(0, 7)}{p.latestDate < stale ? " ⚠" : ""}</td>
-                            <PriceCells cells={p.supplierCells} cols={cols.map((c) => c.name)} multi={p.supplierCount > 1} onPick={(s) => go(s, w.name, `${p.partNumber}|||${p.uom}`, "poDetail")} />
+                            <PriceCells cells={p.supplierCells} cols={cols.map((c) => c.name)} multi={p.supplierCount > 1} of={p.partNumber} onPick={(s) => go(s, w.name, `${p.partNumber}|||${p.uom}`, "poDetail")} />
                           </tr>
                         )) : null}
                       </Fragment>
@@ -233,14 +233,14 @@ export default function Suppliers({ rows, parts }: { rows: PoRow[]; parts: PartR
   );
 }
 
-function PriceCells({ cells: c, cols, multi, onPick }: { cells: Record<string, CellStat>; cols: string[]; multi: boolean; onPick: (s: string) => void }) {
+function PriceCells({ cells: c, cols, multi, onPick, of }: { cells: Record<string, CellStat>; cols: string[]; multi: boolean; onPick: (s: string) => void; of: string }) {
   const all = Object.values(c), best = Math.min(...all.filter((x) => x.averageUnitPrice > 0).map((x) => x.averageUnitPrice)), lead = Math.max(...all.map((x) => x.share));
   return <>{cols.map((name) => {
     const s = c[name];
     if (!s) return <td key={name} className="supplier-empty-cell">·</td>;
     return (
       <td key={name} className={Math.abs(s.averageUnitPrice - best) < 1e-6 && multi ? "supplier-best-cell" : ""}>
-        <button type="button" className="supplier-price-drill" onClick={() => onPick(name)} aria-label={`Phân tích ${name}`}>
+        <button type="button" className="supplier-price-drill" onClick={() => onPick(name)} aria-label={`${isEn() ? "Analyze" : "Phân tích"} ${name} · ${of}`}>
           <strong>{usd2.format(s.averageUnitPrice)}{Math.abs(s.share - lead) < 1e-6 ? " ●" : ""}</strong><span>{(s.share * 100).toFixed(1)}%</span><small>PO {s.latestDate.slice(0, 7)}</small>
         </button>
       </td>
@@ -273,7 +273,7 @@ function SupplierDrill({ supplier, rows, initialPartKey, initialView, scopeLabel
   const latest = maxDate(rows), ups = moves.filter((m) => m.movement > 0).length;
   return (
     <div className="supplier-inside-layer" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <section className="supplier-inside" role="dialog" aria-modal="true" aria-label={`Phân tích nhà cung cấp ${supplier}`}>
+      <section className="supplier-inside" role="dialog" aria-modal="true" aria-label={`${isEn() ? "Supplier analysis" : "Phân tích nhà cung cấp"} ${supplier}`}>
         <header className="supplier-inside-header">
           <div><span>NHÀ CUNG CẤP · PHÂN TÍCH ĐÀO SÂU</span><h2>{supplier}</h2><p>Phân tích trong phạm vi bộ lọc hiện tại{scopeLabel ? ` · ${scopeLabel}` : ""}</p></div>
           <button type="button" onClick={onClose} aria-label="Đóng"><X /></button>
@@ -349,7 +349,7 @@ function SupplierDrill({ supplier, rows, initialPartKey, initialView, scopeLabel
             <section className="supplier-inside-card supplier-po-history">
               <header><div><span>LỊCH SỬ PURCHASE ORDER</span><h3>Các PO đã mua từ nhà cung cấp</h3></div><b>{pos.length} PO</b></header>
               <div><table>
-                <thead><tr><th>PO</th><th>Ngày PO</th><th>Trạng thái</th><th>CF-Part Group</th><th>Số Part</th><th>Giá trị PO</th><th>SL đặt</th><th>Đã nhận</th><th>Date Scheduled</th></tr></thead>
+                <thead><tr><th>PO</th><th>Ngày PO</th><th>Trạng thái</th><th>CF-Part Group</th><th>Số Part</th><th>Giá trị PO</th><th>{isEn() ? "PO quantity" : "SL đặt"}</th><th>Đã nhận</th><th>Date Scheduled</th></tr></thead>
                 <tbody>{pos.slice(0, 300).map((r) => <tr key={r.poNumber}><td><strong>{r.poNumber}</strong><small>{r.lines} {linesWord()}</small></td><td>{dayVi(r.date)}</td><td>{r.statusId} · {statusName(r.statusId)}</td><td>{[...r.groups].join(" · ")}</td><td className="number">{r.parts.size}</td><td className="number emphasis">{usd0.format(r.value)}</td><td className="number">{num2.format(r.ordered)}</td><td className="number">{num2.format(r.received)}</td><td>{dayVi(r.scheduledDate)}</td></tr>)}</tbody>
               </table></div>
             </section>
@@ -358,7 +358,7 @@ function SupplierDrill({ supplier, rows, initialPartKey, initialView, scopeLabel
             <section className="supplier-inside-card supplier-po-history supplier-po-line-history">
               <header><div><span>CHI TIẾT VẬT TƯ THEO TỪNG PO</span><h3>Part, số lượng và đơn giá trên từng dòng mua hàng</h3></div><b>{lines.length.toLocaleString()} {linesWord()}</b></header>
               <div><table>
-                <thead><tr><th>PO</th><th>Ngày PO</th><th>CF-Part Group</th><th>Part Number</th><th>UOM</th><th>SL đặt</th><th>Đã nhận</th><th>Đơn giá NVL</th><th>Giá trị dòng</th><th>Trạng thái</th><th>Date Scheduled</th></tr></thead>
+                <thead><tr><th>PO</th><th>Ngày PO</th><th>CF-Part Group</th><th>Part Number</th><th>UOM</th><th>{isEn() ? "PO quantity" : "SL đặt"}</th><th>Đã nhận</th><th>Đơn giá NVL</th><th>Giá trị dòng</th><th>Trạng thái</th><th>Date Scheduled</th></tr></thead>
                 <tbody>{lines.slice(0, 600).map((r) => <tr key={`${r.poNumber}-${r.sourceRow}`}><td><strong>{r.poNumber}</strong><small>Line {r.itemLine}</small></td><td>{dayVi(r.priceDate)}</td><td>{r.partGroup}</td><td><strong>{r.canonicalPartNumber}</strong><small>{r.masterDescription}</small></td><td>{r.uom}</td><td className="number">{num2.format(r.orderedQuantity)}</td><td className="number">{num2.format(r.fulfilledQuantity)}</td><td className="number emphasis">{usd2.format(r.unitPrice)}</td><td className="number">{usd0.format(r.poValue)}</td><td>{r.statusId} · {statusName(r.statusId)}</td><td>{dayVi(r.scheduledReceiptDate)}</td></tr>)}</tbody>
               </table></div>
             </section>

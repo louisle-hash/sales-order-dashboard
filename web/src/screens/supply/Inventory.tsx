@@ -7,6 +7,7 @@ import type { PartRow } from "../../lib/partMaster";
 import { api, restAll } from "../../lib/supabase";
 import { INVENTORY_LOCATIONS } from "../../lib/sourceImports";
 import { partResolver } from "../../lib/supplyCommon";
+import { isEn } from "../../lib/i18n";
 
 interface InvLoc { location: string; quantity: number; value: number }
 export interface InvItem { partNumber: string; normalizedPartNumber: string; description: string; uom: string; quantity: number; value: number; locations: InvLoc[] }
@@ -40,7 +41,7 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
     return () => { alive = false; };
   }, []);
   const res = useMemo(() => partResolver(parts), [parts]);
-  const items = useMemo(() => (snap?.items || []).map((it) => { const m = res.resolve(it.partNumber, it.description); return { ...it, master: m, partGroup: m?.partGroup || "Chưa có Master" }; }), [snap, res]);
+  const items = useMemo(() => (snap?.items || []).map((it) => { const m = res.resolve(it.partNumber, it.description); return { ...it, master: m, partGroup: m?.partGroup || (isEn() ? "No Master" : "Chưa có Master") }; }), [snap, res]);
   const groups = useMemo(() => [...new Set(items.map((i) => i.partGroup))].sort(), [items]);
   const uoms = useMemo(() => [...new Set(items.map((i) => i.uom))].sort(), [items]);
   const list = useMemo(() => {
@@ -126,7 +127,7 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
                   <td className="number emphasis">{I2.format(it.quantity)}</td>
                   <td className="number">{usd4.format(it.unitCost)}</td>
                   <td className="number emphasis">{usd0.format(it.value)}</td>
-                  <td><span className={`inventory-master-badge ${it.master ? "ready" : "missing"}`}>{it.master ? "Đã nối" : "Chưa có"}</span></td>
+                  <td><span className={`inventory-master-badge ${it.master ? "ready" : "missing"}`}>{it.master ? (isEn() ? "Linked" : "Đã nối") : isEn() ? "Missing" : "Chưa có"}</span></td>
                 </tr>
               ))}
             </tbody>

@@ -90,7 +90,7 @@ export default function Demand({ salesRows, parts, settings }: { salesRows: Sale
                   const totals = months.map((m) => sum(ls.map((l) => l.cells.find((c) => c.month === m)?.qty || 0)));
                   return [
                     <tr key={`${g}-group`} className="demand-group-row">
-                      <td colSpan={3}><strong>{g}</strong><small>{ls.length.toLocaleString()} Raw Good</small></td>
+                      <td colSpan={3}><strong>{g}</strong><small>{ls.length.toLocaleString()} {isEn() ? "Raw Goods" : "Raw Good"}</small></td>
                       {totals.map((t, i) => <td key={months[i]}>{t ? qty(t) : ""}</td>)}
                       <td>{qty(sum(totals))}</td>
                     </tr>,
