@@ -2,8 +2,8 @@
 // Same layout and CSS classes as the old app (legacy B2e). Screens not yet ported link back to the old app.
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import {
-  BarChart3, Boxes, Building2, ClipboardList, Database, Factory, Gauge, Grid3x3, LayoutDashboard, LineChart, LogOut, Map,
-  Menu, Package, Settings2, ShieldCheck, Truck, UserCircle, Users, Warehouse, X, ExternalLink, Lock, Printer, Upload, AlertTriangle,
+  AlertTriangle, Boxes, BriefcaseBusiness, ChartColumn, CircleDollarSign, Database, Earth, ExternalLink, Gauge, Layers, ListPlus, Lock, LogOut,
+  Menu, PackageSearch, Printer, RefreshCw, Settings2, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
 } from "lucide-react";
 import Login from "./components/Login";
 import FilterBar from "./components/Filters";
@@ -26,33 +26,32 @@ type Page = { id: string; vi: string; icon: ComponentType; ready?: boolean; href
 const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
   {
     id: "sales", vi: "Phân tích bán hàng", items: [
-      { id: "overview", vi: "Tổng quan điều hành", icon: LayoutDashboard, ready: true },
-      { id: "sales", ready: true, vi: "Hiệu suất bán hàng", icon: BarChart3 },
+      { id: "overview", vi: "Tổng quan điều hành", icon: Gauge, ready: true },
+      { id: "sales", ready: true, vi: "Hiệu suất bán hàng", icon: BriefcaseBusiness },
       { id: "customers", ready: true, vi: "Khách hàng", icon: Users },
-      { id: "products", ready: true, vi: "Sản phẩm & SKU", icon: Package },
-      { id: "matrix", ready: true, vi: "Ma trận sản phẩm", icon: Grid3x3 },
-      { id: "geography", ready: true, vi: "Khu vực & địa điểm", icon: Map },
+      { id: "products", ready: true, vi: "Sản phẩm & SKU", icon: PackageSearch },
+      { id: "matrix", ready: true, vi: "Ma trận sản phẩm", icon: Boxes },
+      { id: "geography", ready: true, vi: "Khu vực & địa điểm", icon: Earth },
     ],
   },
   {
     id: "supply", vi: "Hoạch định cung ứng", items: [
-      { id: "supplyOverview", vi: "Tổng quan cung ứng", icon: Gauge, href: "supply/#tong-quan" },
-      { id: "forecasting", vi: "Forecast", icon: LineChart, href: "supply/#forecast" },
-      { id: "bom", vi: "BOM", icon: Boxes },
-      { id: "demand", vi: "Nhu cầu vật tư", icon: Factory },
-      { id: "inventory", vi: "Tồn kho & nạp dữ liệu MRP", icon: Warehouse, href: "supply/#nap-du-lieu" },
-      { id: "ongoing", vi: "Ongoing", icon: Truck },
-      { id: "mrp", vi: "Chạy MRP", icon: ClipboardList, href: "supply/#chay-mrp" },
-      { id: "mrp", vi: "Kế hoạch đặt hàng NCC", icon: ClipboardList, href: "supply/#ke-hoach-ncc" },
-      { id: "supplierPricing", vi: "Lead time & chính sách NCC", icon: Building2, href: "supply/#lead-time" },
+      { id: "supplyOverview", vi: "Tổng quan cung ứng", icon: ChartColumn, href: "supply/#tong-quan" },
+      { id: "forecasting", vi: "Forecasting", icon: TrendingUp, href: "supply/#forecast" },
+      { id: "bom", vi: "BOM", icon: ListPlus },
+      { id: "demand", vi: "Nhu cầu vật tư", icon: Layers },
+      { id: "inventory", vi: "Tồn kho", icon: Boxes, href: "supply/#nap-du-lieu" },
+      { id: "ongoing", vi: "Ongoing", icon: RefreshCw },
+      { id: "mrp", vi: "MRP", icon: Settings2, href: "supply/#chay-mrp" },
+      { id: "supplierPricing", vi: "Quản lý NCC", icon: CircleDollarSign, href: "supply/#lead-time" },
     ],
   },
   {
     id: "admin", vi: "Quản trị hệ thống", items: [
-      { id: "masterData", ready: true, vi: "Master Data", icon: Boxes },
-      { id: "forecastSettings", ready: true, vi: "Cài đặt Forecast", icon: Settings2 },
+      { id: "forecastSettings", ready: true, vi: "Cài đặt Forecast", icon: SlidersHorizontal },
+      { id: "masterData", ready: true, vi: "Master Data", icon: ListPlus },
       { id: "dataManagement", ready: true, vi: "Quản trị dữ liệu", icon: Database },
-      { id: "accountManagement", ready: true, vi: "Quản trị tài khoản", icon: ShieldCheck },
+      { id: "accountManagement", ready: true, vi: "Quản trị tài khoản", icon: UserCog },
     ],
   },
 ];
@@ -189,7 +188,7 @@ export default function App() {
           </div>
           <div className="top-actions">
             <button className="secondary account-button" onClick={() => setAccountOpen(true)}>
-              <UserCircle />
+              <UserRound />
               <span>{access.profile.full_name || access.profile.email || "Tài khoản"}</span>
             </button>
             <button className="secondary logout-button" onClick={() => void logout()}>

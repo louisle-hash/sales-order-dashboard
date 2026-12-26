@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import Drilldown, { type DrillSel } from "../components/Drilldown";
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { PanelTopOpen } from "lucide-react";
 import { Panel, tooltipStyle } from "../components/ui";
 import { money2, num1, pct, shortMoney } from "../lib/format";
 import { type CategoryDef, byCategory, customerMovement, monthlyBySeller, summarize, topBy, topProducts, type Mappings, type Ranked, type SalesRow } from "../lib/sales";
@@ -77,7 +78,7 @@ export default function Scorecard({ rows, dimension, title, mappings, definition
                   <YAxis tickFormatter={shortMoney} tick={{ fontSize: 9 }} />
                   <Tooltip contentStyle={tooltipStyle} labelFormatter={(m) => `Tháng ${m}`} formatter={(v, name) => [money2.format(Number(v ?? 0)), String(name)]} />
                   {sellers.map((s, i) => (
-                    <Line key={s} isAnimationActive={false} type="monotone" dataKey={s} name={s} stroke={PALETTE[i % PALETTE.length]} strokeWidth={i < 3 ? 2.8 : 2} connectNulls dot={{ r: 2.5, strokeWidth: 1.5, fill: "#fff" }} activeDot={{ r: 5 }} />
+                    <Line key={s} isAnimationActive={false} type="monotone" dataKey={s} name={s} stroke={PALETTE[i % PALETTE.length]} strokeWidth={i < 3 ? 2.8 : 2} connectNulls dot={{ r: 2.5, strokeWidth: 1.5, fill: "#fff" }} activeDot={{ r: 5, onClick: () => setSel({ type: "salesPerson", name: s }) } as any} />
                   ))}
                 </LineChart>
               </ResponsiveContainer>
@@ -106,7 +107,7 @@ export default function Scorecard({ rows, dimension, title, mappings, definition
           </Panel>
         )}
       </div>
-      <Panel title="Bảng chi tiết" sub={`${ranked.length} đối tượng đã xếp hạng · bấm một dòng để xem chi tiết`}>
+      <Panel title="Bảng chi tiết" sub={`${ranked.length} đối tượng đã xếp hạng`}>
         <div className="table-wrap">
           <table>
             <thead>
@@ -114,9 +115,9 @@ export default function Scorecard({ rows, dimension, title, mappings, definition
             </thead>
             <tbody>
               {ranked.map((r, i) => (
-                <tr key={r.name} className="drillable-row" tabIndex={0} onClick={() => drill(r.name)} onKeyDown={(e) => e.key === "Enter" && drill(r.name)}>
+                <tr key={r.name} className="drillable-row" tabIndex={0} onClick={() => drill(r.name)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); drill(r.name); } }}>
                   <td>{i + 1}</td>
-                  <td><strong>{r.name}</strong></td>
+                  <td><strong>{r.name}</strong><PanelTopOpen className="row-open-icon" /></td>
                   <td className="num">{money2.format(r.revenue)}</td>
                   <td className="num">{num1.format(r.orders)}</td>
                   <td className="num">{num1.format(r.customers)}</td>

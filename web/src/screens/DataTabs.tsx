@@ -1,7 +1,7 @@
 // Quản trị dữ liệu tabs besides "Nguồn dữ liệu": data quality (legacy cbe/R4), metric dictionary (pbe),
 // Supabase sync status (dbe) and user guide (fbe).
 import { useEffect, useState } from "react";
-import { AlertOctagon, AlertTriangle, BarChart3, BookOpen, Boxes, CheckCircle2, Database, Info, LayoutGrid, Megaphone, Target, TrendingUp, Upload } from "lucide-react";
+import { CloudUpload, ShieldAlert, AlertTriangle, BarChart3, BookOpen, Boxes, CheckCircle2, Database, LayoutGrid, Megaphone, Target, TrendingUp, Upload } from "lucide-react";
 import { Panel } from "../components/ui";
 import { dmy, num1, pct } from "../lib/format";
 import type { SalesRow } from "../lib/sales";
@@ -36,7 +36,7 @@ export function QualityTab({ rows }: { rows: SalesRow[] }) {
       <div className="quality-grid">
         {list.map((c) => (
           <article key={c.title} className={`quality-card ${c.sev}`}>
-            <div>{c.sev === "critical" ? <AlertOctagon /> : c.sev === "warning" ? <AlertTriangle /> : <Info />}<span>{c.sev === "critical" ? "Nghiêm trọng" : c.sev === "warning" ? "Cảnh báo" : "Thông tin"}</span></div>
+            <div>{c.sev === "critical" ? <AlertTriangle /> : c.sev === "warning" ? <ShieldAlert /> : <CheckCircle2 />}<span>{c.sev === "critical" ? "Nghiêm trọng" : c.sev === "warning" ? "Cảnh báo" : "Thông tin"}</span></div>
             <strong>{num1.format(c.count)}</strong>
             <h3>{c.title}</h3>
             <p>{c.note}</p>
@@ -157,8 +157,8 @@ export function GuideTab({ onImport, go }: { onImport: () => void; go: (page: st
   );
 }
 export const DATA_TABS = [
-  { id: "sources", label: "Nguồn dữ liệu đầu vào", icon: Database },
-  { id: "quality", label: "Chất lượng dữ liệu", icon: AlertTriangle },
+  { id: "sources", label: "Nguồn dữ liệu đầu vào", icon: CloudUpload },
+  { id: "quality", label: "Chất lượng dữ liệu", icon: ShieldAlert },
   { id: "dictionary", label: "Từ điển chỉ số", icon: BookOpen },
   { id: "sync", label: "Đồng bộ Supabase", icon: Database },
   { id: "guide", label: "Hướng dẫn sử dụng", icon: BookOpen },

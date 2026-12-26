@@ -94,11 +94,11 @@ export default function Geography({ rows }: { rows: SalesRow[] }) {
         <div>
           <span>ĐỘ PHỦ THỊ TRƯỜNG</span>
           <h2>Hiệu quả theo khu vực</h2>
-          <p>So sánh độ phủ doanh thu và áp lực tồn đơn, đồng thời vẫn giữ lại dữ liệu thiếu thông tin khu vực.</p>
+          <p>So sánh độ phủ doanh thu và áp lực tồn đơn, đồng thời vẫn giữ lại dữ liệu thiếu thông tin địa lý.</p>
         </div>
       </div>
       <div className="grid-2">
-        <Panel title="Khách hàng và doanh thu theo bang" sub={`${num1.format(customers)} khách hàng trong phạm vi đang lọc`} className="usa-map-panel">
+        <Panel title="Khách hàng và doanh thu theo bang" sub={`${num1.format(customers)} khách hàng trong phạm vi đang lọc · màu đậm theo doanh thu`} className="usa-map-panel">
           <UsaMap rows={rows} />
         </Panel>
       </div>

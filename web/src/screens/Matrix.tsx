@@ -33,7 +33,7 @@ export default function Matrix({ rows, cls }: { rows: SalesRow[]; cls: Classific
         <div>
           <span>MA TRẬN SẢN PHẨM · VỊ TRÍ ASP THỰC TẾ</span>
           <h2>Ma trận sản phẩm</h2>
-          <p>Sản phẩm được gom theo các kích thước Twin, Full, Queen và King. Các dòng danh mục lấy từ Master Data; ASP được tính lại từ doanh thu và số lượng đã giao trong phạm vi lọc.</p>
+          <p>Sản phẩm được gom theo các kích thước Twin, Full, Queen và King. Các dòng danh mục lấy từ Master Data; ASP được tính lại từ doanh thu và số lượng đã giao sau khi gom.</p>
         </div>
         <div className="matrix-controls">
           <label>

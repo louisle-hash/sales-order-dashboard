@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { tooltipStyle } from "./ui";
 import { money2 } from "../lib/format";
-import { Filter, RotateCcw, Search } from "lucide-react";
+import { Funnel, RefreshCw, Search } from "lucide-react";
 import { isoDay } from "../lib/format";
 import { applyFilters, distinct, rowDate, type Filters, type SalesRow } from "../lib/sales";
 
@@ -35,12 +35,12 @@ export default function FilterBar({ rows, f, set, reset, locked }: { rows: Sales
     <section className="filters">
       <div className="filter-head">
         <div>
-          <Filter />
+          <Funnel />
           <strong>Phạm vi phân tích</strong>
           {active > 0 && <span>{active} đang lọc</span>}
         </div>
         <button onClick={reset}>
-          <RotateCcw />
+          <RefreshCw />
           Đặt lại
         </button>
       </div>
