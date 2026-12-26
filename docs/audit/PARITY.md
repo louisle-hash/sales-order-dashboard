@@ -83,43 +83,43 @@ Công thức KPI (`Ga`, `kr`, `D4`, `L2e`, `QI`, `I4`, `use`, `nbe`, `rbe`, `tbe
 
 | ID | Mức | Trạng thái | App cũ | App mới lần 1 |
 |---|---|---|---|---|
-| MD1 | P1 | THIẾU | Nút **Xuất Excel**: file `American-Star-Part-Master-R{n}.xlsx`, đủ cột gốc, ô phân loại còn thiếu tô vàng | Không có |
-| MD2 | P1 | LỆCH | Khối đầu trang màu (`master-data-hero`) với 4 số | Dùng khối khác |
-| MD3 | P1 | LỆCH | Sửa Part bằng **ngăn kéo bên phải** (`master-edit-drawer`): Mô tả nhiều dòng, **UOM**, Loại Part, CF-Part Group, Lead time, Ngành, Collection, Product Model (có chú thích), Nhóm mẹ, Danh mục, Trạng thái, ô Forecast = Yes có chú thích | Sửa trong khung đầu trang, thiếu UOM |
-| MD4 | P2 | LỆCH | Bảng 13 cột có UOM, nút bút chì cạnh mã, nhãn Forecast Yes, tối đa 1.000 dòng và câu báo giới hạn | Thiếu UOM, cột Sửa riêng, 500 dòng |
-| MD5 | P2 | LỆCH | Dòng nguồn "tên file · R{n} · ngày giờ"; ô tìm và 2 ô lọc nằm một hàng; đếm "N dòng" | Bố cục khác |
+| MD1 | P1 | ĐÓNG | Nút **Xuất Excel**: file `American-Star-Part-Master-R{n}.xlsx`, đủ cột gốc, ô phân loại còn thiếu tô vàng | Không có |
+| MD2 | P1 | ĐÓNG | Khối đầu trang màu (`master-data-hero`) với 4 số | Dùng khối khác |
+| MD3 | P1 | ĐÓNG | Sửa Part bằng **ngăn kéo bên phải** (`master-edit-drawer`): Mô tả nhiều dòng, **UOM**, Loại Part, CF-Part Group, Lead time, Ngành, Collection, Product Model (có chú thích), Nhóm mẹ, Danh mục, Trạng thái, ô Forecast = Yes có chú thích | Sửa trong khung đầu trang, thiếu UOM |
+| MD4 | P2 | ĐÓNG | Bảng 13 cột có UOM, nút bút chì cạnh mã, nhãn Forecast Yes, tối đa 1.000 dòng và câu báo giới hạn | Thiếu UOM, cột Sửa riêng, 500 dòng |
+| MD5 | P2 | ĐÓNG | Dòng nguồn "tên file · R{n} · ngày giờ"; ô tìm và 2 ô lọc nằm một hàng; đếm "N dòng" | Bố cục khác |
 
 ### 5.2 Cài đặt Forecast (`C2e` 71638)
 
 | ID | Mức | Trạng thái | App cũ | App mới lần 1 |
 |---|---|---|---|---|
-| FS1 | P1 | THIẾU | **Bảng mùa vụ 12 tháng** gồm hàng nhập hệ số và 8 hàng tham khảo: mùa vụ theo SO, Actual SO, mùa vụ theo Qty, Actual Qty của năm trước và năm nay (`z0e` 62701) | Chỉ có 12 ô nhập |
-| FS2 | P1 | THIẾU | Nút **Sao chép năm trước** / **Sao chép năm nay** vào bản nháp | Không có |
-| FS3 | P1 | THIẾU | Khối **Cách tính dễ hiểu**: 4 bước, công thức, ví dụ ECOFLEX 10 TWIN, ghi chú | Không có |
-| FS4 | P1 | LỆCH | Ánh xạ lịch sử: thẻ riêng, ví dụ, ô tìm có gợi ý theo Collection từ Part Master, bắt buộc chọn từ danh sách, báo khi thiếu | Gợi ý lấy từ tên sản phẩm bán hàng chứ không phải Product Model; không kiểm tra |
-| FS5 | P2 | LỆCH | Khối đầu trang có ngày giờ lưu Supabase; câu báo tài khoản chỉ xem | Bố cục khác |
+| FS1 | P1 | ĐÓNG | **Bảng mùa vụ 12 tháng** gồm hàng nhập hệ số và 8 hàng tham khảo: mùa vụ theo SO, Actual SO, mùa vụ theo Qty, Actual Qty của năm trước và năm nay (`z0e` 62701) | Chỉ có 12 ô nhập |
+| FS2 | P1 | ĐÓNG | Nút **Sao chép năm trước** / **Sao chép năm nay** vào bản nháp | Không có |
+| FS3 | P1 | ĐÓNG | Khối **Cách tính dễ hiểu**: 4 bước, công thức, ví dụ ECOFLEX 10 TWIN, ghi chú | Không có |
+| FS4 | P1 | ĐÓNG | Ánh xạ lịch sử: thẻ riêng, ví dụ, ô tìm có gợi ý theo Collection từ Part Master, bắt buộc chọn từ danh sách, báo khi thiếu | Gợi ý lấy từ tên sản phẩm bán hàng chứ không phải Product Model; không kiểm tra |
+| FS5 | P2 | ĐÓNG | Khối đầu trang có ngày giờ lưu Supabase; câu báo tài khoản chỉ xem | Bố cục khác |
 
 ### 5.3 Quản trị dữ liệu (`U2e` 73880)
 
 | ID | Mức | Trạng thái | App cũ | App mới lần 1 |
 |---|---|---|---|---|
-| DM1 | P1 | THIẾU | 5 thẻ con: Nguồn dữ liệu đầu vào, Chất lượng dữ liệu, Từ điển chỉ số, Đồng bộ Supabase, Hướng dẫn sử dụng | Chỉ một trang |
-| DM2 | P0 | THIẾU | **Nhập file ngay trên app** cho cả 5 nguồn: Part Master, Tồn kho, Purchasing, Bán hàng, BOM (`Zpe` 53067, cách đọc từng file: `X_`, `f3`, `Fpe`, `Gpe`, `Kpe`; cách ghi: `nfe`, `efe`, `Jde`, `afe`). Kiểm tra lại số dòng rồi mới kích hoạt | Chỉ nhập được file bán hàng; 3 nguồn trỏ về app cũ |
-| DM3 | P1 | LỆCH | Mỗi nguồn một thẻ: tên, file mẫu, R{n}/CHƯA CÓ, mô tả, file hiện tại, cập nhật lúc, phạm vi, tiến độ, nút Tải file mới; nút Làm mới trạng thái; ô Quy tắc quản trị | Bảng |
-| DM4 | P1 | THIẾU | **Chất lượng dữ liệu**: tổng cảnh báo và 8 thẻ kiểm tra có mức độ, số dòng, tỷ lệ (`R4` 40362, `cbe` 77818) | Không có |
-| DM5 | P1 | THIẾU | **Từ điển chỉ số**: bảng 8 chỉ số × 5 cột và khối Mô-đun dữ liệu tương lai (`pbe` 78599, `hbe`) | Không có |
-| DM6 | P1 | THIẾU | **Đồng bộ Supabase**: cài đặt kết nối, Kiểm tra kết nối, Lưu, trạng thái tải, nút Tải dữ liệu hiện tại, khối mô hình lưu trữ (`dbe` 77935) | Không có |
-| DM7 | P1 | THIẾU | **Hướng dẫn sử dụng**: 6 bước, 4 nút đi nhanh, 4 câu hỏi thường gặp (`fbe` 78214) | Không có |
+| DM1 | P1 | ĐÓNG | 5 thẻ con: Nguồn dữ liệu đầu vào, Chất lượng dữ liệu, Từ điển chỉ số, Đồng bộ Supabase, Hướng dẫn sử dụng | Chỉ một trang |
+| DM2 | P0 | ĐÓNG | **Nhập file ngay trên app** cho cả 5 nguồn: Part Master, Tồn kho, Purchasing, Bán hàng, BOM (`Zpe` 53067, cách đọc từng file: `X_`, `f3`, `Fpe`, `Gpe`, `Kpe`; cách ghi: `nfe`, `efe`, `Jde`, `afe`). Kiểm tra lại số dòng rồi mới kích hoạt | Chỉ nhập được file bán hàng; 3 nguồn trỏ về app cũ |
+| DM3 | P1 | ĐÓNG | Mỗi nguồn một thẻ: tên, file mẫu, R{n}/CHƯA CÓ, mô tả, file hiện tại, cập nhật lúc, phạm vi, tiến độ, nút Tải file mới; nút Làm mới trạng thái; ô Quy tắc quản trị | Bảng |
+| DM4 | P1 | ĐÓNG | **Chất lượng dữ liệu**: tổng cảnh báo và 8 thẻ kiểm tra có mức độ, số dòng, tỷ lệ (`R4` 40362, `cbe` 77818) | Không có |
+| DM5 | P1 | ĐÓNG | **Từ điển chỉ số**: bảng 8 chỉ số × 5 cột và khối Mô-đun dữ liệu tương lai (`pbe` 78599, `hbe`) | Không có |
+| DM6 | P1 | LỆCH | **Đồng bộ Supabase**: cài đặt kết nối, Kiểm tra kết nối, Lưu, trạng thái tải, nút Tải dữ liệu hiện tại, khối mô hình lưu trữ (`dbe` 77935) | Không có |
+| DM7 | P1 | LỆCH | **Hướng dẫn sử dụng**: 6 bước, 4 nút đi nhanh, 4 câu hỏi thường gặp (`fbe` 78214) | Không có |
 
 ### 5.4 Quản trị tài khoản (`R0e` 61707)
 
 | ID | Mức | Trạng thái | App cũ | App mới lần 1 |
 |---|---|---|---|---|
-| A1 | P1 | LỆCH | Sửa ngay trong bảng: họ tên, vai trò, bật/khoá, Sales Person, nút Lưu từng dòng; bấm "N màn hình" thì mở hàng chi tiết | Chọn dòng rồi sửa ở khung riêng |
-| A2 | P1 | THIẾU | Hàng chi tiết: đặt lại mật khẩu, màn hình chia 3 nhóm, nút Chọn tất cả / Bỏ chọn, ghi chú quyền của quản trị viên | Danh sách phẳng, không có 2 nút |
-| A3 | P0 | THIẾU | **Không cho tự đổi vai trò hoặc tự khoá** chính tài khoản đang dùng | Không chặn: quản trị viên có thể tự khoá mình |
-| A4 | P2 | LỆCH | Mật khẩu tối thiểu 8 ký tự, hiện chữ để chuyển cho người dùng | Tối thiểu 10, che chữ |
-| A5 | P2 | LỆCH | Khối đầu trang với tổng tài khoản, thứ tự ô, câu chữ | Bố cục khác |
+| A1 | P1 | ĐÓNG | Sửa ngay trong bảng: họ tên, vai trò, bật/khoá, Sales Person, nút Lưu từng dòng; bấm "N màn hình" thì mở hàng chi tiết | Chọn dòng rồi sửa ở khung riêng |
+| A2 | P1 | ĐÓNG | Hàng chi tiết: đặt lại mật khẩu, màn hình chia 3 nhóm, nút Chọn tất cả / Bỏ chọn, ghi chú quyền của quản trị viên | Danh sách phẳng, không có 2 nút |
+| A3 | P0 | ĐÓNG | **Không cho tự đổi vai trò hoặc tự khoá** chính tài khoản đang dùng | Không chặn: quản trị viên có thể tự khoá mình |
+| A4 | P2 | ĐÓNG | Mật khẩu tối thiểu 8 ký tự, hiện chữ để chuyển cho người dùng | Tối thiểu 10, che chữ |
+| A5 | P2 | ĐÓNG | Khối đầu trang với tổng tài khoản, thứ tự ô, câu chữ | Bố cục khác |
 
 ## 6. Hoạch định cung ứng (được thiết kế lại; chỉ kiểm tra mất chức năng)
 
@@ -152,14 +152,14 @@ Lệch mới tìm thấy:
 
 | ID | Mức | Trạng thái | App cũ | App mới |
 |---|---|---|---|---|
-| V1 | P2 | LỆCH | Biểu tượng menu, nút Đặt lại, tài khoản, "Hành động" (Tóm tắt tự động), thẻ Quản trị dữ liệu | Dùng biểu tượng khác ở phần lớn mục |
+| V1 | P2 | ĐÓNG | Biểu tượng menu, nút Đặt lại, tài khoản, "Hành động" (Tóm tắt tự động), thẻ Quản trị dữ liệu | Dùng biểu tượng khác ở phần lớn mục |
 | V2 | P2 | ĐÓNG | Menu Quản trị hệ thống: Cài đặt Forecast đứng trước Master Data | Thứ tự ngược |
 | V3 | P2 | ĐÓNG | Không có dòng "Dữ liệu: …" trên đầu màn | Thừa dòng này, đẩy nội dung xuống (xem D5) |
 | V4 | P2 | LỆCH | Tiêu đề nhóm "Hoạch định cung ứng", "Quản trị hệ thống" luôn hiện, kể cả khi tài khoản không có màn nào trong nhóm | Ẩn nhóm trống. Đề nghị giữ bản mới |
 | V5 | P1 | ĐÓNG | Tài khoản chỉ được cấp Khách hàng + Ma trận: mở app ra ngay Khách hàng | Dừng ở "Tổng quan điều hành" không có nội dung (chính là S7, đã xác nhận khi chạy) |
 | V6 | P2 | ĐÓNG | Ma trận: "…số lượng đã giao sau khi gom."; Khu vực: "…thiếu thông tin địa lý." | "…trong phạm vi lọc."; "…thiếu thông tin khu vực." |
-| V7 | P1 | LỆCH | Cài đặt Forecast: bảng 12 tháng đầy đủ | Ô nhập chưa có kiểu dáng của app cũ (ô mặc định của trình duyệt), thiếu bảng tham khảo (xem FS) |
-| V8 | P2 | LỆCH | Quản trị tài khoản: ô Vai trò có kiểu dáng, khung lỗi rộng bằng trang | Ô Vai trò là ô mặc định của trình duyệt, khung lỗi bị thụt |
+| V7 | P1 | ĐÓNG | Cài đặt Forecast: bảng 12 tháng đầy đủ | Ô nhập chưa có kiểu dáng của app cũ (ô mặc định của trình duyệt), thiếu bảng tham khảo (xem FS) |
+| V8 | P2 | ĐÓNG | Quản trị tài khoản: ô Vai trò có kiểu dáng, khung lỗi rộng bằng trang | Ô Vai trò là ô mặc định của trình duyệt, khung lỗi bị thụt |
 
 Quyền truy cập phía máy chủ (chỉ đọc cấu hình, không thử bằng tài khoản thật):
 
@@ -175,8 +175,26 @@ Quyền truy cập phía máy chủ (chỉ đọc cấu hình, không thử bằ
 - S6, S8, S9, S10, D4, L3, L4: đã sửa trong mã, chưa thử khi chạy.
 - V1: còn biểu tượng nút In (app cũ dùng mũi tên tải xuống).
 
+### Lần 4: màn quản trị (commit `10f60b7`)
+
+Chạy với 3 tài khoản mẫu và file mẫu tự tạo. Mọi yêu cầu ghi bị chặn lại và so nội dung giữa hai app, không có gì ghi vào cơ sở dữ liệu thật.
+
+- **Quản trị tài khoản**: mở quyền, Chọn tất cả, Bỏ chọn, lưu, tạo tài khoản: màn hình và nội dung gửi đi giống hệt. Không tự khoá được chính mình (A3).
+- **Cài đặt Forecast**: bảng mùa vụ, Sao chép 2025, Mặc định, lưu, thêm ánh xạ: giống hệt, kể cả nội dung lưu.
+- **Master Data**: danh sách, tìm, ngăn kéo sửa, nội dung lưu: giống hệt. File Excel cùng tên, cùng cột, cùng số dòng.
+- **Nhập 5 loại file** (Part Master, Tồn kho, Mua hàng, Bán hàng, BOM): mọi dòng và phần tóm tắt gửi lên giống hệt app cũ.
+- **Nguồn dữ liệu, Chất lượng dữ liệu, Từ điển chỉ số**: chữ và số khớp.
+
+Còn lệch:
+
+| ID | Mức | Trạng thái | App cũ | App mới |
+|---|---|---|---|---|
+| R1 | P1 | LỆCH | DM6, thẻ Đồng bộ Supabase: số "Dòng sẵn sàng" ở đầu; ô URL và khóa, ô tự động tải lên, nút Lưu cài đặt; khung "Đang sử dụng dữ liệu Supabase mới nhất" với nút Tải dữ liệu hiện tại; khối Mô hình lưu trữ và bảo mật | Chỉ có URL, nút Kiểm tra kết nối và bảng phiên nhập |
+| R2 | P2 | LỆCH | DM7, Hướng dẫn: "Dùng 3M, 6M, 12M, YTD 26, FY2025 hoặc Toàn kỳ"; "Nhấn Toàn kỳ hoặc Đặt lại"; hai câu trả lời dài hơn | Vẫn ghi "3T, 6T, 12T, Lũy kế hoặc Tất cả", không còn đúng tên nút |
+| R3 | P2 | LỆCH | Xuất Excel Master Data giữ nguyên khoảng trắng đôi trong mô tả | Gộp thành một khoảng trắng. Ảnh hưởng không đáng kể |
+
 ## 8. Chưa kiểm tra được
 
-- Đăng nhập thật và nhập file thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy.
+- Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
 - Trợ lý AI của app cũ trả lời được hay không: app cũ gọi sang dự án Supabase khác, nằm ngoài quyền truy cập của phiên kiểm tra. Hàm `sales-analyst` chưa có trên dự án Supabase chính.
-- Lần 2 chưa phủ: bản in, bản tiếng Anh, chấm trên đường xu hướng (C1), các màn cung ứng khi có dữ liệu (mới mở được ở trạng thái trống, không lỗi), thao tác lưu ở các màn quản trị.
+- Lần 2 chưa phủ: bản in, bản tiếng Anh, chấm trên đường xu hướng (C1), các màn cung ứng khi có dữ liệu (mới mở được ở trạng thái trống, không lỗi).
