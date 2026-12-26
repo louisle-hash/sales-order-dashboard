@@ -1,0 +1,194 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { backtestForecast, buildForecast, lotSize, runMrp, scheduleMonth } from "../src/index.ts";
+import type { MrpInput, SupplierDefaults } from "../src/index.ts";
+
+const HAVAS: SupplierDefaults = { supplierCode: "HAVAS", supplierName: "Havas", leadTimeDays: 100, containerCbm: 68 };
+const RUN = { runDate: "2026-12-20", cycleDays: 30, needDay: 1 };
+
+test("zones: PO for the nearest order month, forecast after", () => {
+  const z = (m: string) => scheduleMonth(m, HAVAS, RUN).zone;
+  assert.equal(z("2027-03"), "locked");
+  assert.equal(z("2027-04"), "firm");
+  assert.equal(z("2027-05"), "reference");
+  assert.equal(z("2027-12"), "reference");
+});
+
+test("backward dates with optional buffer", () => {
+  const d = scheduleMonth("2027-04", HAVAS, RUN);
+  assert.equal(d.needDate, "2027-04-01");
+  assert.equal(d.arrivalDate, "2027-04-01");
+  assert.equal(d.orderByDate, "2026-12-22");
+  const b = scheduleMonth("2027-04", { leadTimeDays: 90, bufferDays: 10 }, RUN);
+  assert.equal(b.arrivalDate, "2027-03-22");
+  assert.equal(b.orderByDate, "2026-12-22");
+});
+
+test("next cycle rolls the window by one month", () => {
+  const z = (m: string) => scheduleMonth(m, HAVAS, { ...RUN, runDate: "2027-01-20" }).zone;
+  assert.equal(z("2027-04"), "locked");
+  assert.equal(z("2027-05"), "firm");
+  assert.equal(z("2027-06"), "reference");
+});
+
+test("item lead time override changes the PO month", () => {
+  const z = (m: string) => scheduleMonth(m, { leadTimeDays: 40 }, RUN).zone;
+  assert.equal(z("2027-01"), "locked");
+  assert.equal(z("2027-02"), "firm");
+});
+
+test("lot sizing: MOQ then multiple", () => {
+  assert.equal(lotSize(0, 100, 10), 0);
+  assert.equal(lotSize(37, 100, 24), 120);
+  assert.equal(lotSize(130, 100, 24), 144);
+  assert.equal(lotSize(12.2, 0, 0), 13);
+});
+
+test("forecast reproduces old rule: cutoff actual × YTD mix × factor, rounded up", () => {
+  const season = Array(12).fill(1);
+  season[0] = 0.81;
+  const h = [
+    { itemCode: "EF10-TWIN", month: "2027-01", qty: 20 },
+    { itemCode: "EF10-QUEEN", month: "2027-01", qty: 68 },
+    { itemCode: "EF10-QUEEN", month: "2027-02", qty: 21 },
+  ];
+  const lines = buildForecast(
+    h,
+    [
+      { itemCode: "EF10-TWIN", modelKey: "EF10" },
+      { itemCode: "EF10-QUEEN", modelKey: "EF10" },
+    ],
+    { cutoffMonth: "2027-02", horizonMonths: 12, seasonality: season, baseMethod: "cutoff_month" },
+  );
+  const jan = lines.find((l) => l.itemCode === "EF10-TWIN" && l.month === "2028-01")!;
+  assert.equal(jan.baseRunRate, 21);
+  assert.ok(Math.abs(jan.mix - 20 / 109) < 1e-9);
+  assert.equal(jan.statisticalQty, Math.ceil(21 * (20 / 109) * 0.81));
+});
+
+test("forecast fallback: zero cutoff month uses avg of positive months in last 3", () => {
+  const cfg = { cutoffMonth: "2026-11", horizonMonths: 1, seasonality: Array(12).fill(1), baseMethod: "cutoff_month" as const };
+  const a = buildForecast(
+    [
+      { itemCode: "A", month: "2026-09", qty: 30 },
+      { itemCode: "A", month: "2026-11", qty: 10 },
+    ],
+    [{ itemCode: "A" }],
+    cfg,
+  );
+  assert.equal(a[0].statisticalQty, 10);
+  const b = buildForecast(
+    [
+      { itemCode: "A", month: "2026-09", qty: 30 },
+      { itemCode: "A", month: "2026-10", qty: 10 },
+    ],
+    [{ itemCode: "A" }],
+    cfg,
+  );
+  assert.equal(b[0].statisticalQty, 20);
+});
+
+test("backtest returns error stats", () => {
+  const hist = ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"].map((m, i) => ({
+    itemCode: "A",
+    month: m,
+    qty: i % 2 ? 100 : 80,
+  }));
+  const acc = backtestForecast(hist, [{ itemCode: "A" }], {
+    cutoffMonth: "2026-11",
+    horizonMonths: 1,
+    seasonality: Array(12).fill(1),
+    baseMethod: "cutoff_month",
+    backtestMonths: 6,
+  });
+  assert.equal(acc[0].monthsTested, 6);
+  assert.equal(acc[0].errorStdDev, 20);
+});
+
+function baseInput(): MrpInput {
+  const months = ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06", "2027-07"];
+  return {
+    settings: { runDate: "2026-12-20", cycle: "2026-12", cycleDays: 30, horizonMonths: 8, needDay: 1, demandRule: "max", backorders: true, excessCoverMonths: 3 },
+    suppliers: [HAVAS],
+    policies: [{ supplierCode: "HAVAS", itemCode: "M1", moqQty: 50, orderMultiple: 10, safetyStock: { method: "fixed", qty: 20 } }],
+    forecast: months.map((m) => ({ itemCode: "M1", month: m, qty: 100 })),
+    inventory: [{ itemCode: "M1", onHandQty: 150 }],
+    openPurchases: [{ itemCode: "M1", supplierCode: "HAVAS", poNumber: "PO1", openQty: 200, etaDate: "2027-02-05" }],
+  };
+}
+
+test("MRP netting: no orders in locked zone, PO month covers backlog, forecast after", () => {
+  const r = runMrp(baseInput());
+  const by = Object.fromEntries(r.items[0].months.map((m) => [m.month, m]));
+  assert.equal(by["2026-12"].zone, "locked");
+  assert.equal(by["2026-12"].plannedReceipt, 0);
+  assert.ok(Math.abs(by["2027-03"].projectedEnd - 11.2903) < 1e-3);
+  assert.ok(r.alerts.some((a) => a.type === "expedite" && a.month === "2027-01" && a.severity === "low"));
+  assert.equal(by["2027-04"].zone, "firm");
+  assert.equal(by["2027-04"].plannedReceipt, 110);
+  assert.equal(by["2027-05"].zone, "reference");
+  assert.equal(by["2027-05"].plannedReceipt, 100);
+  assert.deepEqual(
+    r.supplierPlans[0].months.map((m) => m.zone),
+    ["firm", "reference", "reference", "reference"],
+  );
+});
+
+test("shortage in locked zone raises one high expedite alert", () => {
+  const inp = baseInput();
+  inp.inventory[0].onHandQty = 10;
+  const r = runMrp(inp);
+  const hi = r.alerts.filter((a) => a.type === "expedite" && a.severity === "high");
+  assert.equal(hi.length, 1);
+  assert.equal(hi[0].month, "2026-12");
+});
+
+test("change vs last cycle is reported per cell", () => {
+  const inp = baseInput();
+  inp.previousPlan = [{ supplierCode: "HAVAS", itemCode: "M1", month: "2027-04", zone: "reference", qty: 80, cycle: "2026-11" }];
+  const r = runMrp(inp);
+  const cell = r.supplierPlans[0].lines[0].cells.find((c) => c.month === "2027-04")!;
+  assert.equal(cell.previousQty, 80);
+  assert.equal(cell.changePct, 0.375);
+});
+
+test("missing policy and missing lead time alerts", () => {
+  const inp = baseInput();
+  inp.forecast.push({ itemCode: "X9", month: "2027-05", qty: 5 });
+  inp.suppliers.push({ supplierCode: "NEW", supplierName: "New supplier", leadTimeDays: 0 });
+  inp.policies.push({ supplierCode: "NEW", itemCode: "Y1" });
+  inp.forecast.push({ itemCode: "Y1", month: "2027-05", qty: 5 });
+  const r = runMrp(inp);
+  assert.ok(r.alerts.some((a) => a.type === "missing_policy" && a.itemCode === "X9"));
+  assert.ok(r.alerts.some((a) => a.type === "missing_lead_time" && a.itemCode === "Y1"));
+});
+
+test("statistical safety stock uses the declared lead time", () => {
+  const inp = baseInput();
+  inp.policies[0].safetyStock = { method: "statistical", serviceZ: 1.65, leadTimeSigmaDays: 7, forecastErrorPct: 15 };
+  const r = runMrp(inp);
+  // sqrt(15^2*100/30 + (100/30*7)^2) = 35.98 × 1.65 = 59.4 → 60
+  assert.equal(r.items[0].policy.safetyStockQty, 60);
+});
+
+test("loader maps Agent 2 view rows to MrpInput", async () => {
+  const { toMrpInput } = await import("../src/loader.ts");
+  const inp = toMrpInput({
+    parameters: { runDate: "2026-12-20", cycle: "2026-12", cycleDays: 30, horizonMonths: 13, needDay: 1, demandRule: "max", backorders: true, excessCoverMonths: 3 },
+    supplierDefaults: [{ supplier_code: "HAVAS", supplier_name: "Havas", lead_time_days: 100, buffer_days: "0", container_cbm: null }],
+    supplierItemPolicy: [{ supplier_code: "HAVAS", item_code: "M1", moq_qty: "20", order_multiple: 10, safety_stock_method: "statistical", service_z: 1.65, lead_time_sigma_days: 7, forecast_error_pct: null, lead_time_days_override: null, buffer_days: null, is_preferred: true }],
+    forecastDemand: [{ item_code: "M1", month: "2027-04", qty: "100", is_make: false }, { item_code: "FG1", month: "2027-04", qty: 5, is_make: true }],
+    inventory: [{ item_code: "M1", on_hand_qty: 50, allocated_qty: 0, quality_hold_qty: 0 }],
+    openPurchases: [{ item_code: "M1", supplier_code: "HAVAS", po_number: "P1", open_qty: 10, eta_date: "2027-01-05" }, { item_code: "M1", supplier_code: "HAVAS", po_number: "P2", open_qty: 5, eta_date: null }],
+    previousPlan: [{ supplier_code: "HAVAS", item_code: "M1", month: "2027-04", zone: "reference", qty: 90, cycle: "2026-11" }],
+    openSales: [{ item_code: "M1", month: "2027-04", qty: "130" }],
+  });
+  assert.deepEqual(inp.openSales, [{ itemCode: "M1", month: "2027-04", qty: 130 }]);
+  assert.equal(inp.suppliers[0].leadTimeDays, 100);
+  assert.equal(inp.policies[0].leadTimeDays, null);
+  assert.equal(inp.policies[0].moqQty, 20);
+  assert.deepEqual(inp.forecast, [{ itemCode: "M1", month: "2027-04", qty: 100 }]);
+  assert.equal(inp.openPurchases.length, 1);
+  const r = runMrp(inp);
+  assert.equal(r.items[0].policy.leadTimeDays, 100);
+});

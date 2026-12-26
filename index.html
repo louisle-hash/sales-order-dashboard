@@ -129,5 +129,8 @@ ${l?"Tồn đơn":"Backlog"} ${ta.format(d.backlog)}`,children:[c.jsx("strong",{
   <body>
     <a class="skip-link" href="#main">Skip to dashboard</a>
     <div id="root"></div>
+    <script>/* Link to the new supply-planning module (supply/). Added beside the built bundle. */
+(function(){function add(){var labels=document.querySelectorAll('.nav-section-label');for(var i=0;i<labels.length;i++){var l=labels[i];if(!/Ho\u1ea1ch \u0111\u1ecbnh cung \u1ee9ng|Supply Chain Planning/i.test(l.textContent))continue;var sec=l.parentNode;if(sec.querySelector('a[data-supply-v2]'))return;var a=document.createElement('a');a.href='supply/';a.className='nav-item';a.setAttribute('data-supply-v2','1');a.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:17px"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8 13h8M8 17h5"/></svg><span>K\u1ebf ho\u1ea1ch \u0111\u1eb7t h\u00e0ng NCC (m\u1edbi)</span>';a.style.textDecoration='none';l.insertAdjacentElement('afterend',a);return}}new MutationObserver(add).observe(document.documentElement,{childList:true,subtree:true});})();
+</script>
   </body>
 </html>

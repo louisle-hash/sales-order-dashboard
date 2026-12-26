@@ -1,0 +1,140 @@
+// Maps rows from the Supabase views/RPCs (Agent 2 schema, supply-planning-db) to MrpInput.
+// Pure: the Edge Function fetches the rows and passes them here.
+
+import type {
+  ForecastAccuracy,
+  InventoryPosition,
+  MrpInput,
+  MrpSettings,
+  OpenPurchaseLine,
+  PreviousPlanLine,
+  SafetyStockPolicy,
+  SupplierDefaults,
+  SupplierItemPolicy,
+  Zone,
+} from "./types.ts";
+
+type Row = Record<string, unknown>;
+const num = (v: unknown, d = 0): number => (v === null || v === undefined || v === "" ? d : Number(v));
+const numOrNull = (v: unknown): number | null => (v === null || v === undefined || v === "" ? null : Number(v));
+const str = (v: unknown): string => String(v ?? "");
+
+export interface DbRows {
+  parameters: Row; // mrp_run.parameters (camelCase MrpSettings)
+  supplierDefaults: Row[]; // v_mrp_supplier_defaults
+  supplierItemPolicy: Row[]; // v_mrp_supplier_item_policy
+  forecastDemand: Row[]; // mrp_forecast_demand(version_id)
+  forecastAccuracy?: Row[]; // forecast_item_accuracy joined with item_code
+  inventory: Row[]; // v_mrp_inventory_position
+  openPurchases: Row[]; // v_mrp_open_purchases
+  previousPlan: Row[]; // v_mrp_previous_plan
+  openSales?: Row[]; // v_mrp_open_sales (item_code, month, qty)
+}
+
+export function safetyStockFromRow(r: Row): SafetyStockPolicy | null {
+  switch (r.safety_stock_method) {
+    case "fixed":
+      return { method: "fixed", qty: num(r.safety_stock_qty) };
+    case "days_of_cover":
+      return { method: "days_of_cover", days: num(r.safety_stock_days) };
+    case "statistical":
+      return {
+        method: "statistical",
+        serviceZ: num(r.service_z, 1.65),
+        leadTimeSigmaDays: num(r.lead_time_sigma_days, 7),
+        forecastErrorPct: numOrNull(r.forecast_error_pct),
+      };
+    default:
+      return num(r.safety_stock_qty) > 0 ? { method: "fixed", qty: num(r.safety_stock_qty) } : null;
+  }
+}
+
+export function toMrpInput(rows: DbRows): MrpInput {
+  const p = rows.parameters;
+  const settings: MrpSettings = {
+    runDate: str(p.runDate).slice(0, 10),
+    cycle: str(p.cycle),
+    cycleDays: num(p.cycleDays, 30),
+    horizonMonths: num(p.horizonMonths, 13),
+    needDay: num(p.needDay, 1),
+    demandRule: p.demandRule === "sum" ? "sum" : "max",
+    backorders: p.backorders !== false,
+    excessCoverMonths: num(p.excessCoverMonths, 3),
+  };
+
+  const suppliers: SupplierDefaults[] = rows.supplierDefaults.map((r) => ({
+    supplierCode: str(r.supplier_code),
+    supplierName: str(r.supplier_name),
+    leadTimeDays: num(r.lead_time_days),
+    bufferDays: num(r.buffer_days),
+    containerCbm: numOrNull(r.container_cbm),
+  }));
+
+  const policies: SupplierItemPolicy[] = rows.supplierItemPolicy.map((r) => ({
+    supplierCode: str(r.supplier_code),
+    itemCode: str(r.item_code),
+    supplierItemCode: (r.supplier_item_code as string) ?? null,
+    description: (r.description as string) ?? null,
+    uom: (r.uom as string) ?? null,
+    leadTimeDays: numOrNull(r.lead_time_days_override),
+    bufferDays: numOrNull(r.buffer_days),
+    moqQty: numOrNull(r.moq_qty),
+    orderMultiple: numOrNull(r.order_multiple),
+    safetyStock: safetyStockFromRow(r),
+    unitCbm: numOrNull(r.unit_cbm),
+    unitCost: numOrNull(r.unit_cost),
+    isPreferred: r.is_preferred === true,
+  }));
+
+  // Make items are produced in-house: their components come through the BOM explosion.
+  const forecast = rows.forecastDemand
+    .filter((r) => r.is_make !== true)
+    .map((r) => ({ itemCode: str(r.item_code), month: str(r.month).slice(0, 7), qty: num(r.qty) }));
+
+  const forecastAccuracy: ForecastAccuracy[] = (rows.forecastAccuracy ?? []).map((r) => ({
+    itemCode: str(r.item_code),
+    wmape: numOrNull(r.wmape),
+    errorStdDev: num(r.error_std_dev),
+    bias: num(r.bias),
+    monthsTested: num(r.months_tested),
+  }));
+
+  const inventory: InventoryPosition[] = rows.inventory.map((r) => ({
+    itemCode: str(r.item_code),
+    onHandQty: num(r.on_hand_qty),
+    allocatedQty: num(r.allocated_qty),
+    qualityHoldQty: num(r.quality_hold_qty),
+  }));
+
+  const openPurchases: OpenPurchaseLine[] = rows.openPurchases
+    .filter((r) => r.eta_date && num(r.open_qty) > 0)
+    .map((r) => ({
+      itemCode: str(r.item_code),
+      supplierCode: str(r.supplier_code),
+      poNumber: str(r.po_number),
+      openQty: num(r.open_qty),
+      etaDate: str(r.eta_date).slice(0, 10),
+    }));
+
+  const previousPlan: PreviousPlanLine[] = rows.previousPlan.map((r) => ({
+    supplierCode: str(r.supplier_code),
+    itemCode: str(r.item_code),
+    month: str(r.month).slice(0, 7),
+    zone: str(r.zone) as Zone,
+    qty: num(r.qty),
+    cycle: str(r.cycle),
+  }));
+
+  const openSales = (rows.openSales ?? []).map((r) => ({
+    itemCode: str(r.item_code),
+    month: str(r.month).slice(0, 7),
+    qty: num(r.qty),
+  }));
+
+  return { settings, suppliers, policies, forecast, forecastAccuracy, openSales, inventory, openPurchases, previousPlan };
+}
+
+/** Open POs without ETA are dropped by the loader; report them so the planner can fix the data. */
+export function openPurchasesWithoutEta(rows: Row[]): Row[] {
+  return rows.filter((r) => !r.eta_date && num(r.open_qty) > 0);
+}

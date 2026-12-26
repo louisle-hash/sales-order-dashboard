@@ -1,0 +1,278 @@
+// Contract of the Forecast & MRP engine.
+// All dates are ISO strings "YYYY-MM-DD" (calendar dates, no time zone).
+// All months are "YYYY-MM". Quantities are in the item's base UOM.
+// The engine is pure: no I/O. A Supabase Edge Function (or any caller) loads
+// these inputs from the database, calls the engine, and writes the outputs back.
+
+export type Month = string; // "YYYY-MM"
+export type IsoDate = string; // "YYYY-MM-DD"
+
+// ---------------------------------------------------------------------------
+// Forecast
+// ---------------------------------------------------------------------------
+
+/** One row of sales history, already aggregated per item and month. */
+export interface SalesHistoryRow {
+  itemCode: string;
+  month: Month;
+  qty: number; // shipped (or ordered) qty in base UOM, excluding estimates/cancelled
+}
+
+export interface ForecastItem {
+  itemCode: string;
+  /** Product model the item (size/part) belongs to. Items without a model are forecast on their own. */
+  modelKey?: string | null;
+  /** Borrow history from another model (new product replacing an old one). */
+  historyModelKey?: string | null;
+  forecastEnabled?: boolean;
+}
+
+export interface ForecastSettings {
+  /** Last month with complete actuals. Forecast starts the month after. */
+  cutoffMonth: Month;
+  horizonMonths: number; // e.g. 18
+  /** Seasonality factor per calendar month 1..12 (index 0 = Jan). 1 = average month. */
+  seasonality: number[];
+  /**
+   * Base run-rate method.
+   *  - "cutoff_month": old app's rule — the cutoff month's actual; if it is 0, the
+   *    average of up to 3 latest positive months.
+   *  - "avg3": average of the last 3 months (zeros included), de-seasonalised.
+   *  - "avg6": average of the last 6 months, de-seasonalised.
+   */
+  baseMethod: "cutoff_month" | "avg3" | "avg6";
+  /** Divide history by its month's seasonality factor before averaging (only for avg methods). */
+  deseasonalise?: boolean;
+  /** Months used by the backtest that measures forecast error (feeds safety stock). */
+  backtestMonths?: number; // default 6
+}
+
+export interface ForecastLine {
+  itemCode: string;
+  month: Month;
+  statisticalQty: number; // rounded up to a whole unit
+  baseRunRate: number; // model-level (or item-level) base before mix & season
+  mix: number; // item share of its model, 0..1
+  seasonFactor: number;
+}
+
+export interface ForecastAccuracy {
+  itemCode: string;
+  /** Weighted MAPE over the backtest window (sum|e| / sum actual), null when no actuals. */
+  wmape: number | null;
+  /** Standard deviation of monthly error in units. */
+  errorStdDev: number;
+  bias: number; // mean(forecast - actual)
+  monthsTested: number;
+}
+
+// ---------------------------------------------------------------------------
+// MRP inputs
+// ---------------------------------------------------------------------------
+
+export interface SupplierDefaults {
+  supplierCode: string;
+  supplierName: string;
+  /** Lead time declared by the planner: days from placing the PO to goods in OUR warehouse. */
+  leadTimeDays: number;
+  /** Optional extra days (customs/inland) added on top of the lead time. Default 0. */
+  bufferDays?: number | null;
+  /** Optional container size (m3) to summarise shipping volume, e.g. 68 for 40HQ. */
+  containerCbm?: number | null;
+}
+
+/** Per supplier × item. Any null field falls back to the supplier default. */
+export interface SupplierItemPolicy {
+  supplierCode: string;
+  itemCode: string;
+  supplierItemCode?: string | null;
+  description?: string | null;
+  uom?: string | null;
+  leadTimeDays?: number | null; // override of the supplier lead time for this item
+  bufferDays?: number | null; // override of the supplier buffer
+  moqQty?: number | null; // minimum per order line (per receipt month)
+  orderMultiple?: number | null; // pack / carton / pallet multiple
+  safetyStock?: SafetyStockPolicy | null;
+  unitCbm?: number | null;
+  unitCost?: number | null;
+  isPreferred?: boolean;
+}
+
+export type SafetyStockPolicy =
+  | { method: "fixed"; qty: number }
+  | { method: "days_of_cover"; days: number }
+  /** z × sqrt( (σ_forecast² × L/30) + (avg daily demand × σ_LT)² ), L = lead time */
+  | { method: "statistical"; serviceZ: number; leadTimeSigmaDays: number; forecastErrorPct?: number | null };
+
+export interface InventoryPosition {
+  itemCode: string;
+  onHandQty: number;
+  allocatedQty?: number; // reserved for orders already counted in demand → subtract
+  qualityHoldQty?: number;
+}
+
+export interface OpenPurchaseLine {
+  itemCode: string;
+  supplierCode: string;
+  poNumber: string;
+  openQty: number; // ordered - received
+  /** Expected arrival at OUR warehouse. If only ETD/port date is known, the loader adds bufferDays. */
+  etaDate: IsoDate;
+}
+
+/** Confirmed customer orders not yet shipped, by requested ship month. */
+export interface OpenSalesDemand {
+  itemCode: string;
+  month: Month;
+  qty: number;
+}
+
+/** What we sent the supplier in earlier cycles (locked snapshot lines). */
+export interface PreviousPlanLine {
+  supplierCode: string;
+  itemCode: string;
+  month: Month; // receipt month at our warehouse
+  zone: Zone;
+  qty: number;
+  cycle: Month; // the cycle in which it was sent
+}
+
+export interface MrpSettings {
+  runDate: IsoDate; // planning date (cycle date)
+  cycle: Month; // cycle label, e.g. "2026-12"
+  /** Days until the next cycle; the PO covers receipt months whose order-by date falls before it. */
+  cycleDays: number; // default 30
+  horizonMonths: number; // reference forecast horizon, 6..12 (+ firm/committed months)
+  /** Day of the month goods must be in OUR warehouse for that month's demand. 1 = start of month. */
+  needDay: number;
+  /** "max": demand = max(forecast, open SO) per month (forecast consumption). "sum": forecast + SO. */
+  demandRule: "max" | "sum";
+  /** Shortages carry forward as backorders (true) or are lost (false). */
+  backorders: boolean;
+  /** Excess warning when projected stock > safety stock + N months of average demand. */
+  excessCoverMonths: number;
+}
+
+export interface MrpInput {
+  settings: MrpSettings;
+  suppliers: SupplierDefaults[];
+  policies: SupplierItemPolicy[]; // the preferred supplier per item is planned
+  forecast: { itemCode: string; month: Month; qty: number }[]; // approved forecast (after BOM explosion for materials)
+  forecastAccuracy?: ForecastAccuracy[];
+  openSales?: OpenSalesDemand[];
+  inventory: InventoryPosition[];
+  openPurchases: OpenPurchaseLine[];
+  previousPlan?: PreviousPlanLine[];
+}
+
+// ---------------------------------------------------------------------------
+// MRP outputs
+// ---------------------------------------------------------------------------
+
+/**
+ * locked   : too late to order (order-by date already passed). Only open POs; shortages → expedite.
+ * firm     : the PO placed in this cycle (order-by date before the next cycle) = nearest order month.
+ * reference: following months, sent to the supplier as forecast.
+ */
+export type Zone = "locked" | "firm" | "reference";
+
+export interface ItemMonthPlan {
+  month: Month;
+  zone: Zone;
+  needDate: IsoDate; // in our warehouse
+  arrivalDate: IsoDate; // needDate - buffer: goods arrive (end of supplier lead time)
+  orderByDate: IsoDate; // arrivalDate - lead time: PO must be placed by
+  grossDemand: number;
+  forecastQty: number;
+  openSalesQty: number;
+  scheduledReceipts: number; // open POs arriving this month
+  projectedBeforePlan: number;
+  netRequirement: number; // before lot sizing
+  plannedReceipt: number; // after MOQ / multiple (0 in locked zone)
+  projectedEnd: number;
+  safetyStock: number;
+  shortage: number; // projected end below zero (locked zone or capacity)
+  previousQty: number | null; // what was sent last cycle for this month
+  previousZone: Zone | null;
+  changePct: number | null;
+}
+
+export type AlertType =
+  | "expedite" // shortage in locked zone, or open PO overdue
+  | "excess" // projected stock above max → defer open PO
+  | "missing_policy" // item has demand but no supplier policy
+  | "missing_lead_time"; // supplier/item lead time not declared
+
+export interface MrpAlert {
+  type: AlertType;
+  severity: "high" | "medium" | "low";
+  itemCode: string;
+  supplierCode: string | null;
+  month: Month | null;
+  qty: number | null;
+  message: string; // Vietnamese, ready to show
+}
+
+export interface ItemPlan {
+  itemCode: string;
+  supplierCode: string;
+  description: string | null;
+  uom: string | null;
+  supplierItemCode: string | null;
+  policy: ResolvedPolicy;
+  openingAvailable: number;
+  avgMonthlyDemand: number;
+  months: ItemMonthPlan[];
+}
+
+export interface ResolvedPolicy {
+  leadTimeDays: number;
+  bufferDays: number;
+  moqQty: number;
+  orderMultiple: number;
+  safetyStockQty: number;
+  unitCbm: number | null;
+  unitCost: number | null;
+}
+
+export interface MrpResult {
+  settings: MrpSettings;
+  nextCycleDate: IsoDate;
+  months: Month[];
+  items: ItemPlan[];
+  alerts: MrpAlert[];
+  supplierPlans: SupplierPlan[];
+  /** Echo of open POs (needed by the supplier document). */
+  openPurchases: OpenPurchaseLine[];
+}
+
+/** The ONE rolling document sent to a supplier per cycle. */
+export interface SupplierPlan {
+  supplierCode: string;
+  supplierName: string;
+  cycle: Month;
+  issueDate: IsoDate;
+  leadTimeDays: number;
+  months: { month: Month; zone: Zone; needDate: IsoDate; arrivalDate: IsoDate; orderByDate: IsoDate }[];
+  lines: SupplierPlanLine[];
+  /** Open POs still to arrive (for ETA confirmation sheet). */
+  openPurchases: OpenPurchaseLine[];
+  totals: { month: Month; zone: Zone; qty: number; cbm: number | null; containers: number | null; value: number | null }[];
+}
+
+export interface SupplierPlanLine {
+  itemCode: string;
+  supplierItemCode: string | null;
+  description: string | null;
+  uom: string | null;
+  moqQty: number;
+  orderMultiple: number;
+  cells: {
+    month: Month;
+    zone: Zone;
+    qty: number; // proposed qty (planner may override in the app)
+    previousQty: number | null;
+    previousZone: Zone | null;
+    changePct: number | null;
+  }[];
+}

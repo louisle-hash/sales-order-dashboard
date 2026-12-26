@@ -1,0 +1,71 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { isoDay, modelFromName, normalizeKey, prepareSalesHistory } from "../src/salesHistory.ts";
+import { runForecastFromSales } from "../src/forecastRun.ts";
+
+test("normalizeKey and modelFromName follow the old app", () => {
+  assert.equal(normalizeKey("  ecoflex  11 \u201d  a & b "), normalizeKey("ECOFLEX 11 \u201d A&B"));
+  assert.equal(modelFromName("ECOFLEX 11 QUEEN MATTRESS"), "ECOFLEX 11");
+  assert.equal(modelFromName("PRES LUX 14 TWIN XL"), "PRES LUX 14");
+});
+
+test("isoDay turns a VN local midnight stored as UTC into the local date", () => {
+  assert.equal(isoDay("2026-08-16T17:00:00.000Z"), "2026-08-17");
+  assert.equal(isoDay("2026-08-17"), "2026-08-17");
+  assert.equal(isoDay(null), null);
+});
+
+const parts = [
+  { part_number: "EF11-Q", is_active: true, forecast_enabled: true, product_model_name: "EF11" },
+  { part_number: "EF11-K", is_active: true, forecast_enabled: true, product_model_name: "EF11" },
+  { part_number: "OLD-1", is_active: true, forecast_enabled: true, lifecycle_status: "Death" },
+  { part_number: "NOFC", is_active: true, forecast_enabled: false },
+];
+
+function sale(product: string, day: string, qty: number) {
+  return { product, shippedQty: qty, revenue: qty * 100, itemFulfilled: day };
+}
+
+test("prepareSalesHistory matches parts, skips zero rows and finds the last complete month", () => {
+  const sales = [
+    sale("EF11-Q", "2026-06-10", 30),
+    sale("ef11-q ", "2026-07-05", 20), // normalised match
+    sale("EF11-K", "2026-07-20", 10),
+    sale("EF11-K", "2026-08-10", 99), // partial August
+    { product: "EF11-K", shippedQty: 0, revenue: 0, itemFulfilled: "2026-07-01" },
+    sale("UNKNOWN", "2026-07-01", 5),
+    sale("OLD-1", "2026-07-01", 5),
+  ];
+  const p = prepareSalesHistory(sales, parts);
+  assert.equal(p.dataThroughDate, "2026-08-10");
+  assert.equal(p.lastCompleteMonth, "2026-07");
+  assert.deepEqual(p.items.map((i) => i.itemCode).sort(), ["EF11-K", "EF11-Q"]);
+  assert.equal(p.unmatchedProducts.length, 1);
+  const july = p.history.filter((h) => h.month === "2026-07" && h.itemCode.startsWith("EF11"));
+  assert.equal(july.reduce((a, h) => a + h.qty, 0), 30);
+});
+
+test("runForecastFromSales returns a version covering the run month onward", () => {
+  const sales = [];
+  for (let m = 1; m <= 7; m++) {
+    const mm = String(m).padStart(2, "0");
+    sales.push(sale("EF11-Q", `2026-${mm}-10`, 60), sale("EF11-K", `2026-${mm}-12`, 40));
+  }
+  sales.push({ product: "EF11-K", shippedQty: 0, revenue: 1, itemFulfilled: "2026-07-31" }); // data through end of July
+  const v = runForecastFromSales(sales, parts, {
+    runDate: "2026-12-26",
+    horizonMonths: 13,
+    seasonality: [1, 1, 1.6, 0.81, 0.99, 1, 1.08, 1.06, 0.91, 0.85, 1.2, 1],
+  });
+  assert.equal(v.cutoff_month, "2026-07");
+  assert.equal(v.start_month, "2026-12");
+  assert.equal(v.end_month, "2027-12");
+  const months = [...new Set(v.lines.map((l) => l.month))];
+  assert.equal(months[0], "2026-12");
+  assert.equal(months.length, 13);
+  // Model base 100 in July, Q mix 60%: March 2027 = ceil(100*0.6*1.6) = 96
+  const q = v.lines.find((l) => l.item_code === "EF11-Q" && l.month === "2027-03");
+  assert.equal(q?.statistical_qty, 96);
+  assert.ok(v.warnings.some((w) => w.includes("cũ hơn")));
+  assert.equal(v.accuracy.length, 2);
+});

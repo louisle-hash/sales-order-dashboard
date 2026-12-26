@@ -1,0 +1,155 @@
+// Turns raw sales order rows (dashboard import payloads) + part master rows into the
+// monthly history and item list the forecast needs. Mirrors the old dashboard:
+//   - qty = shippedQty, month = itemFulfilled || orderFulfilled || orderIssued
+//   - rows with shippedQty = 0 and revenue = 0 are ignored
+//   - a sale is matched to a part by part number, then normalised part number, then description
+//   - only active, forecast-enabled parts whose lifecycle is not "death" are forecast
+//   - product model = product_model_name, else the part number with size words removed
+
+import { addMonths, daysInMonth } from "./dates.ts";
+import type { ForecastItem, Month, SalesHistoryRow } from "./types.ts";
+
+export interface SalesPayload {
+  product?: string | null;
+  description?: string | null;
+  shippedQty?: number | string | null;
+  revenue?: number | string | null;
+  itemFulfilled?: string | null;
+  orderFulfilled?: string | null;
+  orderIssued?: string | null;
+}
+
+export interface PartMasterRow {
+  part_number: string;
+  normalized_part_number?: string | null;
+  is_active?: boolean | null;
+  forecast_enabled?: boolean | null;
+  lifecycle_status?: string | null;
+  product_model_name?: string | null;
+  consolidated_product_name?: string | null;
+  description?: string | null;
+}
+
+/** Same as the old app's xr(): NFKC, trim, collapse spaces, tighten "&", upper case. */
+export function normalizeKey(s: string | null | undefined): string {
+  return String(s ?? "")
+    .normalize("NFKC")
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/\s*&\s*/g, "&")
+    .toUpperCase();
+}
+
+/** Old app's ag(): model name from a part number / description (size words removed). */
+export function modelFromName(s: string | null | undefined): string {
+  return String(s ?? "")
+    .normalize("NFKC")
+    .replace(/\b(TWIN\s*XL|TXL|TWIN|FULL\s*XL|FXL|FULL|QUEEN|KING)\b/gi, " ")
+    .replace(/\bMATTRESS\b/gi, " ")
+    .replace(/\s*[-–—/]\s*$/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase();
+}
+
+const toNum = (v: unknown) => {
+  const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, ""));
+  return Number.isFinite(n) ? n : 0;
+};
+
+/**
+ * Calendar day of a stored timestamp. Imports store a local midnight converted to UTC
+ * (e.g. 17 Aug in Vietnam = "2026-08-16T17:00:00Z"), so round to the nearest UTC day.
+ */
+export function isoDay(v: string | null | undefined): string | null {
+  if (!v) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  const t = new Date(v).getTime();
+  return Number.isNaN(t) ? null : new Date(t + 12 * 3_600_000).toISOString().slice(0, 10);
+}
+
+export interface PreparedHistory {
+  history: SalesHistoryRow[];
+  items: ForecastItem[];
+  /** Latest sale date found (YYYY-MM-DD). */
+  dataThroughDate: string | null;
+  /** Last COMPLETE month: the month of dataThroughDate if it is the month's last day, else the month before. */
+  lastCompleteMonth: Month | null;
+  unmatchedProducts: { product: string; qty: number }[];
+}
+
+export function prepareSalesHistory(sales: SalesPayload[], parts: PartMasterRow[]): PreparedHistory {
+  const byPart = new Map<string, PartMasterRow>();
+  const byNorm = new Map<string, PartMasterRow | null>();
+  const byDesc = new Map<string, PartMasterRow | null>();
+  for (const p of parts) {
+    byPart.set(p.part_number, p);
+    const n = p.normalized_part_number || normalizeKey(p.part_number);
+    byNorm.set(n, byNorm.has(n) ? null : p); // ambiguous → null
+    const d = normalizeKey(p.description);
+    if (d) byDesc.set(d, byDesc.has(d) ? null : p);
+  }
+  const resolve = (product?: string | null, description?: string | null): PartMasterRow | null => {
+    if (product && byPart.has(product)) return byPart.get(product)!;
+    const n = byNorm.get(normalizeKey(product));
+    if (n) return n;
+    for (const k of [product, description]) {
+      const d = byDesc.get(normalizeKey(k));
+      if (d) return d;
+    }
+    return null;
+  };
+
+  const qty = new Map<string, number>(); // part|month
+  const unmatched = new Map<string, number>();
+  let maxDay: string | null = null;
+  for (const r of sales) {
+    const shipped = toNum(r.shippedQty);
+    if (shipped === 0 && toNum(r.revenue) === 0) continue;
+    const day = isoDay(r.itemFulfilled) ?? isoDay(r.orderFulfilled) ?? isoDay(r.orderIssued);
+    if (!day) continue;
+    if (!maxDay || day > maxDay) maxDay = day;
+    const part = resolve(r.product, r.description);
+    if (!part) {
+      const k = String(r.product ?? r.description ?? "");
+      unmatched.set(k, (unmatched.get(k) ?? 0) + shipped);
+      continue;
+    }
+    const k = `${part.part_number}|${day.slice(0, 7)}`;
+    qty.set(k, (qty.get(k) ?? 0) + shipped);
+  }
+
+  const history: SalesHistoryRow[] = [...qty.entries()].map(([k, q]) => {
+    const i = k.lastIndexOf("|");
+    return { itemCode: k.slice(0, i), month: k.slice(i + 1), qty: q };
+  });
+
+  const items: ForecastItem[] = parts
+    .filter((p) => p.is_active !== false && p.forecast_enabled === true && (p.lifecycle_status ?? "").toLowerCase() !== "death")
+    .map((p) => ({
+      itemCode: p.part_number,
+      modelKey:
+        p.product_model_name ||
+        modelFromName(p.part_number) ||
+        modelFromName(p.description) ||
+        p.consolidated_product_name ||
+        p.part_number,
+      forecastEnabled: true,
+    }));
+
+  let lastCompleteMonth: Month | null = null;
+  if (maxDay) {
+    const m = maxDay.slice(0, 7);
+    lastCompleteMonth = Number(maxDay.slice(8, 10)) === daysInMonth(m) ? m : addMonths(m, -1);
+  }
+
+  return {
+    history,
+    items,
+    dataThroughDate: maxDay,
+    lastCompleteMonth,
+    unmatchedProducts: [...unmatched.entries()]
+      .map(([product, q]) => ({ product, qty: q }))
+      .sort((a, b) => b.qty - a.qty),
+  };
+}

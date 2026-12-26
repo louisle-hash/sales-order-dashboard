@@ -1,0 +1,673 @@
+/* Hoạch định cung ứng – supply planning module.
+ * Plain script, no build step. Reads Supabase (project qkomdvikqfptfdhbedny) over REST with the
+ * signed-in user's session, the same session the main dashboard stores in localStorage, so a user
+ * who is signed in there is signed in here too. Only the publishable key is in this file.
+ * Tables/RPCs: supabase/migrations (existing) + supply-planning v2 contract (planning_cycle,
+ * mrp_run, mrp_item_month, mrp_alert, supplier_order_plan(_line), suppliers.lead_time_days ...).
+ */
+(() => {
+"use strict";
+
+/* ------------------------------------------------------------------ config & session */
+const DEFAULT_CFG = { url: "https://qkomdvikqfptfdhbedny.supabase.co", anonKey: "sb_publishable_OBhSH1zkOqALXir7D7gVXw_8ZOvNyez" };
+const EMAIL_DOMAIN = "americanstarus.com";
+const SUPPLY_PAGES = ["supplyOverview", "forecasting", "bom", "demand", "inventory", "ongoing", "mrp", "supplierPricing"];
+
+function loadCfg() {
+  try {
+    const c = JSON.parse(localStorage.getItem("american-star-supabase-config-v2") || "null");
+    if (c && typeof c.url === "string" && /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(c.url) && typeof c.anonKey === "string" && c.anonKey) return { url: c.url.replace(/\/$/, ""), anonKey: c.anonKey };
+  } catch (e) { /* ignore */ }
+  return DEFAULT_CFG;
+}
+const CFG = loadCfg();
+const REF = new URL(CFG.url).hostname.split(".")[0];
+const SESSION_KEY = `american-star-auth-v2-${REF}`; // same key the main dashboard uses
+
+function readSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+    if (s && typeof s.access_token === "string" && typeof s.refresh_token === "string" && s.user && typeof s.user.id === "string") return s;
+  } catch (e) { /* ignore */ }
+  return null;
+}
+function normSession(t) {
+  if (!t || typeof t.access_token !== "string" || typeof t.refresh_token !== "string" || !t.user || typeof t.user.id !== "string") return null;
+  const exp = Number(t.expires_in) || 3600;
+  return {
+    access_token: t.access_token, refresh_token: t.refresh_token, expires_in: exp,
+    expires_at: Number(t.expires_at) || Math.floor(Date.now() / 1000) + exp, token_type: t.token_type || "bearer",
+    user: { id: t.user.id, email: typeof t.user.email === "string" ? t.user.email : undefined, user_metadata: t.user.user_metadata && typeof t.user.user_metadata === "object" ? t.user.user_metadata : undefined },
+  };
+}
+function writeSession(s) {
+  if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY);
+  window.dispatchEvent(new CustomEvent("american-star-auth-changed"));
+}
+async function authCall(path, body, token) {
+  const r = await fetch(`${CFG.url}/auth/v1/${path}`, {
+    method: "POST", credentials: "omit",
+    headers: { apikey: CFG.anonKey, "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body || {}),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_description || j.msg || j.message || `Lỗi đăng nhập (${r.status})`);
+  return j;
+}
+let refreshing = null;
+async function validSession() {
+  const s = readSession();
+  if (!s) return null;
+  if (s.expires_at - Math.floor(Date.now() / 1000) > 90) return s;
+  refreshing = refreshing || authCall("token?grant_type=refresh_token", { refresh_token: s.refresh_token })
+    .then((j) => { const n = normSession(j); writeSession(n); return n; })
+    .catch(() => { writeSession(null); return null; })
+    .finally(() => { refreshing = null; });
+  return refreshing;
+}
+async function signIn(user, password) {
+  const login = user.trim().toLowerCase();
+  const email = login.includes("@") ? login : `${login}@${EMAIL_DOMAIN}`;
+  const j = await authCall("token?grant_type=password", { email, password });
+  const s = normSession(j);
+  if (!s) throw new Error("Supabase không trả về phiên đăng nhập hợp lệ.");
+  writeSession(s);
+  return s;
+}
+async function signOut() {
+  const s = readSession();
+  try { if (s) await authCall("logout", {}, s.access_token); } catch (e) { /* ignore */ }
+  writeSession(null);
+}
+
+/* ------------------------------------------------------------------ REST */
+class ApiError extends Error { constructor(msg, status, code) { super(msg); this.status = status; this.code = code; } }
+const isMissing = (e) => e instanceof ApiError && (e.code === "PGRST205" || e.code === "42P01" || e.code === "PGRST202" || e.code === "42883" || e.code === "42703" || e.code === "PGRST200");
+
+async function api(path, opt = {}) {
+  const s = await validSession();
+  if (!s) throw new ApiError("Phiên đăng nhập đã hết hạn.", 401, "auth");
+  const headers = { apikey: CFG.anonKey, Authorization: `Bearer ${s.access_token}`, ...(opt.headers || {}) };
+  if (opt.body !== undefined) headers["Content-Type"] = "application/json";
+  const r = await fetch(`${CFG.url}${path}`, { method: opt.method || "GET", headers, body: opt.body === undefined ? undefined : JSON.stringify(opt.body), cache: "no-store", credentials: "omit" });
+  const text = await r.text();
+  let j = null;
+  try { j = text ? JSON.parse(text) : null; } catch (e) { j = text; }
+  if (!r.ok) {
+    const msg = (j && (j.message || j.error || j.msg)) || `Lỗi ${r.status}`;
+    throw new ApiError(String(msg), r.status, j && j.code);
+  }
+  return { data: j, headers: r.headers };
+}
+const rest = (q, opt) => api(`/rest/v1/${q}`, opt).then((r) => r.data);
+async function restAll(q) {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await api(`/rest/v1/${q}`, { headers: { Range: `${from}-${from + 999}` } });
+    out.push(...(data || []));
+    if (!data || data.length < 1000) return out;
+  }
+}
+async function restCount(table, filter = "") {
+  const { headers } = await api(`/rest/v1/${table}?select=id${filter}`, { method: "HEAD", headers: { Prefer: "count=exact", Range: "0-0" } });
+  const n = Number((headers.get("content-range") || "").split("/").pop());
+  return Number.isFinite(n) ? n : 0;
+}
+const rpc = (fn, args) => rest(`rpc/${fn}`, { method: "POST", body: args || {} });
+
+/* ------------------------------------------------------------------ helpers */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nf = new Intl.NumberFormat("vi-VN");
+const n0 = (v) => nf.format(Math.round(Number(v) || 0));
+const usd = (v) => "$" + nf.format(Math.round(Number(v) || 0));
+const num = (v) => (v == null || v === "" ? null : Number(v));
+const iso = (d) => (d ? String(d).slice(0, 10) : null);
+const ym = (d) => (d ? String(d).slice(0, 7) : null);
+const dmy = (d) => { if (!d) return "—"; const [y, m, dd] = iso(d).split("-"); return `${dd}/${m}/${y}`; };
+const dm = (d) => { if (!d) return "—"; const [, m, dd] = iso(d).split("-"); return `${dd}/${m}`; };
+const mlab = (m) => { const [y, mm] = ym(m).split("-"); return `T${+mm}/${y.slice(2)}`; };
+const mlabL = (m) => { const [y, mm] = ym(m).split("-"); return `Tháng ${+mm}/${y}`; };
+const dnum = (d) => { const [y, m, dd] = iso(d).split("-").map(Number); return Date.UTC(y, m - 1, dd) / 864e5; };
+const addDays = (d, k) => new Date((dnum(d) + k) * 864e5).toISOString().slice(0, 10);
+const todayLocal = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+const ageDays = (d) => (d ? dnum(todayLocal()) - dnum(iso(d)) : null);
+const ICON = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  users: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M17 11a3 3 0 1 0 0-6M21 20c0-2-1.5-4-4-4.6"/>',
+  box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>', grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
+  pin: '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', gauge: '<path d="M12 14l4-4"/><path d="M3.5 18a10 10 0 1 1 17 0"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>', play: '<circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/>',
+  file: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8 13h8M8 17h5"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  truck: '<path d="M2 6h11v10H2zM13 10h5l3 3v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>', check: '<path d="M5 12l5 5 9-10"/>', send: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
+  down: '<path d="M12 3v12M6 10l6 6 6-6M4 21h16"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', out: '<path d="M9 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h4M16 17l5-5-5-5M21 12H9"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',
+};
+const ic = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+const SUPCOL = ["#163e6c", "#d97706", "#139c8c", "#2f6da1", "#7c5aa6", "#5f7f9b", "#8da4b8", "#b1c0cc"];
+const OPENCOL = "#b1c0cc";
+function toast(t) { const e = $("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => (e.style.display = "none"), 4500); }
+function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x || 1))); const f = x / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+
+/* ------------------------------------------------------------------ state */
+const S = { session: null, profile: null, allowed: [], data: null, loading: false, err: null, sup: null, item: null };
+const can = {
+  edit: () => ["admin", "supply_admin", "planner"].includes(S.profile?.role_key),
+  approve: () => ["admin", "supply_admin"].includes(S.profile?.role_key),
+};
+
+async function loadProfile() {
+  const uid = encodeURIComponent(S.session.user.id);
+  const p = (await rest(`user_profiles?select=user_id,email,full_name,role_key,is_active&user_id=eq.${uid}&limit=1`))[0];
+  if (!p) throw new Error("Tài khoản chưa được cấp hồ sơ người dùng. Liên hệ quản trị viên.");
+  if (!p.is_active) throw new Error("Tài khoản này đã bị khoá.");
+  S.profile = p;
+  if (p.role_key === "admin") { S.allowed = SUPPLY_PAGES; return; }
+  const scopes = await rest(`user_access_scopes?select=scope_type,scope_key&user_id=eq.${uid}&scope_type=eq.page`);
+  S.allowed = scopes.map((s) => s.scope_key).filter((k) => SUPPLY_PAGES.includes(k));
+}
+
+/* Freshness of every source the plan depends on (existing import tables). */
+async function loadFreshness() {
+  const one = async (q) => { try { return (await rest(q))[0] || null; } catch (e) { return isMissing(e) ? null : { error: e.message }; } };
+  const [sales, parts, bom, po, inv] = await Promise.all([
+    one("dashboard_imports?select=data_through_date,imported_at,row_count&import_status=eq.complete&order=imported_at.desc&limit=1"),
+    one("part_master_imports?select=imported_at,row_count,active_row_count&import_status=eq.complete&order=imported_at.desc&limit=1"),
+    one("bom_imports?select=imported_at,bom_count&import_status=eq.complete&order=imported_at.desc&limit=1"),
+    one("purchase_order_imports?select=data_through_date,imported_at,po_count&import_status=eq.complete&order=imported_at.desc&limit=1"),
+    one("inventory_imports?select=*&order=imported_at.desc&limit=1"),
+  ]);
+  let suppliers = 0;
+  try { suppliers = await restCount("suppliers", "&is_active=eq.true"); } catch (e) { suppliers = 0; }
+  return { sales, parts, bom, po, inv, suppliers };
+}
+
+async function loadPlanning() {
+  const D = { installed: true, settings: null, cycle: null, run: null, lastRun: null, items: [], months: [], alerts: [], plans: [], suppliers: [], policies: [], issues: [] };
+  try {
+    D.settings = (await rest("planning_settings?select=*&limit=1"))[0] || null;
+  } catch (e) { if (isMissing(e)) { D.installed = false; return D; } throw e; }
+  const [suppliers, runs, cycles] = await Promise.all([
+    rest("suppliers?select=id,supplier_code,supplier_name,lead_time_days,buffer_days,container_cbm,is_active,source_vendor_name&is_active=eq.true&order=supplier_name.asc"),
+    rest("mrp_run?select=id,run_name,run_date,status,created_at,completed_at,error_message,planning_cycle_id,engine_version,summary&order=created_at.desc&limit=10"),
+    rest("planning_cycle?select=*&order=cycle_month.desc&limit=1"),
+  ]);
+  D.suppliers = suppliers;
+  D.lastRun = runs[0] || null;
+  D.run = runs.find((r) => r.status === "completed" || r.status === "approved") || null;
+  D.cycle = (D.run && D.run.planning_cycle_id && (await rest(`planning_cycle?select=*&id=eq.${D.run.planning_cycle_id}`))[0]) || cycles[0] || null;
+  const jobs = [
+    restAll("supplier_item_policy?select=id,supplier_id,item_id,is_preferred,lead_time_days_override,moq_qty,order_multiple,safety_stock_qty,unit_cbm,unit_cost,supplier_item_code,item:item_master(item_code,item_name)&order=supplier_id.asc").then((x) => (D.policies = x)),
+    rest("v_mrp_data_issues?select=*&limit=200").then((x) => (D.issues = x)).catch(() => (D.issues = [])),
+  ];
+  if (D.run) {
+    const rid = D.run.id;
+    jobs.push(
+      restAll(`mrp_item_month?select=*,item:item_master(item_code,item_name,base_uom),supplier:suppliers(id,supplier_code,supplier_name,lead_time_days)&mrp_run_id=eq.${rid}&order=month.asc`).then((x) => (D.months = x)),
+      restAll(`mrp_alert?select=*,item:item_master(item_code),supplier:suppliers(supplier_code,supplier_name)&mrp_run_id=eq.${rid}&is_resolved=eq.false&order=severity.asc`).then((x) => (D.alerts = x)),
+    );
+  }
+  if (D.cycle) {
+    jobs.push(rest(`supplier_order_plan?select=*,supplier:suppliers(id,supplier_code,supplier_name,lead_time_days,container_cbm)&planning_cycle_id=eq.${D.cycle.id}&status=in.(draft,locked,sent)&order=revision.desc`).then(async (plans) => {
+      const latest = new Map();
+      for (const p of plans) if (!latest.has(p.supplier_id)) latest.set(p.supplier_id, p);
+      D.plans = [...latest.values()];
+      if (D.plans.length) {
+        const ids = D.plans.map((p) => p.id).join(",");
+        const lines = await restAll(`supplier_order_plan_line?select=*,item:item_master(item_code,item_name)&plan_id=in.(${ids})&order=month.asc`);
+        for (const p of D.plans) p.lines = lines.filter((l) => l.plan_id === p.id);
+      }
+    }));
+  }
+  await Promise.all(jobs);
+  D.items = groupItems(D.months);
+  return D;
+}
+
+function groupItems(rows) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = r.item_id;
+    if (!m.has(k)) m.set(k, { itemId: k, itemCode: r.item?.item_code || "?", name: r.item?.item_name || "", supplierId: r.supplier_id, supplier: r.supplier, months: [] });
+    m.get(k).months.push(r);
+  }
+  return [...m.values()].sort((a, b) => (a.supplier?.supplier_name || "~").localeCompare(b.supplier?.supplier_name || "~") || a.itemCode.localeCompare(b.itemCode));
+}
+
+/* Per supplier plan: month list with zone and order-by date. Uses plan.months (engine output) when
+ * present, else derives from lines + supplier lead time + need_day. */
+function planMonths(p) {
+  const needDay = D().cycle?.need_day || D().settings?.need_day || 7;
+  const lt = Number(p.supplier?.lead_time_days) || 0;
+  const fromJson = Array.isArray(p.months) ? p.months.map((m) => ({
+    month: ym(m.month), zone: m.zone, needDate: iso(m.needDate || m.need_date), arrivalDate: iso(m.arrivalDate || m.arrival_date), orderByDate: iso(m.orderByDate || m.order_by_date),
+  })).filter((m) => m.month) : [];
+  if (fromJson.length) return fromJson.filter((m) => m.zone !== "locked");
+  const seen = new Map();
+  for (const l of p.lines || []) if (!seen.has(ym(l.month))) seen.set(ym(l.month), l.zone);
+  return [...seen.entries()].filter(([, z]) => z !== "locked").sort().map(([month, zone]) => {
+    const need = `${month}-${String(needDay).padStart(2, "0")}`;
+    return { month, zone, needDate: need, arrivalDate: need, orderByDate: addDays(need, -lt) };
+  });
+}
+const firmOf = (p) => planMonths(p).find((m) => m.zone === "firm") || null;
+const qtyOf = (l) => num(l.final_qty) ?? num(l.proposed_qty) ?? 0;
+function planTotals(p) {
+  const cont = Number(p.supplier?.container_cbm) || 68;
+  return planMonths(p).map((m) => {
+    let q = 0, cbm = 0, val = 0;
+    for (const l of (p.lines || []).filter((l) => ym(l.month) === m.month)) { const v = qtyOf(l); q += v; cbm += v * (Number(l.unit_cbm) || 0); val += v * (Number(l.unit_cost) || 0); }
+    return { month: m.month, zone: m.zone, qty: q, cbm, cont: cbm / cont, val };
+  });
+}
+function deadline(p) {
+  const f = firmOf(p);
+  if (p.status === "sent") return { k: "sent", txt: `Đã gửi ${dm(p.sent_at)}`, cls: "green", ico: "check" };
+  if (!f) return { k: "none", txt: "Không có PO kỳ này", cls: "gray", ico: "clock" };
+  const left = dnum(f.orderByDate) - dnum(todayLocal());
+  if (left < 0) return { k: "over", left, txt: `Quá hạn ${-left} ngày`, cls: "red", ico: "alert" };
+  if (left === 0) return { k: "soon", left, txt: "Hạn hôm nay", cls: "amber", ico: "clock" };
+  if (left <= 2) return { k: "soon", left, txt: `Còn ${left} ngày`, cls: "amber", ico: "clock" };
+  return { k: "ok", left, txt: `Còn ${left} ngày`, cls: "", ico: "clock" };
+}
+const stLabel = (s) => ({ draft: "Nháp", locked: "Đã chốt", sent: "Đã gửi NCC" }[s] || s);
+const D = () => S.data.plan;
+const supColor = (id) => { const i = D().suppliers.findIndex((s) => s.id === id); return SUPCOL[(i < 0 ? 0 : i) % SUPCOL.length]; };
+
+/* ------------------------------------------------------------------ shell */
+const NAV = [
+  { label: "Phân tích bán hàng", items: [["Tổng quan điều hành", "home"], ["Hiệu suất bán hàng", "chart"], ["Khách hàng", "users"], ["Sản phẩm & SKU", "box"], ["Ma trận sản phẩm", "grid"], ["Khu vực & địa điểm", "pin"]].map(([t, i]) => ({ t, i, href: "../" })) },
+  { label: "Hoạch định cung ứng", items: [
+    { id: "tong-quan", t: "Tổng quan cung ứng", i: "gauge" }, { id: "chay-mrp", t: "Chạy MRP", i: "play" },
+    { id: "ke-hoach-ncc", t: "Kế hoạch đặt hàng NCC", i: "file" }, { id: "lead-time", t: "Lead time & chính sách NCC", i: "clock" },
+    { t: "Forecast, BOM, Tồn kho", i: "trend", href: "../" }] },
+  { label: "Quản trị hệ thống", items: [["Master Data", "db"], ["Cài đặt Forecast", "gear"], ["Quản trị dữ liệu", "db"], ["Quản trị tài khoản", "user"]].map(([t, i]) => ({ t, i, href: "../" })) },
+];
+const TITLES = { "tong-quan": "Tổng quan cung ứng", "chay-mrp": "Chạy MRP", "ke-hoach-ncc": "Kế hoạch đặt hàng NCC", "lead-time": "Lead time & chính sách NCC" };
+
+function shell() {
+  $("app").innerHTML = `<div class="app-shell">
+  <aside class="sidebar" id="sb">
+    <div class="brand"><img src="logo.png" alt="Logo American Star"><div><strong>SALES &amp; SUPPLY CHAIN</strong><span>AMERICANSTARUS</span></div><button class="icon mobile" id="sbClose" aria-label="Đóng điều hướng">✕</button></div>
+    <nav id="nav" aria-label="Điều hướng chính"></nav>
+    <div class="source-card"><span>NGUỒN DỮ LIỆU</span><strong>Supabase · ${esc(REF)}</strong><small id="srcNote">Đang tải…</small></div>
+  </aside>
+  <main>
+    <header class="topbar">
+      <div style="display:flex;gap:8px;align-items:center"><button class="icon mobile" id="sbOpen" aria-label="Mở điều hướng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div><div class="eyebrow">HOẠCH ĐỊNH CUNG ỨNG</div><h1 id="tbTitle"></h1></div></div>
+      <div class="top-actions"><span class="user-chip">${ic("user")}<span><b>${esc(S.profile.full_name || S.profile.email || "")}</b><br>${esc(roleVi(S.profile.role_key))}</span></span>
+      <button class="secondary" id="reload">${ic("refresh")}Tải lại</button><button class="secondary" id="logout">${ic("out")}Đăng xuất</button></div>
+    </header>
+    <div class="rail" id="rail" style="display:none"></div>
+    <div class="page-wrap" id="view"></div>
+  </main></div>`;
+  $("sbOpen").onclick = () => $("sb").classList.add("open");
+  $("sbClose").onclick = () => $("sb").classList.remove("open");
+  $("logout").onclick = async () => { await signOut(); location.reload(); };
+  $("reload").onclick = () => loadAll();
+  $("view").addEventListener("click", onClick);
+  $("view").addEventListener("change", onChange);
+  $("view").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset && e.target.dataset.item) e.target.click(); });
+}
+const roleVi = (r) => ({ admin: "Quản trị hệ thống", supply_admin: "Quản trị cung ứng", planner: "Nhân viên kế hoạch", sales_admin: "Quản trị bán hàng", sales_user: "Nhân viên bán hàng", viewer: "Người xem" }[r] || r);
+
+function renderNav(route) {
+  const over = S.data?.plan?.installed ? D().plans.filter((p) => deadline(p).k === "over").length : 0;
+  $("nav").innerHTML = NAV.map((sec) => `<section class="nav-section"><span class="nav-section-label">${sec.label}</span>${sec.items.map((it) =>
+    it.id ? `<a class="nav-item${route === it.id ? " active" : ""}" href="#${it.id}">${ic(it.i)}<span>${it.t}</span>${it.id === "tong-quan" && over ? `<b>${over}</b>` : ""}</a>`
+      : `<a class="nav-item old" href="${it.href}">${ic(it.i)}<span>${it.t}</span></a>`).join("")}</section>`).join("");
+}
+function renderRail() {
+  const r = $("rail");
+  if (!S.data?.plan?.installed || !D().plans.length) { r.style.display = "none"; return; }
+  const over = D().plans.filter((p) => deadline(p).k === "over"), soon = D().plans.filter((p) => deadline(p).k === "soon");
+  r.style.display = "flex";
+  const set = (bg, bd, fg, html) => { r.style.background = bg; r.style.borderColor = bd; r.style.color = fg; r.innerHTML = html; };
+  if (over.length) set("#fdecec", "#f0caca", "#8a1c1c", `${ic("alert")}<span><b>Quá hạn đặt PO:</b> ${over.map((p) => `${esc(p.supplier?.supplier_name)} (hạn ${dm(firmOf(p).orderByDate)})`).join(", ")}. Hàng có thể về trễ ngày cần.</span>`);
+  else if (soon.length) set("#fff3de", "#ead3ae", "#7a4a00", `${ic("clock")}<span><b>Sắp đến hạn PO:</b> ${soon.map((p) => `${esc(p.supplier?.supplier_name)} ${deadline(p).txt.toLowerCase()} (hạn ${dm(firmOf(p).orderByDate)})`).join(" · ")}</span>`);
+  else if (D().plans.every((p) => p.status === "sent")) set("#e8f4ec", "#c1dfca", "#1f5a35", `${ic("check")}<span>Đã gửi PO kỳ này cho tất cả nhà cung cấp.</span>`);
+  else r.style.display = "none";
+}
+
+/* Freshness strip shown on every screen */
+function freshStrip() {
+  const F = S.data.fresh;
+  const cell = (label, date, extra, none) => {
+    const a = ageDays(date);
+    const cls = !date ? "none" : a > 45 ? "old" : "";
+    return `<div class="${cls}"><small>${label}</small><b>${date ? dmy(date) : "Chưa có"}</b><span>${date ? (a > 45 ? `${a} ngày trước · cần cập nhật` : extra) : none}</span></div>`;
+  };
+  return `<section class="fresh" aria-label="Dữ liệu cập nhật đến">
+    ${cell("Bán hàng đến", F.sales?.data_through_date || iso(F.sales?.imported_at), F.sales ? `${n0(F.sales.row_count)} dòng` : "", "Chưa nhập file bán hàng")}
+    ${cell("Part master", iso(F.parts?.imported_at), F.parts ? `${n0(F.parts.active_row_count || F.parts.row_count)} mã` : "", "Chưa nhập Part")}
+    ${cell("BOM", iso(F.bom?.imported_at), F.bom ? `${n0(F.bom.bom_count)} BOM` : "", "Chưa nhập BOM")}
+    ${cell("PO đang mở", F.po?.data_through_date || iso(F.po?.imported_at), F.po ? `${n0(F.po.po_count)} PO` : "", "Chưa nhập PO")}
+    ${cell("Tồn kho", F.inv ? (F.inv.snapshot_date || F.inv.data_through_date || iso(F.inv.imported_at)) : null, F.inv ? "Bản nhập gần nhất" : "", "Chưa nhập tồn kho")}
+    <div class="${F.suppliers ? "" : "none"}"><small>Nhà cung cấp</small><b>${F.suppliers ? n0(F.suppliers) + " NCC" : "Chưa có"}</b><span>${F.suppliers ? "Đang hoạt động" : "Chưa khai báo NCC"}</span></div>
+  </section>`;
+}
+
+function emptyInstall() {
+  return `<section class="empty-state"><h3>Chưa có dữ liệu hoạch định cung ứng</h3>
+    <p>Phần cơ sở dữ liệu cho hoạch định (nhà cung cấp, lead time, kết quả MRP, kế hoạch đặt hàng) chưa được cài trên Supabase. Dữ liệu bán hàng, Part, BOM và PO ở trên đã có sẵn và sẽ được dùng ngay khi cài xong.</p>
+    <ol><li>Cài các bảng hoạch định cung ứng trên Supabase.</li><li>Khai báo nhà cung cấp và lead time (ví dụ Havas 90 ngày).</li><li>Nhập tồn kho hiện tại.</li><li>Chạy MRP: app tự tính tháng đặt PO và hạn đặt cho từng NCC.</li></ol></section>`;
+}
+function emptyRun() {
+  const L = D().lastRun;
+  return `<section class="empty-state"><h3>Chưa có kết quả MRP</h3>
+    <p>${L && L.status === "failed" ? `Lần chạy gần nhất (${dmy(L.created_at)}) bị lỗi: ${esc(L.error_message || "không rõ")}.` : "Chưa có lần chạy MRP nào hoàn tất."} Vào màn <a href="#chay-mrp">Chạy MRP</a> để chạy kỳ đầu tiên.</p>
+    ${issuesList()}</section>`;
+}
+function issuesList() {
+  const I = D().issues || [];
+  if (!I.length) return "";
+  const by = {};
+  for (const i of I) (by[i.message] ||= []).push(i.entity_code || i.entity_id || "");
+  return `<p><b>Cần bổ sung trước khi chạy:</b></p><ol>${Object.entries(by).map(([m, l]) => `<li>${esc(m)}: ${l.length} (${esc(l.slice(0, 4).join(", "))}${l.length > 4 ? ", …" : ""})</li>`).join("")}</ol>`;
+}
+
+/* ------------------------------------------------------------------ views */
+function vOverview() {
+  const P = D();
+  const fresh = freshStrip();
+  if (!P.installed) return hero("TRUNG TÂM HOẠCH ĐỊNH", "Hoạch định cung ứng chưa có dữ liệu", "Màn hình này tự tải dữ liệu từ Supabase mỗi khi mở. Dưới đây là mức cập nhật của từng nguồn dữ liệu.") + fresh + emptyInstall();
+  if (!P.run && !P.plans.length) return hero("TRUNG TÂM HOẠCH ĐỊNH", "Chưa có kỳ hoạch định nào", "Khai báo lead time cho nhà cung cấp rồi chạy MRP để có hạn đặt PO.") + fresh + emptyRun();
+  const ps = P.plans;
+  const firmT = ps.map((p) => planTotals(p).find((t) => t.zone === "firm") || { qty: 0, val: 0 });
+  const firmVal = firmT.reduce((a, t) => a + t.val, 0), firmQty = firmT.reduce((a, t) => a + t.qty, 0);
+  const open = ps.filter((p) => deadline(p).k !== "sent" && firmOf(p)).sort((a, b) => firmOf(a).orderByDate.localeCompare(firmOf(b).orderByDate));
+  const over = ps.filter((p) => deadline(p).k === "over").length, sent = ps.filter((p) => p.status === "sent").length;
+  const hi = P.alerts.filter((a) => a.severity === "high").length, lo = P.alerts.filter((a) => a.type === "expedite" && a.severity !== "high").length;
+  const title = over ? `${over} nhà cung cấp đã quá hạn đặt PO` : open.length ? `${open.length} nhà cung cấp còn phải đặt PO, hạn chót ${dm(open[open.length - 1] && firmOf(open[open.length - 1]).orderByDate)}` : ps.length ? `Đã gửi PO cho cả ${ps.length} nhà cung cấp` : "Chưa có kế hoạch đặt hàng cho kỳ này";
+  const kpis = [
+    ["blue", "PO kỳ này", firmVal ? usd(firmVal) : n0(firmQty) + " sp", `${n0(firmQty)} sp · ${ps.length} NCC`],
+    ["amber", "Hạn PO gần nhất", open[0] ? dm(firmOf(open[0]).orderByDate) : "—", open[0] ? `${esc(open[0].supplier?.supplier_name)} · ${deadline(open[0]).txt.toLowerCase()}` : "Không còn PO chờ gửi"],
+    [over ? "red" : "teal", "PO đã gửi NCC", `${sent}/${ps.length}`, over ? `${over} NCC quá hạn` : "Không có NCC quá hạn"],
+    ["red", "Mã sắp hết hàng", `${hi} mã`, "Hết hàng trước khi kịp đặt mới"],
+    ["", "Mã dưới tồn an toàn", `${lo} mã`, "Chưa hết hàng, theo dõi"],
+  ];
+  const c = P.cycle;
+  return `<section class="hero"><div><span>KỲ ĐẶT HÀNG ${c ? mlab(c.cycle_month).replace("T", "") : ""} · CHẠY MRP NGÀY ${dmy(P.run?.run_date || c?.run_date)}</span><h2>${esc(title)}</h2><p>Hạn đặt PO = ngày ${c?.need_day || 7} của tháng nhận hàng trừ lead time của NCC. Mỗi NCC nhận một file: PO cho tháng gần nhất còn kịp đặt, cộng forecast các tháng sau.</p></div>
+    <div class="meta"><div><small>Ngày chạy</small><b>${dmy(P.run?.run_date || c?.run_date)}</b></div><div><small>Ngày hàng về</small><b>Ngày ${c?.need_day || 7}</b></div><div><small>Cập nhật</small><b>${dmy(P.run?.completed_at || P.run?.created_at)}</b></div></div></section>
+  ${fresh}
+  <div class="kpi-grid">${kpis.map((k) => `<div class="kpi ${k[0]}"><span>${k[1]}</span><strong>${k[2]}</strong><small>${k[3]}</small></div>`).join("")}</div>
+  <div class="grid-2"><section class="panel"><div class="panel-head"><div><h2>Hạn đặt PO theo nhà cung cấp</h2><p>Thanh: từ ngày đặt PO tới ngày hàng về kho. Vạch đỏ là hôm nay.</p></div><div class="legend"><span><i style="background:#f6c77d"></i>Lead time của PO kỳ này</span><span><i style="background:#c73737;width:3px"></i>Hôm nay</span></div></div>
+    <div class="deadlines">${ps.length ? ps.map(dlRow).join("") : `<p class="note">Chưa có kế hoạch NCC cho kỳ này.</p>`}</div></section>
+  <section class="panel rule"><div class="panel-head"><div><h2>Cách app chọn tháng đặt PO</h2><p>Áp dụng như nhau cho mọi nhà cung cấp</p></div></div><ol><li>Hạn đặt của tháng M = <b>ngày ${c?.need_day || 7} tháng M − lead time</b>.</li><li>Tháng có hạn đặt <b>đã qua</b> → khoá, chỉ theo dõi PO đang về.</li><li>Tháng đầu tiên có hạn đặt <b>trước kỳ sau</b> (${c?.cycle_days || 30} ngày) → <b>PO</b>.</li><li>Các tháng sau → <b>forecast</b> gửi kèm để NCC chuẩn bị.</li></ol>
+    <div class="ex"><span>Kỳ này</span><br>${ps.map((p) => { const f = firmOf(p); return `${esc(p.supplier?.supplier_name)} (LT ${p.supplier?.lead_time_days} ngày): ${f ? `PO <b>${mlabL(f.month)}</b>, hạn ${dmy(f.orderByDate)}` : "không có PO"}`; }).join("<br>") || "—"}</div></section></div>
+  <div class="grid-2"><section class="panel"><div class="panel-head"><div><h2>Hàng dự kiến về kho theo tháng</h2><p>Số lượng. Đặc: PO kỳ này. Gạch chéo: forecast gửi NCC. Xám: PO đã đặt đang về.</p></div><div class="legend" id="lg1"></div></div><svg class="chart" id="ch1" role="img" aria-label="Biểu đồ cột chồng số lượng hàng về theo tháng và nhà cung cấp"></svg></section>
+  <section class="panel"><div class="panel-head"><div><h2>Cảnh báo từ MRP</h2><p>${P.alerts.length} cảnh báo chưa xử lý</p></div></div><div class="alerts">${P.alerts.length ? [...P.alerts].sort((a, b) => (a.severity === "high" ? 0 : 1) - (b.severity === "high" ? 0 : 1)).map((a) => `<div class="alert ${esc(a.severity)}">${ic("alert")}<div><b>${a.type === "expedite" ? (a.severity === "high" ? "Sắp hết hàng" : "Dưới tồn an toàn") : a.type === "excess" ? "Tồn dư" : a.type === "missing_lead_time" ? "Thiếu lead time" : "Thiếu chính sách NCC"} · ${esc(a.supplier?.supplier_name || "")}</b>${esc(String(a.message).replace(/(\d{4})-(\d{2})(?!-)/g, (x, y, m) => `T${+m}/${y}`))}</div></div>`).join("") : `<p class="note">Không có cảnh báo.</p>`}</div></section></div>`;
+}
+function hero(eyebrow, title, desc) { return `<section class="hero"><div><span>${eyebrow}</span><h2>${esc(title)}</h2><p>${esc(desc)}</p></div></section>`; }
+function dlRow(p) {
+  const f = firmOf(p), st = deadline(p);
+  if (!f) return `<div class="dl"><div><h3>${esc(p.supplier?.supplier_name)}</h3><small>Lead time ${p.supplier?.lead_time_days} ngày · không có PO kỳ này</small></div><div></div><div class="dl-act"><a class="secondary" style="text-decoration:none" href="#ke-hoach-ncc" data-sup="${esc(p.supplier_id)}">Mở kế hoạch</a></div></div>`;
+  const t0 = dnum(todayLocal()) - 15, t1 = Math.max(dnum(f.arrivalDate) + 10, t0 + 60), pct = (d) => Math.max(0, Math.min(100, ((dnum(d) - t0) / (t1 - t0)) * 100));
+  const a = pct(f.orderByDate), b = pct(f.arrivalDate), td = pct(todayLocal());
+  return `<div class="dl ${st.k}"><div><h3>${esc(p.supplier?.supplier_name)}</h3><small>Lead time ${esc(p.supplier?.lead_time_days)} ngày · PO ${mlabL(f.month)}</small><small>${(p.lines || []).filter((l) => ym(l.month) === f.month && qtyOf(l) > 0).length} mã · ${stLabel(p.status)}</small></div>
+    <div class="track"><div class="bar" style="left:0;right:0"></div><div class="bar firm" style="left:${a}%;width:${Math.max(1, b - a)}%"></div><div class="tick" style="left:${a}%"></div><span class="lbl" style="left:${Math.max(a, 8)}%">Hạn đặt ${dm(f.orderByDate)}</span><span class="lbl b" style="left:${Math.min(b, 90)}%">Về kho ${dm(f.arrivalDate)}</span><div class="tick today" style="left:${td}%"></div></div>
+    <div class="dl-act"><span class="pill ${st.cls}">${ic(st.ico)}${st.txt}</span><a class="secondary" style="text-decoration:none" href="#ke-hoach-ncc" data-sup="${esc(p.supplier_id)}">Mở kế hoạch</a></div></div>`;
+}
+function drawOverviewChart() {
+  const svg = $("ch1"); if (!svg) return;
+  const P = D();
+  const months = [...new Set(P.months.map((r) => ym(r.month)))].sort();
+  if (!months.length) { svg.outerHTML = `<p class="note">Chưa có dữ liệu theo tháng.</p>`; return; }
+  const sups = P.plans.map((p) => p.supplier_id);
+  const rows = months.map((m) => {
+    const open = P.months.filter((r) => ym(r.month) === m).reduce((a, r) => a + (Number(r.scheduled_receipts) || 0), 0);
+    const segs = P.plans.map((p) => { const t = planTotals(p).find((t) => t.month === m); return { id: p.supplier_id, name: p.supplier?.supplier_name, val: t ? t.qty : 0, zone: t ? t.zone : null }; });
+    return { m, open, segs, total: open + segs.reduce((a, s) => a + s.val, 0) };
+  });
+  $("lg1").innerHTML = P.plans.map((p) => `<span><i style="background:${supColor(p.supplier_id)}"></i>${esc(p.supplier?.supplier_name)}</span>`).join("") + `<span><i style="background:${OPENCOL}"></i>PO đang về</span>`;
+  const draw = () => {
+    const W = svg.clientWidth || 600, H = 280, pl = 48, pr = 8, pt = 10, pb = 26, iw = W - pl - pr, ih = H - pt - pb;
+    const max = Math.max(1, ...rows.map((r) => r.total)) * 1.08, step = niceStep(max / 4), bw = Math.min(34, (iw / months.length) * 0.62);
+    let g = `<defs>${sups.map((id) => `<pattern id="h-${esc(id)}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${supColor(id)}" fill-opacity=".22"/><rect width="2.5" height="6" fill="${supColor(id)}"/></pattern>`).join("")}</defs>`;
+    for (let v = 0; v <= max; v += step) { const y = pt + ih - (v / max) * ih; g += `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" stroke="#edf1f4"/><text x="${pl - 6}" y="${y + 3}" text-anchor="end">${n0(v)}</text>`; }
+    rows.forEach((r, i) => {
+      const cx = pl + (iw * (i + 0.5)) / months.length, x = cx - bw / 2; let y = pt + ih;
+      const parts = [{ c: OPENCOL, v: r.open, l: "PO đang về" }].concat(r.segs.map((s) => ({ c: s.zone === "firm" ? supColor(s.id) : `url(#h-${esc(s.id)})`, v: s.val, l: `${esc(s.name)} · ${s.zone === "firm" ? "PO kỳ này" : "forecast"}` })));
+      parts.forEach((p, k) => { if (p.v <= 0) return; const h = (p.v / max) * ih; y -= h; const top = parts.slice(k + 1).every((q) => q.v <= 0);
+        g += `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(0, h - 2)}" rx="${top ? 3 : 0}" fill="${p.c}" data-t="${esc(mlabL(r.m))}|${p.l}|${n0(p.v)}|${n0(r.total)}"/>`; });
+      if (i % (W < 520 ? 2 : 1) === 0) g += `<text x="${cx}" y="${H - 8}" text-anchor="middle">${mlab(r.m)}</text>`;
+    });
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+  };
+  draw(); const ro = new ResizeObserver(draw); ro.observe(svg);
+}
+
+function vMrp() {
+  const P = D(), fresh = freshStrip();
+  const runPanel = `<section class="panel"><div class="panel-head"><div><h2>Chạy MRP</h2><p>Sales thực tế chốt ngày 4 → đề xuất chạy ngày 5 hằng tháng. Lần chạy gần nhất: ${P.lastRun ? `${dmy(P.lastRun.created_at)} · ${esc(P.lastRun.status)}` : "chưa có"}.</p></div>
+    ${can.edit() ? `<button class="primary" id="runBtn">${ic("play")}Chạy MRP</button>` : ""}</div>
+    <div class="form-grid"><label>Ngày chạy<input type="date" id="f-run" value="${todayLocal()}"${can.edit() ? "" : " disabled"}></label><label>Ngày hàng cần về kho<input value="Ngày ${P.settings?.need_day || 7}" readonly></label><label>Tầm nhìn<input value="${P.settings?.horizon_months || 13} tháng" readonly></label><label>Chu kỳ đặt hàng<input value="${P.settings?.order_cycle_days || 30} ngày" readonly></label><label>Nhu cầu<input value="${P.settings?.demand_rule === "sum" ? "forecast + đơn hàng" : "max(forecast, đơn hàng)"}" readonly></label><label>Nhà cung cấp<input value="${P.suppliers.length} NCC" readonly></label></div>
+    ${issuesList() ? `<div class="note">${issuesList()}</div>` : ""}</section>`;
+  if (!P.installed) return hero("CHẠY MRP", "Chưa thể chạy MRP", "Cần cài phần cơ sở dữ liệu hoạch định cung ứng trước.") + fresh + emptyInstall();
+  if (!P.run) return hero("CHẠY MRP", "Chưa có kết quả MRP", "Chạy MRP để tính lượng cần nhận theo từng mã và tháng.") + fresh + runPanel;
+  const months = [...new Set(P.months.map((r) => ym(r.month)))].sort();
+  if (!S.item || !P.items.some((i) => i.itemId === S.item)) S.item = (P.items.find((i) => P.alerts.some((a) => a.item_id === i.itemId && a.severity === "high")) || P.items[0] || {}).itemId;
+  const groups = new Map();
+  for (const it of P.items) { const k = it.supplierId || "none"; if (!groups.has(k)) groups.set(k, { sup: it.supplier, items: [] }); groups.get(k).items.push(it); }
+  return `<section class="hero"><div><span>CHẠY MRP · ${dmy(P.run.run_date || P.run.created_at)}</span><h2>Nhu cầu, tồn dự kiến và lượng cần nhận theo từng mã</h2><p>Nhu cầu = max(forecast, đơn đã nhận). Trừ tồn hiện có và PO đang về, giữ tồn an toàn, làm tròn theo MOQ và bội số. Ô vàng là tháng đặt PO kỳ này của từng NCC.</p></div><div class="meta"><div><small>Mã hàng</small><b>${n0(P.items.length)}</b></div><div><small>Tầm nhìn</small><b>${months.length} tháng</b></div><div><small>Hoàn tất</small><b>${dmy(P.run.completed_at || P.run.created_at)}</b></div></div></section>
+  ${fresh}${runPanel}
+  <section class="panel"><div class="panel-head"><div><h2>Lượng cần nhận theo tháng</h2><p>Số trong ô = lượng đề xuất nhận về kho tháng đó. Bấm một dòng để xem chi tiết.</p></div><div class="legend"><span><i class="z-locked"></i>Đã khoá</span><span><i class="z-firm"></i>PO kỳ này</span><span><i class="z-reference"></i>Forecast</span><span style="color:#a32020;font-weight:700">Đỏ = thiếu hàng</span></div></div>
+  <div class="table-wrap" style="max-height:560px"><table><thead><tr><th>Mã hàng</th><th class="num">LT</th><th class="num">Tồn AT</th>${months.map((m) => `<th class="num">${mlab(m)}</th>`).join("")}</tr></thead><tbody>
+  ${[...groups.values()].map((g) => `<tr class="grp"><td colspan="${3 + months.length}">${esc(g.sup?.supplier_name || "Chưa gán NCC")}${g.sup ? ` · LT ${esc(g.sup.lead_time_days)} ngày` : ""}</td></tr>` + g.items.map((it) => {
+    const byM = Object.fromEntries(it.months.map((r) => [ym(r.month), r]));
+    return `<tr class="click${it.itemId === S.item ? " sel" : ""}" data-item="${esc(it.itemId)}" tabindex="0"><td>${esc(it.itemCode)}</td><td class="num">${esc(it.supplier?.lead_time_days ?? "")}</td><td class="num">${n0(it.months[0]?.safety_stock)}</td>${months.map((m) => { const r = byM[m]; if (!r) return "<td></td>"; const sh = Number(r.shortage) > 0; return `<td class="num c-${esc(r.zone)}${sh ? " c-short" : ""}">${sh ? "−" + n0(r.shortage) : Number(r.planned_receipt) ? n0(r.planned_receipt) : '<span class="muted">·</span>'}</td>`; }).join("")}</tr>`;
+  }).join("")).join("")}</tbody></table></div></section>
+  <section class="panel" id="detail"></section>`;
+}
+function renderDetail() {
+  const it = D().items.find((i) => i.itemId === S.item), el = $("detail"); if (!it || !el) return;
+  const ms = it.months;
+  el.innerHTML = `<div class="panel-head"><div><h2>${esc(it.itemCode)}</h2><p>${esc(it.name)} · ${esc(it.supplier?.supplier_name || "chưa gán NCC")} · LT ${esc(it.supplier?.lead_time_days ?? "?")} ngày · tồn an toàn ${n0(ms[0]?.safety_stock)}</p></div><div class="legend"><span><i style="background:#163e6c;height:3px"></i>Tồn cuối tháng</span><span><i style="background:#d97706;height:3px"></i>Tồn an toàn</span><span><i style="background:${OPENCOL}"></i>PO đang về</span><span><i style="background:#2f6da1"></i>Đề xuất nhận</span></div></div>
+  <svg class="chart" id="ch2" role="img" aria-label="Biểu đồ tồn dự kiến theo tháng"></svg>
+  <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Tháng</th><th>Vùng</th><th>Hạn đặt</th><th class="num">Forecast</th><th class="num">Đơn hàng</th><th class="num">Nhu cầu</th><th class="num">PO đang về</th><th class="num">Cần thêm</th><th class="num">Đề xuất nhận</th><th class="num">Tồn cuối</th><th class="num">Kỳ trước gửi</th></tr></thead><tbody>
+  ${ms.map((m) => `<tr><td>${mlabL(m.month)}</td><td><span class="zone z-${esc(m.zone)}"></span>${{ locked: "Khoá", firm: "PO kỳ này", reference: "Forecast" }[m.zone] || esc(m.zone)}</td><td>${dmy(m.order_by_date)}</td><td class="num">${n0(m.forecast_qty)}</td><td class="num">${n0(m.open_sales_qty)}</td><td class="num">${n0(m.gross_demand)}</td><td class="num">${n0(m.scheduled_receipts)}</td><td class="num">${n0(m.net_requirement)}</td><td class="num"><b>${n0(m.planned_receipt)}</b></td><td class="num${Number(m.projected_end) < 0 ? " c-short" : ""}">${n0(m.projected_end)}</td><td class="num">${m.previous_qty == null ? "—" : n0(m.previous_qty)}</td></tr>`).join("")}</tbody></table></div>`;
+  const svg = $("ch2");
+  const draw = () => {
+    const W = svg.clientWidth || 600, H = 280, pl = 44, pr = 10, pt = 12, pb = 26, iw = W - pl - pr, ih = H - pt - pb;
+    const v = (m, k) => Number(m[k]) || 0;
+    const vals = ms.flatMap((m) => [v(m, "projected_end"), v(m, "safety_stock"), v(m, "scheduled_receipts") + v(m, "planned_receipt")]);
+    const max = Math.max(1, ...vals) * 1.1, min = Math.min(0, ...ms.map((m) => v(m, "projected_end"))) * 1.1, rng = max - min || 1;
+    const Y = (x) => pt + ih - ((x - min) / rng) * ih, X = (i) => pl + (iw * (i + 0.5)) / ms.length, bw = Math.min(22, (iw / ms.length) * 0.45);
+    let g = ""; const step = niceStep(rng / 4);
+    for (let t = Math.ceil(min / step) * step; t <= max; t += step) g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="${t === 0 ? "#9fb3c8" : "#edf1f4"}"/><text x="${pl - 6}" y="${Y(t) + 3}" text-anchor="end">${n0(t)}</text>`;
+    ms.forEach((m, i) => {
+      const x = X(i) - bw / 2; let y = Y(0);
+      const sr = v(m, "scheduled_receipts"), pr2 = v(m, "planned_receipt");
+      if (sr > 0) { const h = Y(0) - Y(sr); y -= h; g += `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(0, h - 2)}" fill="${OPENCOL}" rx="${pr2 ? 0 : 3}"/>`; }
+      if (pr2 > 0) { const h = Y(0) - Y(pr2); y -= h; g += `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(0, h - 2)}" fill="#2f6da1" rx="3"/>`; }
+      if (m.zone === "firm") g += `<text x="${X(i)}" y="${y - 5}" text-anchor="middle" style="fill:#8a4b00;font-weight:700">PO</text>`;
+      if (i % (W < 520 ? 2 : 1) === 0) g += `<text x="${X(i)}" y="${H - 8}" text-anchor="middle">${mlab(m.month)}</text>`;
+    });
+    const line = (k, c, dash) => `<path d="${ms.map((m, i) => `${i ? "L" : "M"}${X(i)} ${Y(v(m, k))}`).join("")}" fill="none" stroke="${c}" stroke-width="2"${dash ? ' stroke-dasharray="5 4"' : ""}/>`;
+    g += line("safety_stock", "#d97706", 1) + line("projected_end", "#163e6c");
+    ms.forEach((m, i) => { g += `<circle cx="${X(i)}" cy="${Y(v(m, "projected_end"))}" r="4" fill="${v(m, "projected_end") < 0 ? "#c73737" : "#163e6c"}" stroke="#fff" stroke-width="2"/><rect x="${X(i) - iw / ms.length / 2}" y="${pt}" width="${iw / ms.length}" height="${ih}" fill="transparent" data-t="${esc(mlabL(m.month))}|Tồn cuối ${n0(m.projected_end)} · tồn AT ${n0(m.safety_stock)}|Nhận: PO đang về ${n0(m.scheduled_receipts)}, đề xuất ${n0(m.planned_receipt)}|"/>`; });
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+  };
+  draw(); const ro2 = new ResizeObserver(draw); ro2.observe(svg);
+}
+
+function vPlan() {
+  const P = D(), fresh = freshStrip();
+  if (!P.installed) return hero("KẾ HOẠCH ĐẶT HÀNG NCC", "Chưa có kế hoạch đặt hàng", "Cần cài phần cơ sở dữ liệu hoạch định cung ứng trước.") + fresh + emptyInstall();
+  if (!P.plans.length) return hero("KẾ HOẠCH ĐẶT HÀNG NCC", "Chưa có kế hoạch đặt hàng cho kỳ này", "Kế hoạch cho từng NCC được tạo tự động sau mỗi lần chạy MRP.") + fresh + emptyRun();
+  const p = P.plans.find((x) => x.supplier_id === S.sup) || P.plans[0]; S.sup = p.supplier_id;
+  const f = firmOf(p), st = deadline(p), months = planMonths(p), tot = planTotals(p), ft = tot.find((t) => t.zone === "firm") || { qty: 0, val: 0, cbm: 0, cont: 0 };
+  const editable = p.status === "draft" && can.edit();
+  const items = new Map();
+  for (const l of p.lines || []) { if (!items.has(l.item_id)) items.set(l.item_id, { l, cells: {} }); items.get(l.item_id).cells[ym(l.month)] = l; }
+  const opens = Array.isArray(p.open_purchases) ? p.open_purchases : [];
+  return `<div class="tabs" role="tablist">${P.plans.map((q) => { const s = deadline(q); return `<button class="tab${q.supplier_id === p.supplier_id ? " on" : ""}" data-tab="${esc(q.supplier_id)}" role="tab"><span class="dot" style="background:${s.k === "over" ? "#c73737" : s.k === "sent" ? "#1f7a45" : s.k === "soon" ? "#d97706" : "#9fb3c8"}"></span>${esc(q.supplier?.supplier_name)}</button>`; }).join("")}</div>
+  <section class="hero"><div><span>KẾ HOẠCH ĐẶT HÀNG CUỐN CHIẾU · ${esc((p.supplier?.supplier_name || "").toUpperCase())} · ${esc(p.doc_no)} · LẦN ${esc(p.revision)}</span><h2>${f ? `PO ${mlabL(f.month)}: ${n0(ft.qty)} sản phẩm, đặt trước ${dmy(f.orderByDate)}` : "Kỳ này không có PO"}</h2><p>Một file gửi ${esc(p.supplier?.supplier_name)} gồm PO${f ? ` cho ${mlabL(f.month)}` : ""} và forecast ${Math.max(0, months.length - 1)} tháng tiếp theo. ${editable ? "Số trong cột PO sửa được khi kế hoạch còn ở trạng thái nháp." : p.status === "draft" ? "Tài khoản này chỉ được xem." : "Kế hoạch đã chốt, chỉ xem."}</p></div>
+    <div class="dl-act"><span class="pill ${st.cls}">${ic(st.ico)}${st.txt}</span><span class="pill gray">${stLabel(p.status)}</span><button class="secondary" id="xl">${ic("down")}Xuất Excel</button>
+    ${can.approve() && p.status === "draft" ? `<button class="secondary" id="lock">${ic("lock")}Chốt kế hoạch</button>` : ""}
+    ${can.approve() && p.status === "locked" ? `<button class="secondary" id="unlock">Mở lại</button><button class="primary" id="sent">${ic("send")}Đánh dấu đã gửi NCC</button>` : ""}</div></section>
+  <div class="doc-head"><div><small>Lead time</small><b>${esc(p.supplier?.lead_time_days)} ngày</b></div><div><small>Hạn đặt PO</small><b>${f ? dmy(f.orderByDate) : "—"}</b></div><div><small>Hàng về kho</small><b>${f ? dmy(f.arrivalDate) : "—"}</b></div><div><small>Giá trị PO</small><b>${ft.val ? usd(ft.val) : "Chưa có giá"}</b></div><div><small>Thể tích PO</small><b>${ft.cbm ? `${ft.cbm.toFixed(1)} m³ · ${ft.cont.toFixed(2)} cont` : "Chưa có m³"}</b></div></div>
+  <section class="panel"><div class="panel-head"><div><h2>Bảng gửi nhà cung cấp</h2><p>Dòng nhỏ dưới số: chênh lệch so với kế hoạch đã gửi kỳ trước.</p></div><div class="legend"><span><i class="z-firm"></i>PO (cam kết đặt)</span><span><i class="z-reference"></i>Forecast (tham khảo)</span></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Mã hàng</th><th>Mã NCC</th><th class="num">MOQ / bội số</th>${months.map((m) => `<th class="num" style="${m.zone === "firm" ? "background:#fde7c2;color:#7a4a00" : ""}">${m.zone === "firm" ? "PO " : ""}${mlab(m.month)}<br><span style="font-weight:400;text-transform:none;letter-spacing:0">hạn ${dm(m.orderByDate)}</span></th>`).join("")}</tr></thead><tbody>
+  ${[...items.values()].map(({ l, cells }) => `<tr><td>${esc(l.item?.item_code)}</td><td class="muted">${esc(l.supplier_item_code || "")}</td><td class="num">${n0(l.moq_qty)} / ${n0(l.order_multiple)}</td>${months.map((m) => {
+    const c = cells[m.month]; if (!c) return "<td></td>";
+    const v = qtyOf(c), d = c.previous_qty == null ? null : v - Number(c.previous_qty);
+    const dd = d ? `<span class="delta ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${n0(d)}</span>` : "";
+    if (m.zone === "firm") { const mo = Number(c.moq_qty) || 0, mu = Number(c.order_multiple) || 0, bad = v > 0 && ((mo && v < mo) || (mu && v % mu)); return `<td class="num c-firm"><input class="cell-in${bad ? " warn" : ""}" type="number" min="0" ${mu ? `step="${mu}"` : ""} value="${v}" data-line="${esc(c.id)}" aria-label="PO ${esc(l.item?.item_code)}" ${editable ? "" : "disabled"}>${c.final_qty != null && Number(c.final_qty) !== Number(c.proposed_qty) ? `<span class="delta">đề xuất ${n0(c.proposed_qty)}</span>` : ""}${dd}</td>`; }
+    return `<td class="num">${v ? n0(v) : '<span class="muted">0</span>'}${dd}</td>`; }).join("")}</tr>`).join("")}
+  ${[["Tổng số lượng", (t) => n0(t.qty)], ["Thể tích (m³)", (t) => (t.cbm ? t.cbm.toFixed(1) : "—")], ["Container", (t) => (t.cbm ? t.cont.toFixed(2) : "—")], ["Giá trị", (t) => (t.val ? usd(t.val) : "—")]].map(([lab, fn]) => `<tr class="tot"><td colspan="3">${lab}</td>${tot.map((t) => `<td class="num">${fn(t)}</td>`).join("")}</tr>`).join("")}
+  </tbody></table></div><p class="note">File Excel lấy đúng số đang hiển thị (số anh đã sửa nếu có), gồm bảng PO + forecast và danh sách PO đang về để NCC xác nhận ETA.</p></section>
+  <section class="panel"><div class="panel-head"><div><h2>PO đang về cần NCC xác nhận ETA</h2><p>${opens.length} dòng</p></div></div>${opens.length ? `<div class="table-wrap" style="max-height:300px"><table><thead><tr><th>Số PO</th><th>Mã hàng</th><th class="num">SL còn về</th><th>ETA kho</th></tr></thead><tbody>${opens.map((o) => `<tr><td>${esc(o.poNumber || o.po_number)}</td><td>${esc(o.itemCode || o.item_code)}</td><td class="num">${n0(o.openQty ?? o.open_qty)}</td><td>${dmy(o.etaDate || o.eta_date)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="note">Không có PO đang về.</p>`}</section>`;
+}
+
+function vLt() {
+  const P = D(), fresh = freshStrip();
+  if (!P.installed) return hero("LEAD TIME & CHÍNH SÁCH NCC", "Chưa khai báo được lead time", "Cần cài phần cơ sở dữ liệu hoạch định cung ứng trước.") + fresh + emptyInstall();
+  const runDate = P.run?.run_date || todayLocal(), needDay = P.settings?.need_day || 7;
+  const poFor = (lt) => { let [y, m] = runDate.split("-").map(Number); for (let k = 0; k < 36; k++) { const mm = ((m - 1 + k) % 12) + 1, yy = y + Math.floor((m - 1 + k) / 12); const need = `${yy}-${String(mm).padStart(2, "0")}-${String(needDay).padStart(2, "0")}`; const ob = addDays(need, -lt); if (ob >= runDate) return { month: need.slice(0, 7), ob }; } return null; };
+  const supName = Object.fromEntries(P.suppliers.map((s) => [s.id, s.supplier_name]));
+  return `<section class="hero"><div><span>LEAD TIME &amp; CHÍNH SÁCH NCC</span><h2>Mỗi nhà cung cấp một lead time do anh khai báo</h2><p>Lead time tính từ ngày đặt PO đến ngày hàng về kho (sản xuất + vận chuyển). Mã nào khác thì ghi đè ở bảng dưới. Cột "PO cho tháng" tính theo ngày chạy ${dmy(runDate)}.</p></div></section>
+  ${fresh}
+  <section class="panel"><div class="panel-head"><div><h2>Nhà cung cấp</h2><p>${P.suppliers.length} NCC đang hoạt động${can.edit() ? " · sửa lead time rồi bấm ra ngoài để lưu" : ""}</p></div></div>
+  ${P.suppliers.length ? `<div class="table-wrap"><table><thead><tr><th>Nhà cung cấp</th><th>Mã</th><th class="num">Lead time (ngày)</th><th>PO cho tháng</th><th>Hạn đặt PO</th><th class="num">Số mã</th></tr></thead><tbody>${P.suppliers.map((s) => { const lt = Number(s.lead_time_days) || 0, r = lt ? poFor(lt) : null; return `<tr><td><b>${esc(s.supplier_name)}</b>${s.source_vendor_name && s.source_vendor_name !== s.supplier_name ? `<br><span class="muted">${esc(s.source_vendor_name)}</span>` : ""}</td><td class="muted">${esc(s.supplier_code)}</td><td class="num">${can.edit() ? `<input class="lt-in" type="number" min="0" max="730" data-lt="${esc(s.id)}" value="${lt}" aria-label="Lead time ${esc(s.supplier_name)}">` : lt}</td><td>${r ? mlabL(r.month) : '<span class="pill red">Chưa có lead time</span>'}</td><td>${r ? dmy(r.ob) : "—"}</td><td class="num">${P.policies.filter((x) => x.supplier_id === s.id).length}</td></tr>`; }).join("")}</tbody></table></div>`
+    : `<div class="empty-state"><h3>Chưa có nhà cung cấp</h3><p>Danh sách NCC được tạo từ file PO (tên vendor trong Fishbowl) hoặc file mẫu nạp dữ liệu MRP. Sau khi có NCC, anh khai báo lead time ở đây.</p></div>`}</section>
+  <section class="panel"><div class="panel-head"><div><h2>Chính sách theo mã hàng</h2><p>${P.policies.length} dòng · trống = dùng lead time của NCC</p></div></div>
+  ${P.policies.length ? `<div class="table-wrap" style="max-height:460px"><table><thead><tr><th>Mã hàng</th><th>NCC</th><th>Mã NCC</th><th class="num">LT riêng</th><th class="num">MOQ</th><th class="num">Bội số</th><th class="num">Tồn an toàn</th><th class="num">m³/sp</th><th class="num">Giá mua</th></tr></thead><tbody>${P.policies.map((x) => `<tr><td>${esc(x.item?.item_code)}</td><td>${esc(supName[x.supplier_id] || "")}</td><td class="muted">${esc(x.supplier_item_code || "")}</td><td class="num">${x.lead_time_days_override ?? '<span class="muted">—</span>'}</td><td class="num">${n0(x.moq_qty)}</td><td class="num">${n0(x.order_multiple)}</td><td class="num">${n0(x.safety_stock_qty)}</td><td class="num">${x.unit_cbm ?? "—"}</td><td class="num">${x.unit_cost != null ? usd(x.unit_cost) : "—"}</td></tr>`).join("")}</tbody></table></div>`
+    : `<p class="note">Chưa có chính sách theo mã hàng.</p>`}</section>`;
+}
+
+/* ------------------------------------------------------------------ events */
+async function onClick(e) {
+  const t = e.target.closest("button,[data-item],a[data-sup]"); if (!t) return;
+  if (t.dataset.sup) { S.sup = t.dataset.sup; return; }
+  if (t.dataset.tab) { S.sup = t.dataset.tab; route(); return; }
+  if (t.dataset.item) { S.item = t.dataset.item; document.querySelectorAll("tr.sel").forEach((r) => r.classList.remove("sel")); t.classList.add("sel"); renderDetail(); $("detail").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); return; }
+  const plan = () => D().plans.find((p) => p.supplier_id === S.sup);
+  try {
+    if (t.id === "lock") { await guarded(t, () => rpc("lock_supplier_order_plan", { p_plan_id: plan().id })); toast("Đã chốt kế hoạch."); await loadAll(); }
+    if (t.id === "unlock") { await guarded(t, () => rpc("unlock_supplier_order_plan", { p_plan_id: plan().id })); toast("Đã mở lại kế hoạch."); await loadAll(); }
+    if (t.id === "sent") { await guarded(t, () => rpc("mark_supplier_order_plan_sent", { p_plan_id: plan().id })); toast("Đã đánh dấu gửi NCC. Kế hoạch được khoá."); await loadAll(); }
+    if (t.id === "xl") await guarded(t, () => exportXlsx(plan()));
+    if (t.id === "runBtn") {
+      const d = $("f-run").value || todayLocal();
+      await guarded(t, async () => { toast("Đang chạy MRP…"); const s = await validSession(); const r = await fetch(`${CFG.url}/functions/v1/mrp-run`, { method: "POST", headers: { apikey: CFG.anonKey, Authorization: `Bearer ${s.access_token}`, "Content-Type": "application/json" }, body: JSON.stringify({ runDate: d }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Chạy MRP lỗi (${r.status})`); });
+      toast("Đã chạy xong MRP."); await loadAll();
+    }
+  } catch (err) { toast(friendly(err)); }
+}
+async function guarded(btn, fn) { btn.disabled = true; try { return await fn(); } finally { btn.disabled = false; } }
+function friendly(err) {
+  if (err instanceof ApiError && err.status === 401) return "Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.";
+  if (err instanceof ApiError && (err.status === 403 || err.code === "42501")) return "Tài khoản này không có quyền thực hiện thao tác này.";
+  if (err instanceof ApiError && err.status === 404 && /functions/.test(String(err.message))) return "Chưa cài chức năng chạy MRP trên Supabase.";
+  return err && err.message ? err.message : String(err);
+}
+async function onChange(e) {
+  const el = e.target;
+  try {
+    if (el.dataset.line) {
+      const v = Math.max(0, Math.round(Number(el.value) || 0));
+      await rest(`supplier_order_plan_line?id=eq.${encodeURIComponent(el.dataset.line)}`, { method: "PATCH", body: { final_qty: v }, headers: { Prefer: "return=minimal" } });
+      const p = D().plans.find((x) => x.supplier_id === S.sup); const l = p.lines.find((x) => String(x.id) === el.dataset.line); if (l) l.final_qty = v;
+      toast("Đã lưu số lượng PO."); route();
+    }
+    if (el.dataset.lt) {
+      const v = Math.max(0, Math.min(730, Math.round(Number(el.value) || 0)));
+      await rest(`suppliers?id=eq.${encodeURIComponent(el.dataset.lt)}`, { method: "PATCH", body: { lead_time_days: v }, headers: { Prefer: "return=minimal" } });
+      const s = D().suppliers.find((x) => x.id === el.dataset.lt); if (s) s.lead_time_days = v;
+      toast("Đã lưu lead time. Chạy lại MRP để cập nhật kế hoạch."); route();
+    }
+  } catch (err) { toast(friendly(err)); }
+}
+
+/* Excel via SheetJS, loaded only when needed */
+let xlsxLib = null;
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return (xlsxLib ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"; s.onload = () => res(window.XLSX); s.onerror = () => rej(new Error("Không tải được thư viện Excel.")); document.head.appendChild(s); }));
+}
+async function exportXlsx(p) {
+  const X = await loadXlsx();
+  const months = planMonths(p), f = firmOf(p);
+  const items = new Map();
+  for (const l of p.lines || []) { if (!items.has(l.item_id)) items.set(l.item_id, { l, cells: {} }); items.get(l.item_id).cells[ym(l.month)] = l; }
+  const head = ["Item", "Supplier item code", "Description", "UOM", "MOQ", "Multiple", ...months.map((m) => `${m.zone === "firm" ? "PO" : "Forecast"} ${m.month}`)];
+  const rows = [...items.values()].map(({ l, cells }) => [l.item?.item_code, l.supplier_item_code || "", l.description || l.item?.item_name || "", l.uom || "", Number(l.moq_qty) || 0, Number(l.order_multiple) || 0, ...months.map((m) => (cells[m.month] ? qtyOf(cells[m.month]) : 0))]);
+  const tot = planTotals(p);
+  const aoa = [
+    ["American Star – Rolling order plan"], ["Supplier", p.supplier?.supplier_name], ["Document", p.doc_no, "Revision", p.revision], ["Issue date", iso(p.issue_date)],
+    ["Lead time (days)", Number(p.supplier?.lead_time_days) || 0], ["PO month", f ? f.month : "-", "Order by", f ? f.orderByDate : "-"], [],
+    head, ...rows, ["Total qty", "", "", "", "", "", ...tot.map((t) => t.qty)], ["CBM", "", "", "", "", "", ...tot.map((t) => +t.cbm.toFixed(2))],
+  ];
+  const wb = X.utils.book_new();
+  const ws = X.utils.aoa_to_sheet(aoa); ws["!cols"] = [{ wch: 34 }, { wch: 18 }, { wch: 34 }, { wch: 6 }, { wch: 8 }, { wch: 8 }, ...months.map(() => ({ wch: 14 }))];
+  X.utils.book_append_sheet(wb, ws, "Order plan");
+  const opens = (Array.isArray(p.open_purchases) ? p.open_purchases : []).map((o) => [o.poNumber || o.po_number, o.itemCode || o.item_code, Number(o.openQty ?? o.open_qty) || 0, o.etaDate || o.eta_date, ""]);
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([["PO number", "Item", "Open qty", "ETA (our warehouse)", "Supplier confirmed ETA"], ...opens]), "Open POs");
+  X.writeFile(wb, `${String(p.supplier?.supplier_name || "Supplier").replace(/[^A-Za-z0-9]+/g, "_")}_RollingOrderPlan_${ym(D().cycle?.cycle_month || todayLocal())}.xlsx`);
+}
+
+/* Tooltip */
+document.addEventListener("mousemove", (e) => {
+  const tip = $("tip"), t = e.target.closest && e.target.closest("[data-t]");
+  if (!t) { tip.style.display = "none"; return; }
+  const [a, b, c, d] = t.dataset.t.split("|");
+  tip.innerHTML = `<b>${a}</b>${b}${c ? ": " + c : ""}${d ? `<br><span class="muted">Tổng tháng: ${d}</span>` : ""}`;
+  tip.style.display = "block"; tip.style.left = Math.min(e.clientX + 14, innerWidth - 290) + "px"; tip.style.top = e.clientY + 14 + "px";
+});
+
+/* ------------------------------------------------------------------ routing & boot */
+function route() {
+  const h = location.hash.slice(1), r = TITLES[h] ? h : "tong-quan";
+  $("tbTitle").textContent = TITLES[r];
+  renderNav(r);
+  $("sb").classList.remove("open");
+  const v = $("view");
+  if (S.err) { v.innerHTML = `<div class="inline-error empty-state"><h3>Không tải được dữ liệu</h3><p>${esc(S.err)}</p><button class="secondary" id="retry">Thử lại</button></div>`; $("retry").onclick = () => loadAll(); return; }
+  if (!S.data) { v.innerHTML = `<div class="loading"><div class="spin"></div>Đang tải dữ liệu từ Supabase…</div>`; return; }
+  renderRail();
+  v.innerHTML = { "tong-quan": vOverview, "chay-mrp": vMrp, "ke-hoach-ncc": vPlan, "lead-time": vLt }[r]();
+  if (r === "tong-quan" && D().installed) drawOverviewChart();
+  if (r === "chay-mrp" && D().installed && D().run) renderDetail();
+}
+async function loadAll() {
+  S.err = null; S.data = null; route();
+  try {
+    const [fresh, plan] = await Promise.all([loadFreshness(), loadPlanning()]);
+    S.data = { fresh, plan };
+    const src = $("srcNote");
+    if (src) src.textContent = `Tải lúc ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}. ${plan.installed ? (plan.run ? `MRP chạy ${dmy(plan.run.run_date || plan.run.created_at)}.` : "Chưa chạy MRP.") : "Chưa cài dữ liệu hoạch định."}`;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) { writeSession(null); return boot(); }
+    S.err = friendly(e);
+  }
+  route();
+}
+function loginView(msg) {
+  $("app").innerHTML = `<div class="login"><form id="lf" novalidate><img src="logo.png" alt="American Star"><div class="eyebrow">HOẠCH ĐỊNH CUNG ỨNG</div><h1>Đăng nhập</h1><p>Dùng tài khoản của app Sales &amp; Supply Chain. Đăng nhập một lần dùng chung cho cả hai màn hình.</p>
+    ${msg ? `<div class="err" role="alert">${esc(msg)}</div>` : ""}
+    <label for="lu">Tên đăng nhập<input id="lu" autocomplete="username" required autofocus></label>
+    <label for="lp">Mật khẩu<input id="lp" type="password" autocomplete="current-password" required></label>
+    <button class="primary" type="submit" id="lb">Đăng nhập</button><small><a href="../">Về trang Phân tích bán hàng</a></small></form></div>`;
+  $("lf").addEventListener("submit", async (e) => {
+    e.preventDefault(); const b = $("lb"); b.disabled = true;
+    try { await signIn($("lu").value, $("lp").value); await boot(); }
+    catch (err) { loginView(/invalid login/i.test(err.message) ? "Tên đăng nhập hoặc mật khẩu không đúng." : "Không đăng nhập được. Kiểm tra tài khoản rồi thử lại."); }
+  });
+}
+async function boot() {
+  S.session = await validSession();
+  if (!S.session) return loginView();
+  try { await loadProfile(); }
+  catch (e) { if (e instanceof ApiError && e.status === 401) { writeSession(null); return loginView("Phiên đăng nhập đã hết hạn."); } return loginView(friendly(e)); }
+  if (!S.allowed.length) { $("app").innerHTML = `<div class="login"><form><img src="logo.png" alt="American Star"><h1>Chưa có quyền</h1><p>Tài khoản ${esc(S.profile.email || "")} chưa được cấp quyền xem Hoạch định cung ứng. Liên hệ quản trị viên.</p><button class="secondary" type="button" id="lo">Đăng xuất</button> <a href="../">Về trang chính</a></form></div>`; $("lo").onclick = async () => { await signOut(); location.reload(); }; return; }
+  shell();
+  await loadAll();
+}
+addEventListener("hashchange", () => { if ($("view")) { route(); scrollTo(0, 0); } });
+addEventListener("storage", (e) => { if (e.key === SESSION_KEY && !e.newValue) location.reload(); });
+boot();
+})();
