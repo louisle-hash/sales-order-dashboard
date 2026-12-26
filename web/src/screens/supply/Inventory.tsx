@@ -9,8 +9,8 @@ import { INVENTORY_LOCATIONS } from "../../lib/sourceImports";
 import { partResolver } from "../../lib/supplyCommon";
 
 interface InvLoc { location: string; quantity: number; value: number }
-interface InvItem { partNumber: string; normalizedPartNumber: string; description: string; uom: string; quantity: number; value: number; locations: InvLoc[] }
-interface InvSnap { fileName: string; year: number; month: number; includedRowCount: number; excludedRowCount: number; totalValue: number; locations: { location: string; value: number; partCount: number }[]; items: InvItem[] }
+export interface InvItem { partNumber: string; normalizedPartNumber: string; description: string; uom: string; quantity: number; value: number; locations: InvLoc[] }
+export interface InvSnap { fileName: string; year: number; month: number; includedRowCount: number; excludedRowCount: number; totalValue: number; locations: { location: string; value: number; partCount: number }[]; items: InvItem[] }
 
 export async function loadInventory(): Promise<InvSnap | null> {
   const r = await api<any[]>("/rest/v1/inventory_imports?select=id,file_name,snapshot_year,snapshot_month,included_row_count,excluded_row_count,item_count,total_value,summary,imported_at&import_status=eq.complete&order=imported_at.desc&limit=25", { headers: { Prefer: "count=exact", Range: "0-24" } });

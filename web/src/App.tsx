@@ -38,13 +38,13 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
   },
   {
     id: "supply", vi: "Hoạch định cung ứng", items: [
-      { id: "supplyOverview", vi: "Tổng quan cung ứng", icon: ChartColumn, href: "supply/#tong-quan" },
+      { id: "supplyOverview", vi: "Tổng quan cung ứng", icon: ChartColumn, ready: true },
       { id: "forecasting", vi: "Forecasting", icon: TrendingUp, ready: true },
       { id: "bom", vi: "BOM", icon: ListPlus, ready: true },
       { id: "demand", vi: "Nhu cầu vật tư", icon: Layers, ready: true },
       { id: "inventory", vi: "Tồn kho", icon: Boxes, ready: true },
       { id: "ongoing", vi: "Ongoing", icon: RefreshCw, ready: true },
-      { id: "mrp", vi: "MRP", icon: Settings2, href: "supply/#chay-mrp" },
+      { id: "mrp", vi: "MRP", icon: Settings2, ready: true },
       { id: "supplierPricing", vi: "Quản lý NCC", icon: CircleDollarSign, ready: true },
     ],
   },

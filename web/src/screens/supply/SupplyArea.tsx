@@ -9,11 +9,14 @@ import Bom from "./Bom";
 import Demand from "./Demand";
 import Inventory from "./Inventory";
 import Purchasing from "./Purchasing";
+import Mrp from "./Mrp";
+import SupplyOverview from "./SupplyOverview";
 
-export const SUPPLY_READY = new Set(["forecasting", "bom", "demand", "inventory", "ongoing", "supplierPricing"]);
+export const SUPPLY_READY = new Set(["forecasting", "bom", "demand", "inventory", "ongoing", "supplierPricing", "mrp", "supplyOverview"]);
 export const SUPPLY_MANAGE_ROLES = new Set(["admin", "supply_admin", "planner"]);
 
 export default function SupplyArea({ page, access, salesRows }: { page: string; access: Access; salesRows: SalesRow[] | null }) {
+  const overview = page === "supplyOverview";
   const [parts, setParts] = useState<PartRow[] | null>(null);
   const [settings, setSettings] = useState<ForecastSettingsData>({ monthlyFactors: [...DEFAULT_FACTORS], historyMappings: [] });
   const [err, setErr] = useState("");
@@ -21,6 +24,7 @@ export default function SupplyArea({ page, access, salesRows }: { page: string; 
     supplyParts().then((r) => setParts(r.rows)).catch((e) => setErr(e instanceof Error ? e.message : String(e)));
     loadForecastSettings().then(setSettings).catch(() => undefined);
   }, []);
+  if (overview) return <SupplyOverview />;
   if (err) return <div className="inline-error">Không tải được Part Master: {err}</div>;
   if (parts && (page === "ongoing" || page === "supplierPricing")) return <Purchasing page={page} parts={parts} />;
   if (!parts || !salesRows) return <section className="panel"><h2>Đang tải dữ liệu từ Supabase…</h2></section>;
@@ -28,6 +32,7 @@ export default function SupplyArea({ page, access, salesRows }: { page: string; 
   const canManage = SUPPLY_MANAGE_ROLES.has(access.profile.role_key);
   if (page === "demand") return <Demand salesRows={salesRows} parts={parts} settings={settings} />;
   if (page === "inventory") return <Inventory parts={parts} />;
+  if (page === "mrp") return <Mrp salesRows={salesRows} parts={parts} settings={settings} canManage={canManage} />;
   if (page === "bom") return <Bom parts={parts} canManage={canManage} />;
   return null;
 }
