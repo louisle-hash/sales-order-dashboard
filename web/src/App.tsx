@@ -27,14 +27,15 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
   },
   {
     id: "supply", vi: "Hoạch định cung ứng", items: [
-      { id: "supplyOverview", vi: "Tổng quan cung ứng", icon: Gauge },
-      { id: "forecasting", vi: "Forecasting", icon: LineChart },
+      { id: "supplyOverview", vi: "Tổng quan cung ứng", icon: Gauge, href: "supply/#tong-quan" },
+      { id: "forecasting", vi: "Forecast", icon: LineChart, href: "supply/#forecast" },
       { id: "bom", vi: "BOM", icon: Boxes },
       { id: "demand", vi: "Nhu cầu vật tư", icon: Factory },
-      { id: "inventory", vi: "Tồn kho", icon: Warehouse },
+      { id: "inventory", vi: "Tồn kho & nạp dữ liệu MRP", icon: Warehouse, href: "supply/#nap-du-lieu" },
       { id: "ongoing", vi: "Ongoing", icon: Truck },
-      { id: "mrp", vi: "MRP & kế hoạch đặt hàng NCC", icon: ClipboardList, href: "supply/" },
-      { id: "supplierPricing", vi: "Quản lý NCC", icon: Building2 },
+      { id: "mrp", vi: "Chạy MRP", icon: ClipboardList, href: "supply/#chay-mrp" },
+      { id: "mrp", vi: "Kế hoạch đặt hàng NCC", icon: ClipboardList, href: "supply/#ke-hoach-ncc" },
+      { id: "supplierPricing", vi: "Lead time & chính sách NCC", icon: Building2, href: "supply/#lead-time" },
     ],
   },
   {
@@ -102,7 +103,7 @@ export default function App() {
               <span className="nav-section-label">{s.vi}</span>
               {s.items.map((p) =>
                 p.href ? (
-                  <a key={p.id} className="nav-item" href={p.href}>
+                  <a key={p.href} className="nav-item" href={p.href}>
                     <p.icon />
                     <span>{p.vi}</span>
                   </a>

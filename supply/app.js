@@ -202,6 +202,7 @@ async function loadPlanning() {
   const jobs = [
     restAll("supplier_item_policy?select=id,supplier_id,item_id,is_preferred,lead_time_days_override,moq_qty,order_multiple,safety_stock_qty,unit_cbm,unit_cost,supplier_item_code,item:item_master(item_code,item_name)&order=supplier_id.asc").then((x) => (D.policies = x)),
     rest("v_mrp_data_issues?select=*&limit=200").then((x) => (D.issues = x)).catch(() => (D.issues = [])),
+    rest("forecast_version?select=id,version_name,status,start_month,end_month,algorithm_key,created_at,approved_at&order=created_at.desc&limit=30").then((x) => (D.versions = x)).catch(() => (D.versions = [])),
   ];
   if (D.run) {
     const rid = D.run.id;
@@ -282,11 +283,11 @@ const NAV = [
   { label: "Phân tích bán hàng", items: [["Tổng quan điều hành", "home"], ["Hiệu suất bán hàng", "chart"], ["Khách hàng", "users"], ["Sản phẩm & SKU", "box"], ["Ma trận sản phẩm", "grid"], ["Khu vực & địa điểm", "pin"]].map(([t, i]) => ({ t, i, href: "../" })) },
   { label: "Hoạch định cung ứng", items: [
     { id: "tong-quan", t: "Tổng quan cung ứng", i: "gauge" }, { id: "chay-mrp", t: "Chạy MRP", i: "play" },
-    { id: "ke-hoach-ncc", t: "Kế hoạch đặt hàng NCC", i: "file" }, { id: "lead-time", t: "Lead time & chính sách NCC", i: "clock" },
-    { t: "Forecast, BOM, Tồn kho", i: "trend", href: "../" }] },
+    { id: "ke-hoach-ncc", t: "Kế hoạch đặt hàng NCC", i: "file" }, { id: "forecast", t: "Forecast", i: "trend" },
+    { id: "lead-time", t: "Lead time & chính sách NCC", i: "clock" }, { id: "nap-du-lieu", t: "Nạp dữ liệu MRP (Excel)", i: "db" }] },
   { label: "Quản trị hệ thống", items: [["Master Data", "db"], ["Cài đặt Forecast", "gear"], ["Quản trị dữ liệu", "db"], ["Quản trị tài khoản", "user"]].map(([t, i]) => ({ t, i, href: "../" })) },
 ];
-const TITLES = { "tong-quan": "Tổng quan cung ứng", "chay-mrp": "Chạy MRP", "ke-hoach-ncc": "Kế hoạch đặt hàng NCC", "lead-time": "Lead time & chính sách NCC" };
+const TITLES = { "tong-quan": "Tổng quan cung ứng", "chay-mrp": "Chạy MRP", "ke-hoach-ncc": "Kế hoạch đặt hàng NCC", "lead-time": "Lead time & chính sách NCC", forecast: "Forecast", "nap-du-lieu": "Nạp dữ liệu MRP" };
 
 function shell() {
   $("app").innerHTML = `<div class="app-shell">
@@ -529,14 +530,166 @@ function vLt() {
   const runDate = P.run?.run_date || todayLocal(), needDay = P.settings?.need_day || 7;
   const poFor = (lt) => { let [y, m] = runDate.split("-").map(Number); for (let k = 0; k < 36; k++) { const mm = ((m - 1 + k) % 12) + 1, yy = y + Math.floor((m - 1 + k) / 12); const need = `${yy}-${String(mm).padStart(2, "0")}-${String(needDay).padStart(2, "0")}`; const ob = addDays(need, -lt); if (ob >= runDate) return { month: need.slice(0, 7), ob }; } return null; };
   const supName = Object.fromEntries(P.suppliers.map((s) => [s.id, s.supplier_name]));
+  const sups = [...P.suppliers].filter((s) => !S.ltOnlyMissing || !(Number(s.lead_time_days) > 0)).sort((a, b) => (Number(a.lead_time_days) > 0) - (Number(b.lead_time_days) > 0) || String(a.supplier_name).localeCompare(String(b.supplier_name)));
   return `<section class="hero"><div><span>LEAD TIME &amp; CHÍNH SÁCH NCC</span><h2>Mỗi nhà cung cấp một lead time do anh khai báo</h2><p>Lead time tính từ ngày đặt PO đến ngày hàng về kho (sản xuất + vận chuyển). Mã nào khác thì ghi đè ở bảng dưới. Cột "PO cho tháng" tính theo ngày chạy ${dmy(runDate)}.</p></div></section>
-  ${fresh}
+  ${fresh}${missingPanel()}
   <section class="panel"><div class="panel-head"><div><h2>Nhà cung cấp</h2><p>${P.suppliers.length} NCC đang hoạt động${can.edit() ? " · sửa lead time rồi bấm ra ngoài để lưu" : ""}</p></div></div>
-  ${P.suppliers.length ? `<div class="table-wrap"><table><thead><tr><th>Nhà cung cấp</th><th>Mã</th><th class="num">Lead time (ngày)</th><th>PO cho tháng</th><th>Hạn đặt PO</th><th class="num">Số mã</th></tr></thead><tbody>${P.suppliers.map((s) => { const lt = Number(s.lead_time_days) || 0, r = lt ? poFor(lt) : null; return `<tr><td><b>${esc(s.supplier_name)}</b>${s.source_vendor_name && s.source_vendor_name !== s.supplier_name ? `<br><span class="muted">${esc(s.source_vendor_name)}</span>` : ""}</td><td class="muted">${esc(s.supplier_code)}</td><td class="num">${can.edit() ? `<input class="lt-in" type="number" min="0" max="730" data-lt="${esc(s.id)}" value="${lt}" aria-label="Lead time ${esc(s.supplier_name)}">` : lt}</td><td>${r ? mlabL(r.month) : '<span class="pill red">Chưa có lead time</span>'}</td><td>${r ? dmy(r.ob) : "—"}</td><td class="num">${P.policies.filter((x) => x.supplier_id === s.id).length}</td></tr>`; }).join("")}</tbody></table></div>`
+  ${P.suppliers.length ? `<div class="table-wrap" style="max-height:560px"><table><thead><tr><th>Nhà cung cấp</th><th>Mã</th><th class="num">Lead time (ngày)</th><th>PO cho tháng</th><th>Hạn đặt PO</th><th class="num">Số mã</th></tr></thead><tbody>${sups.map((s) => { const lt = Number(s.lead_time_days) || 0, r = lt ? poFor(lt) : null; return `<tr><td><b>${esc(s.supplier_name)}</b>${s.source_vendor_name && s.source_vendor_name !== s.supplier_name ? `<br><span class="muted">${esc(s.source_vendor_name)}</span>` : ""}</td><td class="muted">${esc(s.supplier_code)}</td><td class="num">${can.edit() ? `<input class="lt-in" type="number" min="0" max="730" data-lt="${esc(s.id)}" value="${lt}" aria-label="Lead time ${esc(s.supplier_name)}">` : lt}</td><td>${r ? mlabL(r.month) : '<span class="pill red">Chưa có lead time</span>'}</td><td>${r ? dmy(r.ob) : "—"}</td><td class="num">${P.policies.filter((x) => x.supplier_id === s.id).length}</td></tr>`; }).join("")}</tbody></table></div>`
     : `<div class="empty-state"><h3>Chưa có nhà cung cấp</h3><p>Danh sách NCC được tạo từ file PO (tên vendor trong Fishbowl) hoặc file mẫu nạp dữ liệu MRP. Sau khi có NCC, anh khai báo lead time ở đây.</p></div>`}</section>
   <section class="panel"><div class="panel-head"><div><h2>Chính sách theo mã hàng</h2><p>${P.policies.length} dòng · trống = dùng lead time của NCC</p></div></div>
   ${P.policies.length ? `<div class="table-wrap" style="max-height:460px"><table><thead><tr><th>Mã hàng</th><th>NCC</th><th>Mã NCC</th><th class="num">LT riêng</th><th class="num">MOQ</th><th class="num">Bội số</th><th class="num">Tồn an toàn</th><th class="num">m³/sp</th><th class="num">Giá mua</th></tr></thead><tbody>${P.policies.map((x) => `<tr><td>${esc(x.item?.item_code)}</td><td>${esc(supName[x.supplier_id] || "")}</td><td class="muted">${esc(x.supplier_item_code || "")}</td><td class="num">${x.lead_time_days_override ?? '<span class="muted">—</span>'}</td><td class="num">${n0(x.moq_qty)}</td><td class="num">${n0(x.order_multiple)}</td><td class="num">${n0(x.safety_stock_qty)}</td><td class="num">${x.unit_cbm ?? "—"}</td><td class="num">${x.unit_cost != null ? usd(x.unit_cost) : "—"}</td></tr>`).join("")}</tbody></table></div>`
     : `<p class="note">Chưa có chính sách theo mã hàng.</p>`}</section>`;
+}
+
+
+/* ------------------------------------------------------------------ Edge Functions */
+async function invokeFn(name, body) {
+  const s = await validSession();
+  if (!s) throw new ApiError("Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.", 401);
+  const r = await fetch(`${CFG.url}/functions/v1/${name}`, { method: "POST", headers: { apikey: CFG.anonKey, Authorization: `Bearer ${s.access_token}`, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Lỗi ${r.status} khi gọi ${name}`);
+  return j;
+}
+
+/* ------------------------------------------------------------------ Forecast */
+const FC_STATUS = { draft: ["amber", "Bản nháp"], submitted: ["amber", "Chờ duyệt"], approved: ["green", "Đã duyệt · MRP dùng bản này"], locked: ["green", "Đã khoá"], archived: ["", "Lưu trữ"] };
+async function loadFcLines(id) {
+  S.fcLines = { id, rows: null };
+  route();
+  const rows = await restAll(`forecast_line?select=demand_month,final_qty,item:item_master(item_code,item_name)&version_id=eq.${encodeURIComponent(id)}&order=demand_month.asc`);
+  if (S.fcLines?.id === id) { S.fcLines.rows = rows; route(); }
+}
+function fcPivot(lines, codeOf, monthOf, qtyOf) {
+  const months = [...new Set(lines.map(monthOf))].sort();
+  const by = new Map();
+  for (const l of lines) { const k = codeOf(l); if (!by.has(k)) by.set(k, { code: k, total: 0, m: {} }); const g = by.get(k); const q = Number(qtyOf(l)) || 0; g.m[monthOf(l)] = (g.m[monthOf(l)] || 0) + q; g.total += q; }
+  return { months, items: [...by.values()].sort((a, b) => b.total - a.total) };
+}
+function fcTable(pv, limit = 150) {
+  const q = (S.fcSearch || "").trim().toLowerCase();
+  const items = pv.items.filter((i) => !q || i.code.toLowerCase().includes(q));
+  return `<div class="form-grid" style="margin-bottom:10px"><label>Tìm mã hàng<input id="fcSearch" value="${esc(S.fcSearch || "")}" placeholder="Gõ mã hàng rồi Enter"></label></div>
+  <div class="table-wrap" style="max-height:520px"><table><thead><tr><th>Mã hàng</th><th class="num">Tổng</th>${pv.months.map((m) => `<th class="num">${mlab(m)}</th>`).join("")}</tr></thead><tbody>
+  ${items.slice(0, limit).map((i) => `<tr><td>${esc(i.code)}</td><td class="num"><b>${n0(i.total)}</b></td>${pv.months.map((m) => `<td class="num">${i.m[m] ? n0(i.m[m]) : '<span class="muted">·</span>'}</td>`).join("")}</tr>`).join("")}
+  </tbody></table></div><p class="note">${items.length > limit ? `Hiện ${limit}/${n0(items.length)} mã lớn nhất. Tìm theo mã để xem mã khác.` : `${n0(items.length)} mã.`}</p>`;
+}
+function vForecast() {
+  const P = D(), fresh = freshStrip();
+  if (!P.installed) return hero("FORECAST", "Chưa thể tạo forecast", "Cần cài phần cơ sở dữ liệu hoạch định cung ứng trước.") + fresh + emptyInstall();
+  const V = P.versions || [], approved = V.find((v) => v.status === "approved");
+  const pre = S.fcPreview;
+  const tools = can.edit() ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" id="fcPreview">${ic("trend")}Xem trước forecast</button><button class="primary" id="fcSave">${ic("check")}Tạo forecast (bản nháp)</button></div>` : "";
+  const warn = (w) => (w && w.length ? `<div class="note"><b>Lưu ý:</b><ul>${w.map((x) => `<li>${esc(typeof x === "string" ? x : x.message || JSON.stringify(x))}</li>`).join("")}</ul></div>` : "");
+  return `<section class="hero"><div><span>FORECAST · TỰ TÍNH TỪ LỊCH SỬ BÁN</span><h2>${approved ? `Đang dùng: ${esc(approved.version_name)}` : "Chưa có forecast được duyệt"}</h2><p>App tự tính forecast từ file bán hàng mới nhất và Part Master theo công thức của app cũ (doanh số tháng chốt × tỷ trọng mã × hệ số mùa vụ). Tạo bản nháp, kiểm tra, rồi bấm Duyệt. MRP chỉ dùng bản đã duyệt.</p></div>
+    <div class="meta"><div><small>Bản đã duyệt</small><b>${approved ? dmy(approved.approved_at || approved.created_at) : "—"}</b></div><div><small>Số phiên bản</small><b>${V.length}</b></div></div></section>
+  ${fresh}
+  <section class="panel"><div class="panel-head"><div><h2>Tạo forecast mới</h2><p>Xem trước không lưu gì. Tạo forecast sẽ lưu thành bản nháp, chưa ảnh hưởng MRP cho tới khi được duyệt.</p></div>${tools}</div>
+  ${S.fcBusy ? `<div class="loading"><div class="spin"></div>${esc(S.fcBusy)}</div>` : ""}
+  ${pre ? `<div class="kpi-grid"><div class="kpi blue"><span>Tháng chốt số liệu</span><strong>${esc(pre.cutoff_month ? mlabL(pre.cutoff_month) : "—")}</strong><small>${esc(pre.version_name || "")}</small></div><div class="kpi"><span>Mã có forecast</span><strong>${n0(pre.items)}</strong><small>${n0(pre.lines)} dòng · ${n0(pre.months)} tháng</small></div><div class="kpi"><span>Dòng bán đã đọc</span><strong>${n0(pre.sales_rows)}</strong><small>Từ lần nhập bán hàng mới nhất</small></div></div>${warn(pre.warnings)}
+    ${pre.payload?.lines ? fcTable(fcPivot(pre.payload.lines.filter((l) => l.statistical_qty > 0), (l) => l.item_code, (l) => l.month, (l) => l.statistical_qty)) : ""}` : ""}
+  </section>
+  <section class="panel"><div class="panel-head"><div><h2>Các phiên bản forecast</h2><p>Chỉ một bản ở trạng thái Đã duyệt. Duyệt bản mới thì bản cũ tự chuyển sang Lưu trữ.</p></div></div>
+  ${V.length ? `<div class="table-wrap"><table><thead><tr><th>Phiên bản</th><th>Trạng thái</th><th>Từ tháng</th><th>Đến tháng</th><th>Tạo lúc</th><th></th></tr></thead><tbody>${V.map((v) => { const st = FC_STATUS[v.status] || ["", v.status]; return `<tr${S.fcLines?.id === v.id ? ' class="sel"' : ""}><td><b>${esc(v.version_name)}</b><br><span class="muted">${esc(v.algorithm_key || "")}</span></td><td><span class="pill ${st[0]}">${esc(st[1])}</span></td><td>${mlabL(v.start_month)}</td><td>${mlabL(v.end_month)}</td><td>${dmy(v.created_at)}</td><td style="white-space:nowrap"><button class="secondary" data-fcview="${esc(v.id)}">Xem</button> ${can.edit() && ["draft", "submitted"].includes(v.status) ? `<button class="primary" data-fcapprove="${esc(v.id)}">${ic("check")}Duyệt</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>` : `<p class="note">Chưa có phiên bản nào. Bấm "Tạo forecast" ở trên.</p>`}</section>
+  ${S.fcLines ? `<section class="panel"><div class="panel-head"><div><h2>Chi tiết: ${esc((V.find((v) => v.id === S.fcLines.id) || {}).version_name || "")}</h2><p>Số lượng forecast cuối cùng theo mã và tháng</p></div></div>${S.fcLines.rows ? (S.fcLines.rows.length ? fcTable(fcPivot(S.fcLines.rows, (l) => l.item?.item_code || "?", (l) => ym(l.demand_month), (l) => l.final_qty)) : `<p class="note">Phiên bản này chưa có dòng nào.</p>`) : `<div class="loading"><div class="spin"></div>Đang tải…</div>`}</section>` : ""}`;
+}
+
+/* ------------------------------------------------------------------ Excel template import */
+const TPL = {
+  "1_NCC": ["suppliers", ["supplier_code", "supplier_name", "lead_time_days", "buffer_days", "container_cbm", "source_vendor_name"]],
+  "2_NCC_MaHang": ["policies", ["item_code", "supplier_code", "supplier_item_code", "moq_qty", "order_multiple", "safety_stock_method", "safety_stock_qty", "safety_stock_days", "lead_time_days_override", "unit_cbm", "unit_cost", "is_preferred"]],
+  "4_BOM": ["bom", ["fg_code", "component_code", "qty_per", "uom", "scrap_pct"]],
+  "5_TonKho": ["inventory", ["item_code", "warehouse", "on_hand_qty", "allocated_qty", "quality_hold_qty", "snapshot_date"]],
+  "6_PO_DangVe": ["open_pos", ["po_number", "supplier_code", "item_code", "open_qty", "eta_date"]],
+  "7_DonBan_DangMo": ["open_sales", ["item_code", "month", "qty", "so_number"]],
+};
+const SHEET_VI = { "1_NCC": "Nhà cung cấp", "2_NCC_MaHang": "Chính sách mã hàng", "3_Forecast": "Forecast", "4_BOM": "BOM", "5_TonKho": "Tồn kho", "6_PO_DangVe": "PO đang về", "7_DonBan_DangMo": "Đơn bán đang mở" };
+// Example rows shipped in the template (row 5). Skipped so they never get imported by mistake.
+const EXAMPLE_KEYS = new Set(["HAVAS|Havas|90", 'ECOFLEX 11" Mattress-QUEEN|HAVAS|HV-ECOFLEX11-QUEEN', "MATTRESS-QUEEN-A|FOAM-CFN30100W|12.5", 'ECOFLEX 11" Mattress-QUEEN|WC|90', 'PO-HV-2610|HAVAS|ECOFLEX 11" Mattress-QUEEN', 'ECOFLEX 11" Mattress-QUEEN|2027-01|12', 'ECOFLEX 11" Mattress-QUEEN||48']);
+const cellStr = (v) => (v == null ? "" : v instanceof Date ? `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, "0")}-${String(v.getDate()).padStart(2, "0")}` : String(v).trim());
+const monthHeader = (v) => { if (typeof v === "number" && v > 20000) { const d = new Date(Math.round((v - 25569) * 864e5)); return d.toISOString().slice(0, 7); } const s = cellStr(v); const m = s.match(/^(\d{4})-(\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, "0")}` : null; };
+async function parseTemplate(file) {
+  const X = await loadXlsx();
+  const wb = X.read(await file.arrayBuffer(), { cellDates: false });
+  const out = {}, counts = {}, skipped = [];
+  for (const [sheet, [key, cols]] of Object.entries(TPL)) {
+    const ws = wb.Sheets[sheet]; if (!ws) continue;
+    const aoa = X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+    const rows = [];
+    for (let i = 4; i < aoa.length; i++) {
+      const r = aoa[i] || []; if (!r.some((v) => v != null && String(v).trim() !== "")) continue;
+      const vals = cols.map((_, k) => cellStr(r[k]));
+      if (EXAMPLE_KEYS.has(vals.slice(0, 3).join("|"))) { skipped.push(`${SHEET_VI[sheet]} dòng ${i + 1}`); continue; }
+      const o = { row: i + 1 }; cols.forEach((c, k) => { if (vals[k] !== "") o[c] = vals[k]; }); rows.push(o);
+    }
+    if (rows.length) { out[key] = rows; counts[sheet] = rows.length; }
+  }
+  const fs = wb.Sheets["3_Forecast"];
+  if (fs) {
+    const aoa = X.utils.sheet_to_json(fs, { header: 1, raw: true, defval: null });
+    const head = (aoa[3] || []).map(monthHeader), rows = [];
+    for (let i = 4; i < aoa.length; i++) {
+      const r = aoa[i] || [], code = cellStr(r[0]); if (!code) continue;
+      if (EXAMPLE_KEYS.has(`${code}||${cellStr(r[2])}`) && r.slice(2).every((v) => v == null || cellStr(v) === "48")) { skipped.push(`Forecast dòng ${i + 1}`); continue; }
+      for (let k = 2; k < r.length; k++) if (head[k] && r[k] != null && cellStr(r[k]) !== "") rows.push({ row: i + 1, item_code: code, month: head[k], qty: cellStr(r[k]) });
+    }
+    if (rows.length) { out.forecast = rows; counts["3_Forecast"] = rows.length; }
+  }
+  return { payload: out, counts, skipped, fileName: file.name };
+}
+const COUNT_VI = { suppliers: "NCC", policies: "chính sách mã hàng", boms: "BOM", bom_lines: "dòng BOM", forecast_lines: "dòng forecast", inventory: "dòng tồn kho", open_pos: "dòng PO đang về", open_sales: "dòng đơn bán", items_created: "mã hàng mới" };
+function vImport() {
+  const P = D(), fresh = freshStrip(), I = S.imp;
+  if (!P.installed) return hero("NẠP DỮ LIỆU MRP", "Chưa thể nạp dữ liệu", "Cần cài phần cơ sở dữ liệu hoạch định cung ứng trước.") + fresh + emptyInstall();
+  const res = I?.result;
+  return `<section class="hero"><div><span>NẠP DỮ LIỆU MRP TỪ FILE EXCEL</span><h2>Nạp tồn kho, lead time, chính sách NCC bằng file mẫu</h2><p>Tải file mẫu, điền các sheet cần thiết (sheet nào không dùng thì để trống), rồi chọn file. App kiểm tra trước, báo lỗi theo từng dòng Excel; chỉ khi không còn lỗi mới cho ghi vào hệ thống. Dòng ví dụ (dòng 5) trong file mẫu được tự bỏ qua.</p></div></section>
+  ${fresh}
+  <section class="panel"><div class="panel-head"><div><h2>Bước 1 · Tải file mẫu</h2><p>7 sheet: NCC + lead time, chính sách mã hàng, forecast, BOM, tồn kho, PO đang về, đơn bán đang mở.</p></div><a class="secondary btn-link" href="Mau_nap_du_lieu_MRP.xlsx" download>${ic("down")}Tải file mẫu</a></div></section>
+  <section class="panel"><div class="panel-head"><div><h2>Bước 2 · Chọn file đã điền và kiểm tra</h2><p>${can.edit() ? "Chỉ kiểm tra, chưa ghi gì." : "Tài khoản này chỉ được xem, không nạp dữ liệu được."}</p></div></div>
+    ${can.edit() ? `<div class="form-grid"><label>File Excel<input type="file" id="impFile" accept=".xlsx,.xls"></label><label class="check-row"><input type="checkbox" id="impCreate"${I?.createMissing ? " checked" : ""}> Tự tạo mã hàng chưa có trong Master Data</label></div>` : ""}
+    ${I?.busy ? `<div class="loading"><div class="spin"></div>${esc(I.busy)}</div>` : ""}
+    ${I?.parsed ? `<p class="note">File <b>${esc(I.parsed.fileName)}</b>: ${Object.entries(I.parsed.counts).map(([s, n]) => `${SHEET_VI[s]} ${n0(n)} dòng`).join(" · ") || "không có dòng dữ liệu nào"}.${I.parsed.skipped.length ? ` Đã bỏ qua dòng ví dụ: ${esc(I.parsed.skipped.join(", "))}.` : ""}</p>` : ""}
+    ${res ? `${res.errors?.length ? `<div class="alerts">${res.errors.slice(0, 200).map((e) => `<div class="alert high">${ic("alert")}<div><b>${esc(SHEET_VI[e.sheet] || e.sheet)} · dòng ${esc(e.row ?? "")}${e.field ? " · " + esc(e.field) : ""}</b>${esc(e.message)}</div></div>`).join("")}</div><p class="note">${n0(res.errors.length)} lỗi. Sửa trong file rồi chọn lại.</p>` : res.written ? `<div class="note ok"><b>Đã ghi vào hệ thống:</b> ${Object.entries(res.counts || {}).filter(([k]) => COUNT_VI[k]).map(([k, v]) => `${n0(v)} ${COUNT_VI[k]}`).join(" · ")}. Vào màn Chạy MRP để chạy lại.</div>` : `<div class="note ok"><b>Không có lỗi.</b> Bấm "Ghi vào hệ thống" để lưu.</div>`}
+      ${res.warnings?.length ? `<div class="note"><b>Lưu ý:</b><ul>${res.warnings.slice(0, 50).map((w) => `<li>${esc(SHEET_VI[w.sheet] || w.sheet || "")}${w.row ? " dòng " + esc(w.row) : ""}: ${esc(w.message || JSON.stringify(w))}</li>`).join("")}</ul></div>` : ""}
+      ${!res.written && !res.errors?.length && can.edit() ? `<button class="primary" id="impWrite">${ic("db")}Ghi vào hệ thống</button>` : ""}` : ""}
+  </section>`;
+}
+async function importCheck() {
+  const f = $("impFile")?.files?.[0]; if (!f) return;
+  S.imp = { busy: "Đang đọc file…", createMissing: $("impCreate")?.checked }; route();
+  try {
+    S.imp.parsed = await parseTemplate(f);
+    S.imp.busy = "Đang kiểm tra trên Supabase…"; route();
+    S.imp.result = await rpc("import_planning_template", { p: S.imp.parsed.payload, p_dry_run: true, p_create_missing_items: !!S.imp.createMissing });
+  } catch (e) { toast(friendly(e)); }
+  S.imp.busy = null; route();
+}
+async function importWrite() {
+  const I = S.imp; if (!I?.parsed) return;
+  I.busy = "Đang ghi vào hệ thống…"; route();
+  try {
+    I.result = await rpc("import_planning_template", { p: I.parsed.payload, p_dry_run: false, p_create_missing_items: !!I.createMissing });
+    if (I.result?.written) { toast("Đã nạp dữ liệu."); const keep = S.imp; await loadAll(); S.imp = keep; route(); return; }
+  } catch (e) { toast(friendly(e)); }
+  I.busy = null; route();
+}
+
+/* ------------------------------------------------------------------ data still missing (shown on Lead time) */
+function missingPanel() {
+  const P = D();
+  const noLt = P.suppliers.filter((s) => !(Number(s.lead_time_days) > 0));
+  const inv = S.data.fresh.inv;
+  const ltAlerts = (P.alerts || []).filter((a) => a.type === "missing_lead_time").length;
+  const approved = (P.versions || []).some((v) => v.status === "approved");
+  const items = [
+    [noLt.length, `${n0(noLt.length)}/${n0(P.suppliers.length)} nhà cung cấp chưa có lead time`, "Điền ở bảng bên dưới (ô Lead time), hoặc nạp sheet 1_NCC trong file mẫu."],
+    [!inv, "Chưa có tồn kho", 'Nạp sheet 5_TonKho ở màn <a href="#nap-du-lieu">Nạp dữ liệu MRP</a>.'],
+    [!approved, "Chưa có forecast được duyệt", 'Tạo và duyệt ở màn <a href="#forecast">Forecast</a>.'],
+    [ltAlerts, `${n0(ltAlerts)} cảnh báo "thiếu lead time" từ lần chạy MRP gần nhất`, "Sẽ hết sau khi điền lead time và chạy lại MRP."],
+  ].filter((x) => x[0]);
+  if (!items.length) return `<div class="note ok"><b>Đủ dữ liệu để chạy MRP.</b></div>`;
+  return `<section class="panel"><div class="panel-head"><div><h2>Dữ liệu cần bổ sung</h2><p>MRP chạy được nhưng kết quả sẽ thiếu cho tới khi bổ sung các mục này</p></div>${noLt.length ? `<label class="check-row"><input type="checkbox" id="ltOnlyMissing"${S.ltOnlyMissing ? " checked" : ""}> Chỉ hiện NCC chưa có lead time</label>` : ""}</div>
+    <div class="alerts">${items.map((x) => `<div class="alert high">${ic("alert")}<div><b>${x[1]}</b>${x[2]}</div></div>`).join("")}</div></section>`;
 }
 
 /* ------------------------------------------------------------------ events */
@@ -547,13 +700,26 @@ async function onClick(e) {
   if (t.dataset.item) { S.item = t.dataset.item; document.querySelectorAll("tr.sel").forEach((r) => r.classList.remove("sel")); t.classList.add("sel"); renderDetail(); $("detail").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); return; }
   const plan = () => D().plans.find((p) => p.supplier_id === S.sup);
   try {
+    if (t.dataset.fcview) { await loadFcLines(t.dataset.fcview); return; }
+    if (t.dataset.fcapprove) { await guarded(t, () => rpc("approve_forecast_version", { p_version_id: t.dataset.fcapprove })); toast("Đã duyệt forecast. MRP lần sau sẽ dùng bản này."); await loadAll(); return; }
+    if (t.id === "fcPreview" || t.id === "fcSave") {
+      const save = t.id === "fcSave";
+      S.fcBusy = save ? "Đang tính và lưu forecast (vài giây)…" : "Đang tính forecast từ dữ liệu bán (vài giây)…"; route();
+      try {
+        const r = await invokeFn("forecast-run", save ? {} : { dryRun: true });
+        if (save) { S.fcPreview = null; toast(`Đã lưu ${r.version_name} (bản nháp). Kiểm tra rồi bấm Duyệt.`); S.fcBusy = null; await loadAll(); if (r.forecastVersionId) await loadFcLines(r.forecastVersionId); return; }
+        S.fcPreview = r;
+      } finally { S.fcBusy = null; route(); }
+      return;
+    }
+    if (t.id === "impWrite") { await importWrite(); return; }
     if (t.id === "lock") { await guarded(t, () => rpc("lock_supplier_order_plan", { p_plan_id: plan().id })); toast("Đã chốt kế hoạch."); await loadAll(); }
     if (t.id === "unlock") { await guarded(t, () => rpc("unlock_supplier_order_plan", { p_plan_id: plan().id })); toast("Đã mở lại kế hoạch."); await loadAll(); }
     if (t.id === "sent") { await guarded(t, () => rpc("mark_supplier_order_plan_sent", { p_plan_id: plan().id })); toast("Đã đánh dấu gửi NCC. Kế hoạch được khoá."); await loadAll(); }
     if (t.id === "xl") await guarded(t, () => exportXlsx(plan()));
     if (t.id === "runBtn") {
       const d = $("f-run").value || todayLocal();
-      await guarded(t, async () => { toast("Đang chạy MRP…"); const s = await validSession(); const r = await fetch(`${CFG.url}/functions/v1/mrp-run`, { method: "POST", headers: { apikey: CFG.anonKey, Authorization: `Bearer ${s.access_token}`, "Content-Type": "application/json" }, body: JSON.stringify({ runDate: d }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Chạy MRP lỗi (${r.status})`); });
+      await guarded(t, async () => { toast("Đang chạy MRP…"); await invokeFn("mrp-run", { runDate: d }); });
       toast("Đã chạy xong MRP."); await loadAll();
     }
   } catch (err) { toast(friendly(err)); }
@@ -568,6 +734,10 @@ function friendly(err) {
 async function onChange(e) {
   const el = e.target;
   try {
+    if (el.id === "impFile") { await importCheck(); return; }
+    if (el.id === "impCreate") { if (S.imp) S.imp.createMissing = el.checked; if (S.imp?.parsed) { const f = S.imp; f.busy = "Đang kiểm tra lại…"; route(); try { f.result = await rpc("import_planning_template", { p: f.parsed.payload, p_dry_run: true, p_create_missing_items: !!f.createMissing }); } finally { f.busy = null; route(); } } return; }
+    if (el.id === "ltOnlyMissing") { S.ltOnlyMissing = el.checked; route(); return; }
+    if (el.id === "fcSearch") { S.fcSearch = el.value; route(); return; }
     if (el.dataset.line) {
       const v = Math.max(0, Math.round(Number(el.value) || 0));
       await rest(`supplier_order_plan_line?id=eq.${encodeURIComponent(el.dataset.line)}`, { method: "PATCH", body: { final_qty: v }, headers: { Prefer: "return=minimal" } });
@@ -587,7 +757,9 @@ async function onChange(e) {
 let xlsxLib = null;
 function loadXlsx() {
   if (window.XLSX) return Promise.resolve(window.XLSX);
-  return (xlsxLib ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"; s.onload = () => res(window.XLSX); s.onerror = () => rej(new Error("Không tải được thư viện Excel.")); document.head.appendChild(s); }));
+  const load = (src) => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = () => (window.XLSX ? res(window.XLSX) : rej(new Error("x"))); s.onerror = () => rej(new Error("x")); document.head.appendChild(s); });
+  // SheetJS from its official CDN; fallback to the copy bundled with the new app build (vendor/).
+  return (xlsxLib ||= load("https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js").catch(() => load("vendor/xlsx.full.min.js")).catch(() => { xlsxLib = null; throw new Error("Không tải được thư viện Excel."); }));
 }
 async function exportXlsx(p) {
   const X = await loadXlsx();
@@ -629,7 +801,7 @@ function route() {
   if (S.err) { v.innerHTML = `<div class="inline-error empty-state"><h3>Không tải được dữ liệu</h3><p>${esc(S.err)}</p><button class="secondary" id="retry">Thử lại</button></div>`; $("retry").onclick = () => loadAll(); return; }
   if (!S.data) { v.innerHTML = `<div class="loading"><div class="spin"></div>Đang tải dữ liệu từ Supabase…</div>`; return; }
   renderRail();
-  v.innerHTML = { "tong-quan": vOverview, "chay-mrp": vMrp, "ke-hoach-ncc": vPlan, "lead-time": vLt }[r]();
+  v.innerHTML = { "tong-quan": vOverview, "chay-mrp": vMrp, "ke-hoach-ncc": vPlan, "lead-time": vLt, forecast: vForecast, "nap-du-lieu": vImport }[r]();
   if (r === "tong-quan" && D().installed) drawOverviewChart();
   if (r === "chay-mrp" && D().installed && D().run) renderDetail();
 }
