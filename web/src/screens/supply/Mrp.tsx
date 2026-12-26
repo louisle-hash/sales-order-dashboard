@@ -1,6 +1,6 @@
 // MRP — Bảng tính mua nguyên vật liệu: 1:1 port of legacy i2e + a2e (live MRP from Forecast + BOM L1 + Inventory + PO).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Clock3, Database, PackageCheck, PackagePlus, RefreshCw, Save, Search, ShieldCheck, TriangleAlert, Truck } from "lucide-react";
+import { Info, ChevronDown, ChevronRight, Clock3, Database, PackageCheck, PackagePlus, RefreshCw, Save, Search, ShieldCheck, TriangleAlert, Truck } from "lucide-react";
 import type { SalesRow } from "../../lib/sales";
 import type { PartRow } from "../../lib/partMaster";
 import type { ForecastSettingsData } from "../../lib/supplyCommon";
@@ -130,6 +130,10 @@ export default function Mrp({ salesRows, parts, settings, canManage }: { salesRo
         <label><span>ĐỘ LỆCH LEAD TIME</span><input type="number" min="0" step="1" value={ltSigma} onChange={(e) => setLtSigma(Math.max(0, Number(e.target.value) || 0))} /></label>
         <div className="live-mrp-rule"><Clock3 /><div><small>NHỊP ĐẶT HÀNG</small><strong>30 ngày</strong></div></div>
       </section>
+      <div className="live-mrp-message plan-note" data-no-i18n style={{ fontSize: 13, fontWeight: 500 }}>
+        <Info />
+        <span>Bảng này là MRP của app cũ (tính theo từng vật tư, ngay trên trình duyệt). <b>Kế hoạch đặt hàng NCC</b> không dùng bảng này: nó lấy kết quả của <a href="supply/#chay-mrp">Chạy MRP theo NCC</a> (lead time theo NCC, forecast đã duyệt), nên hai bên có thể ra số khác nhau.</span>
+      </div>
       {err ? <div className="live-mrp-message error"><TriangleAlert />{err}</div> : null}
       {loading ? <div className="live-mrp-message"><RefreshCw className="spin" />Đang nối Forecast, BOM, tồn kho và PO...</div> : null}
       <div className="live-mrp-kpis">

@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import {
   AlertTriangle, Boxes, BriefcaseBusiness, ChartColumn, CircleDollarSign, Database, Earth, ExternalLink, Gauge, Layers, ListPlus, Lock, LogOut,
-  Download, Menu, PackageSearch, RefreshCw, Settings2, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
+  Download, Languages, Menu, Truck, Play, Clock3, FileSpreadsheet, PackageSearch, RefreshCw, Settings2, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
 } from "lucide-react";
-import Login from "./components/Login";
+import Login, { LanguageButtons } from "./components/Login";
+import { getLocale, setLocale, type Locale } from "./lib/i18n";
 import FilterBar from "./components/Filters";
 import Overview from "./screens/Overview";
 import Scorecard from "./screens/Scorecard";
@@ -18,10 +19,12 @@ import DataManagement from "./screens/DataManagement";
 import SupplyArea, { SUPPLY_READY } from "./screens/supply/SupplyArea";
 import { supplyParts } from "./lib/supplyCommon";
 import { num1 } from "./lib/format";
-import { loadAccess, signOut, validSession, type Access } from "./lib/supabase";
+import { consumeAuthRedirect, loadAccess, passwordSetupRequired, signOut, validSession, type Access } from "./lib/supabase";
 import { applyFilters, deriveClassification, industryOf, EMPTY_FILTERS, loadPartClasses, loadSales, priorPeriod, type Classification, type Filters, type PartClass, type SalesDataset } from "./lib/sales";
 import { AccountPanel, clearPrintSnapshots, makePrintSnapshots, printPage } from "./components/Shell";
 import { qualityChecks } from "./screens/DataTabs";
+import AiAssistant, { SafeAi } from "./components/AiAssistant";
+import { buildAiContext } from "./lib/aiContext";
 
 const OLD_APP = "https://louisle-hash.github.io/sales-order-dashboard/";
 type Page = { id: string; vi: string; icon: ComponentType; ready?: boolean; href?: string };
@@ -57,6 +60,19 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
     ],
   },
 ];
+// The redesigned supply planning module Louis asked for (one lead time per supplier; firm PO + forecast plan per supplier).
+// It lives in supply/ and is listed beside the old-style screens so matching the old app never hides it.
+const PLAN_SECTION = {
+  id: "supplierPlan", vi: "Kế hoạch đặt hàng NCC (mới)", items: [
+    { id: "planOverview", vi: "Tổng quan kế hoạch NCC", icon: Gauge, href: "supply/#tong-quan" },
+    { id: "planSupplier", vi: "Kế hoạch đặt hàng NCC", icon: Truck, href: "supply/#ke-hoach-ncc" },
+    { id: "planRun", vi: "Chạy MRP theo NCC", icon: Play, href: "supply/#chay-mrp" },
+    { id: "planForecast", vi: "Forecast & phê duyệt", icon: TrendingUp, href: "supply/#forecast" },
+    { id: "planLeadTime", vi: "Lead time & chính sách NCC", icon: Clock3, href: "supply/#lead-time" },
+    { id: "planImport", vi: "Nạp dữ liệu MRP (Excel)", icon: FileSpreadsheet, href: "supply/#nap-du-lieu" },
+  ] as Page[],
+};
+const PLAN_ACCESS = ["supplyOverview", "forecasting", "mrp", "supplierPricing", "ongoing", "inventory", "demand", "bom"];
 const ALL = SECTIONS.flatMap((s) => s.items);
 const SALES_PAGES = new Set(SECTIONS[0].items.map((p) => p.id));
 
@@ -78,10 +94,20 @@ export default function App() {
   const [err, setErr] = useState("");
   const [reload, setReload] = useState(0);
 
+  const [locale, setLoc] = useState<Locale>(getLocale);
+  const [aiFilters, setAiFilters] = useState<Filters>(EMPTY_FILTERS);
+  const [setupPw, setSetupPw] = useState(false);
   const start = useCallback(async () => {
     try {
+      try {
+        if (await consumeAuthRedirect()) setPage(pageFromHash());
+      } catch (e) {
+        setNotice(e instanceof Error ? e.message : String(e));
+      }
       const s = await validSession();
-      if (!s) { setAccess(null); return setPhase("login"); }
+      if (!s) { setAccess(null); setSetupPw(false); return setPhase("login"); }
+      if (passwordSetupRequired()) { setSetupPw(true); return setPhase("login"); }
+      setSetupPw(false);
       const a = await loadAccess(s);
       setAccess((prev) => (prev && JSON.stringify(prev) === JSON.stringify(a) ? prev : a));
       setPhase("app");
@@ -123,14 +149,21 @@ export default function App() {
       .catch((e) => alive && setErr(e instanceof Error ? e.message : String(e)));
     return () => { alive = false; };
   }, [userId, reload]);
+  const aiContext = useMemo(() => {
+    if (!data) return null;
+    const pg = ALL.find((p) => p.id === page) || ALL[0];
+    const meta = data.sales.meta;
+    return buildAiContext(data.sales.rows, SALES_PAGES.has(pg.id) ? aiFilters : EMPTY_FILTERS, data.cls, { id: pg.id, label: pg.vi }, { revision: data.sales.revision, updatedAt: meta?.imported_at || new Date().toISOString() });
+  }, [data, page, aiFilters, locale]);
   const criticalFlags = useMemo(() => (data ? qualityChecks(data.sales.rows).filter((c) => c.sev === "critical").reduce((a, c) => a + c.count, 0) : 0), [data]);
 
   if (phase === "boot") return <div className="boot"><div className="loader" /><strong>Đang kiểm tra phiên đăng nhập</strong><span>Đang xác thực quyền truy cập với Supabase…</span></div>;
-  if (phase === "login" || !access) return <Login notice={notice} onDone={() => { setNotice(""); setPhase("boot"); void start(); }} />;
+  if (phase === "login" || !access || setupPw) return <Login notice={notice} passwordSetup={setupPw} onPasswordSet={async () => { await signOut(); setSetupPw(false); setAccess(null); setNotice("Mật khẩu đã được tạo. Hãy đăng nhập để vào hệ thống."); setPhase("login"); }} onDone={() => { setNotice(""); setPhase("boot"); void start(); }} />;
   if (!data && !err) return <div className="boot"><div className="loader" /><strong>Đang đối soát dữ liệu bán hàng</strong><span>{progress[1] ? `Đang tải ${num1.format(progress[0])} / ${num1.format(progress[1])} dòng từ Supabase…` : "Đang đọc file và kiểm tra các cân đối…"}</span></div>;
 
   const allowed = (id: string) => access.profile.role_key === "admin" || access.pages.includes(id);
-  const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((p) => allowed(p.id)) })).filter((s) => s.items.length);
+  const planAllowed = access.profile.role_key === "admin" || PLAN_ACCESS.some((id) => access.pages.includes(id));
+  const sections = [...SECTIONS.slice(0, 2), PLAN_SECTION, ...SECTIONS.slice(2)].map((s) => ({ ...s, items: s.id === "supplierPlan" ? (planAllowed ? s.items : []) : s.items.filter((p) => allowed(p.id)) })).filter((s) => s.items.length);
   const firstAllowed = sections[0]?.items[0];
   const current = ALL.find((p) => p.id === page) || ALL[0];
   if (!allowed(current.id) && firstAllowed && firstAllowed.id !== current.id) {
@@ -172,6 +205,12 @@ export default function App() {
             </section>
           ))}
         </nav>
+        <div className="language-switch">
+          <span><Languages />Ngôn ngữ</span>
+          <div role="group" aria-label="Chọn ngôn ngữ">
+            <LanguageButtons locale={locale} onChange={(l) => { setLocale(l); setLoc(l); }} />
+          </div>
+        </div>
         <div className="source-card">
           <div className="source-governance">
             <b>PHÒNG SUPPLY CHAIN — AMERICANSTARUS</b>
@@ -201,7 +240,7 @@ export default function App() {
             <button className="primary" title={canImport ? undefined : "Đăng nhập bằng tài khoản có quyền để nhập dữ liệu"} onClick={() => (canImport ? (location.hash = "#/dataManagement") : setAccountOpen(true))}><Upload />Quản trị dữ liệu</button>
           </div>
         </header>
-        {SALES_PAGES.has(current.id) && data && allowed(current.id) ? <SalesArea page={current.id} access={access} data={data} err={err} setErr={setErr} /> : (
+        {SALES_PAGES.has(current.id) && data && allowed(current.id) ? <SalesArea page={current.id} access={access} data={data} err={err} setErr={setErr} onFilters={setAiFilters} /> : (
           <>
             {err && <div className="inline-error"><AlertTriangle />{err}<button onClick={() => setErr("")}>Đóng</button></div>}
             <div className="page-wrap">
@@ -222,13 +261,18 @@ export default function App() {
           </>
         )}
       </main>
+      {aiContext ? (
+        <SafeAi key={`${current.id}-${locale}`}>
+          <AiAssistant page={current.id} context={aiContext!} />
+        </SafeAi>
+      ) : null}
       <AccountPanel open={accountOpen} access={access} onClose={() => setAccountOpen(false)} onSignOut={logout} />
     </div>
   );
 }
 
 /** Sales screens: filters and the six analysis pages over the shared dataset. */
-function SalesArea({ page, access, data, err, setErr }: { page: string; access: Access; data: AppData; err: string; setErr: (s: string) => void }) {
+function SalesArea({ page, access, data, err, setErr, onFilters }: { page: string; access: Access; data: AppData; err: string; setErr: (s: string) => void; onFilters: (f: Filters) => void }) {
   const locked = access.salesPersonScope && access.salesPersonScope !== "*" ? access.salesPersonScope : "";
   const { cls } = data;
   const maps = cls.mappings;
@@ -238,6 +282,7 @@ function SalesArea({ page, access, data, err, setErr }: { page: string; access: 
   const rows = useMemo(() => applyFilters(scoped, f, maps), [scoped, f, maps]);
   const prior = useMemo(() => priorPeriod(scoped, f, maps), [scoped, f, maps]);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF((x) => ({ ...x, [k]: v }));
+  useEffect(() => onFilters(f), [f, onFilters]);
   return (
     <>
       <FilterBar rows={byIndustry} f={f} set={set} reset={() => setF({ ...EMPTY_FILTERS, salesperson: locked })} locked={locked} />

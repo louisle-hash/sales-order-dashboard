@@ -46,9 +46,10 @@ export function readSession(): Session | null {
     return null;
   }
 }
+const SETUP_KEY = `${SESSION_KEY}-password-setup`;
 function writeSession(s: Session | null) {
   if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
-  else localStorage.removeItem(SESSION_KEY);
+  else { localStorage.removeItem(SESSION_KEY); localStorage.removeItem(SETUP_KEY); }
   window.dispatchEvent(new CustomEvent("american-star-auth-changed"));
 }
 async function auth(path: string, body: unknown, token?: string) {
@@ -81,6 +82,36 @@ export async function validSession(): Promise<Session | null> {
       refreshing = null;
     });
   return refreshing;
+}
+/** Invite / recovery links from Supabase land with tokens in the hash (legacy Pde); keep the session and ask for a new password. */
+export async function consumeAuthRedirect() {
+  const raw = location.hash.replace(/^#/, "");
+  if (!raw || raw.startsWith("/")) return null;
+  const q = new URLSearchParams(raw), clear = () => history.replaceState(null, "", `${location.pathname}${location.search}`);
+  const bad = q.get("error_description");
+  if (bad) { clear(); throw new Error(bad); }
+  const at = q.get("access_token"), rt = q.get("refresh_token");
+  if (!at || !rt) return null;
+  const type = q.get("type") || "";
+  const r = await fetch(`${CFG.url}/auth/v1/user`, { headers: { apikey: CFG.anonKey, Authorization: `Bearer ${at}` }, credentials: "omit" });
+  if (!r.ok) throw new Error(`Could not validate the invitation (${r.status}).`);
+  const u = await r.json();
+  if (!u?.id) throw new Error("Supabase did not return a valid invited user.");
+  const exp = Number(q.get("expires_in")) || 3600;
+  const s = norm({ access_token: at, refresh_token: rt, expires_in: exp, expires_at: Number(q.get("expires_at")) || Math.floor(Date.now() / 1000) + exp, token_type: q.get("token_type") || "bearer", user: u });
+  if (!s) throw new Error("Supabase did not return a valid invitation session.");
+  writeSession(s);
+  if (type === "invite" || type === "recovery") localStorage.setItem(SETUP_KEY, "true");
+  clear();
+  return { session: s, type };
+}
+export const passwordSetupRequired = () => localStorage.getItem(SETUP_KEY) === "true";
+export async function setPassword(password: string) {
+  const s = await validSession();
+  if (!s) throw new Error("The invitation session has expired.");
+  const r = await fetch(`${CFG.url}/auth/v1/user`, { method: "PUT", credentials: "omit", headers: { apikey: CFG.anonKey, Authorization: `Bearer ${s.access_token}`, "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error_description || j.msg || j.message || `Auth error ${r.status}`); }
+  localStorage.removeItem(SETUP_KEY);
 }
 export async function signIn(user: string, password: string) {
   const login = user.trim().toLowerCase();
