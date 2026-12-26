@@ -15,8 +15,9 @@ export default function Login({ onDone, notice }: { onDone: () => void; notice?:
     try {
       await signIn(user, pw);
       onDone();
-    } catch {
-      setErr("Tên đăng nhập hoặc mật khẩu không đúng.");
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      setErr(/invalid login credentials/i.test(m) ? "Tên đăng nhập hoặc mật khẩu không đúng." : "Không thể đăng nhập. Hãy kiểm tra tài khoản và thử lại.");
     } finally {
       setBusy(false);
     }

@@ -1,4 +1,5 @@
 // Cài đặt Forecast: monthly seasonality factors + history mappings (legacy E2e, stored in dashboard_shared_config.forecast_settings).
+import type { SalesRow } from "../lib/sales";
 // The forecast-run Edge Function reads monthlyFactors from here.
 import { useEffect, useState } from "react";
 import { Plus, Save, Trash2 } from "lucide-react";
@@ -10,7 +11,7 @@ const DEFAULT = [1, 1, 1.6, 0.81, 0.99, 1, 1.08, 1.06, 0.91, 0.85, 1.2, 1];
 interface Mapping { targetProduct: string; sourceProduct: string }
 const tidy = (s: unknown) => (typeof s === "string" ? s.trim().replace(/\s+/g, " ") : "");
 
-export default function ForecastSettings({ canEdit, products }: { canEdit: boolean; products: string[] }) {
+export default function ForecastSettings({ canEdit, products }: { canEdit: boolean; products: string[]; salesRows: SalesRow[] }) {
   const [factors, setFactors] = useState<number[] | null>(null);
   const [maps, setMaps] = useState<Mapping[]>([]);
   const [updated, setUpdated] = useState<string | null>(null);

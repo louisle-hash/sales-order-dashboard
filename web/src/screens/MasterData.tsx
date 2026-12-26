@@ -5,7 +5,7 @@ import { Panel } from "../components/ui";
 import { dmy, num1 } from "../lib/format";
 import { LIFECYCLE_VI, loadPartMaster, savePart, type PartImport, type PartRow } from "../lib/partMaster";
 
-export default function MasterData({ canEdit }: { canEdit: boolean }) {
+export default function MasterData({ canEdit }: { canEdit: boolean; onChanged?: () => void }) {
   const [meta, setMeta] = useState<PartImport | null>(null);
   const [rows, setRows] = useState<PartRow[] | null>(null);
   const [err, setErr] = useState("");

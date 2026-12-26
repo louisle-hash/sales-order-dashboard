@@ -1,6 +1,6 @@
 // Sales order rows: loading from Supabase and the metrics used by the sales screens.
 // Ported from the legacy bundle (legacy/app.pretty.js: Vde, D4, Ga, kr, QI, gh, R2e, Ka).
-import { rest, restAll } from "./supabase";
+import { api, rest, restAll } from "./supabase";
 import { monthKey } from "./format";
 
 export interface SalesRow {
@@ -58,16 +58,45 @@ export function fromPayload(p: any, sourceRow: number): SalesRow | null {
 }
 
 export interface SalesImport { id: string; file_name: string; row_count: number; data_through_date: string | null; imported_at: string }
-export interface SalesDataset { meta: SalesImport | null; rows: SalesRow[] }
+export interface SalesDataset { meta: SalesImport | null; rows: SalesRow[]; revision: number }
 
-/** Latest complete import and all of its rows. */
-export async function loadSales(onProgress?: (done: number, total: number) => void): Promise<SalesDataset> {
-  const meta = (await rest<SalesImport[]>("dashboard_imports?select=id,file_name,row_count,data_through_date,imported_at&import_status=eq.complete&order=imported_at.desc&limit=1"))[0] || null;
-  if (!meta) return { meta: null, rows: [] };
-  onProgress?.(0, meta.row_count);
-  const raw = await restAll<{ source_row: number; payload: unknown }>(`sales_order_rows?select=source_row,payload&import_id=eq.${encodeURIComponent(meta.id)}&order=source_row.asc`, meta.row_count);
-  onProgress?.(raw.length, meta.row_count);
-  return { meta, rows: raw.map((r) => fromPayload(r.payload, r.source_row)).filter((r): r is SalesRow => !!r) };
+const countOf = (h: Headers) => Number((h.get("content-range") || "").split("/").pop()) || 0;
+// Browser cache of the rows of one import (legacy Sde/gO/xde): re-downloads only when a new import exists.
+const DB = "as-sales-cache", STORE = "datasets";
+function idb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  return new Promise((ok) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); });
+}
+async function cacheGet(key: string): Promise<unknown[] | null> {
+  const db = await idb(); if (!db) return null;
+  return new Promise((ok) => { const r = db.transaction(STORE, "readonly").objectStore(STORE).get(key); r.onsuccess = () => { ok((r.result as unknown[]) || null); db.close(); }; r.onerror = () => { ok(null); db.close(); }; });
+}
+async function cachePut(key: string, rows: unknown[]) {
+  const db = await idb(); if (!db) return;
+  await new Promise<void>((ok) => { const t = db.transaction(STORE, "readwrite"); t.objectStore(STORE).clear(); t.objectStore(STORE).put(rows, key); t.oncomplete = () => ok(); t.onerror = () => ok(); });
+  db.close();
+}
+
+/** Latest complete import that has rows visible to this account (legacy Wde/Gb/Xde), with its revision number. */
+export async function loadSales(onProgress?: (done: number, total: number) => void, userId = ""): Promise<SalesDataset> {
+  const { data: imports, headers } = await api<SalesImport[]>("/rest/v1/dashboard_imports?select=id,file_name,row_count,data_through_date,imported_at&import_status=eq.complete&order=imported_at.desc&limit=25", { headers: { Prefer: "count=exact", Range: "0-24" } });
+  const revision = Math.max(1, countOf(headers));
+  for (const meta of imports || []) {
+    if (!meta.id || !(Number(meta.row_count) > 0)) continue;
+    const { headers: h } = await api(`/rest/v1/sales_order_rows?select=id&import_id=eq.${encodeURIComponent(meta.id)}&limit=1`, { headers: { Prefer: "count=exact", Range: "0-0" } });
+    const visible = countOf(h);
+    if (visible <= 0) continue;
+    const key = `${userId}|${meta.id}|${visible}`;
+    let raw = (await cacheGet(key)) as { source_row: number; payload: unknown }[] | null;
+    if (!raw || raw.length !== visible) {
+      onProgress?.(0, visible);
+      raw = await restAll<{ source_row: number; payload: unknown }>(`sales_order_rows?select=source_row,payload&import_id=eq.${encodeURIComponent(meta.id)}&order=source_row.asc`, visible);
+      onProgress?.(raw.length, visible);
+      if (raw.length === visible) void cachePut(key, raw);
+    }
+    return { meta: { ...meta, row_count: visible }, revision, rows: raw.map((r) => fromPayload(r.payload, r.source_row)).filter((r): r is SalesRow => !!r) };
+  }
+  return { meta: null, rows: [], revision };
 }
 
 /** Shared product classification (Master Data): product key -> industry/category. */

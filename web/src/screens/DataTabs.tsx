@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { AlertOctagon, AlertTriangle, BarChart3, BookOpen, Boxes, CheckCircle2, Database, Info, LayoutGrid, Megaphone, Target, TrendingUp, Upload } from "lucide-react";
 import { Panel } from "../components/ui";
 import { dmy, num1, pct } from "../lib/format";
-import { loadSales, type SalesRow } from "../lib/sales";
+import type { SalesRow } from "../lib/sales";
 import { CFG, rest } from "../lib/supabase";
 
-function checks(rows: SalesRow[]) {
+export function qualityChecks(rows: SalesRow[]) {
   const seen = new Set<string>();
   let dup = 0;
   for (const r of rows) { const { sourceRow: _s, ...rest } = r; const k = JSON.stringify(rest); if (seen.has(k)) dup++; else seen.add(k); }
@@ -25,12 +25,8 @@ function checks(rows: SalesRow[]) {
   ];
 }
 
-export function QualityTab() {
-  const [rows, setRows] = useState<SalesRow[] | null>(null), [err, setErr] = useState("");
-  useEffect(() => { loadSales().then((d) => setRows(d.rows)).catch((e) => setErr(String(e?.message || e))); }, []);
-  if (err) return <div className="inline-error">{err}</div>;
-  if (!rows) return <p className="note">Đang đọc dữ liệu bán hàng…</p>;
-  const list = checks(rows);
+export function QualityTab({ rows }: { rows: SalesRow[] }) {
+  const list = qualityChecks(rows);
   return (
     <>
       <div className="section-lead">
