@@ -131,8 +131,8 @@ Công thức KPI (`Ga`, `kr`, `D4`, `L2e`, `QI`, `I4`, `use`, `nbe`, `rbe`, `tbe
 | SP4 | P1 | THIẾU | **Quản lý NCC** (`v2e` 68507): thẻ Tổng quan NCC (4 KPI, 3 biểu đồ, danh sách mở rộng, NCC theo nhóm) và So sánh giá theo CF-Part Group (ma trận giá, mở tới từng Part), ô lọc, ẩn NCC ngưng giao dịch, **Xuất Excel 2 sheet** | Chỉ có Lead time & chính sách |
 | SP5 | P1 | THIẾU | **Màn hình phụ NCC** (`m2e` 67607), mở khi bấm cột biểu đồ, tên NCC hoặc ô giá: 6 KPI; thẻ Phân tích giá (giá trị theo tháng, lịch sử giá từng Part, cơ cấu nhóm, Part đổi giá mạnh), PO đã mua, Chi tiết dòng PO | Không có |
 | SP6 | P1 | THIẾU | **Tồn kho** (`x2e` 69980): 4 KPI, biểu đồ theo location, cơ cấu UOM, bảng lọc/tìm, phân trang 100 dòng | Chỉ có màn nạp file |
-| SP7 | P1 | LỆCH | **Forecast** (`B0e` 63028): bảng Actual + Forecast 2026–2027 theo Part, qty và $, gộp theo Collection, tổng năm, lọc danh mục/Collection, tìm, cảnh báo dữ liệu thưa, ghi chú mượn lịch sử | Có bảng forecast theo phiên bản; thiếu Actual cạnh Forecast, giá trị $, tổng 2 năm, bộ lọc |
-| SP8 | P1 | LỆCH | **MRP** (`i2e` 66105): mức dịch vụ, sai số forecast, độ lệch lead time, tồn an toàn, MOQ và lead time sửa ngay trong bảng, lọc trạng thái/nhóm, bảng "Cách ra con số", cảnh báo thiếu khẩn và lệch UOM | Có MRP mới; cần xác nhận tồn an toàn theo mức dịch vụ, sửa MOQ tại chỗ, lọc và cảnh báo UOM có chỗ tương đương |
+| SP7 | P1 | LỆCH | **Forecast** (`B0e` 63028): bảng Actual + Forecast 2026–2027 theo Part, qty và $, gộp theo Collection, tổng năm, lọc danh mục/Collection, tìm, cảnh báo dữ liệu thưa, ghi chú mượn lịch sử | Có bảng forecast số lượng theo phiên bản, tìm theo mã. Xác nhận khi đọc `vForecast`: thiếu Actual cạnh Forecast, giá trị $, tổng từng năm, gộp theo Collection, lọc danh mục/Collection |
+| SP8 | P1 | LỆCH | **MRP** (`i2e` 66105): mức dịch vụ, sai số forecast, độ lệch lead time, tồn an toàn, MOQ và lead time sửa ngay trong bảng, lọc trạng thái/nhóm, bảng "Cách ra con số", cảnh báo thiếu khẩn và lệch UOM | Đã đọc `supply/app.js` và `packages/mrp-engine`: bộ tính có hỗ trợ tồn an toàn theo mức dịch vụ nhưng **màn hình không có chỗ chỉnh** mức dịch vụ, sai số forecast, độ lệch lead time. MOQ chỉ sửa được qua file Excel mẫu (`vLt` chỉ hiển thị). Bảng MRP không có tìm, lọc trạng thái, lọc nhóm. Không thấy cảnh báo lệch UOM |
 | SP9 | - | ĐẠT | Tổng quan cung ứng của app cũ chỉ là khung trống "Đang chờ format dữ liệu" | Bản mới đầy đủ hơn |
 
 ## 7. Lần 2: chạy hai app cạnh nhau (commit `b1847e6`)
@@ -170,4 +170,4 @@ Quyền truy cập phía máy chủ (chỉ đọc cấu hình, không thử bằ
 
 - Đăng nhập thật và nhập file thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy.
 - Trợ lý AI của app cũ trả lời được hay không: app cũ gọi sang dự án Supabase khác, nằm ngoài quyền truy cập của phiên kiểm tra. Hàm `sales-analyst` chưa có trên dự án Supabase chính.
-- Lần 2 chưa phủ: bản in, bản tiếng Anh, chấm trên đường xu hướng (C1), các màn cung ứng trong `supply/`, thao tác lưu ở các màn quản trị.
+- Lần 2 chưa phủ: bản in, bản tiếng Anh, chấm trên đường xu hướng (C1), các màn cung ứng khi có dữ liệu (mới mở được ở trạng thái trống, không lỗi), thao tác lưu ở các màn quản trị.
