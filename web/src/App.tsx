@@ -40,7 +40,7 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
     id: "supply", vi: "Hoạch định cung ứng", items: [
       { id: "supplyOverview", vi: "Tổng quan cung ứng", icon: ChartColumn, href: "supply/#tong-quan" },
       { id: "forecasting", vi: "Forecasting", icon: TrendingUp, ready: true },
-      { id: "bom", vi: "BOM", icon: ListPlus },
+      { id: "bom", vi: "BOM", icon: ListPlus, ready: true },
       { id: "demand", vi: "Nhu cầu vật tư", icon: Layers },
       { id: "inventory", vi: "Tồn kho", icon: Boxes, href: "supply/#nap-du-lieu" },
       { id: "ongoing", vi: "Ongoing", icon: RefreshCw },
@@ -282,6 +282,6 @@ function AdminArea({ page, access, data, onSalesImported, onPartsChanged }: { pa
   if (page === "accountManagement") return access.profile.role_key === "admin" ? <Accounts salespeople={salespeople} /> : <section className="panel account-access-denied"><Lock /><h2>Chỉ quản trị hệ thống được dùng màn này</h2></section>;
   if (page === "masterData") return <MasterData canEdit={canEdit} onChanged={onPartsChanged} />;
   if (page === "forecastSettings") return <ForecastSettings canEdit={canEdit} products={collections} salesRows={data?.sales.rows || []} />;
-  if (page === "dataManagement") return <DataManagement canImport={IMPORT_ROLES.has(access.profile.role_key)} rows={data?.sales.rows || []} onSalesImported={onSalesImported} onPartsChanged={onPartsChanged} />;
+  if (page === "dataManagement") return <DataManagement canImport={IMPORT_ROLES.has(access.profile.role_key)} rows={data?.sales.rows || []} fileName={data?.sales.meta?.file_name || "Chưa có file"} onSalesImported={onSalesImported} onPartsChanged={onPartsChanged} />;
   return null;
 }

@@ -126,7 +126,7 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
   );
 }
 
-export default function DataManagement({ rows, ...props }: { canImport: boolean; rows: SalesRow[]; onSalesImported: () => void; onPartsChanged: () => void }) {
+export default function DataManagement({ rows, fileName, ...props }: { canImport: boolean; rows: SalesRow[]; fileName: string; onSalesImported: () => void; onPartsChanged: () => void }) {
   const [tab, setTab] = useState("sources");
   return (
     <>
@@ -138,7 +138,7 @@ export default function DataManagement({ rows, ...props }: { canImport: boolean;
         {tab === "sources" && <Sources {...props} />}
         {tab === "quality" && <QualityTab rows={rows} />}
         {tab === "dictionary" && <DictionaryTab />}
-        {tab === "sync" && <SyncTab />}
+        {tab === "sync" && <SyncTab rows={rows} fileName={fileName} onSynced={props.onSalesImported} />}
         {tab === "guide" && <GuideTab onImport={() => setTab("sources")} go={(p) => { if (p === "dataManagement") setTab("sources"); else location.hash = `#/${p}`; }} />}
       </div>
     </>

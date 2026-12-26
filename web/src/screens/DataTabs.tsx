@@ -1,11 +1,12 @@
 // Quản trị dữ liệu tabs besides "Nguồn dữ liệu": data quality (legacy cbe/R4), metric dictionary (pbe),
 // Supabase sync status (dbe) and user guide (fbe).
-import { useEffect, useState } from "react";
-import { CloudUpload, ShieldAlert, AlertTriangle, BarChart3, BookOpen, Boxes, CheckCircle2, Database, LayoutGrid, Megaphone, Target, TrendingUp, Upload } from "lucide-react";
+import { useState } from "react";
+import { CloudUpload, ShieldAlert, AlertTriangle, BarChart3, BookOpen, Boxes, CheckCircle2, Database, LayoutGrid, Megaphone, Target, TrendingUp, TriangleAlert, Upload } from "lucide-react";
 import { Panel } from "../components/ui";
-import { dmy, num1, pct } from "../lib/format";
+import { num1, pct } from "../lib/format";
 import type { SalesRow } from "../lib/sales";
-import { CFG, rest } from "../lib/supabase";
+import { CFG, readSession } from "../lib/supabase";
+import { uploadSales } from "../lib/salesImport";
 
 export function qualityChecks(rows: SalesRow[]) {
   const seen = new Set<string>();
@@ -82,40 +83,83 @@ export function DictionaryTab() {
   );
 }
 
-export function SyncTab() {
-  const [st, setSt] = useState(""), [imports, setImports] = useState<any[]>([]);
-  const load = () => rest<any[]>("dashboard_imports?select=file_name,row_count,import_status,imported_at,data_through_date&order=imported_at.desc&limit=10").then(setImports).catch(() => setImports([]));
-  useEffect(() => { void load(); }, []);
+const SYNC_KEY = "american-star-supabase-config-v2";
+function savedSyncConfig() {
+  try { const c = JSON.parse(localStorage.getItem(SYNC_KEY) || "null"); if (c && typeof c === "object") return { url: String(c.url || CFG.url), anonKey: String(c.anonKey || CFG.anonKey), autoUpload: c.autoUpload !== false }; } catch { /* ignore */ }
+  return { url: CFG.url, anonKey: CFG.anonKey, autoUpload: true };
+}
+/** Đồng bộ Supabase tab: 1:1 port of legacy dbe. */
+export function SyncTab({ rows, fileName, onSynced }: { rows: SalesRow[]; fileName: string; onSynced?: () => void }) {
+  const [saved, setSaved] = useState(savedSyncConfig);
+  const [cfg, setCfg] = useState(saved);
+  const [msg, setMsg] = useState("");
+  const [sync, setSync] = useState<{ status: "restored" | "uploading" | "success" | "error"; done: number; total: number; message: string }>({ status: "restored", done: 0, total: 0, message: "" });
+  const ready = !!(cfg.url && cfg.anonKey);
   const test = async () => {
-    setSt("Đang kiểm tra kết nối…");
-    try { await rest("dashboard_imports?select=id&limit=1"); await rest("dashboard_shared_config?select=id&limit=1"); setSt("Kết nối thành công. Có thể truy cập các bảng cần thiết."); }
-    catch (e) { setSt(`Kết nối thất bại: ${e instanceof Error ? e.message : e}`); }
+    setMsg("Đang kiểm tra kết nối…");
+    try {
+      const r = await fetch(`${cfg.url.trim().replace(/\/$/, "")}/rest/v1/dashboard_imports?select=id&limit=1`, { headers: { apikey: cfg.anonKey, Authorization: `Bearer ${readSession()?.access_token || cfg.anonKey}` } });
+      if (!r.ok) throw new Error(`Kết nối Supabase thất bại (${r.status}): ${await r.text()}`);
+      setMsg("Kết nối thành công. Có thể truy cập các bảng cần thiết.");
+    } catch (e) { setMsg(e instanceof Error ? e.message : "Kết nối thất bại."); }
   };
+  const save = () => { localStorage.setItem(SYNC_KEY, JSON.stringify(cfg)); setSaved(cfg); setMsg("Đã lưu cấu hình trong trình duyệt này."); };
+  const upload = async () => {
+    setSync({ status: "uploading", done: 0, total: rows.length, message: "" });
+    try {
+      await uploadSales(fileName, rows, (done, total) => setSync({ status: "uploading", done, total, message: "" }));
+      setSync({ status: "success", done: rows.length, total: rows.length, message: "" });
+      onSynced?.();
+    } catch (e) { setSync({ status: "error", done: 0, total: 0, message: e instanceof Error ? e.message : String(e) }); }
+  };
+  const pct = sync.total ? sync.done / sync.total : 0;
+  const text = sync.status === "uploading" ? `Đang tải ${num1.format(sync.done)} / ${num1.format(sync.total)} dòng`
+    : sync.status === "success" ? "Tải dữ liệu lên Supabase hoàn tất."
+    : sync.status === "restored" ? `Đã khôi phục ${num1.format(rows.length)} dòng từ phiên dữ liệu Supabase mới nhất.`
+    : sync.message;
   return (
     <>
-      <div className="section-lead sync-lead"><div><span>LUỒNG DỮ LIỆU · SUPABASE REST</span><h2>Đồng bộ dữ liệu Supabase</h2><p>Lưu mỗi file được nhập thành một bản ghi phiên nhập cùng các dòng dữ liệu JSON tương ứng. App luôn đọc phiên hoàn tất mới nhất, không cần nạp lại mỗi lần mở.</p></div></div>
-      <div className="grid-2">
-        <Panel title="Kết nối" sub="Cấu hình cố định cho mọi người dùng; chỉ dùng khóa công khai, quyền đọc ghi theo tài khoản đăng nhập">
-          <p className="note">Project URL: <strong>{CFG.url}</strong></p>
-          <button className="secondary" onClick={() => void test()}><Database />Kiểm tra kết nối</button>
-          {st && <p className="note">{st}</p>}
+      <div className="section-lead sync-lead">
+        <div><span>LUỒNG DỮ LIỆU · SUPABASE REST</span><h2>Đồng bộ dữ liệu Supabase</h2><p>Lưu mỗi file được nhập thành một bản ghi phiên nhập cùng các dòng dữ liệu JSON tương ứng.</p></div>
+        <div className="lead-stat"><span>Dòng sẵn sàng</span><strong>{num1.format(rows.length)}</strong></div>
+      </div>
+      <div className="grid-2 sync-layout">
+        <Panel title="Cài đặt kết nối" sub="Sử dụng URL dự án và khóa anon/public. Tuyệt đối không nhập khóa service-role tại đây.">
+          <div className="sync-form">
+            <label>URL dự án Supabase<input value={cfg.url} onChange={(e) => setCfg((c) => ({ ...c, url: e.target.value }))} placeholder="https://your-project.supabase.co" /></label>
+            <label>Khóa anon / public<input type="password" value={cfg.anonKey} onChange={(e) => setCfg((c) => ({ ...c, anonKey: e.target.value }))} placeholder="eyJhbGciOiJIUzI1NiIs…" /></label>
+            <label className="sync-check"><input type="checkbox" checked={cfg.autoUpload} onChange={(e) => setCfg((c) => ({ ...c, autoUpload: e.target.checked }))} /><span>Tự động tải lên sau mỗi lần nhập Excel thành công</span></label>
+            <div className="sync-buttons">
+              <button className="secondary" disabled={!ready} onClick={() => void test()}><Database />Kiểm tra kết nối</button>
+              <button className="primary" disabled={!ready} onClick={save}><CheckCircle2 />Lưu cài đặt</button>
+            </div>
+            {msg && <p className="sync-message">{msg}</p>}
+          </div>
         </Panel>
-        <Panel title="Các phiên nhập bán hàng gần nhất" sub="Phiên hoàn tất mới nhất là dữ liệu đang dùng">
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>File</th><th className="num">Dòng</th><th>Trạng thái</th><th>Nhập lúc</th><th>Dữ liệu đến</th></tr></thead>
-              <tbody>{imports.map((r, i) => <tr key={i}><td>{r.file_name}</td><td className="num">{num1.format(r.row_count)}</td><td>{r.import_status === "complete" ? "Hoàn tất" : r.import_status === "failed" ? "Lỗi" : r.import_status}</td><td>{dmy(r.imported_at)}</td><td>{r.data_through_date ? dmy(r.data_through_date) : "—"}</td></tr>)}</tbody>
-            </table>
+        <Panel title="Tải bộ dữ liệu hiện tại" sub={`${fileName} · ${num1.format(rows.length)} dòng`}>
+          <div className={`sync-status ${sync.status}`}>
+            <CloudUpload />
+            <strong>{sync.status === "uploading" ? "Đang tải lên Supabase" : sync.status === "success" ? "Lần tải lên mới nhất đã hoàn tất" : sync.status === "restored" ? "Đang sử dụng dữ liệu Supabase mới nhất" : "Cần kiểm tra lần tải lên"}</strong>
+            <p>{text || "Lưu và kiểm tra kết nối, sau đó tải file hiện tại lên."}</p>
+            {sync.status === "uploading" && <div className="progress"><i style={{ width: `${pct * 100}%` }} /></div>}
+            <button className="primary" disabled={!saved.url || !saved.anonKey || sync.status === "uploading" || !rows.length} onClick={() => void upload()}><CloudUpload />{sync.status === "uploading" ? "Đang tải lên…" : "Tải dữ liệu hiện tại"}</button>
           </div>
         </Panel>
       </div>
+      <Panel title="Mô hình lưu trữ và bảo mật" sub="File HTML độc lập trên GitHub kết nối trực tiếp với Supabase thông qua bảo mật cấp dòng.">
+        <div className="security-grid">
+          <div><strong>dashboard_imports</strong><span>Một bản ghi kiểm soát cho mỗi file được tải lên: tên file, số dòng và thời gian.</span></div>
+          <div><strong>sales_order_rows</strong><span>Mỗi dòng Excel là một bản ghi liên kết với phiên nhập và được lưu dưới dạng JSONB.</span></div>
+          <div className="security-warning"><TriangleAlert /><span>Khóa anon được thiết kế để công khai. Chỉ bật các chính sách insert/select trong supabase-schema.sql; tuyệt đối không để lộ khóa service-role.</span></div>
+        </div>
+      </Panel>
     </>
   );
 }
 
 const STEPS = [
   ["Nhập dữ liệu", "Nhấn “Nhập dữ liệu” và chọn CSV, XLSX hoặc XLS. Hệ thống kiểm tra cột, đọc số tiền/ngày tháng và tự đồng bộ lên Supabase."],
-  ["Chọn phạm vi phân tích", "Dùng 3T, 6T, 12T, Lũy kế hoặc Tất cả. Có thể tiếp tục lọc nhân viên, khách hàng, tiểu bang, địa điểm và trạng thái đơn."],
+  ["Chọn phạm vi phân tích", "Dùng 3M, 6M, 12M, YTD 26, FY2025 hoặc Toàn kỳ. Có thể tiếp tục lọc nhân viên, khách hàng, tiểu bang, địa điểm và trạng thái đơn."],
   ["Đọc kết quả", "Tổng quan điều hành cho biết doanh thu, giá trị đặt hàng, tồn đơn, tỷ lệ hoàn thành và giao đúng hạn trong cùng phạm vi lọc."],
   ["Khai báo sản phẩm", "Vào Master Data để khai báo nhóm mẹ, nhóm chi tiết và gộp Twin/Full/Queen/King thành một tên sản phẩm."],
   ["Dùng Ma trận sản phẩm", "Ma trận được tách theo nhóm mẹ, nhóm theo danh mục đã khai báo và phân dải giá ASP để so sánh danh mục sản phẩm."],
@@ -123,9 +167,9 @@ const STEPS = [
 ];
 const FAQ = [
   ["File nào được hỗ trợ?", "CSV, XLSX và XLS theo cấu trúc cột của file Sale AS 25,26. Nếu không có Revenue, hệ thống dùng Shipped Price."],
-  ["Dữ liệu có được lưu không?", "Có. Mỗi lần import tạo một bản ghi dashboard_imports và các dòng sales_order_rows trên Supabase."],
-  ["Khai báo danh mục lưu ở đâu?", "Khai báo sản phẩm, nhóm mẹ và nhóm chi tiết được lưu dùng chung trên Supabase."],
-  ["Làm sao quay về toàn bộ dữ liệu?", "Nhấn Tất cả hoặc Đặt lại trong phần Phạm vi phân tích."],
+  ["Dữ liệu có được lưu không?", "Có. Khi tự động tải lên được bật, mỗi lần import tạo một bản ghi dashboard_imports và các dòng sales_order_rows trên Supabase."],
+  ["Khai báo danh mục lưu ở đâu?", "Khai báo sản phẩm, nhóm mẹ và nhóm chi tiết được lưu dùng chung trên Supabase; trình duyệt giữ một bản đệm để dự phòng."],
+  ["Làm sao quay về toàn bộ dữ liệu?", "Nhấn Toàn kỳ hoặc Đặt lại trong phần Phạm vi phân tích."],
 ];
 export function GuideTab({ onImport, go }: { onImport: () => void; go: (page: string) => void }) {
   const links: [string, string, string, typeof BarChart3][] = [

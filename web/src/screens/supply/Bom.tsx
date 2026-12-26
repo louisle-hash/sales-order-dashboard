@@ -1,0 +1,224 @@
+// BOM — Bill of Materials: 1:1 port of legacy H0e / F0e (structures with MRP BOM choice, multilevel parts, excluded BOMs).
+import { useEffect, useMemo, useState } from "react";
+import { ChevronDown, ChevronRight, CircleCheck, GitBranch, Layers, PackageCheck, RefreshCw, Search, TriangleAlert } from "lucide-react";
+import type { PartRow } from "../../lib/partMaster";
+import { normPn } from "../../lib/supplyCommon";
+import { bomKey, buildDefinitions, byOutput, fmtUsage, loadBomMeta, loadBomRows, loadSelections, mergedComponents, multilevel, saveSelection, type BomDef, type BomMeta, type BomSelection } from "../../lib/bom";
+
+function BomLines({ def }: { def: BomDef }) {
+  const merged = mergedComponents(def), repeated = new Set(merged.filter((c) => c.lineCount > 1).map((c) => `${c.partNumber}\u001f${c.uom}`));
+  return (
+    <div className="bom-line-detail">
+      <div className="bom-line-summary">
+        <span>ĐẦU RA</span><strong>{def.output.partNumber}</strong><b>{fmtUsage(def.output.quantity)} {def.output.uom}</b>
+        <small>{`${def.components.length.toLocaleString("vi-VN")} dòng cấu tạo · ${merged.length.toLocaleString("vi-VN")} mã vật tư + UOM`}</small>
+      </div>
+      <div className="bom-line-scroll">
+        <table>
+          <thead><tr><th>Lớp / Thứ tự</th><th>Part Number</th><th>Mô tả</th><th>Định mức</th><th>UOM</th><th>Tổng trong BOM</th></tr></thead>
+          <tbody>
+            {def.components.map((c, i) => {
+              const k = `${c.partNumber}\u001f${c.uom}`, m = merged.find((x) => x.partNumber === c.partNumber && x.uom === c.uom);
+              return (
+                <tr key={`${c.sourceRow}-${i}`}>
+                  <td>{c.sortOrder || i + 1}</td><td><strong>{c.partNumber}</strong></td><td>{c.itemDescription || "—"}</td>
+                  <td className="number">{fmtUsage(c.quantity)}</td><td>{c.uom}</td>
+                  <td className="number">{repeated.has(k) && m ? <><strong>{fmtUsage(m.quantity)}</strong><small>{m.lineCount} lớp được cộng</small></> : "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+type Status = "all" | "automatic" | "selected" | "required";
+export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage: boolean }) {
+  const [defs, setDefs] = useState<BomDef[]>([]), [excluded, setExcluded] = useState<BomMeta["excludedBoms"]>([]), [meta, setMeta] = useState<BomMeta | null>(null);
+  const [selections, setSelections] = useState<BomSelection[]>([]);
+  const [loading, setLoading] = useState(true), [err, setErr] = useState(""), [ok, setOk] = useState("");
+  const [tab, setTab] = useState<"structures" | "multilevel" | "excluded">("structures"), [status, setStatus] = useState<Status>("all");
+  const [q, setQ] = useState(""), [open, setOpen] = useState(""), [openMl, setOpenMl] = useState(""), [preview, setPreview] = useState<Record<string, string>>({});
+  useEffect(() => {
+    (async () => {
+      setLoading(true); setErr("");
+      try {
+        const [m, s] = await Promise.all([loadBomMeta(), loadSelections().catch(() => [])]);
+        setSelections(s);
+        if (!m) { setDefs([]); setMeta(null); return; }
+        setDefs(buildDefinitions(await loadBomRows(m)).definitions); setExcluded(m.excludedBoms); setMeta(m);
+      } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setLoading(false); }
+    })();
+  }, []);
+  const outs = useMemo(() => byOutput(defs), [defs]);
+  const ml = useMemo(() => multilevel(defs), [defs]);
+  const pm = useMemo(() => new Map(parts.map((p) => [normPn(p.partNumber), p])), [parts]);
+  const sel = useMemo(() => new Map(selections.map((s) => [s.outputPartNumber, s])), [selections]);
+  const Q = q.trim().toUpperCase();
+  const stateOf = (pn: string, list: BomDef[]): Status => (list.length === 1 ? "automatic" : sel.has(pn) ? "selected" : "required");
+  const counts = useMemo(() => {
+    const c = { all: outs.size, automatic: 0, selected: 0, required: 0 };
+    outs.forEach((l, pn) => { c[stateOf(pn, l) as "automatic"]++; });
+    return c;
+  }, [outs, sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => [...outs.entries()].filter(([pn, l]) => (status !== "all" && stateOf(pn, l) !== status ? false
+    : Q ? pn.toUpperCase().includes(Q) || l.some((d) => d.bomNumber.toUpperCase().includes(Q) || d.bomDescription.toUpperCase().includes(Q)) : true)), [outs, Q, status, sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mlRows = useMemo(() => ml.filter((m) => !Q || m.partNumber.toUpperCase().includes(Q) || m.parentBoms.some((d) => d.output.partNumber.toUpperCase().includes(Q))), [ml, Q]);
+  const ready = [...outs.entries()].filter(([pn, l]) => l.length === 1 || sel.has(pn)).length;
+  const multi = [...outs.values()].filter((l) => l.length > 1).length;
+  const repeated = defs.filter((d) => mergedComponents(d).some((c) => c.lineCount > 1)).length;
+  const choose = async (pn: string, key: string) => {
+    if (!key) return;
+    const d = outs.get(pn)?.find((x) => x.key === key); if (!d) return;
+    setErr("");
+    try {
+      const s = { outputPartNumber: pn, bomNumber: d.bomNumber, revision: d.revision };
+      await saveSelection(s);
+      setSelections((cur) => [...cur.filter((x) => x.outputPartNumber !== pn), s]);
+      setPreview((p) => ({ ...p, [pn]: d.key }));
+      setOk(`Đã chọn “${d.bomNumber}” cho MRP của ${pn}.`);
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+  };
+  const quickRequired = () => { setTab("structures"); setStatus("required"); };
+  return (
+    <div className="bom-workspace">
+      <section className="bom-hero">
+        <div>
+          <span>CẤU TRÚC SẢN PHẨM · FISHBOWL</span>
+          <h2>BOM — Bill of Materials</h2>
+          <p>Finished Good là mã thành phẩm liên kết Forecast/MRP. Chỉ BOM Active được nhập; toàn bộ lớp vật tư lặp được giữ và cộng đầy đủ.</p>
+        </div>
+        <div className="bom-hero-actions">
+          <div><small>SNAPSHOT HIỆN TẠI</small><strong>{meta ? `R${meta.revision} · ${new Date(meta.updatedAt).toLocaleDateString("vi-VN")}` : "—"}</strong><span>{meta?.fileName || "Chưa có dữ liệu BOM"}</span></div>
+          <b>Nhập BOM tại Quản trị dữ liệu</b>
+        </div>
+      </section>
+      {err ? <div className="bom-message error"><TriangleAlert />{err}</div> : null}
+      {ok ? <div className="bom-message success"><CircleCheck />{ok}</div> : null}
+      <div className="bom-kpis">
+        <article><span>THÀNH PHẨM</span><strong>{outs.size.toLocaleString()}</strong><small>Finished Good hợp lệ</small></article>
+        <article><span>BOM ACTIVE HỢP LỆ</span><strong>{defs.length.toLocaleString()}</strong><small>Đã bỏ BOM có 2 đầu ra</small></article>
+        <article className="amber clickable" role="button" tabIndex={0} onClick={quickRequired} onKeyDown={(e) => { if (e.key === "Enter") quickRequired(); }}>
+          <span>CẦN CHỌN BOM MRP</span><strong>{Math.max(outs.size - ready, 0).toLocaleString()}</strong><small>{`${multi} thành phẩm có nhiều phương thức · Bấm để lọc nhanh`}</small>
+        </article>
+        <article><span>BOM LẶP VẬT TƯ</span><strong>{repeated.toLocaleString()}</strong><small>Giữ đủ từng lớp và cộng tổng</small></article>
+        <article className="blue"><span>BOM NHIỀU TẦNG</span><strong>{ml.length.toLocaleString()}</strong><small>Vừa là đầu ra, vừa là vật tư</small></article>
+      </div>
+      <section className="bom-table-card">
+        <header className="bom-controls">
+          <div className="bom-tabs">
+            <button className={tab === "structures" ? "active" : ""} onClick={() => setTab("structures")}><Layers />Cấu trúc BOM</button>
+            <button className={tab === "multilevel" ? "active" : ""} onClick={() => setTab("multilevel")}><GitBranch />{`BOM nhiều tầng (${ml.length})`}</button>
+            <button className={tab === "excluded" ? "active" : ""} onClick={() => setTab("excluded")}><TriangleAlert />{`Đã bỏ qua (${meta?.excludedBomCount || excluded.length})`}</button>
+          </div>
+          <label><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm Part Number hoặc BOM..." /></label>
+        </header>
+        {!loading && defs.length && tab === "structures" ? (
+          <div className="bom-status-filter">
+            <button type="button" className={status === "all" ? "active" : ""} onClick={() => setStatus("all")}>Tất cả ({counts.all.toLocaleString()})</button>
+            <button type="button" className={status === "required" ? "active" : ""} onClick={() => setStatus("required")}><TriangleAlert />Cần chọn ({counts.required.toLocaleString()})</button>
+            <button type="button" className={status === "selected" ? "active" : ""} onClick={() => setStatus("selected")}><CircleCheck />Đã chọn ({counts.selected.toLocaleString()})</button>
+            <button type="button" className={status === "automatic" ? "active" : ""} onClick={() => setStatus("automatic")}>Tự động ({counts.automatic.toLocaleString()})</button>
+          </div>
+        ) : null}
+        {loading ? <div className="bom-empty"><RefreshCw className="spin" /><strong>Đang tải BOM từ Supabase</strong></div> : null}
+        {!loading && !defs.length ? <div className="bom-empty"><PackageCheck /><strong>Chưa có snapshot BOM</strong><span>Nhấn Nhập BOM để tải file Fishbowl lên Supabase.</span></div> : null}
+        {!loading && defs.length && tab === "structures" && !rows.length ? <div className="bom-empty"><Search /><strong>Không có thành phẩm khớp bộ lọc</strong><span>Thử đổi trạng thái hoặc xoá từ khoá tìm kiếm.</span></div> : null}
+        {!loading && defs.length && tab === "structures" && rows.length ? (
+          <div className="bom-table-scroll">
+            <table>
+              <thead><tr><th>Thành phẩm / Finished Good</th><th>Số phương thức</th><th>BOM dùng cho MRP</th><th>Dòng vật tư</th><th>Mã vật tư</th><th>Trạng thái</th></tr></thead>
+              <tbody>
+                {rows.map(([pn, list]) => {
+                  const s = sel.get(pn), chosen = s ? bomKey(s.bomNumber, s.revision) : list.length === 1 ? list[0].key : "";
+                  const chosenDef = list.find((d) => d.key === chosen), shown = list.find((d) => d.key === preview[pn]) || chosenDef || list[0];
+                  const isOpen = open === pn;
+                  const comps = chosenDef ? mergedComponents(chosenDef).length : new Set(list.flatMap((d) => d.components.map((c) => `${c.partNumber}\u001f${c.uom}`))).size;
+                  return [
+                    <tr key={pn} className={isOpen ? "expanded" : ""}>
+                      <td><button className="bom-output-toggle" onClick={() => setOpen(isOpen ? "" : pn)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{pn}</strong><small>{pm.get(normPn(pn))?.description || shown.output.itemDescription || "—"}</small></span></button></td>
+                      <td className="number"><strong>{list.length}</strong><small>{list.length > 1 ? "cần chọn" : "tự động"}</small></td>
+                      <td>
+                        <select value={chosen} disabled={!canManage || list.length === 1} onChange={(e) => void choose(pn, e.target.value)} className={chosen ? "" : "required"}>
+                          <option value="">— Chọn BOM cho MRP —</option>
+                          {list.map((d) => <option key={d.key} value={d.key}>{d.bomNumber} · Rev {d.revision}</option>)}
+                        </select>
+                      </td>
+                      <td className="number">{chosenDef ? chosenDef.components.length.toLocaleString() : "—"}</td>
+                      <td className="number">{comps.toLocaleString()}</td>
+                      <td>{chosen ? <span className="bom-status ready"><CircleCheck />{list.length === 1 ? "Tự động" : "Đã chọn"}</span> : <span className="bom-status required"><TriangleAlert />Chưa chọn</span>}</td>
+                    </tr>,
+                    isOpen ? (
+                      <tr key={`${pn}-detail`} className="bom-detail-row">
+                        <td colSpan={6}>
+                          {list.length > 1 ? (
+                            <div className="bom-method-preview">
+                              <div className="bom-method-preview-heading">
+                                <div><span>CÁC PHƯƠNG THỨC BOM</span><strong>{`Có ${list.length} BOM cho thành phẩm này`}</strong></div>
+                                <small>Bấm từng phương thức để xem cấu tạo. Thao tác này không thay đổi BOM dùng cho MRP.</small>
+                              </div>
+                              <div className="bom-method-preview-list">
+                                {list.map((d, i) => (
+                                  <button key={d.key} type="button" className={d.key === shown.key ? "active" : ""} onClick={() => setPreview((p) => ({ ...p, [pn]: d.key }))}>
+                                    <span>Phương thức {i + 1}</span><strong>{d.bomNumber} · Rev {d.revision}</strong>
+                                    <small>{d.components.length.toLocaleString("vi-VN")} dòng vật tư</small>
+                                    {d.key === chosen ? <b><CircleCheck />BOM MRP</b> : null}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          ) : null}
+                          <BomLines def={shown} />
+                          {list.length > 1 && !chosenDef ? <div className="bom-detail-warning"><TriangleAlert />Bạn đang xem trước cấu tạo. Hãy chọn BOM chính thức tại cột “BOM dùng cho MRP” trước khi chạy MRP.</div> : null}
+                        </td>
+                      </tr>
+                    ) : null,
+                  ];
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+        {!loading && defs.length && tab === "multilevel" ? (
+          <div className="bom-table-scroll multilevel">
+            <table>
+              <thead><tr><th>Part Number</th><th>BOM riêng của bán thành phẩm</th><th>Số BOM cha sử dụng</th><th>Ví dụ thành phẩm cha</th></tr></thead>
+              <tbody>
+                {mlRows.map((m) => {
+                  const isOpen = openMl === m.partNumber;
+                  return [
+                    <tr key={m.partNumber} className={isOpen ? "expanded" : ""}>
+                      <td><button className="bom-output-toggle" onClick={() => setOpenMl(isOpen ? "" : m.partNumber)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{m.partNumber}</strong><small>{pm.get(normPn(m.partNumber))?.description || "Bán thành phẩm có BOM riêng"}</small></span></button></td>
+                      <td className="number">{m.childBoms.length}</td>
+                      <td className="number"><strong>{m.parentBoms.length.toLocaleString()}</strong></td>
+                      <td>{m.parentBoms.slice(0, 3).map((d) => d.output.partNumber).join(" · ")}</td>
+                    </tr>,
+                    isOpen ? (
+                      <tr key={`${m.partNumber}-parents`} className="bom-detail-row">
+                        <td colSpan={4}>
+                          <div className="bom-parent-grid">
+                            <section><span>BOM tạo bán thành phẩm này</span>{m.childBoms.map((d) => <strong key={d.key}>{d.bomNumber} · Rev {d.revision}</strong>)}</section>
+                            <section><span>Được dùng trong các BOM cha</span>{m.parentBoms.map((d) => <strong key={d.key}>{d.output.partNumber}<small>{d.bomNumber}</small></strong>)}</section>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : null,
+                  ];
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+        {!loading && defs.length && tab === "excluded" ? (
+          <div className="bom-excluded-list">
+            <div className="bom-rule-note"><TriangleAlert /><div><strong>Quy tắc đã chốt</strong><span>BOM tạo ra hai Finished Good được bỏ qua hoàn toàn, không tham gia Forecast hoặc MRP.</span></div></div>
+            {excluded.length ? excluded.map((x) => <article key={bomKey(x.bomNumber, x.revision)}><strong>{x.bomNumber}</strong><span>Rev {x.revision}</span><small>{(x.finishedGoods || []).join(" · ")}</small></article>)
+              : <p>{`Snapshot hiện tại ghi nhận ${meta?.excludedBomCount || 0} BOM đã bỏ qua. Chi tiết ngoại lệ chỉ có trong phiên nhập gốc.`}</p>}
+          </div>
+        ) : null}
+      </section>
+    </div>
+  );
+}

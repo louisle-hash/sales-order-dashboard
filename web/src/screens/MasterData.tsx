@@ -52,7 +52,7 @@ export default function MasterData({ canEdit, onChanged }: { canEdit: boolean; o
     const head = PART_EXPORT_COLUMNS.map((c) => ({ value: c, fontWeight: "bold" as const, color: "#FFFFFF", backgroundColor: "#102F4A" }));
     const body = rows.map((r) => {
       const known: Record<string, string | number> = {
-        PartNumber: r.partNumber, PartDescription: r.description, PartDetails: p(r, "PartDetails"), UOM: r.uom, UPC: p(r, "UPC"), PartType: r.partType,
+        PartNumber: r.partNumber, PartDescription: p(r, "PartDescription"), PartDetails: p(r, "PartDetails"), UOM: r.uom, UPC: p(r, "UPC"), PartType: r.partType,
         Active: r.isActive ? "TRUE" : "FALSE", ABCCode: p(r, "ABCCode"), Weight: p(r, "Weight"), WeightUOM: p(r, "WeightUOM"), Width: p(r, "Width"),
         Height: p(r, "Height"), Length: p(r, "Length"), SizeUOM: p(r, "SizeUOM"), ConsumptionRate: p(r, "ConsumptionRate"), "CF-Part Group": r.partGroup,
         Leadtime: r.leadTimeDays ?? "", Ngành: r.industry, Collection: r.consolidatedProductName, "Product Model": r.productModelName, "Nhóm mẹ": r.parentGroup,
