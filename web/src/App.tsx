@@ -11,9 +11,13 @@ import Overview from "./screens/Overview";
 import Scorecard from "./screens/Scorecard";
 import Geography from "./screens/Geography";
 import Matrix from "./screens/Matrix";
+import Accounts from "./screens/Accounts";
+import MasterData from "./screens/MasterData";
+import ForecastSettings from "./screens/ForecastSettings";
+import DataManagement from "./screens/DataManagement";
 import { dmy, num1 } from "./lib/format";
 import { loadAccess, signOut, validSession, type Access } from "./lib/supabase";
-import { applyFilters, EMPTY_FILTERS, loadClassification, loadSales, priorPeriod, type Classification, type Filters, type SalesDataset } from "./lib/sales";
+import { applyFilters, EMPTY_FILTERS, loadClassification, loadSales, modelName, priorPeriod, productKey, type Classification, type Filters, type SalesDataset } from "./lib/sales";
 
 const OLD_APP = "https://louisle-hash.github.io/sales-order-dashboard/";
 type Page = { id: string; vi: string; icon: ComponentType; ready?: boolean; href?: string };
@@ -43,10 +47,10 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
   },
   {
     id: "admin", vi: "Quản trị hệ thống", items: [
-      { id: "masterData", vi: "Master Data", icon: Boxes },
-      { id: "forecastSettings", vi: "Cài đặt Forecast", icon: Settings2 },
-      { id: "dataManagement", vi: "Quản trị dữ liệu", icon: Database },
-      { id: "accountManagement", vi: "Quản trị tài khoản", icon: ShieldCheck },
+      { id: "masterData", ready: true, vi: "Master Data", icon: Boxes },
+      { id: "forecastSettings", ready: true, vi: "Cài đặt Forecast", icon: Settings2 },
+      { id: "dataManagement", ready: true, vi: "Quản trị dữ liệu", icon: Database },
+      { id: "accountManagement", ready: true, vi: "Quản trị tài khoản", icon: ShieldCheck },
     ],
   },
 ];
@@ -157,6 +161,8 @@ export default function App() {
           </div>
         ) : SALES_PAGES.has(current.id) && current.ready ? (
           <SalesArea page={current.id} access={access} />
+        ) : current.ready ? (
+          <div className="page-wrap"><AdminArea page={current.id} access={access} /></div>
         ) : (
           <div className="page-wrap">
             <NotYet page={current} />
@@ -230,3 +236,26 @@ function NotYet({ page }: { page: Page }) {
   );
 }
 
+
+const EDIT_ROLES = ["admin", "supply_admin", "planner"];
+/** Admin screens. Sales-derived pick lists (salespeople, products) come from the latest sales import, loaded on demand. */
+function AdminArea({ page, access }: { page: string; access: Access }) {
+  const [lists, setLists] = useState<{ salespeople: string[]; products: string[] }>({ salespeople: [], products: [] });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (page !== "accountManagement" && page !== "forecastSettings") return;
+    let alive = true;
+    Promise.all([loadSales(), loadClassification()]).then(([d, c]) => {
+      if (!alive) return;
+      const names = d.rows.map((r) => c.mappings[productKey(r.product, r.description)]?.displayName?.trim() || modelName(productKey(r.product, r.description)));
+      setLists({ salespeople: [...new Set(d.rows.map((r) => r.salesPerson).filter(Boolean))].sort(), products: [...new Set(names)].sort() });
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [page, tick]);
+  const canEdit = EDIT_ROLES.includes(access.profile.role_key);
+  if (page === "accountManagement") return access.profile.role_key === "admin" ? <Accounts salespeople={lists.salespeople} /> : <section className="panel account-access-denied"><Lock /><h2>Chỉ quản trị hệ thống được dùng màn này</h2></section>;
+  if (page === "masterData") return <MasterData canEdit={canEdit} />;
+  if (page === "forecastSettings") return <ForecastSettings canEdit={canEdit} products={lists.products} />;
+  if (page === "dataManagement") return <DataManagement canImport={canEdit || access.profile.role_key === "sales_admin"} onSalesImported={() => setTick((t) => t + 1)} />;
+  return null;
+}
