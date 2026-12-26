@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, CircleCheck, GitBranch, Layers, PackageCheck
 import type { PartRow } from "../../lib/partMaster";
 import { normPn } from "../../lib/supplyCommon";
 import { bomKey, buildDefinitions, byOutput, fmtUsage, loadBomMeta, loadBomRows, loadSelections, mergedComponents, multilevel, saveSelection, type BomDef, type BomMeta, type BomSelection } from "../../lib/bom";
+import { loc } from "../../lib/i18n";
 
 function BomLines({ def }: { def: BomDef }) {
   const merged = mergedComponents(def), repeated = new Set(merged.filter((c) => c.lineCount > 1).map((c) => `${c.partNumber}\u001f${c.uom}`));
@@ -11,7 +12,7 @@ function BomLines({ def }: { def: BomDef }) {
     <div className="bom-line-detail">
       <div className="bom-line-summary">
         <span>ĐẦU RA</span><strong>{def.output.partNumber}</strong><b>{fmtUsage(def.output.quantity)} {def.output.uom}</b>
-        <small>{`${def.components.length.toLocaleString("vi-VN")} dòng cấu tạo · ${merged.length.toLocaleString("vi-VN")} mã vật tư + UOM`}</small>
+        <small>{`${def.components.length.toLocaleString(loc())} dòng cấu tạo · ${merged.length.toLocaleString(loc())} mã vật tư + UOM`}</small>
       </div>
       <div className="bom-line-scroll">
         <table>
@@ -91,7 +92,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
           <p>Finished Good là mã thành phẩm liên kết Forecast/MRP. Chỉ BOM Active được nhập; toàn bộ lớp vật tư lặp được giữ và cộng đầy đủ.</p>
         </div>
         <div className="bom-hero-actions">
-          <div><small>SNAPSHOT HIỆN TẠI</small><strong>{meta ? `R${meta.revision} · ${new Date(meta.updatedAt).toLocaleDateString("vi-VN")}` : "—"}</strong><span>{meta?.fileName || "Chưa có dữ liệu BOM"}</span></div>
+          <div><small>SNAPSHOT HIỆN TẠI</small><strong>{meta ? `R${meta.revision} · ${new Date(meta.updatedAt).toLocaleDateString(loc())}` : "—"}</strong><span>{meta?.fileName || "Chưa có dữ liệu BOM"}</span></div>
           <b>Nhập BOM tại Quản trị dữ liệu</b>
         </div>
       </section>
@@ -163,7 +164,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
                                 {list.map((d, i) => (
                                   <button key={d.key} type="button" className={d.key === shown.key ? "active" : ""} onClick={() => setPreview((p) => ({ ...p, [pn]: d.key }))}>
                                     <span>Phương thức {i + 1}</span><strong>{d.bomNumber} · Rev {d.revision}</strong>
-                                    <small>{d.components.length.toLocaleString("vi-VN")} dòng vật tư</small>
+                                    <small>{d.components.length.toLocaleString(loc())} dòng vật tư</small>
                                     {d.key === chosen ? <b><CircleCheck />BOM MRP</b> : null}
                                   </button>
                                 ))}

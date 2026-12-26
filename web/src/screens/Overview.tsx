@@ -55,7 +55,7 @@ export default function Overview({ rows, priorRows, mappings }: { rows: SalesRow
             <b>{x.name}</b>
             <strong>{money.format(x.s.revenue)}</strong>
             <span>
-              {pct.format(a.revenue ? x.s.revenue / a.revenue : 0)} doanh thu · {num1.format(x.s.customers)} khách hàng
+              {`${pct.format(a.revenue ? x.s.revenue / a.revenue : 0)} doanh thu · ${num1.format(x.s.customers)} khách hàng`}
             </span>
           </article>
         ))}

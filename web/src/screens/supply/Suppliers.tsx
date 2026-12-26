@@ -5,7 +5,8 @@ import { ChartColumn, ChevronDown, ChevronRight, DollarSign, Download, Layers, S
 import writeXlsxFile from "write-excel-file/browser";
 import type { PartRow } from "../../lib/partMaster";
 import { partResolver } from "../../lib/supplyCommon";
-import { dayVi, moneyK, num2, statusName, sumOf, usd0, usd2, type PoRow } from "../../lib/purchasing";
+import { isEn } from "../../lib/i18n";
+import { dayVi, linesWord, moneyK, num2, statusName, sumOf, usd0, usd2, type PoRow } from "../../lib/purchasing";
 import { Kpi } from "./Purchasing";
 
 export interface PriceRow extends PoRow { canonicalPartNumber: string; masterDescription: string; partGroup: string; priceDate: string; poValue: number }
@@ -281,7 +282,7 @@ function SupplierDrill({ supplier, rows, initialPartKey, initialView, scopeLabel
           <section className="supplier-inside-kpis">
             <article><span>GIÁ TRỊ PO</span><strong>{moneyK(N)}</strong><small>{pos.length} PO</small></article>
             <article><span>CF-PART GROUP</span><strong>{mix.length}</strong><small>{partsList.length} Part + UOM</small></article>
-            <article><span>SL ĐẶT</span><strong>{num2.format(P)}</strong><small>{rows.length.toLocaleString()} dòng PO</small></article>
+            <article><span>SL ĐẶT</span><strong>{num2.format(P)}</strong><small>{rows.length.toLocaleString()} {isEn() ? "PO lines" : "dòng PO"}</small></article>
             <article><span>TỶ LỆ ĐÃ NHẬN</span><strong>{(rate * 100).toFixed(1)}%</strong><small>{num2.format(recv)} đã nhận</small></article>
             <article className={ups ? "warning" : ""}><span>PART TĂNG GIÁ</span><strong>{ups}</strong><small>So với lần mua trước</small></article>
             <article><span>PO GẦN NHẤT</span><strong>{latest.slice(0, 7) || "—"}</strong><small>{latest ? dayVi(latest) : "—"}</small></article>
@@ -349,13 +350,13 @@ function SupplierDrill({ supplier, rows, initialPartKey, initialView, scopeLabel
               <header><div><span>LỊCH SỬ PURCHASE ORDER</span><h3>Các PO đã mua từ nhà cung cấp</h3></div><b>{pos.length} PO</b></header>
               <div><table>
                 <thead><tr><th>PO</th><th>Ngày PO</th><th>Trạng thái</th><th>CF-Part Group</th><th>Số Part</th><th>Giá trị PO</th><th>SL đặt</th><th>Đã nhận</th><th>Date Scheduled</th></tr></thead>
-                <tbody>{pos.slice(0, 300).map((r) => <tr key={r.poNumber}><td><strong>{r.poNumber}</strong><small>{r.lines} dòng</small></td><td>{dayVi(r.date)}</td><td>{r.statusId} · {statusName(r.statusId)}</td><td>{[...r.groups].join(" · ")}</td><td className="number">{r.parts.size}</td><td className="number emphasis">{usd0.format(r.value)}</td><td className="number">{num2.format(r.ordered)}</td><td className="number">{num2.format(r.received)}</td><td>{dayVi(r.scheduledDate)}</td></tr>)}</tbody>
+                <tbody>{pos.slice(0, 300).map((r) => <tr key={r.poNumber}><td><strong>{r.poNumber}</strong><small>{r.lines} {linesWord()}</small></td><td>{dayVi(r.date)}</td><td>{r.statusId} · {statusName(r.statusId)}</td><td>{[...r.groups].join(" · ")}</td><td className="number">{r.parts.size}</td><td className="number emphasis">{usd0.format(r.value)}</td><td className="number">{num2.format(r.ordered)}</td><td className="number">{num2.format(r.received)}</td><td>{dayVi(r.scheduledDate)}</td></tr>)}</tbody>
               </table></div>
             </section>
           ) : null}
           {view === "poDetail" ? (
             <section className="supplier-inside-card supplier-po-history supplier-po-line-history">
-              <header><div><span>CHI TIẾT VẬT TƯ THEO TỪNG PO</span><h3>Part, số lượng và đơn giá trên từng dòng mua hàng</h3></div><b>{lines.length.toLocaleString()} dòng</b></header>
+              <header><div><span>CHI TIẾT VẬT TƯ THEO TỪNG PO</span><h3>Part, số lượng và đơn giá trên từng dòng mua hàng</h3></div><b>{lines.length.toLocaleString()} {linesWord()}</b></header>
               <div><table>
                 <thead><tr><th>PO</th><th>Ngày PO</th><th>CF-Part Group</th><th>Part Number</th><th>UOM</th><th>SL đặt</th><th>Đã nhận</th><th>Đơn giá NVL</th><th>Giá trị dòng</th><th>Trạng thái</th><th>Date Scheduled</th></tr></thead>
                 <tbody>{lines.slice(0, 600).map((r) => <tr key={`${r.poNumber}-${r.sourceRow}`}><td><strong>{r.poNumber}</strong><small>Line {r.itemLine}</small></td><td>{dayVi(r.priceDate)}</td><td>{r.partGroup}</td><td><strong>{r.canonicalPartNumber}</strong><small>{r.masterDescription}</small></td><td>{r.uom}</td><td className="number">{num2.format(r.orderedQuantity)}</td><td className="number">{num2.format(r.fulfilledQuantity)}</td><td className="number emphasis">{usd2.format(r.unitPrice)}</td><td className="number">{usd0.format(r.poValue)}</td><td>{r.statusId} · {statusName(r.statusId)}</td><td>{dayVi(r.scheduledReceiptDate)}</td></tr>)}</tbody>

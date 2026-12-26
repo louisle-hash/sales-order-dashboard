@@ -4,6 +4,7 @@ import { Download, Pencil, Save, Search, X } from "lucide-react";
 import writeXlsxFile from "write-excel-file/browser";
 import { num1 } from "../lib/format";
 import { LIFECYCLE_VI, PART_EXPORT_COLUMNS, loadPartMaster, savePart, type PartImport, type PartRow } from "../lib/partMaster";
+import { loc } from "../lib/i18n";
 
 const LIFECYCLE_ORDER = ["new", "growth", "decline", "stable", "death"];
 const CLASS_COLS = ["CF-Part Group", "Ngành", "Collection", "Product Model", "Nhóm mẹ", "Danh mục đã khai báo"];
@@ -93,7 +94,7 @@ export default function MasterData({ canEdit, onChanged }: { canEdit: boolean; o
         <div className="part-master-toolbar">
           <div>
             <strong>Danh sách Part Master</strong>
-            <span>{loading ? "Đang tải từ Supabase…" : meta ? `${meta.file_name} · R${meta.revision} · ${new Date(meta.imported_at).toLocaleString("vi-VN")}` : "Chưa có phiên Master Data trên Supabase"}</span>
+            <span>{loading ? "Đang tải từ Supabase…" : meta ? `${meta.file_name} · R${meta.revision} · ${new Date(meta.imported_at).toLocaleString(loc())}` : "Chưa có phiên Master Data trên Supabase"}</span>
           </div>
           <div className="part-master-actions">
             <button className="secondary" disabled={!rows.length} onClick={() => void exportExcel()}><Download />Xuất Excel</button>

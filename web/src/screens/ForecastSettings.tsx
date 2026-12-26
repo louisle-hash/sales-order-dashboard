@@ -5,6 +5,7 @@ import { ArrowRight, Calculator, CircleCheck, CloudUpload, Copy, Plus, RefreshCw
 import { api, readSession, rest } from "../lib/supabase";
 import { rowDate, type SalesRow } from "../lib/sales";
 import { loadPartMaster, modelFromPart, type PartRow } from "../lib/partMaster";
+import { isEn, loc, monShort } from "../lib/i18n";
 
 const DEFAULT = [1, 1, 1.6, 0.81, 0.99, 1, 1.08, 1.06, 0.91, 0.85, 1.2, 1];
 interface Mapping { targetProduct: string; sourceProduct: string }
@@ -135,7 +136,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
         </div>
         <div className="forecast-settings-cloud">
           <CloudUpload />
-          <div><small>SUPABASE</small><strong>{settings.updatedAt ? new Date(settings.updatedAt).toLocaleString("vi-VN") : "Cấu hình mặc định"}</strong></div>
+          <div><small>SUPABASE</small><strong>{settings.updatedAt ? new Date(settings.updatedAt).toLocaleString(loc()) : "Cấu hình mặc định"}</strong></div>
         </div>
       </section>
 
@@ -143,28 +144,28 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
         <header>
           <div><span>HỆ SỐ MÙA VỤ THEO THÁNG</span><h3>Thông số đang dùng và dữ liệu tham khảo</h3></div>
           <div className="seasonality-actions">
-            <button type="button" onClick={() => copyYear("prior")} disabled={lock}><Copy /> Sao chép {ref.priorYear}</button>
-            <button type="button" onClick={() => copyYear("current")} disabled={lock}><Copy /> Sao chép {ref.currentYear}</button>
+            <button type="button" onClick={() => copyYear("prior")} disabled={lock}><Copy /> {`Sao chép ${ref.priorYear}`}</button>
+            <button type="button" onClick={() => copyYear("current")} disabled={lock}><Copy /> {`Sao chép ${ref.currentYear}`}</button>
             <button type="button" onClick={() => setDraft((d) => ({ ...d, monthlyFactors: [...DEFAULT] }))} disabled={lock}><RefreshCw /> Mặc định</button>
             <button className="primary" type="button" onClick={() => void save()} disabled={lock}><Save /> {busy ? "Đang lưu…" : "Lưu cấu hình"}</button>
           </div>
         </header>
         <div className="seasonality-scroll">
           <table>
-            <thead><tr><th>Chỉ tiêu</th>{DEFAULT.map((_, i) => <th key={i}>T{i + 1}</th>)}</tr></thead>
+            <thead><tr><th>Chỉ tiêu</th>{DEFAULT.map((_, i) => <th key={i}>{isEn() ? monShort(i + 1) : `T${i + 1}`}</th>)}</tr></thead>
             <tbody>
               <tr className="seasonality-input-row">
                 <th><SlidersHorizontal /><span>Hệ số đang cài đặt</span></th>
-                {draft.monthlyFactors.map((v, i) => <td key={i}><input aria-label={`T${i + 1} factor`} type="number" min={0} max={5} step={0.01} value={v} disabled={!canEdit} onChange={(e) => setFactor(i, e.target.value)} /></td>)}
+                {draft.monthlyFactors.map((v, i) => <td key={i}><input aria-label={`${monShort(i + 1)} factor`} type="number" min={0} max={5} step={0.01} value={v} disabled={!canEdit} onChange={(e) => setFactor(i, e.target.value)} /></td>)}
               </tr>
-              <tr><th><span>Mùa vụ theo SO {ref.priorYear}</span><small>Số SO tháng này ÷ tháng trước</small></th>{ref.months.map((m) => <td key={m.month}><strong>{r2(m.priorOrderRatio)}</strong></td>)}</tr>
-              <tr className="seasonality-qty-row"><th>Actual SO {ref.priorYear}</th>{ref.months.map((m) => <td key={m.month}>{f1.format(m.priorOrders)}</td>)}</tr>
-              <tr><th><span>Mùa vụ theo Qty {ref.priorYear}</span><small>Qty tháng này ÷ tháng trước</small></th>{ref.months.map((m) => <td key={m.month}><strong>{r2(m.priorQtyRatio)}</strong></td>)}</tr>
-              <tr className="seasonality-qty-row"><th>Actual Qty {ref.priorYear}</th>{ref.months.map((m) => <td key={m.month}>{f1.format(m.priorQty)}</td>)}</tr>
-              <tr><th><span>Mùa vụ theo SO {ref.currentYear}</span><small>Dữ liệu đến {ref.cutoffMonth}</small></th>{ref.months.map((m) => <td key={m.month} className={m.currentOrderRatio == null ? "future" : ""}><strong>{r2(m.currentOrderRatio)}</strong></td>)}</tr>
-              <tr className="seasonality-qty-row"><th>Actual SO {ref.currentYear}</th>{ref.months.map((m) => <td key={m.month} className={m.currentOrders ? "" : "future"}>{m.currentOrders ? f1.format(m.currentOrders) : "—"}</td>)}</tr>
-              <tr><th><span>Mùa vụ theo Qty {ref.currentYear}</span><small>Dữ liệu đến {ref.cutoffMonth}</small></th>{ref.months.map((m) => <td key={m.month} className={m.currentQtyRatio == null ? "future" : ""}><strong>{r2(m.currentQtyRatio)}</strong></td>)}</tr>
-              <tr className="seasonality-qty-row"><th>Actual Qty {ref.currentYear}</th>{ref.months.map((m) => <td key={m.month} className={m.currentQty ? "" : "future"}>{m.currentQty ? f1.format(m.currentQty) : "—"}</td>)}</tr>
+              <tr><th><span>{`Mùa vụ theo SO ${ref.priorYear}`}</span><small>Số SO tháng này ÷ tháng trước</small></th>{ref.months.map((m) => <td key={m.month}><strong>{r2(m.priorOrderRatio)}</strong></td>)}</tr>
+              <tr className="seasonality-qty-row"><th>{isEn() ? `${ref.priorYear} actual SO` : `Actual SO ${ref.priorYear}`}</th>{ref.months.map((m) => <td key={m.month}>{f1.format(m.priorOrders)}</td>)}</tr>
+              <tr><th><span>{`Mùa vụ theo Qty ${ref.priorYear}`}</span><small>Qty tháng này ÷ tháng trước</small></th>{ref.months.map((m) => <td key={m.month}><strong>{r2(m.priorQtyRatio)}</strong></td>)}</tr>
+              <tr className="seasonality-qty-row"><th>{isEn() ? `${ref.priorYear} actual qty` : `Actual Qty ${ref.priorYear}`}</th>{ref.months.map((m) => <td key={m.month}>{f1.format(m.priorQty)}</td>)}</tr>
+              <tr><th><span>{`Mùa vụ theo SO ${ref.currentYear}`}</span><small>{`Dữ liệu đến ${ref.cutoffMonth}`}</small></th>{ref.months.map((m) => <td key={m.month} className={m.currentOrderRatio == null ? "future" : ""}><strong>{r2(m.currentOrderRatio)}</strong></td>)}</tr>
+              <tr className="seasonality-qty-row"><th>{isEn() ? `${ref.currentYear} actual SO` : `Actual SO ${ref.currentYear}`}</th>{ref.months.map((m) => <td key={m.month} className={m.currentOrders ? "" : "future"}>{m.currentOrders ? f1.format(m.currentOrders) : "—"}</td>)}</tr>
+              <tr><th><span>{`Mùa vụ theo Qty ${ref.currentYear}`}</span><small>{`Dữ liệu đến ${ref.cutoffMonth}`}</small></th>{ref.months.map((m) => <td key={m.month} className={m.currentQtyRatio == null ? "future" : ""}><strong>{r2(m.currentQtyRatio)}</strong></td>)}</tr>
+              <tr className="seasonality-qty-row"><th>{isEn() ? `${ref.currentYear} actual qty` : `Actual Qty ${ref.currentYear}`}</th>{ref.months.map((m) => <td key={m.month} className={m.currentQty ? "" : "future"}>{m.currentQty ? f1.format(m.currentQty) : "—"}</td>)}</tr>
             </tbody>
           </table>
         </div>

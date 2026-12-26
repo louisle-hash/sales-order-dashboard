@@ -1,5 +1,6 @@
 // Purchase-order snapshot shared by Ongoing and Quản lý NCC (legacy Rm / tD / d2e cache, zpe status names, formatters).
 import { api, restAll } from "./supabase";
+import { isEn, loc } from "./i18n";
 
 export interface PoRow {
   sourceRow: number; poNumber: string; statusId: number; vendorName: string; vendorContact: string; shipToName: string; locationGroup: string;
@@ -35,4 +36,6 @@ export const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency
 export const usd2 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const num2 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 export const moneyK = (e: number) => { const t = Math.abs(e); return t >= 1e6 ? `$${(e / 1e6).toFixed(1)}M` : t >= 1e3 ? `$${(e / 1e3).toFixed(0)}K` : usd0.format(e); };
-export const dayVi = (e: string | null | undefined) => (e ? new Intl.DateTimeFormat("vi-VN", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC" }).format(new Date(`${e}T00:00:00Z`)) : "—");
+/** "lines" in English, as the old purchasing screens said (elsewhere "dòng" is "rows"). */
+export const linesWord = () => (isEn() ? "lines" : "dòng");
+export const dayVi = (e: string | null | undefined) => (e ? new Intl.DateTimeFormat(loc(), { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC" }).format(new Date(`${e}T00:00:00Z`)) : "—");

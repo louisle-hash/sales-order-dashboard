@@ -67,7 +67,7 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
       <section className="inventory-source-bar">
         <FileSpreadsheet />
         <div>
-          <strong>{loading ? "Đang xử lý Inventory.xlsx…" : snap ? "Dữ liệu tồn đã sẵn sàng" : "Chưa có dữ liệu tồn kho"}</strong>
+          <strong>{loading ? "Đang xử lý Inventory.xlsx…" : "Dữ liệu tồn đã sẵn sàng"}</strong>
           <span>{snap ? `${snap.includedRowCount.toLocaleString()} dòng được tính · ${snap.excludedRowCount.toLocaleString()} dòng ngoài phạm vi` : "Nhập file tồn kho để bắt đầu."}</span>
         </div>
         <b>Nhập file tại Quản trị dữ liệu</b>

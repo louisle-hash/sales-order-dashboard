@@ -6,6 +6,7 @@ import { DATA_TABS, DictionaryTab, GuideTab, QualityTab, SyncTab } from "./DataT
 import { api, rest, restAll } from "../lib/supabase";
 import { parseSalesFile, uploadSales } from "../lib/salesImport";
 import { normPart, parseBomFile, parseInventoryFile, parsePartFile, parsePurchasingFile, syncPlanningMaster, uploadBom, uploadInventory, uploadPart, uploadPurchasing } from "../lib/sourceImports";
+import { loc } from "../lib/i18n";
 
 type Kind = "part" | "inventory" | "purchasing" | "sales" | "bom";
 type Status = Record<string, any> & { revision: number };
@@ -104,7 +105,7 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
               <p>{s.desc}</p>
               <dl>
                 <div><dt>FILE HIỆN TẠI</dt><dd>{st?.file_name || "—"}</dd></div>
-                <div><dt>CẬP NHẬT LÚC</dt><dd>{st ? new Date(st.imported_at).toLocaleString("vi-VN") : "—"}</dd></div>
+                <div><dt>CẬP NHẬT LÚC</dt><dd>{st ? new Date(st.imported_at).toLocaleString(loc()) : "—"}</dd></div>
                 <div><dt>PHẠM VI</dt><dd>{loading ? "Đang kiểm tra…" : scope(s.id, st)}</dd></div>
               </dl>
               <footer>

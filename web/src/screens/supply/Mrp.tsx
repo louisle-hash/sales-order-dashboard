@@ -9,10 +9,11 @@ import { buildDefinitions, loadBomMeta, loadBomRows, loadSelections, materialDem
 import { loadPurchasing, type PoRow } from "../../lib/purchasing";
 import { buildMrpLines, loadPolicies, monthlyBuckets, runMrp, savePolicy, type MrpInput, type MrpLine, type MrpPolicy, type MrpResult } from "../../lib/mrp";
 import { loadInventory, type InvSnap } from "./Inventory";
+import { isEn, loc } from "../../lib/i18n";
 
-const nf = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 0, maximumFractionDigits: 5 });
-const Yt = (e: number) => nf.format(e);
-const monthVi = (e: string) => `T${Number(e.slice(5, 7))}/${e.slice(2, 4)}`;
+const nfs: Record<string, Intl.NumberFormat> = {};
+const Yt = (e: number) => (nfs[loc()] ||= new Intl.NumberFormat(loc(), { minimumFractionDigits: 0, maximumFractionDigits: 5 })).format(e);
+const monthVi = (e: string) => (isEn() ? e : `T${Number(e.slice(5, 7))}/${e.slice(2, 4)}`);
 type Status = "setup" | "uom" | "emergency" | "buy" | "covered";
 const STATUS_VI: Record<Status, string> = { setup: "Thiếu chính sách", uom: "Cần quy đổi UOM", emergency: "Thiếu khẩn", buy: "Cần mua", covered: "Đủ hàng" };
 const statusOf = (l: MrpLine, r: MrpResult): Status => (l.policyComplete ? (l.demandUomMismatch || l.inventoryUomMismatch || l.purchaseOrderUomMismatch ? "uom" : r.emergencyShortage > 0 ? "emergency" : r.plannedOrderQuantity > 0 ? "buy" : "covered") : "setup");
@@ -132,7 +133,9 @@ export default function Mrp({ salesRows, parts, settings, canManage }: { salesRo
       </section>
       <div className="live-mrp-message plan-note" data-no-i18n style={{ fontSize: 13, fontWeight: 500 }}>
         <Info />
-        <span>Bảng này là MRP của app cũ (tính theo từng vật tư, ngay trên trình duyệt). <b>Kế hoạch đặt hàng NCC</b> không dùng bảng này: nó lấy kết quả của <a href="supply/#chay-mrp">Chạy MRP theo NCC</a> (lead time theo NCC, forecast đã duyệt), nên hai bên có thể ra số khác nhau.</span>
+        {isEn()
+          ? <span>This table is the old app's MRP (per item, calculated in the browser). The <b>supplier order plan</b> does not use it: it takes the result of <a href="supply/#chay-mrp">Run MRP by supplier</a> (supplier lead times, approved forecast), so the two can show different numbers.</span>
+          : <span>Bảng này là MRP của app cũ (tính theo từng vật tư, ngay trên trình duyệt). <b>Kế hoạch đặt hàng NCC</b> không dùng bảng này: nó lấy kết quả của <a href="supply/#chay-mrp">Chạy MRP theo NCC</a> (lead time theo NCC, forecast đã duyệt), nên hai bên có thể ra số khác nhau.</span>}
       </div>
       {err ? <div className="live-mrp-message error"><TriangleAlert />{err}</div> : null}
       {loading ? <div className="live-mrp-message"><RefreshCw className="spin" />Đang nối Forecast, BOM, tồn kho và PO...</div> : null}

@@ -6,8 +6,10 @@ import type { PartRow } from "../../lib/partMaster";
 import { buildForecast } from "../../lib/forecastPlan";
 import { buildDefinitions, fmtUsage, loadBomMeta, loadBomRows, loadSelections, materialDemand, type BomDef, type BomMeta, type BomSelection, type MaterialLine } from "../../lib/bom";
 import { sum, type ForecastSettingsData } from "../../lib/supplyCommon";
+import { isEn, loc, monShort } from "../../lib/i18n";
 
-const qty = (v: number) => new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 0, maximumFractionDigits: 5 }).format(v);
+const nfs: Record<string, Intl.NumberFormat> = {};
+const qty = (v: number) => (nfs[loc()] ||= new Intl.NumberFormat(loc(), { minimumFractionDigits: 0, maximumFractionDigits: 5 })).format(v);
 
 export default function Demand({ salesRows, parts, settings }: { salesRows: SalesRow[]; parts: PartRow[]; settings: ForecastSettingsData }) {
   const [defs, setDefs] = useState<BomDef[]>([]), [selections, setSelections] = useState<BomSelection[]>([]), [meta, setMeta] = useState<BomMeta | null>(null);
@@ -63,7 +65,7 @@ export default function Demand({ salesRows, parts, settings }: { salesRows: Sale
         <label><span>NĂM KẾ HOẠCH</span><div className="demand-year-buttons">{["2026", "2027"].map((y) => <button key={y} type="button" className={year === y ? "active" : ""} onClick={() => setYear(y)}>{y}</button>)}</div></label>
         <label><span>CF-PART GROUP</span><select value={group} onChange={(e) => setGroup(e.target.value)}><option value="all">Tất cả nhóm</option>{groups.map((g) => <option key={g} value={g}>{g}</option>)}</select></label>
         <label><span>TÌM VẬT TƯ</span><div className="demand-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Part Number hoặc mô tả..." /></div></label>
-        <div className="demand-snapshot"><CalendarRange /><div><small>BOM SNAPSHOT</small><strong>{meta ? `R${meta.revision}` : "—"}</strong><span>{meta ? new Date(meta.updatedAt).toLocaleDateString("vi-VN") : "Chưa có dữ liệu"}</span></div></div>
+        <div className="demand-snapshot"><CalendarRange /><div><small>BOM SNAPSHOT</small><strong>{meta ? `R${meta.revision}` : "—"}</strong><span>{meta ? new Date(meta.updatedAt).toLocaleDateString(loc()) : "Chưa có dữ liệu"}</span></div></div>
       </section>
       <section className="demand-table-card">
         <header>
@@ -79,7 +81,7 @@ export default function Demand({ salesRows, parts, settings }: { salesRows: Sale
               <thead>
                 <tr>
                   <th>CF-PART GROUP</th><th>PART NUMBER</th><th>UOM</th>
-                  {months.map((m) => <th key={m} className={m <= demand.cutoffMonth ? "actual" : "forecast"}>{`T${Number(m.slice(5, 7))}`}<small>{m}</small></th>)}
+                  {months.map((m) => <th key={m} className={m <= demand.cutoffMonth ? "actual" : "forecast"}>{isEn() ? monShort(Number(m.slice(5, 7))) : `T${Number(m.slice(5, 7))}`}<small>{m}</small></th>)}
                   <th>{`TỔNG ${year}`}</th>
                 </tr>
               </thead>

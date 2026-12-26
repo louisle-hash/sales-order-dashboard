@@ -4,6 +4,7 @@ import { CalendarRange, PackageSearch, Search, TrendingUp, TriangleAlert } from 
 import type { SalesRow } from "../../lib/sales";
 import type { PartRow } from "../../lib/partMaster";
 import { buildForecast, monthTotals, type Cell, type ForecastLine } from "../../lib/forecastPlan";
+import { isEn, monShort } from "../../lib/i18n";
 import { moneyShort, qtyFmt, sum, type ForecastSettingsData } from "../../lib/supplyCommon";
 
 function Value({ cell, total = false }: { cell?: Cell; total?: boolean }) {
@@ -12,7 +13,7 @@ function Value({ cell, total = false }: { cell?: Cell; total?: boolean }) {
 }
 const agg = (cells: Cell[], month: string): Cell => ({ month, qty: sum(cells.map((c) => c.qty)), revenue: sum(cells.map((c) => c.revenue)), kind: cells.some((c) => c.kind === "forecast") ? "forecast" : "actual" });
 const yearCell = (l: ForecastLine, y: string) => agg(l.cells.filter((c) => c.month.startsWith(y)), y);
-const label = (m: string) => `T${m.slice(5, 7)}`;
+const label = (m: string) => (isEn() ? monShort(Number(m.slice(5, 7))) : `T${m.slice(5, 7)}`);
 
 export default function Forecasting({ salesRows, parts, settings }: { salesRows: SalesRow[]; parts: PartRow[]; settings: ForecastSettingsData }) {
   const plan = useMemo(() => buildForecast(salesRows, parts, settings), [salesRows, parts, settings]);
