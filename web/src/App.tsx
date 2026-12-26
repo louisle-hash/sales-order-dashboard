@@ -9,6 +9,7 @@ import Login from "./components/Login";
 import FilterBar from "./components/Filters";
 import Overview from "./screens/Overview";
 import Scorecard from "./screens/Scorecard";
+import Geography from "./screens/Geography";
 import { dmy, num1 } from "./lib/format";
 import { loadAccess, signOut, validSession, type Access } from "./lib/supabase";
 import { applyFilters, EMPTY_FILTERS, loadMappings, loadSales, priorPeriod, type Filters, type Mappings, type SalesDataset } from "./lib/sales";
@@ -23,7 +24,7 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
       { id: "customers", ready: true, vi: "Khách hàng", icon: Users },
       { id: "products", ready: true, vi: "Sản phẩm & SKU", icon: Package },
       { id: "matrix", vi: "Ma trận sản phẩm", icon: Grid3x3 },
-      { id: "geography", vi: "Khu vực & địa điểm", icon: Map },
+      { id: "geography", ready: true, vi: "Khu vực & địa điểm", icon: Map },
     ],
   },
   {
@@ -206,6 +207,7 @@ function SalesArea({ page, access }: { page: string; access: Access }) {
         {page === "overview" && <Overview rows={rows} priorRows={prior} mappings={maps} />}
         {page === "sales" && <Scorecard rows={rows} dimension="salesPerson" title="Bảng điểm nhân viên bán hàng" mappings={maps} />}
         {page === "customers" && <Scorecard rows={rows} dimension="customer" title="Danh mục khách hàng" mappings={maps} />}
+        {page === "geography" && <Geography rows={rows} />}
         {page === "products" && <Scorecard rows={rows} dimension="product" title="Hiệu suất sản phẩm" mappings={maps} />}
       </div>
     </>
