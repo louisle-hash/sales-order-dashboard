@@ -1,10 +1,18 @@
 const ALLOWED_ORIGINS = new Set([
   "https://louisle-hash.github.io",
+  "https://as-supply-chain-app.vercel.app",
   "http://localhost:4173",
   "http://127.0.0.1:4173",
   "http://localhost:5173",
   "http://127.0.0.1:5173",
 ]);
+
+const MIN_PASSWORD_LENGTH = 8;
+
+// Accounts are addressed by username; Supabase Auth still needs an email, so
+// the username is expanded to one here. No mail is ever sent to it.
+const ACCOUNT_EMAIL_DOMAIN = "americanstarus.com";
+const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{1,}$/;
 
 const VALID_ROLES = new Set([
   "admin",
@@ -49,6 +57,14 @@ function serviceHeaders(serviceKey: string, extra: HeadersInit = {}) {
 
 function stringValue(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
+}
+
+/** Resolves the sign-in address for a username, or "" when it is not usable. */
+function accountEmail(username: string) {
+  const value = username.trim().toLowerCase();
+  if (value.includes("@"))
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? value : "";
+  return USERNAME_RE.test(value) ? `${value}@${ACCOUNT_EMAIL_DOMAIN}` : "";
 }
 
 function managedUser(authUser: JsonRecord, profile?: JsonRecord) {
@@ -211,31 +227,43 @@ Deno.serve(async (request) => {
       });
     }
 
-    if (action === "invite") {
-      const email = stringValue(payload.email).toLowerCase();
+    if (action === "create") {
+      const email = accountEmail(
+        stringValue(payload.username) || stringValue(payload.email),
+      );
       const fullName = stringValue(payload.fullName);
       const roleKey = stringValue(payload.roleKey);
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-        return json(responseOrigin, 400, { error: "A valid email is required." });
+      const password = typeof payload.password === "string" ? payload.password : "";
+      if (!email)
+        return json(responseOrigin, 400, {
+          error:
+            "The username must be at least 2 characters and may only contain letters, digits, dot, underscore or hyphen.",
+        });
       if (!fullName)
         return json(responseOrigin, 400, { error: "Full name is required." });
       if (!VALID_ROLES.has(roleKey))
         return json(responseOrigin, 400, { error: "The role is not valid." });
+      if (password.length < MIN_PASSWORD_LENGTH)
+        return json(responseOrigin, 400, {
+          error: `The password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
+        });
 
-      const redirectTo =
-        "https://louisle-hash.github.io/sales-order-dashboard/";
-      const invited = (await readJson(
-        await fetch(
-          `${supabaseUrl}/auth/v1/invite?redirect_to=${encodeURIComponent(redirectTo)}`,
-          {
-            method: "POST",
-            headers: serviceHeaders(serviceKey),
-            body: JSON.stringify({ email, data: { full_name: fullName } }),
-          },
-        ),
+      // The account is created ready to sign in: no confirmation email is sent
+      // and the administrator hands the password over directly.
+      const created = (await readJson(
+        await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
+          method: "POST",
+          headers: serviceHeaders(serviceKey),
+          body: JSON.stringify({
+            email,
+            password,
+            email_confirm: true,
+            user_metadata: { full_name: fullName },
+          }),
+        }),
       )) as JsonRecord;
-      const userId = stringValue(invited.id);
-      if (!userId) throw new Error("Supabase did not return the invited user.");
+      const userId = stringValue(created.id);
+      if (!userId) throw new Error("Supabase did not return the new user.");
 
       const profileBody = {
         user_id: userId,
@@ -259,12 +287,12 @@ Deno.serve(async (request) => {
       )) as JsonRecord[];
       await writeAudit(supabaseUrl, serviceKey, {
         actorUserId: callerId,
-        actionKey: "account.invited",
+        actionKey: "account.created",
         entityId: userId,
         afterData: profileBody,
       });
       return json(responseOrigin, 200, {
-        user: managedUser(invited, savedProfiles[0] || profileBody),
+        user: managedUser(created, savedProfiles[0] || profileBody),
       });
     }
 
@@ -273,6 +301,7 @@ Deno.serve(async (request) => {
       const fullName = stringValue(payload.fullName);
       const roleKey = stringValue(payload.roleKey);
       const isActive = payload.isActive;
+      const password = typeof payload.password === "string" ? payload.password : "";
       if (!/^[0-9a-f-]{36}$/i.test(userId))
         return json(responseOrigin, 400, { error: "The user ID is not valid." });
       if (!fullName)
@@ -280,6 +309,10 @@ Deno.serve(async (request) => {
       if (!VALID_ROLES.has(roleKey) || typeof isActive !== "boolean")
         return json(responseOrigin, 400, {
           error: "The role or account status is not valid.",
+        });
+      if (password && password.length < MIN_PASSWORD_LENGTH)
+        return json(responseOrigin, 400, {
+          error: `The password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
         });
       if (userId === callerId && (roleKey !== "admin" || !isActive))
         return json(responseOrigin, 409, {
@@ -292,6 +325,8 @@ Deno.serve(async (request) => {
           headers: serviceHeaders(serviceKey),
           body: JSON.stringify({
             ban_duration: isActive ? "none" : "876000h",
+            // An empty password field leaves the current password untouched.
+            ...(password ? { password } : {}),
           }),
         }),
       );
@@ -325,6 +360,7 @@ Deno.serve(async (request) => {
           full_name: fullName,
           role_key: roleKey,
           is_active: isActive,
+          password_reset: Boolean(password),
         },
       });
       return json(responseOrigin, 200, {
