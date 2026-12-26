@@ -15,6 +15,8 @@ import Accounts from "./screens/Accounts";
 import MasterData from "./screens/MasterData";
 import ForecastSettings from "./screens/ForecastSettings";
 import DataManagement from "./screens/DataManagement";
+import SupplyArea, { SUPPLY_READY } from "./screens/supply/SupplyArea";
+import { supplyParts } from "./lib/supplyCommon";
 import { num1 } from "./lib/format";
 import { loadAccess, signOut, validSession, type Access } from "./lib/supabase";
 import { applyFilters, deriveClassification, industryOf, EMPTY_FILTERS, loadPartClasses, loadSales, priorPeriod, type Classification, type Filters, type PartClass, type SalesDataset } from "./lib/sales";
@@ -36,14 +38,14 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
   },
   {
     id: "supply", vi: "Hoạch định cung ứng", items: [
-      { id: "supplyOverview", vi: "Tổng quan cung ứng", icon: ChartColumn, href: "supply/#tong-quan" },
-      { id: "forecasting", vi: "Forecasting", icon: TrendingUp, href: "supply/#forecast" },
-      { id: "bom", vi: "BOM", icon: ListPlus },
-      { id: "demand", vi: "Nhu cầu vật tư", icon: Layers },
-      { id: "inventory", vi: "Tồn kho", icon: Boxes, href: "supply/#nap-du-lieu" },
-      { id: "ongoing", vi: "Ongoing", icon: RefreshCw },
-      { id: "mrp", vi: "MRP", icon: Settings2, href: "supply/#chay-mrp" },
-      { id: "supplierPricing", vi: "Quản lý NCC", icon: CircleDollarSign, href: "supply/#lead-time" },
+      { id: "supplyOverview", vi: "Tổng quan cung ứng", icon: ChartColumn, ready: true },
+      { id: "forecasting", vi: "Forecasting", icon: TrendingUp, ready: true },
+      { id: "bom", vi: "BOM", icon: ListPlus, ready: true },
+      { id: "demand", vi: "Nhu cầu vật tư", icon: Layers, ready: true },
+      { id: "inventory", vi: "Tồn kho", icon: Boxes, ready: true },
+      { id: "ongoing", vi: "Ongoing", icon: RefreshCw, ready: true },
+      { id: "mrp", vi: "MRP", icon: Settings2, ready: true },
+      { id: "supplierPricing", vi: "Quản lý NCC", icon: CircleDollarSign, ready: true },
     ],
   },
   {
@@ -210,7 +212,9 @@ export default function App() {
                   <p>Liên hệ quản trị viên để được gắn màn hình báo cáo cần xem.</p>
                 </section>
               ) : ADMIN_PAGES.has(current.id) ? (
-                <AdminArea page={current.id} access={access} data={data} onSalesImported={() => setReload((r) => r + 1)} onPartsChanged={() => setReload((r) => r + 1)} />
+                <AdminArea page={current.id} access={access} data={data} onSalesImported={() => setReload((r) => r + 1)} onPartsChanged={() => { void supplyParts(true); setReload((r) => r + 1); }} />
+              ) : SUPPLY_READY.has(current.id) ? (
+                <SupplyArea page={current.id} access={access} salesRows={data?.sales.rows || null} />
               ) : (
                 <NotYet page={current} />
               )}
@@ -278,6 +282,6 @@ function AdminArea({ page, access, data, onSalesImported, onPartsChanged }: { pa
   if (page === "accountManagement") return access.profile.role_key === "admin" ? <Accounts salespeople={salespeople} /> : <section className="panel account-access-denied"><Lock /><h2>Chỉ quản trị hệ thống được dùng màn này</h2></section>;
   if (page === "masterData") return <MasterData canEdit={canEdit} onChanged={onPartsChanged} />;
   if (page === "forecastSettings") return <ForecastSettings canEdit={canEdit} products={collections} salesRows={data?.sales.rows || []} />;
-  if (page === "dataManagement") return <DataManagement canImport={IMPORT_ROLES.has(access.profile.role_key)} rows={data?.sales.rows || []} onSalesImported={onSalesImported} onPartsChanged={onPartsChanged} />;
+  if (page === "dataManagement") return <DataManagement canImport={IMPORT_ROLES.has(access.profile.role_key)} rows={data?.sales.rows || []} fileName={data?.sales.meta?.file_name || "Chưa có file"} onSalesImported={onSalesImported} onPartsChanged={onPartsChanged} />;
   return null;
 }
