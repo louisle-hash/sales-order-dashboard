@@ -1,12 +1,12 @@
 // Part Master (Master Data) rows: latest complete import, edit one row. Ported from legacy rfe / Fde / Q_ / W_ / ag.
-import { api, rest, restAll } from "./supabase";
+import { api, restAll } from "./supabase";
 
 export interface PartRow {
   sourceRow: number; partNumber: string; isActive: boolean; partGroup: string; industry: string; consolidatedProductName: string; productModelName: string;
   parentGroup: string; declaredCategory: string; lifecycleStatus: string; forecastEnabled: boolean; leadTimeDays: number | null; payload: Record<string, unknown>;
   description: string; uom: string; partType: string;
 }
-export interface PartImport { id: string; file_name: string; row_count: number; active_row_count: number | null; imported_at: string }
+export interface PartImport { id: string; file_name: string; row_count: number; active_row_count: number | null; imported_at: string; revision?: number }
 export const LIFECYCLE_VI: Record<string, string> = { new: "Mới phát triển", growth: "Đang tăng trưởng", decline: "Đang suy giảm", stable: "Ổn định", death: "Khai tử" };
 
 export const clean = (v: unknown) => { const t = String(v ?? "").replace(/\s+/g, " ").trim(); return !t || /^[-–—_]+$/.test(t) ? "" : t; };
@@ -36,8 +36,13 @@ export function normCategory(v: string) {
   return clean(v);
 }
 
+const LIFECYCLES = new Set(["new", "growth", "decline", "stable", "death"]);
+/** Latest complete Part Master import (legacy Kb + tfe). Revision = number of complete imports. */
 export async function loadPartMaster(): Promise<{ meta: PartImport | null; rows: PartRow[] }> {
-  const meta = (await rest<PartImport[]>("part_master_imports?select=id,file_name,row_count,active_row_count,imported_at&import_status=eq.complete&order=imported_at.desc&limit=1"))[0] || null;
+  const res = await api<PartImport[]>("/rest/v1/part_master_imports?select=id,file_name,row_count,active_row_count,imported_at&import_status=eq.complete&order=imported_at.desc&limit=25", { headers: { Prefer: "count=exact", Range: "0-24" } });
+  const revision = Math.max(1, Number((res.headers.get("content-range") || "").split("/").pop()) || 0);
+  const base = (res.data || []).find((m) => m.id && Number(m.row_count) > 0);
+  const meta = base ? { ...base, revision } : null;
   if (!meta) return { meta: null, rows: [] };
   const raw = await restAll<any>(`part_master_rows?select=source_row,part_number,is_active,part_group,industry,consolidated_product_name,product_model_name,parent_group,declared_category,lifecycle_status,forecast_enabled,lead_time_days,payload&import_id=eq.${encodeURIComponent(meta.id)}&order=source_row.asc`, meta.row_count);
   return {
@@ -45,15 +50,19 @@ export async function loadPartMaster(): Promise<{ meta: PartImport | null; rows:
     rows: raw.map((r) => {
       const p = (r.payload || {}) as Record<string, unknown>;
       return {
-        sourceRow: r.source_row, partNumber: r.part_number || "", isActive: r.is_active !== false, partGroup: r.part_group || "", industry: r.industry || "",
-        consolidatedProductName: r.consolidated_product_name || "", productModelName: r.product_model_name || "", parentGroup: r.parent_group || "",
-        declaredCategory: r.declared_category || "", lifecycleStatus: r.lifecycle_status || "", forecastEnabled: !!r.forecast_enabled,
+        sourceRow: r.source_row, partNumber: r.part_number || "", isActive: r.is_active !== false, partGroup: r.part_group || "",
+        industry: r.industry === "Foam" || r.industry === "Mattress" ? r.industry : "",
+        consolidatedProductName: r.consolidated_product_name || "", productModelName: r.product_model_name || clean(p["Product Model"]) || modelFromPart(r.part_number || ""),
+        parentGroup: r.parent_group || "", declaredCategory: r.declared_category || "", lifecycleStatus: LIFECYCLES.has(r.lifecycle_status) ? r.lifecycle_status : "",
+        forecastEnabled: !!r.forecast_enabled || String(p.Forecast || "").trim().toUpperCase() === "YES",
         leadTimeDays: r.lead_time_days == null ? null : Number(r.lead_time_days), payload: p,
         description: clean(p.PartDescription), uom: clean(p.UOM), partType: clean(p.PartType),
       };
     }),
   };
 }
+/** Excel column order of the Part Master export (legacy ef). */
+export const PART_EXPORT_COLUMNS = ["PartNumber", "PartDescription", "PartDetails", "UOM", "UPC", "PartType", "Active", "ABCCode", "Weight", "WeightUOM", "Width", "Height", "Length", "SizeUOM", "ConsumptionRate", "PrimaryTracking", "AlertNote", "PictureUrl", "Revision", "POItemType", "DefaultOutsourcedReturnItem", "Tracks-Lot Number", "Next Value-Lot Number", "Tracks-Revision Level", "Next Value-Revision Level", "Tracks-Expiration Date", "Next Value-Expiration Date", "Tracks-Serial Number", "Next Value-Serial Number", "CF-Part Group", "Leadtime", "Ngành", "Collection", "Product Model", "Nhóm mẹ", "Danh mục đã khai báo", "Trạng thái sản phẩm", "Forecast"];
 
 export async function savePart(importId: string, r: PartRow) {
   const n: PartRow = {

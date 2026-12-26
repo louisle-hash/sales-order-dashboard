@@ -17,7 +17,8 @@
     "read-excel-file": "^5.8.8",
     "recharts": "^3.2.0",
     "topojson-client": "^3.1.0",
-    "us-atlas": "^3.0.1"
+    "us-atlas": "^3.0.1",
+    "write-excel-file": "^4.1.23"
   },
   "devDependencies": {
     "@types/d3-geo": "^3.1.1",

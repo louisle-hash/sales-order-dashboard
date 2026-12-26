@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import {
   AlertTriangle, Boxes, BriefcaseBusiness, ChartColumn, CircleDollarSign, Database, Earth, ExternalLink, Gauge, Layers, ListPlus, Lock, LogOut,
-  Menu, PackageSearch, Printer, RefreshCw, Settings2, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
+  Download, Menu, PackageSearch, RefreshCw, Settings2, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
 } from "lucide-react";
 import Login from "./components/Login";
 import FilterBar from "./components/Filters";
@@ -195,7 +195,7 @@ export default function App() {
               <LogOut />
               <span>Đăng xuất</span>
             </button>
-            <button className="secondary" onClick={printPage}><Printer />In</button>
+            <button className="secondary" onClick={printPage}><Download />In</button>
             <button className="primary" title={canImport ? undefined : "Đăng nhập bằng tài khoản có quyền để nhập dữ liệu"} onClick={() => (canImport ? (location.hash = "#/dataManagement") : setAccountOpen(true))}><Upload />Quản trị dữ liệu</button>
           </div>
         </header>

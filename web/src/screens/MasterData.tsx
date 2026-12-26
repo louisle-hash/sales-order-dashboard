@@ -1,98 +1,181 @@
-// Master Data (Part Master): ported from legacy obe.
+// Master Data (Part Master): 1:1 port of legacy obe (hero, Excel export, 13-column list, right-side edit drawer).
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, Search } from "lucide-react";
-import { Panel } from "../components/ui";
-import { dmy, num1 } from "../lib/format";
-import { LIFECYCLE_VI, loadPartMaster, savePart, type PartImport, type PartRow } from "../lib/partMaster";
+import { Download, Pencil, Save, Search, X } from "lucide-react";
+import writeXlsxFile from "write-excel-file/browser";
+import { num1 } from "../lib/format";
+import { LIFECYCLE_VI, PART_EXPORT_COLUMNS, loadPartMaster, savePart, type PartImport, type PartRow } from "../lib/partMaster";
 
-export default function MasterData({ canEdit }: { canEdit: boolean; onChanged?: () => void }) {
+const LIFECYCLE_ORDER = ["new", "growth", "decline", "stable", "death"];
+const CLASS_COLS = ["CF-Part Group", "Ngành", "Collection", "Product Model", "Nhóm mẹ", "Danh mục đã khai báo"];
+const uniq = (rows: PartRow[], k: keyof PartRow) => [...new Set(rows.map((r) => String(r[k] || "")).filter(Boolean))].sort();
+const p = (r: PartRow, k: string) => String(r.payload[k] ?? "");
+
+export default function MasterData({ canEdit, onChanged }: { canEdit: boolean; onChanged?: () => void }) {
   const [meta, setMeta] = useState<PartImport | null>(null);
-  const [rows, setRows] = useState<PartRow[] | null>(null);
-  const [err, setErr] = useState("");
+  const [rows, setRows] = useState<PartRow[]>([]);
+  const [loading, setLoading] = useState(true);
   const [q, setQ] = useState(""), [grp, setGrp] = useState(""), [ind, setInd] = useState("");
   const [edit, setEdit] = useState<PartRow | null>(null);
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
-  useEffect(() => { loadPartMaster().then((r) => { setMeta(r.meta); setRows(r.rows); }).catch((e) => setErr(e instanceof Error ? e.message : String(e))); }, []);
-  const all = rows || [];
-  const groups = useMemo(() => [...new Set(all.map((r) => r.partGroup).filter(Boolean))].sort(), [all]);
-  const opts = (k: keyof PartRow) => [...new Set(all.map((r) => String(r[k] || "")).filter(Boolean))].sort();
-  const list = useMemo(() => all.filter((r) => (!grp || r.partGroup === grp) && (!ind || r.industry === ind) && (!q || `${r.partNumber} ${r.description} ${r.partGroup} ${r.consolidatedProductName} ${r.productModelName} ${r.parentGroup} ${r.declaredCategory}`.toLowerCase().includes(q.toLowerCase()))), [all, q, grp, ind]);
-  const classified = all.filter((r) => r.industry && r.consolidatedProductName && r.productModelName && r.parentGroup && r.declaredCategory).length;
+  useEffect(() => {
+    loadPartMaster()
+      .then((r) => { setMeta(r.meta); setRows(r.rows); })
+      .catch((e) => setMsg(e instanceof Error ? e.message : String(e)))
+      .finally(() => setLoading(false));
+  }, []);
+  const groups = useMemo(() => uniq(rows, "partGroup"), [rows]);
+  const collections = useMemo(() => uniq(rows, "consolidatedProductName"), [rows]);
+  const models = useMemo(() => uniq(rows, "productModelName"), [rows]);
+  const parents = useMemo(() => uniq(rows, "parentGroup"), [rows]);
+  const categories = useMemo(() => uniq(rows, "declaredCategory"), [rows]);
+  const list = useMemo(() => rows.filter((r) => (grp && r.partGroup !== grp) || (ind && r.industry !== ind) ? false
+    : q ? `${r.partNumber} ${r.description} ${r.partGroup} ${r.consolidatedProductName} ${r.productModelName} ${r.parentGroup} ${r.declaredCategory}`.toLowerCase().includes(q.toLowerCase()) : true), [rows, q, grp, ind]);
+  const classified = useMemo(() => rows.filter((r) => r.industry && r.consolidatedProductName && r.productModelName && r.parentGroup && r.declaredCategory).length, [rows]);
+  const withLt = useMemo(() => rows.filter((r) => r.leadTimeDays != null).length, [rows]);
+  const forecast = useMemo(() => rows.filter((r) => r.forecastEnabled).length, [rows]);
+
   const save = async () => {
     if (!edit || !meta) return;
     setBusy(true); setMsg("");
     try {
       const n = await savePart(meta.id, edit);
-      setRows(all.map((r) => (r.sourceRow === n.sourceRow ? n : r)));
-      setEdit(null); setMsg(`Đã lưu ${n.partNumber} lên Supabase.`);
-    } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+      setRows(rows.map((r) => (r.sourceRow === n.sourceRow ? n : r)));
+      setEdit(null);
+      setMsg(`Đã lưu ${n.partNumber} lên Supabase.`);
+      onChanged?.();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Không thể lưu thay đổi Master Data.");
+    } finally { setBusy(false); }
   };
-  if (err) return <div className="inline-error">Không tải được Part Master: {err}</div>;
-  if (!rows) return <section className="panel"><h2>Đang tải Part Master từ Supabase…</h2></section>;
-  if (!meta) return <section className="panel"><h2>Chưa có Part Master</h2><p>Nhập file Part ở màn Quản trị dữ liệu.</p></section>;
-  const f = (k: keyof PartRow, label: string, list?: string[]) => (
-    <label>{label}
-      <input list={list ? `dl-${k}` : undefined} value={String(edit?.[k] ?? "")} onChange={(e) => edit && setEdit({ ...edit, [k]: e.target.value })} />
-      {list && <datalist id={`dl-${k}`}>{list.map((v) => <option key={v} value={v} />)}</datalist>}
-    </label>
-  );
+
+  const exportExcel = async () => {
+    const head = PART_EXPORT_COLUMNS.map((c) => ({ value: c, fontWeight: "bold" as const, color: "#FFFFFF", backgroundColor: "#102F4A" }));
+    const body = rows.map((r) => {
+      const known: Record<string, string | number> = {
+        PartNumber: r.partNumber, PartDescription: r.description, PartDetails: p(r, "PartDetails"), UOM: r.uom, UPC: p(r, "UPC"), PartType: r.partType,
+        Active: r.isActive ? "TRUE" : "FALSE", ABCCode: p(r, "ABCCode"), Weight: p(r, "Weight"), WeightUOM: p(r, "WeightUOM"), Width: p(r, "Width"),
+        Height: p(r, "Height"), Length: p(r, "Length"), SizeUOM: p(r, "SizeUOM"), ConsumptionRate: p(r, "ConsumptionRate"), "CF-Part Group": r.partGroup,
+        Leadtime: r.leadTimeDays ?? "", Ngành: r.industry, Collection: r.consolidatedProductName, "Product Model": r.productModelName, "Nhóm mẹ": r.parentGroup,
+        "Danh mục đã khai báo": r.declaredCategory, "Trạng thái sản phẩm": r.lifecycleStatus ? LIFECYCLE_VI[r.lifecycleStatus] || "" : "", Forecast: r.forecastEnabled ? "Yes" : "",
+      };
+      return PART_EXPORT_COLUMNS.map((c) => {
+        const v = c in known ? known[c] : p(r, c);
+        const missing = CLASS_COLS.includes(c) && !String(v).trim();
+        return typeof v === "number"
+          ? { value: v, type: Number, format: "#,##0" }
+          : { value: v, ...(missing ? { backgroundColor: "#FFF1CC", color: "#9A5B00" } : {}) };
+      });
+    });
+    await writeXlsxFile([head, ...body] as any, {
+      sheet: "Part Master",
+      columns: PART_EXPORT_COLUMNS.map((c) => ({ width: c === "PartDescription" || c === "PartDetails" ? 42 : ["Collection", "Product Model", "Nhóm mẹ", "Danh mục đã khai báo"].includes(c) ? 28 : c === "PartNumber" || c === "CF-Part Group" ? 24 : 15 })),
+    } as any, { fontFamily: "Segoe UI", fontSize: 10 }).toFile(`American-Star-Part-Master${meta ? `-R${meta.revision}` : ""}.xlsx`);
+    setMsg(`Đã xuất ${num1.format(rows.length)} Part ra Excel. Các ô phân loại còn thiếu được tô vàng.`);
+  };
+
+  const set = (patch: Partial<PartRow>) => setEdit((d) => d && { ...d, ...patch });
   return (
     <>
-      <div className="section-lead">
+      <section className="master-data-hero">
         <div>
-          <span>MASTER DATA · PART MASTER</span>
-          <h2>Danh mục Part và phân loại sản phẩm</h2>
-          <p>File {meta.file_name} · nhập ngày {dmy(meta.imported_at)}. Sửa phân loại, lead time và cờ Forecast cho từng Part; thay đổi lưu thẳng lên Supabase.</p>
+          <span>QUẢN TRỊ HỆ THỐNG · NGUỒN DỮ LIỆU CHUẨN</span>
+          <h2>Master Data</h2>
+          <p>Nguồn chuẩn từ Fishbowl Part. PartNumber là khóa nối xuyên suốt hệ thống; Collection dùng để gom nhóm, còn Product Model là cấp sản phẩm dùng cho Forecast và liên kết lịch sử sản phẩm thay thế. Chỉ Active = TRUE được sử dụng và chỉ Forecast = Yes mới được dự báo.</p>
         </div>
-        <div className="lead-stat"><span>Part</span><strong>{num1.format(all.length)}</strong></div>
-      </div>
-      <div className="kpi-grid">
-        <article className="kpi blue"><span>Part đang hoạt động</span><strong>{num1.format(all.filter((r) => r.isActive).length)}</strong><small>Trên {num1.format(all.length)} dòng</small></article>
-        <article className="kpi"><span>Đã phân loại</span><strong>{num1.format(classified)}</strong><small>Đủ ngành, collection, model, nhóm mẹ, danh mục</small></article>
-        <article className="kpi"><span>Có Lead time</span><strong>{num1.format(all.filter((r) => r.leadTimeDays != null).length)}</strong><small>Ngày</small></article>
-        <article className="kpi amber"><span>Được Forecast</span><strong>{num1.format(all.filter((r) => r.forecastEnabled).length)}</strong><small>Cờ Forecast = Yes</small></article>
-      </div>
-      {msg && <div className="inline-error" style={{ background: "#eef6f1", borderColor: "#c1dfca", color: "#1f5a35" }}>{msg}</div>}
-      {edit && (
-        <Panel title={`Sửa Part: ${edit.partNumber}`} sub="Nhóm mẹ và danh mục được chuẩn hoá giống app cũ khi lưu">
-          <div className="filter-grid">
-            {f("description", "Mô tả")}{f("partType", "Loại Part")}{f("partGroup", "CF Part Group", groups)}
-            <label>Ngành<select value={edit.industry} onChange={(e) => setEdit({ ...edit, industry: e.target.value })}><option value="">Chưa khai báo</option><option value="Foam">Foam</option><option value="Mattress">Nệm</option></select></label>
-            {f("consolidatedProductName", "Collection", opts("consolidatedProductName"))}{f("productModelName", "Product Model", opts("productModelName"))}
-            {f("parentGroup", "Nhóm mẹ", opts("parentGroup"))}{f("declaredCategory", "Danh mục khai báo", opts("declaredCategory"))}
-            <label>Trạng thái sản phẩm<select value={edit.lifecycleStatus} onChange={(e) => setEdit({ ...edit, lifecycleStatus: e.target.value })}><option value="">Chưa khai báo</option>{Object.entries(LIFECYCLE_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-            <label>Lead time (ngày)<input type="number" min={0} value={edit.leadTimeDays ?? ""} onChange={(e) => setEdit({ ...edit, leadTimeDays: e.target.value === "" ? null : Math.round(Number(e.target.value)) })} /></label>
-            <label className="check"><input type="checkbox" checked={edit.forecastEnabled} onChange={(e) => setEdit({ ...edit, forecastEnabled: e.target.checked })} /><span>Được Forecast</span></label>
-          </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-            <button className="primary" disabled={busy} onClick={() => void save()}>{busy ? "Đang lưu…" : "Lưu"}</button>
-            <button className="secondary" onClick={() => setEdit(null)}>Hủy</button>
-          </div>
-        </Panel>
-      )}
-      <Panel title="Danh sách Part Master" sub={`${num1.format(list.length)} / ${num1.format(all.length)} dòng`}>
-        <div className="filter-grid" style={{ marginBottom: 10 }}>
-          <label className="search-label">Tìm kiếm<div className="search-box"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Part, mô tả, nhóm…" /></div></label>
-          <label>CF Part Group<select value={grp} onChange={(e) => setGrp(e.target.value)}><option value="">Tất cả CF Part Group</option>{groups.map((g) => <option key={g} value={g}>{g}</option>)}</select></label>
-          <label>Ngành<select value={ind} onChange={(e) => setInd(e.target.value)}><option value="">Tất cả ngành</option><option value="Foam">Foam</option><option value="Mattress">Nệm</option></select></label>
+        <div className="master-data-summary">
+          <div><small>Part đang hoạt động</small><strong>{num1.format(rows.length)}</strong></div>
+          <div><small>Đã phân loại</small><strong>{num1.format(classified)}</strong></div>
+          <div className="pending"><small>Có Lead time</small><strong>{num1.format(withLt)}</strong></div>
+          <div><small>Được Forecast</small><strong>{num1.format(forecast)}</strong></div>
         </div>
-        <div className="table-wrap" style={{ maxHeight: 620 }}>
+      </section>
+      <section className="panel part-master-panel">
+        <div className="part-master-toolbar">
+          <div>
+            <strong>Danh sách Part Master</strong>
+            <span>{loading ? "Đang tải từ Supabase…" : meta ? `${meta.file_name} · R${meta.revision} · ${new Date(meta.imported_at).toLocaleString("vi-VN")}` : "Chưa có phiên Master Data trên Supabase"}</span>
+          </div>
+          <div className="part-master-actions">
+            <button className="secondary" disabled={!rows.length} onClick={() => void exportExcel()}><Download />Xuất Excel</button>
+          </div>
+        </div>
+        {msg && <div className="part-master-message">{msg}</div>}
+        <div className="part-master-filters">
+          <label className="search-box"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm Part Number, Product Model, mô tả, nhóm…" /></label>
+          <select value={grp} onChange={(e) => setGrp(e.target.value)}><option value="">Tất cả CF Part Group</option>{groups.map((g) => <option key={g}>{g}</option>)}</select>
+          <select value={ind} onChange={(e) => setInd(e.target.value)}><option value="">Tất cả ngành</option><option value="Foam">Foam</option><option value="Mattress">Mattress</option></select>
+          <b>{num1.format(list.length)} dòng</b>
+        </div>
+        <div className="table-wrap part-master-table">
           <table>
-            <thead><tr><th>Part</th><th>Mô tả</th><th>Loại Part</th><th>CF Part Group</th><th>Ngành</th><th>Collection</th><th>Model</th><th>Nhóm mẹ</th><th>Danh mục khai báo</th><th>Trạng thái</th><th className="num">LT</th><th>Forecast</th>{canEdit && <th />}</tr></thead>
+            <thead>
+              <tr>
+                <th>Part Number</th><th>Mô tả</th><th>UOM</th><th>Loại Part</th><th>CF-Part Group</th><th>Lead time</th><th>Ngành</th><th>Collection</th>
+                <th>Product Model</th><th>Nhóm mẹ</th><th>Danh mục khai báo</th><th>Trạng thái sản phẩm</th><th>Forecast</th>
+              </tr>
+            </thead>
             <tbody>
-              {list.slice(0, 500).map((r) => (
-                <tr key={r.sourceRow}>
-                  <td><strong>{r.partNumber}</strong>{!r.isActive && <small className="muted"> (ngừng)</small>}</td><td>{r.description}</td><td>{r.partType}</td><td>{r.partGroup}</td>
-                  <td>{r.industry === "Mattress" ? "Nệm" : r.industry || "—"}</td><td>{r.consolidatedProductName}</td><td>{r.productModelName}</td><td>{r.parentGroup}</td><td>{r.declaredCategory}</td>
-                  <td>{LIFECYCLE_VI[r.lifecycleStatus] || "—"}</td><td className="num">{r.leadTimeDays ?? "—"}</td><td>{r.forecastEnabled ? "Có" : ""}</td>
-                  {canEdit && <td><button className="secondary" onClick={() => { setEdit({ ...r }); setMsg(""); scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil size={14} />Sửa</button></td>}
+              {list.slice(0, 1000).map((r) => (
+                <tr key={r.partNumber + r.sourceRow}>
+                  <td>
+                    <div className="part-master-key">
+                      <strong>{r.partNumber}</strong>
+                      {canEdit && (
+                        <button type="button" className="part-master-edit-button" disabled={!meta || busy} onClick={() => { setEdit({ ...r, payload: { ...r.payload } }); setMsg(""); }} title={meta ? "Chỉnh sửa Part" : "Cần có Master Data trên Supabase"}>
+                          <Pencil />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                  <td>{r.description || "—"}</td><td>{r.uom || "—"}</td><td>{r.partType || "—"}</td><td>{r.partGroup || "—"}</td>
+                  <td className="number">{r.leadTimeDays == null ? "—" : `${r.leadTimeDays} ngày`}</td>
+                  <td>{r.industry || "—"}</td><td>{r.consolidatedProductName || "—"}</td><td>{r.productModelName || "—"}</td><td>{r.parentGroup || "—"}</td>
+                  <td>{r.declaredCategory || "—"}</td><td>{r.lifecycleStatus ? LIFECYCLE_VI[r.lifecycleStatus] : "—"}</td>
+                  <td><b className={`master-forecast-flag ${r.forecastEnabled ? "yes" : "no"}`}>{r.forecastEnabled ? "Yes" : "—"}</b></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {list.length > 500 && <p className="note">Hiện 500 dòng đầu. Dùng ô tìm kiếm để lọc.</p>}
-      </Panel>
+        {list.length > 1000 && <p className="part-master-limit">Đang hiển thị 1.000/{num1.format(list.length)} dòng. Dùng bộ lọc để thu hẹp danh sách.</p>}
+      </section>
+      {edit && (
+        <div className="master-edit-shell">
+          <aside className="master-edit-drawer" aria-label="Chỉnh sửa Part Master">
+            <header>
+              <div>
+                <span>CHỈNH SỬA MASTER DATA</span>
+                <h3>{edit.partNumber}</h3>
+                <p>Part Number là khóa liên kết nên không thể thay đổi.</p>
+              </div>
+              <button type="button" disabled={busy} onClick={() => setEdit(null)} aria-label="Đóng"><X /></button>
+            </header>
+            <div className="master-edit-form">
+              <label className="wide"><span>Mô tả</span><textarea rows={3} value={edit.description} onChange={(e) => set({ description: e.target.value })} /></label>
+              <label><span>UOM</span><input value={edit.uom} onChange={(e) => set({ uom: e.target.value })} /></label>
+              <label><span>Loại Part</span><input value={edit.partType} onChange={(e) => set({ partType: e.target.value })} /></label>
+              <label><span>CF-Part Group</span><input list="master-edit-part-groups" value={edit.partGroup} onChange={(e) => set({ partGroup: e.target.value })} /></label>
+              <label><span>Lead time (ngày)</span><input type="number" min={0} step={1} value={edit.leadTimeDays ?? ""} onChange={(e) => set({ leadTimeDays: e.target.value === "" ? null : Number(e.target.value) })} /></label>
+              <label><span>Ngành</span><select value={edit.industry} onChange={(e) => set({ industry: e.target.value })}><option value="">Chưa khai báo</option><option value="Mattress">Mattress</option><option value="Foam">Foam</option></select></label>
+              <label className="wide"><span>Collection</span><input list="master-edit-collections" value={edit.consolidatedProductName} onChange={(e) => set({ consolidatedProductName: e.target.value })} /></label>
+              <label className="wide"><span>Product Model</span><input list="master-edit-product-models" value={edit.productModelName} onChange={(e) => set({ productModelName: e.target.value })} /><small>Cấp sản phẩm dùng để tính forecast và liên kết sản phẩm thay thế.</small></label>
+              <label className="wide"><span>Nhóm mẹ</span><input list="master-edit-parents" value={edit.parentGroup} onChange={(e) => set({ parentGroup: e.target.value })} /></label>
+              <label className="wide"><span>Danh mục khai báo</span><input list="master-edit-categories" value={edit.declaredCategory} onChange={(e) => set({ declaredCategory: e.target.value })} /></label>
+              <label><span>Trạng thái sản phẩm</span><select value={edit.lifecycleStatus} onChange={(e) => set({ lifecycleStatus: e.target.value })}><option value="">Chưa khai báo</option>{LIFECYCLE_ORDER.map((k) => <option key={k} value={k}>{LIFECYCLE_VI[k]}</option>)}</select></label>
+              <label className="master-edit-forecast"><input type="checkbox" checked={edit.forecastEnabled} onChange={(e) => set({ forecastEnabled: e.target.checked })} /><span><b>Forecast = Yes</b><small>Cho phép mã này tham gia tính forecast</small></span></label>
+              <datalist id="master-edit-part-groups">{groups.map((v) => <option key={v} value={v} />)}</datalist>
+              <datalist id="master-edit-collections">{collections.map((v) => <option key={v} value={v} />)}</datalist>
+              <datalist id="master-edit-product-models">{models.map((v) => <option key={v} value={v} />)}</datalist>
+              <datalist id="master-edit-parents">{parents.map((v) => <option key={v} value={v} />)}</datalist>
+              <datalist id="master-edit-categories">{categories.map((v) => <option key={v} value={v} />)}</datalist>
+            </div>
+            <footer>
+              <button type="button" className="secondary" disabled={busy} onClick={() => setEdit(null)}>Hủy</button>
+              <button type="button" className="primary" disabled={busy} onClick={() => void save()}><Save />{busy ? "Đang lưu…" : "Lưu lên Supabase"}</button>
+            </footer>
+          </aside>
+        </div>
+      )}
     </>
   );
 }
