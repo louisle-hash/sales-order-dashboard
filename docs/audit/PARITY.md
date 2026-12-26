@@ -13,8 +13,8 @@ Bản đối chiếu lần 1: commit `f0fc820`.
 
 | ID | Mức | Trạng thái | App cũ | App mới lần 1 |
 |---|---|---|---|---|
-| D1 | P0 | LỆCH | Phân loại sản phẩm lấy từ **Part Master** lần nhập hoàn tất mới nhất: ghép từng dòng bán với Part theo mã, mã chuẩn hoá, rồi tới các tên mô tả không trùng (`$2e` 72775, `Ac` 45233). Từ đó ra tên Collection, danh mục, ngành, trạng thái, nhóm mẹ (sắp theo ABC) và danh mục con (sắp theo nhóm mẹ rồi theo bậc giá) | Đọc `dashboard_shared_config.product_mappings`, bảng này **đang rỗng**. Hậu quả: Sản phẩm & SKU và Ma trận thành "Chưa phân loại" hết, tỷ trọng Foam/Nệm chỉ còn đoán theo tên, bộ lọc Ngành sai |
-| D2 | P0 | LỆCH | Cách ghép: một `productKey` có nhiều Part thì giữ giá trị khác rỗng đầu tiên của từng trường. Mã chuẩn hoá hoặc mô tả bị trùng thì bỏ qua, không ghép | Chưa có. Phải port đúng quy tắc này |
+| D1 | P0 | ĐÓNG | Phân loại sản phẩm lấy từ **Part Master** lần nhập hoàn tất mới nhất: ghép từng dòng bán với Part theo mã, mã chuẩn hoá, rồi tới các tên mô tả không trùng (`$2e` 72775, `Ac` 45233). Từ đó ra tên Collection, danh mục, ngành, trạng thái, nhóm mẹ (sắp theo ABC) và danh mục con (sắp theo nhóm mẹ rồi theo bậc giá) | Đọc `dashboard_shared_config.product_mappings`, bảng này **đang rỗng**. Hậu quả: Sản phẩm & SKU và Ma trận thành "Chưa phân loại" hết, tỷ trọng Foam/Nệm chỉ còn đoán theo tên, bộ lọc Ngành sai |
+| D2 | P0 | ĐÓNG | Cách ghép: một `productKey` có nhiều Part thì giữ giá trị khác rỗng đầu tiên của từng trường. Mã chuẩn hoá hoặc mô tả bị trùng thì bỏ qua, không ghép | Chưa có. Phải port đúng quy tắc này |
 | D3 | P1 | THIẾU | Lưu đệm bộ dữ liệu trong trình duyệt, chỉ tải lại khi có phiên mới (`Sde`, `gO`, `xde`) | Tải lại toàn bộ mỗi lần mở trang |
 | D4 | P1 | LỆCH | Bỏ qua phiên nhập không có dòng nào, lấy phiên hoàn tất kế tiếp (`Gb`) | Lấy phiên hoàn tất đầu tiên, không kiểm tra số dòng thực có |
 | D5 | P2 | LỆCH | Hiện số phiên bản dữ liệu `DỮ LIỆU: R{n} · CẬP NHẬT dd/mm/yyyy` ở chân thanh bên | Hiện chữ "BẢN MỚI · ĐANG CHUYỂN TỪNG MÀN" và một dòng "Dữ liệu: …" trên đầu mỗi màn mà app cũ không có |
@@ -49,8 +49,8 @@ Công thức KPI (`Ga`, `kr`, `D4`, `L2e`, `QI`, `I4`, `use`, `nbe`, `rbe`, `tbe
 
 | ID | Mức | Trạng thái | App cũ | App mới lần 1 |
 |---|---|---|---|---|
-| F1 | P1 | THIẾU | **Biểu đồ dòng thời gian** dưới bộ lọc: cột doanh thu từng tháng, bấm cột để chọn tháng; 4 nút xu hướng (Mới phát triển, Đang tăng trưởng, Đang suy giảm, Ổn định; luôn giữ ít nhất 1) làm mờ cột khác; dòng "Kỳ chọn … · So với …"; chú giải; tooltip; trạng thái trống | Không có |
-| F2 | P1 | LỆCH | Kỳ nhanh: 3M, 6M, 12M, Lũy kế 2026, **Năm 2025**, Toàn kỳ | 3T, 6T, 12T, Lũy kế, Tất cả; thiếu Năm 2025 |
+| F1 | P1 | ĐÓNG | **Biểu đồ dòng thời gian** dưới bộ lọc: cột doanh thu từng tháng, bấm cột để chọn tháng; 4 nút xu hướng (Mới phát triển, Đang tăng trưởng, Đang suy giảm, Ổn định; luôn giữ ít nhất 1) làm mờ cột khác; dòng "Kỳ chọn … · So với …"; chú giải; tooltip; trạng thái trống | Không có |
+| F2 | P1 | ĐÓNG | Kỳ nhanh: 3M, 6M, 12M, Lũy kế 2026, **Năm 2025**, Toàn kỳ | 3T, 6T, 12T, Lũy kế, Tất cả; thiếu Năm 2025 |
 | F3 | P2 | LỆCH | Đếm bộ lọc tính cả ô "Bao gồm dữ liệu tương lai" | Không tính |
 | F4 | P2 | LỆCH | Danh sách trong các ô lọc thu theo Ngành đang chọn | Luôn hiện toàn bộ |
 | F5 | P2 | LỆCH | Ô nhân viên bị khoá có chú thích "Tài khoản chỉ được xem dữ liệu của …" | Không có |
@@ -62,7 +62,7 @@ Công thức KPI (`Ga`, `kr`, `D4`, `L2e`, `QI`, `I4`, `use`, `nbe`, `rbe`, `tbe
 | O1 | - | ĐẠT | Tổng quan điều hành: 8 KPI, dải Foam/Nệm, Nhịp doanh thu, Tóm tắt tự động, 2 bảng xếp hạng, biểu đồ tròn (`K2e`). Các biểu đồ ở màn này **không** mở màn hình phụ ở app cũ | Mã khớp; số Foam/Nệm phụ thuộc D1 |
 | C1 | P1 | THIẾU | Hiệu suất bán hàng: bấm chấm trên đường của từng Sales mở màn hình phụ (`$2` 75709) | Không bấm được |
 | C2 | P2 | LỆCH | Bảng chi tiết: biểu tượng mở ở mỗi dòng, phím Space cũng mở; dòng phụ chỉ ghi "N đối tượng đã xếp hạng" | Thiếu biểu tượng, thiếu Space, thêm chữ |
-| C3 | P2 | LỆCH | Tooltip xếp hạng hiện tên đầy đủ | Kiểm tra lại khi chạy |
+| C3 | P2 | ĐÓNG | Tooltip xếp hạng hiện tên đầy đủ | Kiểm tra lại khi chạy |
 | M1 | P2 | LỆCH | Ma trận: câu mô tả đầy đủ "…số lượng đã giao sau khi gom." | Khác câu cuối |
 | G1 | P2 | LỆCH | Khu vực: dòng phụ có "· màu đậm theo doanh thu"; mô tả "dữ liệu thiếu thông tin địa lý" | Khác chữ |
 
@@ -135,7 +135,39 @@ Công thức KPI (`Ga`, `kr`, `D4`, `L2e`, `QI`, `I4`, `use`, `nbe`, `rbe`, `tbe
 | SP8 | P1 | LỆCH | **MRP** (`i2e` 66105): mức dịch vụ, sai số forecast, độ lệch lead time, tồn an toàn, MOQ và lead time sửa ngay trong bảng, lọc trạng thái/nhóm, bảng "Cách ra con số", cảnh báo thiếu khẩn và lệch UOM | Có MRP mới; cần xác nhận tồn an toàn theo mức dịch vụ, sửa MOQ tại chỗ, lọc và cảnh báo UOM có chỗ tương đương |
 | SP9 | - | ĐẠT | Tổng quan cung ứng của app cũ chỉ là khung trống "Đang chờ format dữ liệu" | Bản mới đầy đủ hơn |
 
-## 7. Chưa kiểm tra được
+## 7. Lần 2: chạy hai app cạnh nhau (commit `b1847e6`)
+
+Cách làm: chạy bản cũ (từ `main`) và bản mới (`web/`) trên máy kiểm tra bằng Chromium, mọi yêu cầu Supabase được trả lời bằng cùng một bộ dữ liệu bán hàng, Part Master thì dùng dữ liệu giả lập, đồng hồ cố định cùng ngày. So từng chữ, từng số trong nội dung màn hình rồi so ảnh chụp.
+
+Kết quả **ĐẠT**:
+
+- 6 màn bán hàng × 12 cách lọc (3M, 6M, 12M, lũy kế, năm 2025, Foam, Nệm + 12M, một nhân viên + 6M, một bang, tìm kiếm + dữ liệu tương lai, khoảng ngày tự chọn, không có kết quả): số liệu khớp hết. Chỉ lệch các chữ ghi ở V3 và V6.
+- D1/D2: Foam/Nệm, danh mục, trạng thái và nhóm mẹ khớp app cũ khi lấy từ Part Master.
+- F1: bấm cột chọn tháng, tô màu, 4 nút xu hướng (giữ ít nhất 1), Đặt lại: giống hệt.
+- Tooltip của Nhịp doanh thu, Tỷ trọng ngành, Xếp hạng, đường theo thời gian: khớp.
+- Màn hình phụ mở từ dòng bảng, cột biểu đồ, thẻ sản phẩm và nhóm ma trận, đóng bằng Esc: KPI và số dự báo khớp. Còn lệch X1–X5.
+- Điện thoại 390 px (đầu màn Tổng quan): bố cục khớp, không tràn ngang.
+
+Lệch mới tìm thấy:
+
+| ID | Mức | Trạng thái | App cũ | App mới |
+|---|---|---|---|---|
+| V1 | P2 | LỆCH | Biểu tượng menu, nút Đặt lại, tài khoản, "Hành động" (Tóm tắt tự động), thẻ Quản trị dữ liệu | Dùng biểu tượng khác ở phần lớn mục |
+| V2 | P2 | LỆCH | Menu Quản trị hệ thống: Cài đặt Forecast đứng trước Master Data | Thứ tự ngược |
+| V3 | P2 | LỆCH | Không có dòng "Dữ liệu: …" trên đầu màn | Thừa dòng này, đẩy nội dung xuống (xem D5) |
+| V4 | P2 | LỆCH | Tiêu đề nhóm "Hoạch định cung ứng", "Quản trị hệ thống" luôn hiện, kể cả khi tài khoản không có màn nào trong nhóm | Ẩn nhóm trống. Đề nghị giữ bản mới |
+| V5 | P1 | LỆCH | Tài khoản chỉ được cấp Khách hàng + Ma trận: mở app ra ngay Khách hàng | Dừng ở "Tổng quan điều hành" không có nội dung (chính là S7, đã xác nhận khi chạy) |
+| V6 | P2 | LỆCH | Ma trận: "…số lượng đã giao sau khi gom."; Khu vực: "…thiếu thông tin địa lý." | "…trong phạm vi lọc."; "…thiếu thông tin khu vực." |
+| V7 | P1 | LỆCH | Cài đặt Forecast: bảng 12 tháng đầy đủ | Ô nhập chưa có kiểu dáng của app cũ (ô mặc định của trình duyệt), thiếu bảng tham khảo (xem FS) |
+| V8 | P2 | LỆCH | Quản trị tài khoản: ô Vai trò có kiểu dáng, khung lỗi rộng bằng trang | Ô Vai trò là ô mặc định của trình duyệt, khung lỗi bị thụt |
+
+Quyền truy cập phía máy chủ (chỉ đọc cấu hình, không thử bằng tài khoản thật):
+
+- Mọi bảng đều bật RLS, không bảng nào mở cho khách chưa đăng nhập. Giới hạn theo nhân viên bán hàng được chặn ở `sales_order_rows`.
+- Quyền theo màn hình chỉ là ẩn menu, giống app cũ: tài khoản đang hoạt động vẫn đọc được các bảng cung ứng qua API.
+
+## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy.
 - Trợ lý AI của app cũ trả lời được hay không: app cũ gọi sang dự án Supabase khác, nằm ngoài quyền truy cập của phiên kiểm tra. Hàm `sales-analyst` chưa có trên dự án Supabase chính.
+- Lần 2 chưa phủ: bản in, bản tiếng Anh, chấm trên đường xu hướng (C1), các màn cung ứng trong `supply/`, thao tác lưu ở các màn quản trị.
