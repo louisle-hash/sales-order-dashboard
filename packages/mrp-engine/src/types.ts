@@ -49,7 +49,16 @@ export interface ForecastSettings {
    * each month's output is rounded up to a whole unit.
    * cutoff_month / avg3 / avg6: base × mix × factor relative to the average month, rounded up.
    */
-  baseMethod: "chain_prev_month" | "cutoff_month" | "avg3" | "avg6";
+  /**
+   * seasonal_index (standard, Louis 2026-12-27, default): level × seasonal index × size mix, each month on
+   * its own, rounded up per month. Level = model average of the last 3 complete months, each divided by its
+   * own index (Croston/SBA when the model sold in fewer than 10 of the last 12 months; 0 when nothing sold
+   * in the last 3 months). Index = month ÷ average month of its year from actual sales (computed by the
+   * engine; seasonalOverrides win). Mix = item share of its model over the last 12 months.
+   */
+  baseMethod: "seasonal_index" | "chain_prev_month" | "cutoff_month" | "avg3" | "avg6";
+  /** seasonal_index only: planner's index per calendar month (0 = Jan); null/undefined = computed from sales. */
+  seasonalOverrides?: (number | null)[];
   /** Divide each history month by its own seasonal factor before computing the base (default true). false = old dashboard rule. */
   deseasonalise?: boolean;
   /** Months used by the backtest that measures forecast error (feeds safety stock). */
@@ -63,6 +72,10 @@ export interface ForecastLine {
   baseRunRate: number; // model-level (or item-level) base before mix & season
   mix: number; // item share of its model, 0..1
   seasonFactor: number;
+  /** seasonal_index only: how the level was found. */
+  method?: "level3" | "croston" | "no_recent_sales";
+  /** seasonal_index only: the model sells but this size sold nothing in the last 6 months. */
+  sizeStopped?: boolean;
 }
 
 export interface ForecastAccuracy {

@@ -10,7 +10,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { runForecastFromSales, type PartMasterRow, type SalesPayload } from "../../../packages/mrp-engine/src/index.ts";
 
-const ENGINE_VERSION = "mrp-engine@0.4.1";
+const ENGINE_VERSION = "mrp-engine@0.5.0";
 const PAGE = 1000;
 
 const cors = {
@@ -89,6 +89,11 @@ Deno.serve(async (req) => {
       return json({ error: `Chỉ đọc được ${sales.length}/${imp.row_count} dòng bán (bị giới hạn quyền). Không tạo forecast từ dữ liệu thiếu.` }, 403);
     const fs = (cfg.data?.forecast_settings ?? {}) as { monthlyFactors?: number[]; historyMappings?: Record<string, unknown>[] };
     const seasonality = fs.monthlyFactors;
+    // seasonal_index: planner's index per month (12 entries, null/blank = computed from sales)
+    const so = Array.isArray(fs.seasonalOverrides) && fs.seasonalOverrides.length === 12
+      ? fs.seasonalOverrides.map((x: unknown) => (x === null || x === "" || x === undefined || !Number.isFinite(Number(x)) || Number(x) < 0 ? null : Number(x)))
+      : undefined;
+    const baseMethod = ["seasonal_index", "chain_prev_month"].includes(body.baseMethod) ? body.baseMethod : undefined;
     // Same clean-up as the Forecast screen (loadForecastSettings): trim, skip target == source, last one wins per target.
     const tidy = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
     const maps = new Map<string, { targetProduct: string; sourceProduct: string }>();
@@ -97,7 +102,7 @@ Deno.serve(async (req) => {
       if (t && src && t.localeCompare(src, undefined, { sensitivity: "base" }) !== 0) maps.set(t.toLocaleUpperCase(), { targetProduct: t, sourceProduct: src });
     }
 
-    const version = runForecastFromSales(sales, parts, { runDate, horizonMonths, seasonality, historyMappings: [...maps.values()] });
+    const version = runForecastFromSales(sales, parts, { runDate, horizonMonths, seasonality, seasonalOverrides: so, baseMethod, historyMappings: [...maps.values()] });
     const payload = { ...version, source: { sales_import_id: salesImport, part_master_import_id: partImport }, engine_version: ENGINE_VERSION };
     const summary = {
       version_name: version.version_name,

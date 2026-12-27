@@ -3,7 +3,7 @@
 // forecast_version + forecast_line + forecast_item_accuracy.
 
 import { addMonths, monthOf } from "./dates.ts";
-import { backtestForecast, buildForecast } from "./forecast.ts";
+import { backtestForecast, buildForecast, buildSeries, computeSeasonalIndex } from "./forecast.ts";
 import { prepareSalesHistory, type HistoryMapping, type PartMasterRow, type SalesPayload } from "./salesHistory.ts";
 import type { ForecastAccuracy, ForecastSettings, Month } from "./types.ts";
 
@@ -14,6 +14,8 @@ export interface ForecastRunOptions {
   /** 12 monthly factors (Jan..Dec) from dashboard_shared_config.forecast_settings.monthlyFactors. */
   seasonality?: number[];
   baseMethod?: ForecastSettings["baseMethod"];
+  /** seasonal_index: planner's index per calendar month (forecast_settings.seasonalOverrides); null = computed from sales. */
+  seasonalOverrides?: (number | null)[];
   /** Override the cutoff; default = last complete month of the sales data. */
   cutoffMonth?: Month;
   /** forecast_settings.historyMappings: new model (target) uses the history of an old model (source). */
@@ -54,8 +56,9 @@ export function runForecastFromSales(
   const horizon = opts.horizonMonths ?? 13;
   const endMonth = addMonths(runMonth, horizon - 1);
   const horizonFromCutoff = Math.max(1, monthsBetween(cutoff, endMonth));
+  const baseMethod = opts.baseMethod ?? "seasonal_index";
   const seasonality = opts.seasonality?.length === 12 ? opts.seasonality.map(Number) : Array(12).fill(1);
-  if (opts.seasonality?.length !== 12) warnings.push("Chưa có hệ số mùa vụ, dùng 1 cho mọi tháng.");
+  if (baseMethod !== "seasonal_index" && opts.seasonality?.length !== 12) warnings.push("Chưa có hệ số mùa vụ, dùng 1 cho mọi tháng.");
 
   const gap = monthsBetween(cutoff, runMonth);
   if (gap > 2) warnings.push(`Dữ liệu bán chỉ đến tháng ${cutoff}, cũ hơn ${gap} tháng so với ngày chạy. Nên nạp dữ liệu bán mới.`);
@@ -69,10 +72,31 @@ export function runForecastFromSales(
     cutoffMonth: cutoff,
     horizonMonths: horizonFromCutoff,
     seasonality,
-    baseMethod: opts.baseMethod ?? "chain_prev_month",
+    baseMethod,
+    seasonalOverrides: opts.seasonalOverrides,
     backtestMonths: 6,
   };
-  const forecast = buildForecast(prep.history, prep.items, settings).filter((l) => l.month >= runMonth);
+  const all = buildForecast(prep.history, prep.items, settings);
+  const forecast = all.filter((l) => l.month >= runMonth);
+  let seasonalIndex: ReturnType<typeof computeSeasonalIndex> | null = null;
+  if (baseMethod === "seasonal_index") {
+    const enabledCodes = prep.items.filter((i) => i.forecastEnabled).map((i) => i.itemCode);
+    seasonalIndex = computeSeasonalIndex(buildSeries(prep.history), enabledCodes, cutoff, opts.seasonalOverrides);
+    if (!seasonalIndex.years.some((y) => y.months === 12))
+      warnings.push("Chưa có đủ 12 tháng bán hàng, chỉ số mùa vụ tự tính còn thô; nên nhập chỉ số tay trong Cài đặt Forecast.");
+    const modelOf = new Map(prep.items.map((i) => [i.itemCode, i.modelKey ?? i.itemCode]));
+    const pick = (f: (l: (typeof all)[number]) => boolean, key: (c: string) => string) =>
+      [...new Set(all.filter(f).map((l) => key(l.itemCode)))].sort();
+    const quiet = pick((l) => l.method === "no_recent_sales", (c) => modelOf.get(c)!);
+    if (quiet.length)
+      warnings.push(`3 tháng không bán (forecast = 0, có thể đã ngưng hoặc hết hàng): ${quiet.length} model: ${quiet.join(", ")}.`);
+    const sporadic = pick((l) => l.method === "croston", (c) => modelOf.get(c)!);
+    if (sporadic.length)
+      warnings.push(`Bán lác đác (tính theo Croston/SBA): ${sporadic.length} model: ${sporadic.join(", ")}.`);
+    const stopped = pick((l) => !!l.sizeStopped, (c) => c);
+    if (stopped.length)
+      warnings.push(`Size không bán 6 tháng dù model vẫn bán, nên cân nhắc tắt Forecast: ${stopped.length} mã: ${stopped.join(", ")}.`);
+  }
   const accuracy: ForecastAccuracy[] = backtestForecast(prep.history, prep.items, settings);
 
   return {
@@ -80,8 +104,24 @@ export function runForecastFromSales(
     cutoff_month: cutoff,
     start_month: runMonth,
     end_month: endMonth,
-    algorithm_key: settings.baseMethod === "chain_prev_month" ? "excel_chain_prev_month" : `old_dashboard_${settings.baseMethod}`,
-    algorithm_parameters: { seasonality, historyMappings: opts.historyMappings ?? [], baseMethod: settings.baseMethod, deseasonalise: settings.baseMethod !== "chain_prev_month", factorMeaning: settings.baseMethod === "chain_prev_month" ? "growth_vs_previous_month" : "relative_to_average_month", cutoffMonth: cutoff, backtestMonths: 6 },
+    algorithm_key: baseMethod === "seasonal_index" ? "seasonal_index_v1" : baseMethod === "chain_prev_month" ? "excel_chain_prev_month" : `old_dashboard_${baseMethod}`,
+    algorithm_parameters: baseMethod === "seasonal_index"
+      ? {
+          baseMethod,
+          formula: "level(model) × seasonal index(month) × size mix(item), each month on its own, rounded up",
+          level: "average of the last 3 complete months, each ÷ its own index; Croston/SBA (α 0.1) when the model sold in < 10 of 12 months; 0 when nothing sold in the last 3 months",
+          mixWindowMonths: 12,
+          seasonalIndex: seasonalIndex && {
+            auto: seasonalIndex.auto.map((x) => (x === null ? null : Math.round(x * 10000) / 10000)),
+            used: seasonalIndex.used.map((x) => Math.round(x * 10000) / 10000),
+            overridden: seasonalIndex.overridden,
+            years: seasonalIndex.years,
+          },
+          historyMappings: opts.historyMappings ?? [],
+          cutoffMonth: cutoff,
+          backtestMonths: 6,
+        }
+      : { seasonality, historyMappings: opts.historyMappings ?? [], baseMethod, deseasonalise: baseMethod !== "chain_prev_month", factorMeaning: baseMethod === "chain_prev_month" ? "growth_vs_previous_month" : "relative_to_average_month", cutoffMonth: cutoff, backtestMonths: 6 },
     data_through_date: prep.dataThroughDate,
     lines: forecast.map((l) => ({
       item_code: l.itemCode,
@@ -89,7 +129,7 @@ export function runForecastFromSales(
       statistical_qty: l.statisticalQty,
       base_run_rate: Math.round(l.baseRunRate * 10000) / 10000,
       mix: Math.round(l.mix * 1e6) / 1e6,
-      season_factor: l.seasonFactor,
+      season_factor: Math.round(l.seasonFactor * 10000) / 10000,
     })),
     accuracy: accuracy.map((a) => ({
       item_code: a.itemCode,

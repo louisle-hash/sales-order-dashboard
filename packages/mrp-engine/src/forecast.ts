@@ -20,7 +20,7 @@ type Series = Map<Month, number>;
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
-function buildSeries(history: SalesHistoryRow[]): Map<string, Series> {
+export function buildSeries(history: SalesHistoryRow[]): Map<string, Series> {
   const out = new Map<string, Series>();
   for (const r of history) {
     if (!Number.isFinite(r.qty)) continue;
@@ -129,6 +129,9 @@ function forecastFrom(
 
   const out: ForecastLine[] = [];
   const months = monthRange(addMonths(cutoff, 1), addMonths(cutoff, settings.horizonMonths));
+  const idx = settings.baseMethod === "seasonal_index"
+    ? computeSeasonalIndex(series, enabled.map((i) => i.itemCode), cutoff, settings.seasonalOverrides)
+    : null;
   for (const [modelKey, group] of byModel) {
     const codes = group.map((i) => i.itemCode);
     const hist = group[0].historyModelKey;
@@ -159,6 +162,10 @@ function forecastFrom(
       mixFor = (it) => mixOf(series, it.itemCode, codes, cutoff);
     }
     void modelKey;
+    if (settings.baseMethod === "seasonal_index") {
+      out.push(...seasonalIndexLines(series, group, borrowed ? src! : group, idx!, cutoff, months, borrowed));
+      continue;
+    }
     if (settings.baseMethod === "chain_prev_month") {
       // Louis's Excel: share over the 3 months ending at the cutoff; model qty of the cutoff month;
       // first month × its factor, then each month = previous month × its factor (chained). No rounding.
@@ -203,6 +210,162 @@ function forecastFrom(
           seasonFactor: f,
         });
       }
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// seasonal_index (standard method, Louis 2026-12-27 "áp dụng phương pháp này")
+//   forecast(item, X) = level(model) × index(month of X) × size mix(item), each month on its own,
+//   rounded up per month.
+// ---------------------------------------------------------------------------
+
+export interface SeasonalIndex {
+  /** Index per calendar month (0 = Jan) computed from actual sales; null when that month has no history. */
+  auto: (number | null)[];
+  /** Index actually used: the planner's override when set, else auto (1 when no history). */
+  used: number[];
+  overridden: boolean[];
+  /** Years that fed the index and how many complete months each had. */
+  years: { year: number; months: number }[];
+}
+
+/**
+ * Classical multiplicative seasonal index: for each year, month qty ÷ the average month of that year,
+ * then averaged over the years and scaled so the 12 months average 1. Only complete months up to the
+ * cutoff are used. A year with fewer than 12 months (e.g. the current year) gets its average month from
+ * the months it has, corrected by the index of the full years (so a missing low month does not inflate it).
+ */
+export function computeSeasonalIndex(
+  series: Map<string, Series>,
+  codes: string[],
+  cutoff: Month,
+  overrides?: (number | null)[],
+): SeasonalIndex {
+  const total = new Map<Month, number>();
+  for (const c of codes) for (const [m, v] of series.get(c) ?? []) if (m <= cutoff) total.set(m, (total.get(m) ?? 0) + v);
+  const first = [...total.keys()].filter((m) => (total.get(m) ?? 0) > 0).sort()[0];
+  const years = new Map<number, Month[]>();
+  if (first) for (const m of monthRange(first, cutoff)) {
+    const y = Number(m.slice(0, 4));
+    years.set(y, [...(years.get(y) ?? []), m]);
+  }
+  const T = (m: Month) => total.get(m) ?? 0;
+  const ratiosFrom = (pre: number[]) => {
+    const r: number[][] = Array.from({ length: 12 }, () => []);
+    for (const [, ms] of years) {
+      if (ms.length < 3) continue;
+      const avg = sum(ms.map(T)) / sum(ms.map((m) => pre[calMonth(m) - 1]));
+      if (avg > 0) for (const m of ms) r[calMonth(m) - 1].push(T(m) / avg);
+    }
+    return r;
+  };
+  // 1) preliminary index from full years only (all 1 when there is no full year yet)
+  const full = [...years.values()].filter((ms) => ms.length === 12);
+  let pre = Array(12).fill(1) as number[];
+  if (full.length) {
+    pre = Array.from({ length: 12 }, (_, i) => {
+      const xs = full.map((ms) => { const avg = sum(ms.map(T)) / 12; return avg > 0 ? T(ms[i]) / avg : 1; });
+      return sum(xs) / xs.length;
+    });
+  }
+  // 2) every year with ≥ 3 months, average month corrected by the preliminary index
+  const r = ratiosFrom(pre);
+  const raw = r.map((xs) => (xs.length ? sum(xs) / xs.length : null));
+  const have = raw.filter((x): x is number => x !== null);
+  const scale = have.length ? have.length / sum(have) : 1;
+  const auto = raw.map((x) => (x === null || !Number.isFinite(scale) ? null : x * scale));
+  const used: number[] = [], overridden: boolean[] = [];
+  for (let i = 0; i < 12; i++) {
+    const o = overrides?.[i];
+    const ok = o !== null && o !== undefined && Number.isFinite(Number(o)) && Number(o) >= 0;
+    overridden.push(ok);
+    used.push(ok ? Number(o) : auto[i] ?? 1);
+  }
+  return { auto, used, overridden, years: [...years].filter(([, ms]) => ms.length >= 3).map(([year, ms]) => ({ year, months: ms.length })) };
+}
+
+/**
+ * Syntetos–Boylan approximation of Croston: demand size / interval, both smoothed (α = 0.1).
+ * Starts from the window's average size and average interval, so the first sale does not bias the interval.
+ */
+export function sbaRate(xs: number[], alpha = 0.1): number {
+  const nz = xs.filter((x) => x > 0);
+  if (!nz.length) return 0;
+  let z = sum(nz) / nz.length, p = xs.length / nz.length, q = 1, first = true;
+  for (const x of xs) {
+    if (x > 0) {
+      if (!first) { z += alpha * (x - z); p += alpha * (q - p); }
+      first = false;
+      q = 1;
+    } else q++;
+  }
+  return (1 - alpha / 2) * (z / p);
+}
+
+/** A model (selling for ≥ 6 months) is intermittent when it sold in fewer than 10 of every 12 months since its first sale (ADI > 1.32). */
+export const INTERMITTENT_MIN_MONTHS = 10;
+
+function seasonalIndexLines(
+  series: Map<string, Series>,
+  group: ForecastItem[],
+  src: ForecastItem[],
+  idx: SeasonalIndex,
+  cutoff: Month,
+  months: Month[],
+  borrowed: boolean,
+): ForecastLine[] {
+  const srcCodes = src.map((s) => s.itemCode);
+  const ix = (m: Month) => idx.used[calMonth(m) - 1];
+  const div = (m: Month) => (ix(m) > 0 ? ix(m) : 1);
+  const q = (m: Month) => modelQty(series, srcCodes, m);
+  const last3 = monthRange(addMonths(cutoff, -2), cutoff);
+  const last12 = monthRange(addMonths(cutoff, -11), cutoff);
+  const last6 = monthRange(addMonths(cutoff, -5), cutoff);
+  const recent = sum(last3.map(q));
+  // months since the model's first sale (a new model is not intermittent, it just started)
+  const firstSale = [...new Set(srcCodes.flatMap((c) => [...(series.get(c)?.keys() ?? [])]))]
+    .filter((m) => m <= cutoff && q(m) > 0).sort()[0];
+  const active12 = firstSale ? last12.filter((m) => m >= firstSale) : [];
+  const sold12 = active12.filter((m) => q(m) > 0).length;
+  let method: ForecastLine["method"];
+  let level = 0;
+  if (recent <= 0) {
+    method = "no_recent_sales";
+  } else if (active12.length >= 6 && sold12 / active12.length < INTERMITTENT_MIN_MONTHS / 12) {
+    method = "croston";
+    level = sbaRate(monthRange(addMonths(cutoff, -23), cutoff).filter((m) => m >= firstSale!).map((m) => q(m) / div(m)));
+  } else {
+    method = "level3";
+    // average of the last 3 months, counting only months since the first sale (new model launched last month → that month)
+    const ms = last3.filter((m) => m >= firstSale!);
+    level = sum(ms.map((m) => q(m) / div(m))) / ms.length;
+  }
+  // size mix over the last 12 months (borrowed: by size rank of the source model)
+  const share = new Map<string, number>();
+  const it12 = (code: string) => sum(last12.map((m) => series.get(code)?.get(m) ?? 0));
+  if (borrowed) {
+    const count = new Map<number, number>();
+    for (const it of group) count.set(it.sizeRank ?? 90, (count.get(it.sizeRank ?? 90) ?? 0) + 1);
+    const byRank = new Map<number, number>();
+    for (const s of src) byRank.set(s.sizeRank ?? 90, (byRank.get(s.sizeRank ?? 90) ?? 0) + it12(s.itemCode));
+    const L = group.map((it) => (byRank.get(it.sizeRank ?? 90) ?? 0) / Math.max(count.get(it.sizeRank ?? 90) ?? 1, 1));
+    const se = sum(L);
+    group.forEach((it, i) => share.set(it.itemCode, se > 0 ? L[i] / se : 1 / group.length));
+  } else {
+    const model12 = sum(group.map((it) => it12(it.itemCode)));
+    for (const it of group) share.set(it.itemCode, model12 > 0 ? it12(it.itemCode) / model12 : 1 / group.length);
+  }
+  const model6 = sum(last6.map(q));
+  const out: ForecastLine[] = [];
+  for (const it of group) {
+    const mix = share.get(it.itemCode) ?? 0;
+    const sizeStopped = !borrowed && mix > 0 && model6 > 0 && sum(last6.map((m) => series.get(it.itemCode)?.get(m) ?? 0)) <= 0;
+    for (const m of months) {
+      const f = ix(m);
+      const v = Math.max(level * f * mix, 0);
+      out.push({ itemCode: it.itemCode, month: m, statisticalQty: v > 1e-9 ? Math.ceil(v - 1e-9) : 0, baseRunRate: level, mix, seasonFactor: f, method, sizeStopped });
     }
   }
   return out;
