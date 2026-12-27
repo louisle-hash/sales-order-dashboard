@@ -7,7 +7,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { runMrp } from "../../../packages/mrp-engine/src/index.ts";
 import { openPurchasesWithoutEta, toMrpInput } from "../../../packages/mrp-engine/src/loader.ts";
 
-const ENGINE_VERSION = "mrp-engine@0.7.0";
+const ENGINE_VERSION = "mrp-engine@0.7.1";
 const PAGE = 1000; // PostgREST max rows per request
 
 const cors = {
@@ -81,8 +81,8 @@ Deno.serve(async (req) => {
       fetchAll(sb, "v_mrp_open_sales", ["item_code", "month", "qty"]),
       // bundle ordering (Havas): parts per finished product for suppliers with order_mode bundle
       fetchAll(sb, "v_mrp_bundle_components", ["supplier_code", "root_item_code", "component_item_code"]),
-      // MOQ / sets per bale per finished product; until the view exists the supplier defaults apply
-      fetchAll(sb, "v_mrp_bundle_policy", ["supplier_code", "root_item_code"]).catch(() => []),
+      // MOQ / sets per bale per finished product (bundle_item_policy)
+      fetchAll(sb, "v_mrp_bundle_policy", ["supplier_code", "root_item_code"]),
     ]);
 
     const input = toMrpInput({

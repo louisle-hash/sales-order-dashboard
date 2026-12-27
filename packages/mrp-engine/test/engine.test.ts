@@ -333,3 +333,23 @@ test("bundle: real part POs stay on the plan, MOQ default and container estimate
   assert.equal(t.containers, Math.round((Math.ceil(qq / 90) / 12) * 100) / 100);
   assert.equal(t.linesWithoutPacking, k.months.find((m) => m.month === "2027-02")!.plannedReceipt > 0 ? 1 : 0);
 });
+
+test("bundle containers: unknown when no ordered line has packing (U97); SPLIT HEAD sizes count (U96)", async () => {
+  const { baleWidthMm } = await import("../src/bundle.ts");
+  assert.equal(baleWidthMm('PRESIDENTIAL 2.0 SPLIT HEAD LUX 14" m Mattress-KING'), 1930);
+  assert.equal(baleWidthMm('X Mattress-CKING'), null);
+  const months = ["2026-12", "2027-01", "2027-02", "2027-03"];
+  const r = runMrp({
+    settings: { runDate: "2026-12-10", cycle: "2026-12", cycleDays: 30, horizonMonths: 4, needDay: 1, demandRule: "max", backorders: true, excessCoverMonths: 3 },
+    suppliers: [{ ...HAVAS, leadTimeDays: 30, orderMode: "bundle", bundleDefaultMoq: 50 }],
+    policies: [{ supplierCode: "HAVAS", itemCode: "C" }],
+    forecast: [],
+    makeForecast: months.map((m) => ({ itemCode: "Y Mattress-QUEEN", month: m, qty: 100 })),
+    bundles: [{ supplierCode: "HAVAS", rootCode: "Y Mattress-QUEEN", components: [{ itemCode: "C", qtyPer: 1 }] }],
+    inventory: [], openPurchases: [],
+  });
+  const t = r.supplierPlans[0].totals.find((x) => x.month === "2027-02")!;
+  assert.equal(t.containers, null);
+  assert.equal(t.bales, null);
+  assert.equal(t.linesWithoutPacking, 1);
+});

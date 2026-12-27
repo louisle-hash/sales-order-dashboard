@@ -346,7 +346,7 @@ export interface SupplierPlan {
     containers: number | null;
     value: number | null;
     /** Bundle suppliers: bales and the share of 40HC containers they fill; lines without packing data are counted apart. */
-    bales?: number;
+    bales?: number | null; // null = ordered lines exist but none has packing data
     linesWithoutPacking?: number;
   }[];
 }

@@ -174,8 +174,7 @@ export function applyBundles(input: MrpInput): MrpInput {
 /** Bale width along the container length by mattress size (Louis 2026-12-27); other sizes are not declared. */
 export function baleWidthMm(rootCode: string): number | null {
   const t = rootCode.toUpperCase();
-  if (/SPLIT|CAL\s*KING|CKING/.test(t)) return null;
-  const size = t.slice(t.lastIndexOf("-") + 1).trim();
+  const size = t.slice(t.lastIndexOf("-") + 1).trim(); // U96: only the size part counts (SPLIT HEAD models are normal sizes)
   if (/^(TWIN( XL)?|TXL)$/.test(size)) return 1000;
   if (/^(FULL( XL)?|FXL)$/.test(size)) return 1350;
   if (size === "QUEEN") return 1530;

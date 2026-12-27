@@ -88,7 +88,9 @@ export function buildSupplierPlans(result: MrpResult, suppliers: SupplierDefault
         bales += b;
         share += b / balesPerContainer;
       }
-      return { ...base, containers: Math.round(share * 100) / 100, bales, linesWithoutPacking: missing };
+      // U97: no ordered line with packing data → unknown (null), never "0 containers"
+      const known = bales > 0;
+      return { ...base, containers: known ? Math.round(share * 100) / 100 : null, bales: known ? bales : missing ? null : 0, linesWithoutPacking: missing };
     });
 
     plans.push({
