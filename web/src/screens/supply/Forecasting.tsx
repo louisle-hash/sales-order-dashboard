@@ -2,7 +2,7 @@
 // Louis 2026-12-27: this is the ONLY table on #/forecast. Forecast follows the rule (same as forecast-run / MRP); declared category
 // is editable per row (saved to Part Master); "Xuất Excel" exports this layout; clicking a Part opens its analysis; "Duyệt cho MRP" sits in the table header.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarRange, ChevronDown, ChevronRight, CheckCircle2, FileDown, PackageSearch, Search, TrendingUp, TriangleAlert } from "lucide-react";
+import { CalendarRange, Info, ChevronDown, ChevronRight, CheckCircle2, FileDown, PackageSearch, Search, TrendingUp, TriangleAlert } from "lucide-react";
 import type { SalesRow } from "../../lib/sales";
 import { savePart, LIFECYCLE_VI, type PartRow } from "../../lib/partMaster";
 import { forecastWorkbook } from "../../lib/forecastExcel";
@@ -60,6 +60,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
   const categories = useMemo(() => [...new Set(parts.map((p) => p.declaredCategory).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })), [parts]);
   const partOf = (l: ForecastLine) => parts.find((p) => p.partNumber === l.partNumber && (p.uom || "—") === l.uom) || parts.find((p) => p.partNumber === l.partNumber);
   const [saving, setSaving] = useState(""), [msg, setMsg] = useState(""), [err, setErr] = useState("");
+  useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(""), 5000); return () => clearTimeout(t); }, [msg]);
   const setCategory = async (l: ForecastLine, v: string) => {
     const p = partOf(l); if (!p || !partsImport) return;
     setSaving(l.key); setErr(""); setMsg("");
@@ -206,7 +207,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         <button type="button" role="tab" aria-selected={alertTab === "missed"} className={alertTab === "missed" ? "active" : ""} onClick={() => setAlertTab("missed")}>{en ? "Sold, no forecast" : "Có bán nhưng không forecast"} <b>{plan.missed.length}</b></button>
         <button type="button" role="tab" aria-selected={alertTab === "retire"} className={alertTab === "retire" ? "active" : ""} onClick={() => setAlertTab("retire")}>{en ? "Proposed to discontinue" : "Đề xuất khai tử"} <b>{plan.retire.length}</b></button>
       </nav>
-      {msg || err ? <div className={`forecast-msg${err ? " error" : ""}`}>{err || msg}</div> : null}
+      {err ? <div className="forecast-msg error">{err}</div> : null}{msg ? <div className="forecast-toast" role="status">{msg}</div> : null}
       {alertTab === "missed" ? <div id="fa-missed">
       {plan.missed.length ? (
           <div className="forecast-missed forecasting-panel" role="region" aria-label={en ? "Parts with sales but no forecast" : "Mã có bán nhưng không forecast"}>
@@ -269,48 +270,32 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
   return (
     <div className="forecasting-page">
       {tabsEl("table")}
-      <section className="forecasting-hero">
-        <div>
-          <span>HOẠCH ĐỊNH NHU CẦU THÀNH PHẨM</span>
-          <h2>Forecast Sale {years[0]}–{years[years.length - 1]}</h2>
-          <p>Actual đến kỳ dữ liệu mới nhất; các tháng tương lai là forecast theo Part Number.</p>
-        </div>
-        <div className="forecast-cutoff"><CalendarRange /><div><small>ACTUAL ĐẾN</small><strong>{plan.dataThrough ? plan.dataThrough.split("-").reverse().join("/") : plan.cutoffMonth}</strong>{plan.runningMonth ? <small>{isEn() ? `Base month ${plan.baseMonth}. ${plan.runningMonth} is still running, so the table shows its forecast.` : `Tháng làm nền ${plan.baseMonth}. ${plan.runningMonth} chưa hết tháng nên bảng hiện forecast của tháng này.`}</small> : null}</div></div>
+      {/* Louis 2026-12-27: compact top so the table gets the screen */}
+      <section className="forecast-compact-head">
+        <div className="fch-title"><h2>Forecast Sale {years[0]}–{years[years.length - 1]}</h2>
+          <span className="fch-info" tabIndex={0} aria-label={en ? "Forecast method" : "Phương pháp forecast"}><Info /><span className="fch-tip" role="tooltip"><b>{en ? "Base forecast method" : "Phương pháp forecast cơ sở"}</b>{en ? "Forecast = Product Model level × seasonal index of the month × Part mix (last 12 months), each month rounded up. Level = average of the last 3 complete months, each ÷ its index (Croston/SBA for models that sell sporadically; 0 if nothing sold in 3 months). The seasonal index comes from the growth-vs-previous-month factors set in Forecast settings (provided by Sales)." : "Forecast = mức nền Product Model × chỉ số mùa vụ của tháng × tỷ trọng Part 12 tháng, mỗi tháng làm tròn lên. Mức nền = bình quân 3 tháng đủ gần nhất, mỗi tháng ÷ chỉ số của nó (model bán lác đác dùng Croston/SBA; 3 tháng không bán thì bằng 0). Chỉ số mùa vụ lấy từ hệ số tăng/giảm so với tháng trước đã cài ở Cài đặt Forecast (Sales cung cấp)."}<em>{en ? "Forecast = Yes only · Discontinued excluded" : "Chỉ Forecast = Yes · Không gồm Khai tử"}</em></span></span></div>
+        <span className="fch-chip date"><CalendarRange />{en ? "Actual to" : "Actual đến"} <b>{plan.dataThrough ? plan.dataThrough.split("-").reverse().join("/") : plan.cutoffMonth}</b> · {en ? "base" : "nền"} {label(plan.baseMonth)}{plan.runningMonth ? ` · ${label(plan.runningMonth)} ${en ? "running (forecast)" : "chưa hết tháng (hiện forecast)"}` : ""}</span>
+        <span className="fch-chip">{en ? "Actual" : "Actual"} {actYear} <b>{qtyFmt.format(sum(actual.map((c) => c.qty)))}</b> <small>{moneyShort(sum(actual.map((c) => c.revenue)))}</small></span>
+        <span className="fch-chip">{en ? "Future forecast" : "Forecast tương lai"} <b>{qtyFmt.format(sum(fc.map((c) => c.qty)))}</b> <small>{moneyShort(sum(fc.map((c) => c.revenue)))}</small></span>
+        <span className="fch-chip">Part <b>{lines.length.toLocaleString()}</b> <small>{groups.length} {en ? "products" : "sản phẩm"}</small></span>
+        <span className={`fch-chip${sparse ? " warn" : ""}`} title={en ? "Fewer than 3 months with sales" : "Dưới 3 tháng có bán"}>{en ? "Sparse data" : "Dữ liệu thưa"} <b>{sparse}</b></span>
       </section>
-      <section className="forecast-method">
-        <TrendingUp />
-        <div>
-          <strong>Phương pháp forecast cơ sở</strong>
-          <span>{en ? "Forecast = Product Model level × seasonal index of the month × Part mix (last 12 months), each month rounded up. Level = average of the last 3 complete months, each ÷ its index (Croston/SBA for models that sell sporadically; 0 if nothing sold in 3 months). The seasonal index comes from the growth-vs-previous-month factors set in Forecast settings (provided by Sales)." : "Forecast = mức nền Product Model × chỉ số mùa vụ của tháng × tỷ trọng Part 12 tháng, mỗi tháng làm tròn lên. Mức nền = bình quân 3 tháng đủ gần nhất, mỗi tháng ÷ chỉ số của nó (model bán lác đác dùng Croston/SBA; 3 tháng không bán thì bằng 0). Chỉ số mùa vụ lấy từ hệ số tăng/giảm so với tháng trước đã cài ở Cài đặt Forecast (Sales cung cấp)."}</span>
-        </div>
-        <em>Chỉ Forecast = Yes · Không gồm Khai tử</em>
-      </section>
-      <section className="forecast-kpis">
-        <article><span>ACTUAL QTY {actYear}</span><strong>{qtyFmt.format(sum(actual.map((c) => c.qty)))}</strong><small>{moneyShort(sum(actual.map((c) => c.revenue)))}</small></article>
-        <article><span>FORECAST QTY TƯƠNG LAI</span><strong>{qtyFmt.format(sum(fc.map((c) => c.qty)))}</strong><small>{moneyShort(sum(fc.map((c) => c.revenue)))}</small></article>
-        <article><span>PART ĐANG HIỂN THỊ</span><strong>{lines.length.toLocaleString()}</strong><small>{groups.length} sản phẩm đã gom</small></article>
-        <article className={sparse ? "warning" : ""}><span>DỮ LIỆU THƯA</span><strong>{sparse}</strong><small>Dưới 3 tháng có bán</small></article>
-      </section>
-      <section className="forecast-controls">
+      <section className="forecast-toolbar">
         <label className="forecast-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm Part Number hoặc sản phẩm…" /></label>
-        <label><span>Danh mục khai báo</span><select value={cat} onChange={(e) => { setCat(e.target.value); setCol("all"); }}><option value="all">Tất cả danh mục</option>{cats.map((c) => <option key={c}>{c}</option>)}</select></label>
-        <label><span>Collection</span><select value={col} onChange={(e) => setCol(e.target.value)}><option value="all">Tất cả Collection</option>{cols.map((c) => <option key={c}>{c}</option>)}</select></label>
-        <div className="forecast-legend"><span className="actual">Thực tế</span><span className="forecast">Forecast</span><small>Số lớn: Qty · Số nhỏ: $</small></div>
-      </section>
-      <section className="forecast-table-card">
-        <header>
-          <div><span>BẢNG FORECAST THEO PART NUMBER</span><h3>Tháng nằm ngang · Sản phẩm và size nằm dọc</h3></div>
-          <div className="forecast-table-actions">
-            <b>{lines.length.toLocaleString()} Part</b>
+        <select aria-label="Danh mục khai báo" value={cat} onChange={(e) => { setCat(e.target.value); setCol("all"); }}><option value="all">Tất cả danh mục</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>
+        <select aria-label="Collection" value={col} onChange={(e) => setCol(e.target.value)}><option value="all">Tất cả Collection</option>{cols.map((c) => <option key={c}>{c}</option>)}</select>
+        <div className="forecast-legend"><span className="actual">Thực tế</span><span className="forecast">Forecast</span><small>Qty · $</small></div>
+        <div className="forecast-table-actions">
             <button type="button" className="forecast-export" disabled={exporting || !lines.length} onClick={() => void exportExcel()}><FileDown />{exporting ? (en ? "Exporting…" : "Đang xuất…") : en ? "Export Excel" : "Xuất Excel"}</button>
             <span className="forecast-mrp" title={approved?.approved_at ? `${en ? "approved" : "duyệt"} ${dmy(approved.approved_at)}` : undefined}>
               {en ? "MRP uses" : "MRP đang dùng"}: <em>{approved ? approved.version_name : en ? "none approved" : "chưa có bản duyệt"}</em>
               {canApprove ? <button type="button" disabled={busy || !!settingsError} title={settingsError ? (en ? "Forecast settings did not load" : "Chưa tải được Cài đặt Forecast") : undefined} onClick={() => void publish()}><CheckCircle2 />{busy ? (en ? "Saving…" : "Đang lưu…") : en ? "Approve for MRP" : "Duyệt cho MRP"}</button> : null}
             </span>
-          </div>
-        </header>
+        </div>
+      </section>
+      <section className="forecast-table-card compact">
         {settingsError ? <div className="forecast-msg error">{en ? `Forecast settings did not load (${settingsError}). The table uses default seasonality factors and cannot be approved. Reload the page.` : `Không tải được Cài đặt Forecast (${settingsError}). Bảng đang dùng hệ số mùa vụ mặc định và không duyệt được. Hãy tải lại trang.`}</div> : null}
-        {msg || err ? <div className={`forecast-msg${err ? " error" : ""}`}>{err || msg}</div> : null}
+        {err ? <div className="forecast-msg error">{err}</div> : null}{msg ? <div className="forecast-toast" role="status">{msg}</div> : null}
         <div className="forecast-table-scroll">
           <table>
             <thead>

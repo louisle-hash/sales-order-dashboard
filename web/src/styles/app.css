@@ -11771,3 +11771,42 @@ button svg {
 .forecast-subtabs button b { color: #b45309; }
 .forecast-subtabs button.active { border-color: #163e6c; background: #163e6c; color: #fff; }
 .forecast-subtabs button.active b { color: #fcd34d; }
+/* Forecast compact top (Louis 2026-12-27) */
+.forecast-compact-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.forecast-compact-head .fch-title { display: flex; align-items: center; gap: 6px; margin-right: 6px; }
+.forecast-compact-head h2 { margin: 0; font-size: 18px; color: #102a43; }
+.fch-info { position: relative; display: inline-flex; color: #627d98; cursor: help; outline: none; }
+.fch-info svg { width: 16px; height: 16px; }
+.fch-tip { display: none; position: absolute; top: 24px; left: 0; z-index: 30; width: 460px; max-width: 80vw; padding: 10px 12px; border: 1px solid #d8e0e8; border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgba(16, 42, 67, .15); color: #334e68; font-size: 12px; line-height: 1.45; font-weight: 400; }
+.fch-tip b { display: block; margin-bottom: 4px; color: #102a43; }
+.fch-tip em { display: block; margin-top: 6px; color: #b45309; font-style: normal; font-weight: 600; }
+.fch-info:hover .fch-tip, .fch-info:focus .fch-tip { display: block; }
+.fch-chip { display: inline-flex; align-items: baseline; gap: 5px; padding: 4px 10px; border: 1px solid #d8e0e8; border-radius: 999px; background: #fff; color: #627d98; font-size: 12px; white-space: nowrap; }
+.fch-chip b { color: #102a43; font-size: 13px; }
+.fch-chip small { color: #829ab1; font-size: 11px; }
+.fch-chip.date { align-items: center; background: #f0f4f8; }
+.fch-chip.date svg { width: 14px; height: 14px; }
+.fch-chip.warn { border-color: #f3c58b; background: #fffaf2; }
+.fch-chip.warn b { color: #b45309; }
+.forecast-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 8px; border: 1px solid #d8e0e8; border-radius: 10px; background: #fff; }
+.forecast-toolbar .forecast-search { flex: 1 1 240px; min-width: 200px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid #d8e0e8; border-radius: 8px; }
+.forecast-toolbar .forecast-search svg { width: 15px; height: 15px; color: #829ab1; }
+.forecast-toolbar .forecast-search input { flex: 1; min-width: 0; height: 32px; border: 0; outline: none; font: inherit; font-size: 13px; background: transparent; }
+.forecast-toolbar > select { height: 34px; max-width: 220px; padding: 0 8px; border: 1px solid #d8e0e8; border-radius: 8px; background: #fff; font: inherit; font-size: 13px; color: #102a43; }
+.forecast-toolbar .forecast-legend { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; }
+.forecast-toolbar .forecast-table-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.forecast-toolbar .forecast-export { height: 34px; padding: 0 12px; font-size: 13px; }
+.forecast-toolbar .forecast-mrp { font-size: 11px; }
+.forecast-toolbar .forecast-mrp button { height: 34px; font-size: 13px; }
+.forecast-table-card.compact > header { display: none; }
+.forecast-toast { position: fixed; right: 24px; bottom: 96px; z-index: 50; max-width: 420px; padding: 10px 14px; border-radius: 8px; background: #0f5132; color: #fff; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.forecast-tabs { margin-bottom: 8px; }
+.forecast-tabs a { padding: 7px 14px; }
+.forecast-toolbar .forecast-search { max-width: 300px; } .forecast-toolbar > select { max-width: 190px; }
+@media (min-width: 1200px) {
+  .forecasting-page .forecast-toolbar { flex-wrap: nowrap; }
+  .forecasting-page .forecast-toolbar .forecast-search { flex: 1 1 160px; min-width: 140px; width: auto; }
+  .forecasting-page .forecast-toolbar .forecast-table-actions { flex-wrap: nowrap; flex: none; }
+  .forecasting-page .forecast-toolbar .forecast-legend small { display: none; }
+}
+.forecasting-page .forecast-compact-head { row-gap: 6px; }
