@@ -631,12 +631,13 @@ Dữ liệu mô phỏng 24 BOM có đủ các trường hợp: 1 và nhiều phi
 ### Lần 40: kiểm lại cảnh báo BOM của MRP (bản `1985822`)
 
 - U82: trạng thái trên dữ liệu thật (chỉ đọc) là 389 mã "ok", 6 mã "missing"; chạy bộ tính với dữ liệu mô phỏng `is_make = false` thì có cảnh báo `missing_bom`. Mã đã có chính sách NCC được coi là hàng mua nguyên chiếc, không cảnh báo.
-- U84: hai loại cảnh báo đã có tên riêng, tiếng Việt và tiếng Anh.
+- U84: hai loại cảnh báo đã có tên riêng, tiếng Việt và tiếng Anh. Phần nội dung còn thiếu bản tiếng Anh (U86).
 - U83 còn mở: bản `mrp-run` mới chưa được triển khai.
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
 | U85 | P2 | MỞ (bộ tính MRP) | Mã chưa có BOM bị báo hai lần: "Chưa có BOM" và thêm "Thiếu chính sách NCC", vì vẫn được tính như hàng mua. Chỉ nên giữ cảnh báo đầu |
+| U86 | P2 | MỞ (giao diện) | Bản tiếng Anh: tiêu đề đã dịch nhưng nội dung hai cảnh báo BOM vẫn là tiếng Việt vì danh sách `ALERT_EN` chưa có mẫu câu của chúng |
 
 ## 8. Chưa kiểm tra được
 
