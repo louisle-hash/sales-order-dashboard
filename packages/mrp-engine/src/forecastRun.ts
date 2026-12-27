@@ -63,6 +63,8 @@ export function runForecastFromSales(
   // Sales), chained into a 12-month profile; the index computed from sales is kept only as a reference.
   const mom = baseMethod === "seasonal_index" && opts.seasonality?.length === 12 ? momFactorsToIndex(seasonality, "spread") : null;
   const seasonalOverrides = opts.seasonalOverrides ?? mom?.index;
+  if (mom && seasonality.some((x) => !(Number.isFinite(x) && x > 0)))
+    warnings.push("Có hệ số mùa vụ bằng 0 hoặc trống; tháng đó được tính như 1 (không đổi so với tháng trước).");
   if (baseMethod === "seasonal_index" && !seasonalOverrides)
     warnings.push("Chưa cài hệ số mùa vụ, dùng chỉ số tự tính từ bán hàng.");
 

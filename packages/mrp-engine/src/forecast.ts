@@ -293,7 +293,8 @@ export function computeSeasonalIndex(
  * (each step × product^(-1/12)) so the profile is pure seasonality and trend comes from the recent level.
  */
 export function momFactorsToIndex(f: number[], close: "spread" | "none" = "spread"): { index: number[]; product: number } {
-  const g = f.map((x) => (Number.isFinite(Number(x)) && Number(x) >= 0 ? Number(x) : 1));
+  // 0, negative or blank = not a usable growth factor → 1 (no change vs previous month)
+  const g = f.map((x) => (Number.isFinite(Number(x)) && Number(x) > 0 ? Number(x) : 1));
   const product = g.reduce((a, b) => a * b, 1);
   const step = close === "spread" && product > 0 ? Math.pow(product, -1 / 12) : 1;
   const lv: number[] = [1];
