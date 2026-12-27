@@ -100,17 +100,25 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
   ix.columns = [{ width: 10 }, { width: 22 }, { width: 14 }, { width: 14 }, { width: 4 }, { width: 30 }, { width: 14 }];
   ix.getRow(1).values = [x.en ? "Month" : "Tháng", x.en ? "Factor vs previous month (settings)" : "Hệ số so với tháng trước (cài đặt)", x.en ? "Level" : "Mức (chuỗi)", x.en ? "Seasonal index" : "Chỉ số mùa vụ"];
   ix.getRow(1).font = font({ bold: true, color: { argb: "FFFFFFFF" } }); ix.getRow(1).fill = fill(NAVY);
+  const fv = Array.from({ length: 12 }, (_, i) => { const f = Number(x.plannerFactors[i]); return Number.isFinite(f) && f >= 0 ? f : 1; });
+  const prod = fv.reduce((a, b) => a * b, 1), step = prod > 0 ? Math.pow(prod, -1 / 12) : 1;
+  const lv: number[] = []; fv.forEach((f, i) => lv.push(i === 0 ? 1 : lv[i - 1] * f * step));
   for (let m = 1; m <= 12; m++) {
-    const r = m + 1, f = Number(x.plannerFactors[m - 1]);
+    const r = m + 1, f = fv[m - 1];
     ix.getCell(r, 1).value = m;
-    ix.getCell(r, 2).value = Number.isFinite(f) && f >= 0 ? f : 1;
-    ix.getCell(r, 3).value = m === 1 ? 1 : { formula: `C${r - 1}*B${r}*$G$3`, result: 0 };
+    ix.getCell(r, 2).value = f;
+    ix.getCell(r, 3).value = m === 1 ? 1 : { formula: `C${r - 1}*B${r}*$G$3`, result: lv[m - 1] };
     ix.getCell(r, 4).value = { formula: `C${r}/AVERAGE($C$2:$C$13)`, result: Number(x.factors[m - 1]) || 0 };
     ix.getCell(r, 2).numFmt = "0.00"; ix.getCell(r, 3).numFmt = "0.0000"; ix.getCell(r, 4).numFmt = "0.0000";
   }
-  ix.getCell(2, 6).value = x.en ? "Product of 12 factors" : "Tích 12 hệ số"; ix.getCell(2, 7).value = { formula: "PRODUCT(B2:B13)", result: 0 };
-  ix.getCell(3, 6).value = x.en ? "Step correction P^(-1/12)" : "Hệ số khép vòng P^(-1/12)"; ix.getCell(3, 7).value = { formula: "IF(G2>0,G2^(-1/12),1)", result: 0 };
+  ix.getCell(2, 6).value = x.en ? "Product of 12 factors" : "Tích 12 hệ số"; ix.getCell(2, 7).value = { formula: "PRODUCT(B2:B13)", result: prod };
+  ix.getCell(3, 6).value = x.en ? "Step correction P^(-1/12)" : "Hệ số khép vòng P^(-1/12)"; ix.getCell(3, 7).value = { formula: "IF(G2>0,G2^(-1/12),1)", result: step };
   ix.getCell(5, 6).value = x.en ? "The 12-month gap (product ≠ 1) is spread evenly so the chain returns to January; the index averages 1." : "Phần lệch 12 tháng (tích ≠ 1) được chia đều cho mỗi bước để chuỗi quay về tháng 1; chỉ số bình quân bằng 1.";
+  /* U49: the level (column D of the Forecast sheet) is a fixed value from the app, already divided by the index in use when exported */
+  ix.getCell(7, 6).value = x.en
+    ? "Note: changing a factor here changes the index (Forecast row 7) and the forecast, but the model level (Forecast column D) is a fixed value from the app, de-seasonalised with the index at export time. To get the app's exact numbers for new factors, change them in Forecast settings and export again."
+    : "Lưu ý: đổi hệ số ở đây sẽ đổi chỉ số (dòng 7 sheet Forecast) và số forecast, nhưng mức nền (cột D sheet Forecast) là số cố định app tính lúc xuất, đã chia theo chỉ số lúc đó. Muốn ra đúng số của app với hệ số mới, hãy đổi ở Cài đặt Forecast rồi xuất lại.";
+  ix.getCell(7, 6).font = font({ color: { argb: "FFB45309" } });
   const val = (cells: Record<string, XCell>, c: Col): XCell => {
     const ms = c.month ? [c.month] : c.year ? x.months.filter((m) => m.startsWith(c.year!)) : x.months;
     return ms.reduce((a, m) => ({ qty: a.qty + (cells[m]?.qty || 0), revenue: a.revenue + (cells[m]?.revenue || 0) }), { qty: 0, revenue: 0 });

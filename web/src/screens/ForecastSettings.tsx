@@ -63,7 +63,7 @@ function seasonality(rows: SalesRow[], parts: PartRow[], now = new Date()) {
   }
   const key = (y: number, m: number) => `${y}-${String(m).padStart(2, "0")}`;
   const q = (y: number, m: number) => qty.get(key(y, m)) || 0;
-  const cm = Number(cutoff.slice(5, 7)), dim = new Date(cur, cm, 0).getDate(), partial = cutoff === thisMonth && lastDay > 0 && lastDay < dim; // only the month still running is partial
+  const cm = Number(cutoff.slice(5, 7)), dim = new Date(cur, cm, 0).getDate(), partial = lastDay > 0 && lastDay < dim; // U51: same rule as the engine, the last month is complete only with a sale on its last day
   // Louis 2026-12-27 standard method: each year's month qty ÷ the average complete month of that year (the running month is left out).
   const full = (y: number) => Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => (y < cur || m < cm || (m === cm && !partial)));
   const avg = (y: number) => { const ms = full(y); return ms.length ? ms.reduce((a, m) => a + q(y, m), 0) / ms.length : 0; };
@@ -110,7 +110,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
 
   const setFactor = (i: number, v: string) => {
     const n = Number(v);
-    setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, k) => (k === i && v.trim() !== "" && Number.isFinite(n) ? Math.min(Math.max(n, 0), 5) : x)) }));
+    setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, k) => (k === i && v.trim() !== "" && Number.isFinite(n) ? Math.min(Math.max(n, 0.01), 5) : x)) }));
     setMsg("");
   };
   const setMap = (i: number, patch: Partial<Mapping>) => { setDraft((d) => ({ ...d, historyMappings: d.historyMappings.map((m, k) => (k === i ? { ...m, ...patch } : m)) })); setMsg(""); };
@@ -163,7 +163,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
             <tbody>
               <tr className="seasonality-input-row">
                 <th><SlidersHorizontal /><span>{V("Hệ số so với tháng trước (Sales cung cấp)", "Growth vs previous month (from Sales)")}</span><small>{idx ? V(`Tích 12 hệ số: ${f2.format(idx.product)}`, `Product of the 12 factors: ${f2.format(idx.product)}`) : ""}</small></th>
-                {draft.monthlyFactors.map((v, i) => <td key={i}><input aria-label={`${monShort(i + 1)} factor`} type="number" min={0} max={5} step={0.01} value={v} disabled={!canEdit} onChange={(e) => setFactor(i, e.target.value)} /></td>)}
+                {draft.monthlyFactors.map((v, i) => <td key={i}><input aria-label={`${monShort(i + 1)} factor`} type="number" min={0.01} max={5} step={0.01} value={v} title={V("Hệ số phải lớn hơn 0 (0 làm các tháng sau bằng 0)", "Factor must be above 0 (0 would zero the following months)")} disabled={!canEdit} onChange={(e) => setFactor(i, e.target.value)} /></td>)}
               </tr>
               <tr>
                 <th><span>{V("Chỉ số mùa vụ đang dùng", "Seasonal index used")}</span><small>{V("Quy đổi từ hệ số trên: nhân dồn từ T1, chia đều phần lệch 12 tháng, bình quân = 1", "From the factors above: chained from Jan, 12-month gap spread evenly, averages 1")}</small></th>
@@ -269,10 +269,10 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
         <div className="forecast-example">
           <div><span>{V("VÍ DỤ MINH HỌA", "EXAMPLE")}</span><strong>{V("Một size Queen", "A Queen size")}</strong></div>
           <div className="forecast-example-numbers">
-            <span><small>{V("Mức nền model", "Model level")}</small><b>96.46</b></span><i>×</i>
-            <span><small>{V("Chỉ số T3", "Mar index")}</small><b>1.12</b></span><i>×</i>
+            <span><small>{V("Mức nền model", "Model level")}</small><b>87.37</b></span><i>×</i>
+            <span><small>{V("Chỉ số T3", "Mar index")}</small><b>1.18</b></span><i>×</i>
             <span><small>{V("Tỷ trọng Queen 12 tháng", "Queen mix, 12 months")}</small><b>0.45</b></span><i>=</i>
-            <span className="result"><small>{V("48,6 → làm tròn lên", "48.6 → rounded up")}</small><b>49</b></span>
+            <span className="result"><small>{V("46,4 → làm tròn lên", "46.4 → rounded up")}</small><b>47</b></span>
           </div>
         </div>
         <footer>{V("Sản phẩm có mapping: mức nền lấy theo Product Model nguồn, tỷ trọng chia theo size của model nguồn trong 12 tháng gần nhất.", "Mapped products: the level comes from the source Product Model, and the mix is split by size from the source model's last 12 months.")}</footer>
