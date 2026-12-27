@@ -40,7 +40,7 @@ async function latestComplete(sb: SupabaseClient, table: string) {
 }
 
 const SALES_SELECT = [
-  "product:payload->>product", "description:payload->>PartDescription", "shippedQty:payload->>shippedQty",
+  "product:payload->>product", "description:payload->>description", "shippedQty:payload->>shippedQty",
   "revenue:payload->>revenue", "itemFulfilled:payload->>itemFulfilled", "orderFulfilled:payload->>orderFulfilled",
   "orderIssued:payload->>orderIssued",
 ].join(",");
