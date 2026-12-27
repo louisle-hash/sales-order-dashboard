@@ -480,11 +480,20 @@ U31 còn lỗi vì `loadForecastSettings` (`web/src/lib/supplyCommon.ts:52`) t�
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U49 | P2 | LỖI | File Xuất Excel: sửa hệ số trong sheet "Chi so mua vu" thì chỉ số đổi nhưng mức nền (cột D) vẫn là số cố định, nên kết quả khác app khi cài cùng hệ số. Thử T10 = 1 và T1 = 0,9: 1.136/5.760 ô khác |
-| U50 | P2 | LỖI | Sheet "Chi so mua vu": cột Mức, ô Tích và ô Hệ số khép vòng lưu sẵn giá trị 0, nên chế độ xem trước hoặc Protected View có thể hiện 0 |
-| U51 | P2 | LỖI | Cài đặt Forecast, hàng Mùa vụ thực tế: tháng cuối chưa đủ dữ liệu vẫn được tính nếu tháng đó đã qua (dữ liệu đến 17/07, xem vào tháng 8), trong khi forecast coi tháng đó là chưa đủ |
-| U52 | P2 | LỖI | Hệ số 0: đặt 0 cho T1 thì không có tác dụng; đặt 0 cho tháng khác thì tháng đó đến T12 bằng 0, rồi T1 có forecast lại. Màn hình không giải thích |
-| U53 | P2 | LỖI | Ví dụ ở Cài đặt Forecast còn dùng chỉ số tự tính (96,46 × 1,12), không khớp hệ số đang cài |
+| U49 | P2 | ĐÃ GHI CHÚ TRONG FILE (commit `1dee242`), mức nền vẫn cố định | File Xuất Excel: sửa hệ số trong sheet "Chi so mua vu" thì chỉ số đổi nhưng mức nền (cột D) vẫn là số cố định, nên kết quả khác app khi cài cùng hệ số. Thử T10 = 1 và T1 = 0,9: 1.136/5.760 ô khác |
+| U50 | P2 | ĐÃ SỬA (commit `1dee242`) | Sheet "Chi so mua vu": cột Mức, ô Tích và ô Hệ số khép vòng lưu sẵn giá trị 0, nên chế độ xem trước hoặc Protected View có thể hiện 0 |
+| U51 | P2 | ĐÃ SỬA (commit `1dee242`) | Cài đặt Forecast, hàng Mùa vụ thực tế: tháng cuối chưa đủ dữ liệu vẫn được tính nếu tháng đó đã qua (dữ liệu đến 17/07, xem vào tháng 8), trong khi forecast coi tháng đó là chưa đủ |
+| U52 | P2 | ĐÃ SỬA (commit `7b81633`, `4484a2f`): 0 hoặc trống tính như 1 | Hệ số 0: đặt 0 cho T1 thì không có tác dụng; đặt 0 cho tháng khác thì tháng đó đến T12 bằng 0, rồi T1 có forecast lại. Màn hình không giải thích |
+| U53 | P2 | ĐÃ SỬA (commit `1dee242`) | Ví dụ ở Cài đặt Forecast còn dùng chỉ số tự tính (96,46 × 1,12), không khớp hệ số đang cài |
+
+### Lần 24: kiểm lại U49–U53 (bản `4484a2f`)
+
+- Dữ liệu mẫu: engine khớp phép tính riêng ở 9 trường hợp, file Xuất Excel tính lại lệch 0, sheet "Chi so mua vu" lưu sẵn đúng giá trị.
+- `forecast-run` trên máy chủ còn là v7, chưa có `7b81633`. Chỉ khác khi có hệ số bằng 0; hệ số đang cài không có số 0.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U54 | P1 | LỖI | Cài đặt Forecast: gõ 0.85 bằng bàn phím vào ô hệ số thì ra 0.0185, do ô chặn dưới 0,01 ngay ở từng phím gõ. Có từ `1dee242` |
 
 ## 8. Chưa kiểm tra được
 
