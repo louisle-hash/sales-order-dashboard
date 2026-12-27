@@ -563,6 +563,17 @@ Mục "Cảnh báo forecast" đã rời menu, thành tab trong "Forecast & phê 
 - Chưa gọi trực tiếp hàm trên máy chủ, vì cần đăng nhập.
 - Không còn mục P1 hay P2 cần sửa; U49 là giới hạn đã biết.
 
+### Lần 33: thu gọn phần đầu tab Forecast (bản `055218e`)
+
+Đúng: số ở các ô tóm tắt, bảng và bản lưu cho MRP (9 trường hợp, không lệch); tìm kiếm, hai ô lọc, trạng thái không có kết quả; Xuất Excel (mã xuất không đổi, số lượng và công thức khớp); Duyệt cho MRP và các báo lỗi; tài khoản chỉ xem không có nút duyệt; tab Cảnh báo và việc lưu ở đó. Nội dung phương pháp còn đủ trong biểu tượng (i).
+
+| Mã | Mức | Trạng thái | Nội dung |
+| --- | --- | --- | --- |
+| U68 | P1 | MỞ | Sau khi Duyệt cho MRP, thông báo kèm các lưu ý của máy chủ (model không bán 3 tháng, bán lác đác, mã bị bỏ qua) hiện thành khung nổi cao hơn màn hình: phần đầu "Đã lưu và duyệt" bị cắt, che thanh công cụ, và tự mất sau 5 giây nên không đọc kịp. Trước đây thông báo nằm yên trên trang |
+| U69 | P2 | MỞ | Từ 1200 px trở lên thanh công cụ không xuống dòng: ở 1280 px cả trang tràn ngang 76 px (sau khi có bản duyệt là 157 px), ở 1200 px tràn 156 px, nút Duyệt cho MRP nằm ngoài màn hình; ở 1440 px, sau khi có bản duyệt, nút lòi khỏi khung 27 px |
+| U70 | P2 | MỞ | Điện thoại 390 px, tiếng Việt: ô "Actual đến…" không xuống dòng làm trang tràn ngang 67 px. Khung giải thích của (i) bị cắt bên phải ở cả hai ngôn ngữ |
+| U71 | P2 | MỞ | Từ 1200 px trở lên mất chú thích số lớn là số lượng, số nhỏ là $; ở cỡ nhỏ hơn chỉ còn "Qty · $" |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
