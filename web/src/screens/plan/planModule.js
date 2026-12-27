@@ -220,6 +220,7 @@ async function loadPlanning() {
   D.cycle = (D.run && D.run.planning_cycle_id && (await rest(`planning_cycle?select=*&id=eq.${D.run.planning_cycle_id}`))[0]) || cycles[0] || null;
   const jobs = [
     restAll("supplier_item_policy?select=id,supplier_id,item_id,is_preferred,lead_time_days_override,moq_qty,order_multiple,safety_stock_qty,unit_cbm,unit_cost,supplier_item_code,item:item_master(item_code,item_name)&order=supplier_id.asc,id.asc").then((x) => (D.policies = x)),
+    restAll("bundle_item_policy?select=supplier_id,item_id,moq_qty,pcs_per_bale,item:item_master(item_code,item_name)&order=supplier_id.asc,item_id.asc").then((x) => (D.bundlePol = x)).catch(() => (D.bundlePol = null)), /* Louis 2026-12-27: MOQ + sets per bale for bundle suppliers */
     rest("v_mrp_data_issues?select=*&limit=200").then((x) => (D.issues = x)).catch(() => (D.issues = [])),
     rest("forecast_version?select=id,version_name,status,start_month,end_month,algorithm_key,created_at,approved_at&order=created_at.desc&limit=30").then((x) => (D.versions = x)).catch(() => (D.versions = [])),
   ];
@@ -279,6 +280,20 @@ const qtyOf = (l) => num(l.final_qty) ?? num(l.proposed_qty) ?? 0;
 const compsOf = (cells) => { for (const c of Object.values(cells)) { const x = c && c.components; if (Array.isArray(x) && x.length) return x; } return []; };
 const compQty = (c, per) => qtyOf(c) * (Number(per) || 0); /* U93: exact per set row; round up only the part total */
 const nDec = (x, d) => (Number(x) || 0).toLocaleString(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: d });
+/* engine 0.7.0: bundle lines carry packing {pcsPerBale, baleWidthMm, balesPerContainer, moqDefaulted} */
+const packOf = (cells) => { for (const c of Object.values(cells)) if (c && c.packing) return c.packing; return null; };
+const balesOf = (c) => { const k = Number(c?.packing?.pcsPerBale) || 0, q = qtyOf(c); return k > 0 && q > 0 ? Math.ceil(q / k - 1e-9) : 0; };
+/* bales + 40HC per month: engine totals when stored, else from the lines */
+function bundleTotals(p, months) {
+  const eng = p.totals, pick = (m) => (Array.isArray(eng) ? eng.find((t) => ym(t.month) === m) : eng && typeof eng === "object" ? eng[m] : null);
+  return months.map((mo) => {
+    const t = pick(mo.month);
+    if (t && t.bales != null) return { month: mo.month, bales: Number(t.bales) || 0, cont: Number(t.containers) || 0, missing: Number(t.linesWithoutPacking) || 0 };
+    let bales = 0, cont = 0, missing = 0;
+    for (const l of (p.lines || []).filter((l) => ym(l.month) === mo.month && l.components)) { if (!(qtyOf(l) > 0)) continue; const b = balesOf(l); if (!b) { missing++; continue; } bales += b; const bc = Number(l.packing?.balesPerContainer) || 0; if (bc > 0) cont += b / bc; }
+    return { month: mo.month, bales, cont, missing };
+  });
+}
 /* total per part and month over all sets, rounded up once */
 function partTotals(items, months) {
   const m = new Map();
@@ -512,6 +527,7 @@ function vPlan() {
   const items = new Map();
   for (const l of p.lines || []) { if (!items.has(l.item_id)) items.set(l.item_id, { l, cells: {} }); items.get(l.item_id).cells[ym(l.month)] = l; }
   const opens = Array.isArray(p.open_purchases) ? p.open_purchases : [];
+  const bt = (p.lines || []).some((l) => l.components) ? bundleTotals(p, months) : null, btMiss = bt ? Math.max(0, ...bt.map((t) => t.missing)) : 0;
   return `<div class="tabs" role="tablist">${P.plans.map((q) => { const s = deadline(q); return `<button class="tab${q.supplier_id === p.supplier_id ? " on" : ""}" data-tab="${esc(q.supplier_id)}" role="tab"><span class="dot" style="background:${s.k === "over" ? "#c73737" : s.k === "sent" ? "#1f7a45" : s.k === "soon" ? "#d97706" : "#9fb3c8"}"></span>${esc(q.supplier?.supplier_name)}</button>`; }).join("")}</div>
   <section class="hero"><div><span>KẾ HOẠCH ĐẶT HÀNG CUỐN CHIẾU · ${esc((p.supplier?.supplier_name || "").toUpperCase())} · ${esc(p.doc_no)} · LẦN ${esc(p.revision)}</span><h2>${f ? `PO ${mlabL(f.month)}: ${n0(ft.qty)} sản phẩm, đặt trước ${dmy(f.orderByDate)}` : "Kỳ này không có PO"}</h2><p>${V(`Một file gửi ${esc(p.supplier?.supplier_name)} gồm PO${f ? ` cho ${mlabL(f.month)}` : ""} và forecast ${Math.max(0, months.length - 1)} tháng tiếp theo.`, `One file for ${esc(p.supplier?.supplier_name)} with the PO${f ? ` for ${mlabL(f.month)}` : ""} and the forecast for the next ${Math.max(0, months.length - 1)} months.`)} ${editable ? V("Số trong cột PO sửa được khi kế hoạch còn ở trạng thái nháp.", "PO column quantities can be edited while the plan is a draft.") : p.status === "draft" ? V("Tài khoản này chỉ được xem.", "This account can only view.") : V("Kế hoạch đã chốt, chỉ xem.", "The plan is locked, view only.")}</p></div>
     <div class="dl-act"><span class="pill ${st.cls}">${ic(st.ico)}${st.txt}</span><span class="pill gray">${stLabel(p.status)}</span><button class="secondary" id="xl">${ic("down")}Xuất Excel</button>
@@ -520,18 +536,55 @@ function vPlan() {
   <div class="doc-head"><div><small>Lead time</small><b>${days(esc(p.supplier?.lead_time_days))}</b></div><div><small>Hạn đặt PO</small><b>${f ? dmy(f.orderByDate) : "—"}</b></div><div><small>Hàng về kho</small><b>${f ? dmy(f.arrivalDate) : "—"}</b></div><div><small>Giá trị PO</small><b>${ft.val ? usd(ft.val) : "Chưa có giá"}</b></div><div><small>Thể tích PO</small><b>${ft.cbm ? `${ft.cbm.toFixed(1)} m³ · ${ft.cont.toFixed(2)} cont` : "Chưa có m³"}</b></div></div>
   <section class="panel"><div class="panel-head"><div><h2>Bảng gửi nhà cung cấp</h2><p>Dòng nhỏ dưới số: chênh lệch so với kế hoạch đã gửi kỳ trước.</p></div><div class="legend"><span><i class="z-firm"></i>PO (cam kết đặt)</span><span><i class="z-reference"></i>Forecast (tham khảo)</span></div></div>
   <div class="table-wrap"><table><thead><tr><th>Mã hàng</th><th>Mã NCC</th><th class="num">MOQ / bội số</th>${months.map((m) => `<th class="num" style="${m.zone === "firm" ? "background:#fde7c2;color:#7a4a00" : ""}">${m.zone === "firm" ? "PO " : ""}${mlab(m.month)}<br><span style="font-weight:400;text-transform:none;letter-spacing:0">${V("hạn", "due")} ${dm(m.orderByDate)}</span></th>`).join("")}</tr></thead><tbody>
-  ${[...items.values()].map(({ l, cells }) => { const comps = compsOf(cells), open = comps.length && S.bundles.has(String(l.item_id)); return `<tr${comps.length ? ' class="bundle-row"' : ""}><td>${comps.length ? `<button type="button" class="bundle-tog" data-bundle="${esc(l.item_id)}" aria-expanded="${open ? "true" : "false"}" title="${V("Xem linh kiện của bộ", "Show the parts of this set")}">${open ? "▾" : "▸"}</button>` : ""}${esc(l.item?.item_code)}${comps.length ? ` <span class="pill gray bundle-pill">${V("bộ", "set")} · ${comps.length} ${V("linh kiện", "parts")}</span>` : ""}</td><td class="muted">${esc(l.supplier_item_code || "")}</td><td class="num">${n0(l.moq_qty)} / ${n0(l.order_multiple)}</td>${months.map((m) => {
+  ${[...items.values()].map(({ l, cells }) => { const comps = compsOf(cells), open = comps.length && S.bundles.has(String(l.item_id)); return `<tr${comps.length ? ' class="bundle-row"' : ""}><td>${comps.length ? `<button type="button" class="bundle-tog" data-bundle="${esc(l.item_id)}" aria-expanded="${open ? "true" : "false"}" title="${V("Xem linh kiện của bộ", "Show the parts of this set")}">${open ? "▾" : "▸"}</button>` : ""}${esc(l.item?.item_code)}${comps.length ? ` <span class="pill gray bundle-pill">${V("bộ", "set")} · ${comps.length} ${V("linh kiện", "parts")}</span>` : ""}</td><td class="muted">${esc(l.supplier_item_code || "")}</td>${(() => { const pk = packOf(cells); return pk ? `<td class="num">${n0(l.moq_qty)}${pk.moqDefaulted ? ` <span class="pill amber" title="${V("Chưa có MOQ khai báo, tạm dùng 50", "No MOQ declared, 50 used for now")}">${V("MOQ tạm 50", "MOQ temp 50")}</span>` : ""}<br><span class="muted">${pk.pcsPerBale ? `${n0(pk.pcsPerBale)} ${V("bộ/kiện", "sets/bale")}` : V("chưa có bộ/kiện", "no sets/bale")}</span></td>` : `<td class="num">${n0(l.moq_qty)} / ${n0(l.order_multiple)}</td>`; })()}${months.map((m) => {
     const c = cells[m.month]; if (!c) return "<td></td>";
     const v = qtyOf(c), d = c.previous_qty == null ? null : v - Number(c.previous_qty);
     const dd = d ? `<span class="delta ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${n0(d)}</span>` : "";
-    if (m.zone === "firm") { const mo = Number(c.moq_qty) || 0, mu = Number(c.order_multiple) || 0, bad = v > 0 && ((mo && v < mo) || (mu && v % mu)); return `<td class="num c-firm"><input class="cell-in${bad ? " warn" : ""}" type="number" min="0" ${mu ? `step="${mu}"` : ""} value="${v}" data-line="${esc(c.id)}" aria-label="PO ${esc(l.item?.item_code)}" ${editable ? "" : "disabled"}>${c.final_qty != null && Number(c.final_qty) !== Number(c.proposed_qty) ? `<span class="delta">đề xuất ${n0(c.proposed_qty)}</span>` : ""}${dd}</td>`; }
-    return `<td class="num">${v ? n0(v) : '<span class="muted">0</span>'}${dd}</td>`; }).join("")}</tr>${open ? comps.map((k) => `<tr class="bundle-comp"><td>↳ ${esc(k.itemCode)}</td><td class="muted">× ${nDec(k.qtyPer, 4)} / ${V("bộ", "set")}</td><td></td>${months.map((m) => { const c = cells[m.month], q = c ? compQty(c, k.qtyPer) : 0; return `<td class="num muted">${q ? nDec(q, 2) : ""}</td>`; }).join("")}</tr>`).join("") : ""}`; }).join("")}
+    if (m.zone === "firm") { const mo = Number(c.moq_qty) || 0, mu = Number(c.order_multiple) || 0, bad = v > 0 && ((mo && v < mo) || (mu && v % mu)); return `<td class="num c-firm"><input class="cell-in${bad ? " warn" : ""}" type="number" min="0" ${mu ? `step="${mu}"` : ""} value="${v}" data-line="${esc(c.id)}" aria-label="PO ${esc(l.item?.item_code)}" ${editable ? "" : "disabled"}>${c.final_qty != null && Number(c.final_qty) !== Number(c.proposed_qty) ? `<span class="delta">đề xuất ${n0(c.proposed_qty)}</span>` : ""}${dd}${balesOf(c) ? `<span class="bales">${n0(balesOf(c))} ${V("kiện", "bales")}</span>` : ""}</td>`; }
+    return `<td class="num">${v ? n0(v) : '<span class="muted">0</span>'}${dd}${balesOf(c) ? `<span class="bales">${n0(balesOf(c))} ${V("kiện", "bales")}</span>` : ""}</td>`; }).join("")}</tr>${open ? comps.map((k) => `<tr class="bundle-comp"><td>↳ ${esc(k.itemCode)}</td><td class="muted">× ${nDec(k.qtyPer, 4)} / ${V("bộ", "set")}</td><td></td>${months.map((m) => { const c = cells[m.month], q = c ? compQty(c, k.qtyPer) : 0; return `<td class="num muted">${q ? nDec(q, 2) : ""}</td>`; }).join("")}</tr>`).join("") : ""}`; }).join("")}
   ${[["Tổng số lượng", (t) => n0(t.qty)], ["Thể tích (m³)", (t) => (t.cbm ? t.cbm.toFixed(1) : "—")], ["Container", (t) => (t.cbm ? t.cont.toFixed(2) : "—")], ["Giá trị", (t) => (t.val ? usd(t.val) : "—")]].map(([lab, fn]) => `<tr class="tot"><td colspan="3">${lab}</td>${tot.map((t) => `<td class="num">${fn(t)}</td>`).join("")}</tr>`).join("")}
-  </tbody></table></div><p class="note">File Excel lấy đúng số đang hiển thị (số anh đã sửa nếu có), gồm bảng PO + forecast và danh sách PO đang về để NCC xác nhận ETA.</p></section>
+  ${bt ? `<tr class="tot"><td colspan="3">${V("Kiện / Container 40HC", "Bales / 40HC containers")}</td>${bt.map((t) => `<td class="num">${t.bales ? `${n0(t.bales)} / ${t.cont.toFixed(2)}` : "—"}${t.missing ? `<span class="delta down" title="${V(`${t.missing} dòng chưa có số bộ/kiện, chưa tính vào container`, `${t.missing} lines have no sets per bale, not in the container count`)}">+${t.missing} ${V("dòng thiếu", "missing")}</span>` : ""}</td>`).join("")}</tr>` : ""}
+  </tbody></table></div><p class="note">File Excel lấy đúng số đang hiển thị (số anh đã sửa nếu có), gồm bảng PO + forecast và danh sách PO đang về để NCC xác nhận ETA.</p>${btMiss ? `<p class="note warn">${V(`Có tháng còn ${btMiss} dòng chưa có số bộ/kiện, chưa tính vào container. Khai báo ở Lead time & chính sách NCC.`, `Up to ${btMiss} lines a month have no sets per bale and are not in the container count. Declare them on Lead time & supplier policy.`)}</p>` : ""}</section>
   ${(() => { const pt = partTotals([...items.values()], months); return pt.length ? `<section class="panel"><div class="panel-head"><div><h2>${V("Tổng linh kiện theo tháng", "Parts total per month")}</h2><p>${V(`${pt.length} linh kiện · cộng mọi bộ rồi làm tròn lên một lần`, `${pt.length} parts · all sets added, then rounded up once`)}</p></div></div><div class="table-wrap" style="max-height:420px"><table><thead><tr><th>${V("Linh kiện", "Part")}</th>${months.map((m) => `<th class="num">${m.zone === "firm" ? "PO " : ""}${mlab(m.month)}</th>`).join("")}</tr></thead><tbody>${pt.map((r) => `<tr><td>${esc(r.code)}</td>${months.map((m) => `<td class="num${m.zone === "firm" ? " c-firm" : ""}">${r.q[m.month] ? n0(r.q[m.month]) : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>` : ""; })()}
   <section class="panel"><div class="panel-head"><div><h2>PO đang về cần NCC xác nhận ETA</h2><p>${opens.length} dòng</p></div></div>${opens.length ? `<div class="table-wrap" style="max-height:300px"><table><thead><tr><th>Số PO</th><th>Mã hàng</th><th class="num">SL còn về</th><th>ETA kho</th></tr></thead><tbody>${opens.map((o) => `<tr><td>${esc(o.poNumber || o.po_number)}</td><td>${esc(o.itemCode || o.item_code)}</td><td class="num">${n0(o.openQty ?? o.open_qty)}</td><td>${dmy(o.etaDate || o.eta_date)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="note">Không có PO đang về.</p>`}</section>`;
 }
 
+/* Louis 2026-12-27: bundle suppliers (Havas) — MOQ (pcs) and sets per bale per mattress SKU; import + edit grid */
+function bundlePanel() {
+  const P = D(), bs = P.suppliers.filter((x) => x.order_mode === "bundle");
+  if (!bs.length || P.bundlePol == null) return "";
+  const sup = bs.find((x) => x.id === S.bsup) || bs[0]; S.bsup = sup.id;
+  const rows = new Map();
+  for (const r of P.bundlePol.filter((r) => r.supplier_id === sup.id)) rows.set(r.item_id, { itemId: r.item_id, code: r.item?.item_code || "?", name: r.item?.item_name || "", moq: r.moq_qty, pcs: r.pcs_per_bale });
+  const plan = P.plans.find((x) => x.supplier_id === sup.id);
+  for (const l of plan?.lines || []) if (l.components && !rows.has(l.item_id)) rows.set(l.item_id, { itemId: l.item_id, code: l.item?.item_code || "?", name: l.item?.item_name || "", moq: null, pcs: null });
+  const list = [...rows.values()].sort((a, b) => (a.pcs > 0) - (b.pcs > 0) || a.code.localeCompare(b.code));
+  const miss = list.filter((r) => !(Number(r.pcs) > 0)).length, ed = can.edit();
+  const rep = S.bimp;
+  return `<section class="panel" id="bundlePol"><div class="panel-head"><div><h2>${V("Đặt theo bộ: MOQ & số bộ/kiện", "Order by set: MOQ & sets per bale")}</h2><p>${V(`${list.length} SKU nệm · ${miss} chưa có số bộ/kiện · MOQ trống = tạm 50`, `${list.length} mattress SKUs · ${miss} without sets per bale · empty MOQ = 50 for now`)}</p></div>
+    <div class="dl-act">${bs.length > 1 ? `<select id="bsup">${bs.map((x) => `<option value="${esc(x.id)}" ${x.id === sup.id ? "selected" : ""}>${esc(x.supplier_name)}</option>`).join("")}</select>` : `<span class="pill gray">${esc(sup.supplier_name)}</span>`}
+    ${ed ? `<label class="secondary file-btn">${ic("box")}${V("Nhập file MOQ", "Import MOQ file")}<input type="file" id="bpolFile" accept=".xlsx,.xls,.csv" hidden></label>` : ""}</div></div>
+    <p class="note">${V("File cần 3 cột: SKU nệm, MOQ (pcs), Số bộ/kiện. SKU so khớp với mã hàng không phân biệt hoa thường. Chạy lại MRP sau khi nhập.", "The file needs 3 columns: SKU nệm, MOQ (pcs), Số bộ/kiện. SKUs match item codes case-insensitively. Run MRP again after importing.")}</p>
+    ${rep ? `<div class="note ${rep.bad.length ? "warn" : ""}">${V(`Đã lưu ${rep.ok} dòng.`, `Saved ${rep.ok} rows.`)}${rep.bad.length ? ` ${V(`${rep.bad.length} SKU không khớp mã hàng:`, `${rep.bad.length} SKUs match no item:`)} <b>${rep.bad.slice(0, 40).map(esc).join(", ")}${rep.bad.length > 40 ? " …" : ""}</b>` : ""}</div>` : ""}
+    ${list.length ? `<div class="table-wrap" style="max-height:420px"><table><thead><tr><th>${V("SKU nệm", "Mattress SKU")}</th><th>${V("Mô tả", "Description")}</th><th class="num">MOQ (pcs)</th><th class="num">${V("Số bộ/kiện", "Sets per bale")}</th></tr></thead><tbody>${list.map((r) => `<tr><td>${esc(r.code)}</td><td class="muted">${esc(r.name)}</td><td class="num">${ed ? `<input class="lt-in" type="number" min="0" data-bpol="${esc(r.itemId)}" data-f="moq_qty" value="${r.moq ?? ""}" placeholder="50" aria-label="MOQ ${esc(r.code)}">` : n0(r.moq ?? 50)}</td><td class="num">${ed ? `<input class="lt-in${Number(r.pcs) > 0 ? "" : " warn"}" type="number" min="0" data-bpol="${esc(r.itemId)}" data-f="pcs_per_bale" value="${r.pcs ?? ""}" aria-label="${V("Số bộ/kiện", "Sets per bale")} ${esc(r.code)}">` : r.pcs ?? "—"}</td></tr>`).join("")}</tbody></table></div>` : `<p class="note">${V("Chưa có SKU nệm nào. Nhập file hoặc chạy MRP để có danh sách.", "No mattress SKUs yet. Import a file or run MRP.")}</p>`}</section>`;
+}
+async function saveBundlePol(supplierId, rows) {
+  await rest("bundle_item_policy?on_conflict=supplier_id,item_id", { method: "POST", body: rows.map((r) => ({ supplier_id: supplierId, ...r })), headers: { Prefer: "resolution=merge-duplicates,return=minimal" } });
+}
+async function importBundlePol(file) {
+  const X = await loadXlsx(), wb = X.read(await file.arrayBuffer(), { type: "array" });
+  const aoa = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
+  const fold = (x) => String(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const hi = aoa.findIndex((r) => r.some((c) => fold(c).startsWith("sku")));
+  if (hi < 0) throw new Error(V("Không thấy cột SKU nệm trong file.", "No SKU column found in the file."));
+  const h = aoa[hi].map(fold), cS = h.findIndex((x) => x.startsWith("sku")), cM = h.findIndex((x) => x.startsWith("moq")), cP = h.findIndex((x) => x.includes("kien") || x.includes("bale"));
+  const items = await restAll("item_master?select=id,item_code&order=id.asc"), byCode = new Map(items.map((i) => [String(i.item_code).trim().toUpperCase(), i.id]));
+  const numOrNull = (v) => { const t = String(v).trim().replace(/,/g, ""); if (!t) return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : null; };
+  const out = new Map(), bad = [];
+  for (const r of aoa.slice(hi + 1)) { const sku = String(r[cS] ?? "").trim(); if (!sku) continue; const id = byCode.get(sku.toUpperCase()); if (!id) { bad.push(sku); continue; } out.set(id, { item_id: id, moq_qty: cM >= 0 ? numOrNull(r[cM]) : null, pcs_per_bale: cP >= 0 ? numOrNull(r[cP]) : null }); }
+  if (out.size) await saveBundlePol(S.bsup, [...out.values()]);
+  return { ok: out.size, bad: [...new Set(bad)] };
+}
 function vLt() {
   const P = D(), fresh = freshStrip();
   if (!P.installed) return hero("LEAD TIME & CHÍNH SÁCH NCC", "Chưa khai báo được lead time", "Cần cài phần cơ sở dữ liệu hoạch định cung ứng trước.") + fresh + emptyInstall();
@@ -540,7 +593,7 @@ function vLt() {
   const supName = Object.fromEntries(P.suppliers.map((s) => [s.id, s.supplier_name]));
   const sups = [...P.suppliers].filter((s) => !S.ltOnlyMissing || !(Number(s.lead_time_days) > 0)).sort((a, b) => (Number(a.lead_time_days) > 0) - (Number(b.lead_time_days) > 0) || String(a.supplier_name).localeCompare(String(b.supplier_name)));
   return `<section class="hero"><div><span>LEAD TIME &amp; CHÍNH SÁCH NCC</span><h2>Mỗi nhà cung cấp một lead time do anh khai báo</h2><p>Lead time tính từ ngày đặt PO đến ngày hàng về kho (sản xuất + vận chuyển). Mã nào khác thì ghi đè ở bảng dưới. Cột "PO cho tháng" tính theo ngày chạy ${dmy(runDate)}.</p></div></section>
-  ${fresh}${missingPanel()}
+  ${fresh}${missingPanel()}${bundlePanel()}
   <section class="panel"><div class="panel-head"><div><h2>Nhà cung cấp</h2><p>${P.suppliers.length} NCC đang hoạt động${can.edit() ? " · sửa lead time rồi bấm ra ngoài để lưu" : ""}</p></div></div>
   ${P.suppliers.length ? `<div class="table-wrap" style="max-height:560px"><table><thead><tr><th>Nhà cung cấp</th><th>Mã</th><th class="num">Lead time (ngày)</th><th>PO cho tháng</th><th>Hạn đặt PO</th><th class="num">Số mã</th><th title="${V("Đặt theo bộ: kế hoạch gửi NCC tính theo nệm (bộ), linh kiện xem ở dòng con", "Order by set: the plan sent to this supplier counts mattresses (sets); parts show as sub-rows")}">${V("Đặt theo bộ", "Order by set")}</th></tr></thead><tbody>${sups.map((s) => { const lt = Number(s.lead_time_days) || 0, r = lt ? poFor(lt) : null; return `<tr><td><b>${esc(s.supplier_name)}</b>${s.source_vendor_name && s.source_vendor_name !== s.supplier_name ? `<br><span class="muted">${esc(s.source_vendor_name)}</span>` : ""}</td><td class="muted">${esc(s.supplier_code)}</td><td class="num">${can.edit() ? `<input class="lt-in" type="number" min="0" max="730" data-lt="${esc(s.id)}" value="${lt}" aria-label="Lead time ${esc(s.supplier_name)}">` : lt}</td><td>${r ? mlabL(r.month) : '<span class="pill red">Chưa có lead time</span>'}</td><td>${r ? dmy(r.ob) : "—"}</td><td class="num">${P.policies.filter((x) => x.supplier_id === s.id).length}</td><td><label class="check-row"><input type="checkbox" data-omode="${esc(s.id)}" ${s.order_mode === "bundle" ? "checked" : ""} ${can.edit() ? "" : "disabled"} aria-label="${V("Đặt theo bộ", "Order by set")} ${esc(s.supplier_name)}">${s.order_mode === "bundle" ? V("Theo bộ", "By set") : V("Theo linh kiện", "By part")}</label></td></tr>`; }).join("")}</tbody></table></div>`
     : `<div class="empty-state"><h3>Chưa có nhà cung cấp</h3><p>Danh sách NCC được tạo từ file PO (tên vendor trong Fishbowl) hoặc file mẫu nạp dữ liệu MRP. Sau khi có NCC, anh khai báo lead time ở đây.</p></div>`}</section>
@@ -756,6 +809,14 @@ async function onChange(e) {
   const el = e.target;
   try {
     if (el.id === "impFile") { await importCheck(); return; }
+    if (el.id === "bsup") { S.bsup = el.value; S.bimp = null; route(); return; }
+    if (el.id === "bpolFile" && el.files?.[0]) { toast(V("Đang nhập file MOQ…", "Importing MOQ file…")); S.bimp = await importBundlePol(el.files[0]); await reloadPlanData(); toast(V(`Đã nhập ${S.bimp.ok} dòng. Chạy lại MRP để cập nhật kế hoạch.`, `Imported ${S.bimp.ok} rows. Run MRP again to update the plan.`)); return; }
+    if (el.dataset.bpol) {
+      const f = el.dataset.f, v = el.value.trim() === "" ? null : Math.max(0, Math.round(Number(el.value) || 0));
+      const cur = (D().bundlePol || []).find((r) => r.supplier_id === S.bsup && r.item_id === el.dataset.bpol) || {};
+      await saveBundlePol(S.bsup, [{ item_id: el.dataset.bpol, moq_qty: f === "moq_qty" ? v : cur.moq_qty ?? null, pcs_per_bale: f === "pcs_per_bale" ? v : cur.pcs_per_bale ?? null }]);
+      await reloadPlanData(); toast(V("Đã lưu. Chạy lại MRP để cập nhật kế hoạch.", "Saved. Run MRP again to update the plan.")); return;
+    }
     if (el.id === "impCreate") { if (S.imp) S.imp.createMissing = el.checked; if (S.imp?.parsed) { const f = S.imp; f.busy = "Đang kiểm tra lại…"; route(); try { f.result = await rpc("import_planning_template", { p: f.parsed.payload, p_dry_run: true, p_create_missing_items: !!f.createMissing }); } finally { f.busy = null; route(); } } return; }
     if (["ss-method", "ss-z", "ss-err", "ss-sigma"].includes(el.id)) {
     const lim = { "ss-err": [0, 100], "ss-sigma": [0, 90] }[el.id];
@@ -799,14 +860,17 @@ async function exportXlsx(p) {
   const months = planMonths(p), f = firmOf(p);
   const items = new Map();
   for (const l of p.lines || []) { if (!items.has(l.item_id)) items.set(l.item_id, { l, cells: {} }); items.get(l.item_id).cells[ym(l.month)] = l; }
-  const head = ["Item", "Supplier item code", "Description", "UOM", "MOQ", "Multiple", ...months.map((m) => `${m.zone === "firm" ? "PO" : "Forecast"} ${m.month}`)];
-  const rows = [...items.values()].map(({ l, cells }) => [l.item?.item_code, l.supplier_item_code || "", l.description || l.item?.item_name || "", l.uom || "", Number(l.moq_qty) || 0, Number(l.order_multiple) || 0, ...months.map((m) => (cells[m.month] ? qtyOf(cells[m.month]) : 0))]);
+  const isBundle = (p.lines || []).some((l) => l.components);
+  const head = ["Item", "Supplier item code", "Description", "UOM", "MOQ", isBundle ? "Sets per bale" : "Multiple", ...months.map((m) => `${m.zone === "firm" ? "PO" : "Forecast"} ${m.month}`)];
+  const rows = [...items.values()].map(({ l, cells }) => { const pk = packOf(cells); return [l.item?.item_code, l.supplier_item_code || "", l.description || l.item?.item_name || "", l.uom || "", pk?.moqDefaulted ? `${Number(l.moq_qty) || 50} (temporary)` : Number(l.moq_qty) || 0, pk ? Number(pk.pcsPerBale) || "" : Number(l.order_multiple) || 0, ...months.map((m) => (cells[m.month] ? qtyOf(cells[m.month]) : 0))]; });
   const tot = planTotals(p);
   const aoa = [
     ["American Star – Rolling order plan"], ["Supplier", p.supplier?.supplier_name], ["Document", p.doc_no, "Revision", p.revision], ["Issue date", iso(p.issue_date)],
     ["Lead time (days)", Number(p.supplier?.lead_time_days) || 0], ["PO month", f ? f.month : "-", "Order by", f ? f.orderByDate : "-"], [],
     head, ...rows, ["Total qty", "", "", "", "", "", ...tot.map((t) => t.qty)], ["CBM", "", "", "", "", "", ...tot.map((t) => +t.cbm.toFixed(2))],
   ];
+  const bt = (p.lines || []).some((l) => l.components) ? bundleTotals(p, months) : null;
+  if (bt) { aoa.push(["Bales", "", "", "", "", "", ...bt.map((t) => t.bales)], ["40HC containers", "", "", "", "", "", ...bt.map((t) => +t.cont.toFixed(2))]); if (bt.some((t) => t.missing)) aoa.push(["Lines without sets per bale (not in containers)", "", "", "", "", "", ...bt.map((t) => t.missing)]); }
   const wb = X.utils.book_new();
   const ws = X.utils.aoa_to_sheet(aoa); ws["!cols"] = [{ wch: 34 }, { wch: 18 }, { wch: 34 }, { wch: 6 }, { wch: 8 }, { wch: 8 }, ...months.map(() => ({ wch: 14 }))];
   X.utils.book_append_sheet(wb, ws, "Order plan");
@@ -859,6 +923,8 @@ function srcNote() {
   const t = new Date(S.loadedAt || Date.now()).toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" });
   src.textContent = `Tải lúc ${t}. ${plan.installed ? (plan.run ? `MRP chạy ${dmy(plan.run.run_date || plan.run.created_at)}.` : "Chưa chạy MRP.") : "Chưa cài dữ liệu hoạch định."}`;
 }
+/* refresh planning data in place (keeps the current screen) */
+async function reloadPlanData() { const plan = await loadPlanning(); if (S.data) S.data.plan = plan; route(); }
 async function loadAll() {
   S.err = null; S.data = null; route();
   try {

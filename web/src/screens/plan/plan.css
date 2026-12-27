@@ -161,3 +161,7 @@
 .plan-module .bundle-pill{margin-left:6px;font-size:10px;padding:1px 6px}
 .plan-module tr.bundle-comp td{background:#f8fafc;font-size:12px;border-top:0}
 .plan-module tr.bundle-comp td:first-child{padding-left:26px}
+.plan-module td .bales{display:block;font-size:10px;font-weight:400;color:#627d98}
+.plan-module .note.warn{color:#9a3412}
+.plan-module label.file-btn{cursor:pointer}
+.plan-module .lt-in.warn{border-color:#d97706;background:#fff7ed}
