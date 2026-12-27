@@ -377,10 +377,19 @@ Bảng cũ (tỷ lệ so với tháng trước, số SO) được thay theo yêu
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U24 | P1 | LỖI | Màn hình lấy tháng đang chạy dở làm tháng chốt, còn phần tính cho MRP lấy tháng đủ gần nhất. Hai nơi vì vậy ra số khác nhau. Theo dữ liệu thật ngày 27/12/2026, mức nền trên màn hình thấp hơn khoảng 19%. Bảng Actual cạnh Forecast và Nhu cầu vật tư bị ảnh hưởng |
-| U25 | P2 | LỖI | Màn hình làm tròn lên không trừ sai số máy tính, nên thỉnh thoảng dư 1 cái (12 thành 13) |
-| U26 | P2 | LỖI | Tháng dự báo có hệ số 0: màn hình ra 0, phần tính cho MRP coi như hệ số 1 |
+| U24 | P1 | ĐẠT (commit `9923939`) | Màn hình lấy tháng đang chạy dở làm tháng chốt, còn phần tính cho MRP lấy tháng đủ gần nhất. Hai nơi vì vậy ra số khác nhau. Theo dữ liệu thật ngày 27/12/2026, mức nền trên màn hình thấp hơn khoảng 19%. Bảng Actual cạnh Forecast và Nhu cầu vật tư bị ảnh hưởng |
+| U25 | P2 | ĐẠT (commit `9923939`) | Màn hình làm tròn lên không trừ sai số máy tính, nên thỉnh thoảng dư 1 cái (12 thành 13) |
+| U26 | P2 | ĐẠT (commit `aae20d5`) | Tháng dự báo có hệ số 0: màn hình ra 0, phần tính cho MRP coi như hệ số 1 |
 | U27 | P1 | ĐẠT (commit `cff2c6c`) | `forecast-run` không đọc danh sách sản phẩm dùng lịch sử thay thế, nên MRP bỏ qua cài đặt này. Hiện chưa có cài đặt nào được lưu |
+
+### Lần 17: màn hình và MRP dùng cùng tháng chốt (commit `9923939`, `aae20d5`)
+
+- U24, U25, U26 đã đạt. Không còn mục U nào mở.
+- Dữ liệu mẫu 320 mã, 17 tháng, 5.440 ô mỗi trường hợp: màn hình và phần tính cho MRP lệch 0 ô trong cả bốn trường hợp (tháng cuối chưa đủ, tháng cuối đã đủ, có sản phẩm dùng lịch sử thay thế, có tháng hệ số 0). Mỗi bên tự chọn tháng chốt và chọn giống nhau.
+- So với phép tính viết riêng: lệch 0 ô trong ba trường hợp. Trường hợp có lịch sử thay thế chỉ so màn hình với phần tính cho MRP.
+- Tháng chưa hết hiện doanh số tới nay, có dấu *, không cộng forecast. Đúng trên màn Forecast và Nhu cầu vật tư, tiếng Việt, tiếng Anh và điện thoại.
+- 21/21 kiểm thử của phần tính đạt. `forecast-run` trên hệ thống thật là version 3, chỉ kiểm tra số phiên bản, chưa chạy thử trên hệ thống thật.
+- Lưu ý: một tháng được coi là đủ khi có dòng bán vào ngày cuối tháng. Nếu ngày cuối tháng không bán gì, tháng đó chỉ thành tháng chốt sau khi nạp dữ liệu của tháng kế tiếp. Hai bên dùng chung quy tắc này.
 
 ## 8. Chưa kiểm tra được
 
