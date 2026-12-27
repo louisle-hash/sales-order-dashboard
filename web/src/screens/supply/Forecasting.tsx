@@ -96,13 +96,17 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     if (!window.confirm(en ? `Mark ${r.partNumber} as Discontinued and turn Forecast off?` : `Chuyển ${r.partNumber} sang Khai tử và tắt Forecast?`)) return;
     await setMissed(r.key, r.partNumber, { lifecycleStatus: "death", forecastEnabled: false });
   };
-  const retireGroups = useMemo(() => { const g = new Map<string, typeof plan.retire>(); for (const r of plan.retire) g.set(r.collection, [...(g.get(r.collection) || []), r]); return [...g]; }, [plan.retire]);
+  // U59: parts that never sold (maybe not launched yet) are kept apart, never in a whole-collection action
+  const NEVER = "\u0000never";
+  const retireGroups = useMemo(() => { const g = new Map<string, typeof plan.retire>(); for (const r of plan.retire) { const k = r.neverSold ? NEVER : r.collection; g.set(k, [...(g.get(k) || []), r]); } return [...g]; }, [plan.retire]);
+  const neverCount = plan.retire.filter((r) => r.neverSold).length;
   const retireCollection = async (colName: string, rs: { key: string; partNumber: string }[]) => {
-    const selling = plan.lines.filter((l) => l.productName === colName).length - rs.length;
+    const never = plan.retire.filter((r) => r.neverSold && r.collection === colName).length;
+    const selling = plan.lines.filter((l) => l.productName === colName).length - rs.length - never;
     const list = rs.map((r) => r.partNumber).join("\n");
     const ask = en
-      ? `Discontinue ${rs.length} parts of ${colName} (only those with no sales in the last 3 months) and turn Forecast off?` + (selling > 0 ? `\n${selling} other parts of this collection still sell and stay as they are.` : "") + `\n\n${list}`
-      : `Khai tử ${rs.length} mã của collection ${colName} (chỉ các mã không bán 3 tháng gần nhất) và tắt Forecast?` + (selling > 0 ? `\n${selling} mã khác của collection vẫn đang bán, giữ nguyên.` : "") + `\n\n${list}`;
+      ? `Discontinue ${rs.length} parts of ${colName} (only those with no sales in the last 3 months) and turn Forecast off?` + (selling > 0 ? `\n${selling} other parts of this collection still sell and stay as they are.` : "") + (never > 0 ? `\n${never} parts that never sold are not included.` : "") + `\n\n${list}`
+      : `Khai tử ${rs.length} mã của collection ${colName} (chỉ các mã không bán 3 tháng gần nhất) và tắt Forecast?` + (selling > 0 ? `\n${selling} mã khác của collection vẫn đang bán, giữ nguyên.` : "") + (never > 0 ? `\n${never} mã chưa từng bán không tính vào.` : "") + `\n\n${list}`;
     if (!window.confirm(ask)) return;
     let done = 0;
     setErr(""); setMsg("");
@@ -289,12 +293,12 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
       {plan.retire.length ? (
         <div className="forecast-retire forecasting-panel" role="region" aria-label={en ? "Proposed to discontinue" : "Đề xuất khai tử"}>
           <header><TriangleAlert /><div><strong>{en ? `Proposed to discontinue: ${plan.retire.length} parts with no sales in the last 3 months` : `Đề xuất khai tử: ${plan.retire.length} mã không phát sinh bán trong 3 tháng gần nhất`}</strong>
-            <small>{en ? `Still active with Forecast on, no sales in ${plan.missedMonths.map(mlab).join(", ")}. New products are left out. No sales can also mean a stockout: check stock and open POs before discontinuing.` : `Đang hoạt động và bật Forecast nhưng không bán trong ${plan.missedMonths.map(mlab).join(", ")}. Không tính sản phẩm mới. Không bán cũng có thể do hết hàng: kiểm tra tồn kho và PO đang về trước khi khai tử.`}</small></div></header>
+            <small>{en ? `Still active with Forecast on, no sales in ${plan.missedMonths.map(mlab).join(", ")}. Running-month sales are taken into account. New products are left out.${neverCount ? ` ${neverCount} never-sold parts are listed apart at the end and not in whole-collection actions.` : ""} No sales can also mean a stockout: check stock and open POs before discontinuing.` : `Đang hoạt động và bật Forecast nhưng không bán trong ${plan.missedMonths.map(mlab).join(", ")}. Đã tính cả số bán tháng đang chạy. Không tính sản phẩm mới.${neverCount ? ` ${neverCount} mã chưa từng bán để riêng ở cuối, không nằm trong nút khai tử cả collection.` : ""} Không bán cũng có thể do hết hàng: kiểm tra tồn kho và PO đang về trước khi khai tử.`}</small></div></header>
           <div className="forecast-missed-scroll"><table>
             <thead><tr><th>Part Number</th><th>{en ? "Description" : "Mô tả"}</th><th>Product Model</th><th>{en ? "Last sale" : "Bán gần nhất"}</th><th className="num">{en ? "Months without sales" : "Số tháng không bán"}</th><th className="num">{en ? `Qty ${mlab(plan.retireBefore[0])}–${mlab(plan.retireBefore[1])}` : `SL ${mlab(plan.retireBefore[0])}–${mlab(plan.retireBefore[1])}`}</th><th>{en ? "Forecast next 12 months" : "Forecast 12 tháng tới"}</th>{partsImport ? <th></th> : null}</tr></thead>
             {retireGroups.map(([colName, rs]) => <tbody key={colName}>
-              <tr className="retire-group"><td colSpan={partsImport ? 8 : 7}><b>{colName}</b> · {en ? `${rs.length} of ${plan.lines.filter((l) => l.productName === colName).length} parts with no sales` : `${rs.length}/${plan.lines.filter((l) => l.productName === colName).length} mã không bán`}
-                {partsImport ? <button type="button" className="retire-btn" disabled={!!saving} onClick={() => void retireCollection(colName, rs)}>{en ? "Discontinue whole collection" : "Khai tử cả collection"}</button> : null}</td></tr>
+              <tr className="retire-group"><td colSpan={partsImport ? 8 : 7}>{colName === NEVER ? <><b>{en ? "Never sold" : "Chưa từng bán"}</b> · {en ? `${rs.length} parts, may not be launched yet: check one by one` : `${rs.length} mã, có thể chưa ra mắt: xem từng mã`}</> : <><b>{colName}</b> · {en ? `${rs.length} of ${plan.lines.filter((l) => l.productName === colName).length} parts with no sales` : `${rs.length}/${plan.lines.filter((l) => l.productName === colName).length} mã không bán`}</>}
+                {partsImport && colName !== NEVER ? <button type="button" className="retire-btn" disabled={!!saving} onClick={() => void retireCollection(colName, rs)}>{en ? "Discontinue whole collection" : "Khai tử cả collection"}</button> : null}</td></tr>
               {rs.map((r) => <tr key={r.key}>
               <td><b>{r.partNumber}</b></td><td className="missed-desc" title={r.description}>{r.description}</td><td>{r.modelName}</td>
               <td>{r.lastSale ? fmtDay(r.lastSale) : (en ? "Never sold" : "Chưa từng bán")}</td>

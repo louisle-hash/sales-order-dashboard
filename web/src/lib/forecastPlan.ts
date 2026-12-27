@@ -17,7 +17,7 @@ export interface ForecastLine {
 interface Acc { partNumber: string; description: string; uom: string; industry: string; category: string; productName: string; modelName: string; discontinued: boolean; monthly: Record<string, { qty: number; revenue: number }>; lastSale?: string }
 /** Louis 2026-12-27: parts with sales in the last 3 complete months that get no forecast (Khai tử / Forecast off / inactive), to cross-check */
 /** Louis 2026-12-27: parts still forecast (active, Forecast on, not Khai tử) with no sales in the last 3 complete months -> proposed Khai tử */
-export interface RetireCandidate { key: string; collection: string; partNumber: string; description: string; uom: string; modelName: string; lifecycleStatus: string; lastSale: string; monthsSince: number | null; qtyBefore: number; fc12: number; method: string; sizeStopped: boolean }
+export interface RetireCandidate { key: string; collection: string; partNumber: string; description: string; uom: string; modelName: string; lifecycleStatus: string; lastSale: string; monthsSince: number | null; neverSold: boolean; qtyBefore: number; fc12: number; method: string; sizeStopped: boolean }
 export interface MissedPart { key: string; partNumber: string; description: string; uom: string; modelName: string; lifecycleStatus: string; forecastEnabled: boolean; isActive: boolean; notInPartMaster?: boolean; qty: number[]; lastSale: string }
 
 export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: ForecastSettingsData, now = new Date()) {
@@ -141,13 +141,14 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
     const lc = lcOf.get(l.key) || "";
     if (lc === "new" || l.historySourceApplied) continue;
     if (missedMonths.some((m) => (a.monthly[m]?.qty || 0) > 0)) continue;
+    if ((a.lastSale || "").slice(0, 7) > cutoff) continue; /* U58: already sold in the running month */
     const lastM = Object.keys(a.monthly).filter((m) => m <= cutoff && a.monthly[m].qty > 0).sort().pop();
     const monthsSince = lastM ? monthRange(lastM, cutoff).length - 1 : null;
     retire.push({ key: l.key, collection: l.productName, partNumber: l.partNumber, description: l.description, uom: l.uom, modelName: l.modelName, lifecycleStatus: lc,
-      lastSale: a.lastSale && a.lastSale.slice(0, 7) <= cutoff ? a.lastSale : lastM ? `${lastM}-01` : "", monthsSince,
+      lastSale: a.lastSale || "", monthsSince, neverSold: !lastM,
       qtyBefore: sum(before.map((m) => a.monthly[m]?.qty || 0)), fc12: sum(l.cells.filter((c) => next12.includes(c.month)).map((c) => c.qty)), method: l.method, sizeStopped: l.sizeStopped });
   }
-  retire.sort((x, y) => x.collection.localeCompare(y.collection, undefined, { sensitivity: "base" }) || (y.monthsSince ?? 999) - (x.monthsSince ?? 999) || y.fc12 - x.fc12);
+  retire.sort((x, y) => +x.neverSold - +y.neverSold || x.collection.localeCompare(y.collection, undefined, { sensitivity: "base" }) || (y.monthsSince ?? 999) - (x.monthsSince ?? 999) || y.fc12 - x.fc12);
   return { cutoffMonth: cutoff, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines, seasonalIndex, factorProduct: mom.product, missed, missedMonths, missedLeftOut, retire, retireBefore: [before[0], before[before.length - 1]] as [string, string] };
 }
 
