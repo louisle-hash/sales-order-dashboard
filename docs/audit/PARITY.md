@@ -501,7 +501,7 @@ Trình duyệt tiếng Anh: gõ 0.85, 1.05, 2.345 và lưu đều đúng, 0 thà
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U55 | P1 | LỖI | Trình duyệt tiếng Anh gõ "0,85" ra 5, gõ ".9" ra 1.059 (nối vào số cũ). Trình duyệt tiếng Việt gõ "0.85" hoặc "1.05" ra 5, gõ "0,85" thì đúng. Số trên 5 tự thành 5 mà không báo |
+| U55 | P1 | ĐÃ SỬA (commit `08f00be`), kiểm lại trên trình duyệt tiếng Anh và tiếng Việt, 15 cách gõ | Trình duyệt tiếng Anh gõ "0,85" ra 5, gõ ".9" ra 1.059 (nối vào số cũ). Trình duyệt tiếng Việt gõ "0.85" hoặc "1.05" ra 5, gõ "0,85" thì đúng. Số trên 5 tự thành 5 mà không báo |
 
 ## 8. Chưa kiểm tra được
 
