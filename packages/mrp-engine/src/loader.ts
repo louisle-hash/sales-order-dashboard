@@ -175,6 +175,19 @@ export function toMrpInput(rows: DbRows): MrpInput {
     if (q > 0) same ? (same.qtyPer += q) : b.components.push({ itemCode: code, qtyPer: q });
     bundleMap.set(k, b);
   }
+  // Production route Havas BTP chosen for the collection but no BTP BOM yet (Louis 2026-12-27): the mattress is still
+  // ordered from the bundle supplier per mattress (qty, MOQ), with no parts known; its AS materials are not planned
+  // (bom_status blocks them) and the missing_bom alert asks for the BTP BOM.
+  const bundleSupplier = suppliers.find((x) => x.orderMode === "bundle")?.supplierCode;
+  if (bundleSupplier) {
+    for (const r of rows.forecastDemand) {
+      if (r.is_make !== true || r.bom_status !== "missing_route_bom" || r.production_route !== "havas_btp" || r.demand_type === "dependent") continue;
+      const code = str(r.item_code);
+      const k = `${bundleSupplier}|${code}`;
+      if (!bundleMap.has(k)) bundleMap.set(k, { supplierCode: bundleSupplier, rootCode: code, description: (r.description as string) ?? null, components: [], withoutBom: true });
+      makeForecast.push({ itemCode: code, month: str(r.month).slice(0, 7), qty: num(r.qty) });
+    }
+  }
   for (const r of rows.bundlePolicy ?? []) {
     const b = bundleMap.get(`${str(r.supplier_code)}|${str(r.root_item_code)}`);
     if (!b) continue;
