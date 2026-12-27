@@ -220,6 +220,8 @@ async function loadPlanning() {
   D.cycle = (D.run && D.run.planning_cycle_id && (await rest(`planning_cycle?select=*&id=eq.${D.run.planning_cycle_id}`))[0]) || cycles[0] || null;
   const jobs = [
     restAll("supplier_item_policy?select=id,supplier_id,item_id,is_preferred,lead_time_days_override,moq_qty,order_multiple,safety_stock_qty,unit_cbm,unit_cost,supplier_item_code,item:item_master(item_code,item_name)&order=supplier_id.asc,id.asc").then((x) => (D.policies = x)),
+    restAll("v_mrp_data_issues?select=issue_type,entity_code,message&issue_type=in.(bundle_without_pcs_per_bale,bundle_without_bale_width)&order=issue_type.asc,entity_code.asc").then((x) => (D.bundleIssues = x)).catch(() => (D.bundleIssues = [])), /* U104 */
+    (suppliers.some((x) => x.order_mode === "bundle") ? Promise.all([restAll("v_mrp_bundle_components?select=supplier_code,root_item_code,root_description&order=root_item_code.asc,component_item_code.asc"), restAll("item_master?select=id,item_code&order=id.asc")]).then(([c, it]) => { D.bundleRoots = c; D.itemIds = new Map(it.map((i) => [String(i.item_code).trim().toUpperCase(), i.id])); }) : Promise.resolve()).catch(() => { D.bundleRoots = null; }), /* U105 */
     restAll("bundle_item_policy?select=supplier_id,item_id,moq_qty,pcs_per_bale,item:item_master(item_code,item_name)&order=supplier_id.asc,item_id.asc").then((x) => (D.bundlePol = x)).catch(() => (D.bundlePol = null)), /* Louis 2026-12-27: MOQ + sets per bale for bundle suppliers */
     rest("v_mrp_data_issues?select=*&limit=200").then((x) => (D.issues = x)).catch(() => (D.issues = [])),
     rest("forecast_version?select=id,version_name,status,start_month,end_month,algorithm_key,created_at,approved_at&order=created_at.desc&limit=30").then((x) => (D.versions = x)).catch(() => (D.versions = [])),
@@ -560,17 +562,21 @@ function bundlePanel() {
   const sup = bs.find((x) => x.id === S.bsup) || bs[0]; S.bsup = sup.id;
   const rows = new Map();
   for (const r of P.bundlePol.filter((r) => r.supplier_id === sup.id)) rows.set(r.item_id, { itemId: r.item_id, code: r.item?.item_code || "?", name: r.item?.item_name || "", moq: r.moq_qty, pcs: r.pcs_per_bale });
-  const plan = P.plans.find((x) => x.supplier_id === sup.id);
-  for (const l of plan?.lines || []) if (l.components && !rows.has(l.item_id)) rows.set(l.item_id, { itemId: l.item_id, code: l.item?.item_code || "?", name: l.item?.item_name || "", moq: null, pcs: null });
-  const list = [...rows.values()].sort((a, b) => (a.pcs > 0) - (b.pcs > 0) || a.code.localeCompare(b.code));
-  const miss = list.filter((r) => !(Number(r.pcs) > 0)).length, ed = can.edit();
+  /* U105: the list = current bundle mattresses of this supplier (v_mrp_bundle_components) + policy rows; policy rows no longer current go last, marked */
+  const roots = P.bundleRoots ? [...new Map(P.bundleRoots.filter((r) => r.supplier_code === sup.supplier_code).map((r) => [String(r.root_item_code).trim().toUpperCase(), r])).values()] : null;
+  if (roots) { const cur = new Set(); for (const r of roots) { const id = P.itemIds?.get(String(r.root_item_code).trim().toUpperCase()); if (!id) continue; cur.add(id); if (!rows.has(id)) rows.set(id, { itemId: id, code: r.root_item_code, name: r.root_description || "", moq: null, pcs: null }); else if (!rows.get(id).name) rows.get(id).name = r.root_description || ""; } for (const r of rows.values()) r.old = !cur.has(r.itemId); }
+  else { const plan = P.plans.find((x) => x.supplier_id === sup.id); for (const l of plan?.lines || []) if (l.components && !rows.has(l.item_id)) rows.set(l.item_id, { itemId: l.item_id, code: l.item?.item_code || "?", name: l.item?.item_name || "", moq: null, pcs: null }); }
+  const list = [...rows.values()].sort((a, b) => (!!a.old - !!b.old) || (a.pcs > 0) - (b.pcs > 0) || a.code.localeCompare(b.code));
+  S.bList = list;
+  const miss = list.filter((r) => !r.old && !(Number(r.pcs) > 0)).length, olds = list.filter((r) => r.old).length, ed = can.edit();
   const rep = S.bimp;
-  return `<section class="panel" id="bundlePol"><div class="panel-head"><div><h2>${V("Đặt theo bộ: MOQ & số bộ/kiện", "Order by set: MOQ & sets per bale")}</h2><p>${V(`${list.length} SKU nệm · ${miss} chưa có số bộ/kiện · MOQ trống = tạm 50`, `${list.length} mattress SKUs · ${miss} without sets per bale · empty MOQ = 50 for now`)}</p></div>
+  return `<section class="panel" id="bundlePol"><div class="panel-head"><div><h2>${V("Đặt theo bộ: MOQ & số bộ/kiện", "Order by set: MOQ & sets per bale")}</h2><p>${V(`${list.length - olds} SKU nệm đang đặt theo bộ · ${miss} chưa có số bộ/kiện · MOQ trống = tạm 50${olds ? ` · ${olds} dòng cũ không còn trong BOM` : ""}`, `${list.length - olds} current mattress SKUs · ${miss} without sets per bale · empty MOQ = 50 for now${olds ? ` · ${olds} old rows no longer in the BOM` : ""}`)}</p></div>
     <div class="dl-act">${bs.length > 1 ? `<select id="bsup">${bs.map((x) => `<option value="${esc(x.id)}" ${x.id === sup.id ? "selected" : ""}>${esc(x.supplier_name)}</option>`).join("")}</select>` : `<span class="pill gray">${esc(sup.supplier_name)}</span>`}
+    <button type="button" class="secondary" id="bpolExport">${ic("down")}${V("Xuất danh sách", "Export list")}</button>
     ${ed ? `<label class="secondary file-btn">${ic("box")}${V("Nhập file MOQ", "Import MOQ file")}<input type="file" id="bpolFile" accept=".xlsx,.xls,.csv" hidden></label>` : ""}</div></div>
     <p class="note">${V("File cần 3 cột: SKU nệm, MOQ (pcs), Số bộ/kiện. SKU so khớp với mã hàng không phân biệt hoa thường. Chạy lại MRP sau khi nhập.", "The file needs 3 columns: SKU nệm, MOQ (pcs), Số bộ/kiện. SKUs match item codes case-insensitively. Run MRP again after importing.")}</p>
     ${rep ? `<div class="note ${rep.bad.length ? "warn" : ""}">${V(`Đã lưu ${rep.ok} dòng.`, `Saved ${rep.ok} rows.`)}${rep.bad.length ? ` ${V(`${rep.bad.length} dòng không nhập được (SKU không khớp mã hàng hoặc số không hợp lệ):`, `${rep.bad.length} rows not imported (SKU matches no item, or invalid number):`)} <b>${rep.bad.slice(0, 40).map(esc).join(", ")}${rep.bad.length > 40 ? " …" : ""}</b>` : ""}</div>` : ""}
-    ${list.length ? `<div class="table-wrap" style="max-height:420px"><table><thead><tr><th>${V("SKU nệm", "Mattress SKU")}</th><th>${V("Mô tả", "Description")}</th><th class="num">MOQ (pcs)</th><th class="num">${V("Số bộ/kiện", "Sets per bale")}</th></tr></thead><tbody>${list.map((r) => `<tr><td>${esc(r.code)}</td><td class="muted">${esc(r.name)}</td><td class="num">${ed ? `<input class="lt-in" type="number" min="0" data-bpol="${esc(r.itemId)}" data-f="moq_qty" value="${r.moq ?? ""}" placeholder="50" aria-label="MOQ ${esc(r.code)}">` : n0(r.moq ?? 50)}</td><td class="num">${ed ? `<input class="lt-in${Number(r.pcs) > 0 ? "" : " warn"}" type="number" min="0" data-bpol="${esc(r.itemId)}" data-f="pcs_per_bale" value="${r.pcs ?? ""}" aria-label="${V("Số bộ/kiện", "Sets per bale")} ${esc(r.code)}">` : r.pcs ?? "—"}</td></tr>`).join("")}</tbody></table></div>` : `<p class="note">${V("Chưa có SKU nệm nào. Nhập file hoặc chạy MRP để có danh sách.", "No mattress SKUs yet. Import a file or run MRP.")}</p>`}</section>`;
+    ${list.length ? `<div class="table-wrap" style="max-height:420px"><table><thead><tr><th>${V("SKU nệm", "Mattress SKU")}</th><th>${V("Mô tả", "Description")}</th><th class="num">MOQ (pcs)</th><th class="num">${V("Số bộ/kiện", "Sets per bale")}</th></tr></thead><tbody>${list.map((r) => `<tr${r.old ? ' class="muted-row"' : ""}><td>${esc(r.code)}${r.old ? ` <span class="pill gray" title="${V("Không còn là nệm đặt theo bộ của NCC này", "No longer a set-ordered mattress of this supplier")}">${V("cũ", "old")}</span>` : ""}</td><td class="muted">${esc(r.name)}</td><td class="num">${ed ? `<input class="lt-in" type="number" min="0" data-bpol="${esc(r.itemId)}" data-f="moq_qty" value="${r.moq ?? ""}" placeholder="50" aria-label="MOQ ${esc(r.code)}">` : n0(r.moq ?? 50)}</td><td class="num">${ed ? `<input class="lt-in${Number(r.pcs) > 0 ? "" : " warn"}" type="number" min="0" data-bpol="${esc(r.itemId)}" data-f="pcs_per_bale" value="${r.pcs ?? ""}" aria-label="${V("Số bộ/kiện", "Sets per bale")} ${esc(r.code)}">` : r.pcs ?? "—"}</td></tr>`).join("")}</tbody></table></div>` : `<p class="note">${V("Chưa có SKU nệm nào. Nhập file hoặc chạy MRP để có danh sách.", "No mattress SKUs yet. Import a file or run MRP.")}</p>`}</section>`;
 }
 async function saveBundlePol(supplierId, rows) {
   await rest("bundle_item_policy?on_conflict=supplier_id,item_id", { method: "POST", body: rows.map((r) => ({ supplier_id: supplierId, ...r })), headers: { Prefer: "resolution=merge-duplicates,return=minimal" } });
@@ -767,11 +773,14 @@ function missingPanel() {
   const inv = S.data.fresh.inv;
   const ltAlerts = (P.alerts || []).filter((a) => a.type === "missing_lead_time").length;
   const approved = (P.versions || []).some((v) => v.status === "approved");
+  const bPcs = (P.bundleIssues || []).filter((x) => x.issue_type === "bundle_without_pcs_per_bale"), bWid = (P.bundleIssues || []).filter((x) => x.issue_type === "bundle_without_bale_width");
   const items = [
     [noLt.length, `${n0(noLt.length)}/${n0(P.suppliers.length)} nhà cung cấp chưa có lead time`, "Điền ở bảng bên dưới (ô Lead time), hoặc nạp sheet 1_NCC trong file mẫu."],
     [!inv, "Chưa có tồn kho", 'Nạp sheet 5_TonKho ở màn <a href="#nap-du-lieu">Nạp dữ liệu MRP</a>.'],
     [!approved, "Chưa có forecast được duyệt", 'Tạo và duyệt ở màn <a href="#forecast">Forecast</a>.'],
     [ltAlerts, `${n0(ltAlerts)} cảnh báo "thiếu lead time" từ lần chạy MRP gần nhất`, "Sẽ hết sau khi điền lead time và chạy lại MRP."],
+    [bPcs.length, V(`${n0(bPcs.length)} nệm đặt theo bộ chưa có số bộ/kiện`, `${n0(bPcs.length)} set-ordered mattresses have no sets per bale`), V('Chưa tính được kiện và container cho các nệm này. Điền ở bảng <a href="#bundlePol" data-jump="bundlePol">Đặt theo bộ: MOQ & số bộ/kiện</a> bên dưới, hoặc xuất danh sách ra Excel, điền rồi nhập lại.', 'Bales and containers cannot be counted for them. Fill them in the <a href="#bundlePol" data-jump="bundlePol">Order by set</a> table below, or export the list, fill it in Excel and import it back.')],
+    [bWid.length, V(`${n0(bWid.length)} nệm chưa có khổ kiện (không tính được số kiện/container)`, `${n0(bWid.length)} mattresses have no bale width (bales per container unknown)`), `${bWid.slice(0, 20).map((x) => `<code>${esc(x.entity_code)}</code>`).join(", ")}${bWid.length > 20 ? " …" : ""}`],
   ].filter((x) => x[0]);
   if (!items.length) return `<div class="note ok"><b>Đủ dữ liệu để chạy MRP.</b></div>`;
   return `<section class="panel"><div class="panel-head"><div><h2>Dữ liệu cần bổ sung</h2><p>MRP chạy được nhưng kết quả sẽ thiếu cho tới khi bổ sung các mục này</p></div>${noLt.length ? `<label class="check-row"><input type="checkbox" id="ltOnlyMissing"${S.ltOnlyMissing ? " checked" : ""}> Chỉ hiện NCC chưa có lead time</label>` : ""}</div>
@@ -780,9 +789,11 @@ function missingPanel() {
 
 /* ------------------------------------------------------------------ events */
 async function onClick(e) {
-  const t = e.target.closest("button,[data-item],a[data-sup]"); if (!t) return;
+  const t = e.target.closest("button,[data-item],a[data-sup],a[data-jump]"); if (!t) return;
   if (t.dataset.sup) { S.sup = t.dataset.sup; return; }
   if (t.dataset.tab) { S.sup = t.dataset.tab; route(); return; }
+  if (t.id === "bpolExport") { const X = await loadXlsx(), rows = (S.bList || []).filter((r) => !r.old); const ws = X.utils.aoa_to_sheet([["SKU nệm", "MOQ (pcs)", "Số bộ/kiện", "Mô tả"], ...rows.map((r) => [r.code, r.moq ?? "", r.pcs ?? "", r.name])]); ws["!cols"] = [{ wch: 34 }, { wch: 10 }, { wch: 11 }, { wch: 44 }]; const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, "MOQ"); X.writeFile(wb, "MOQ_so_bo_kien.xlsx"); return; }
+  if (t.dataset.jump) { e.preventDefault(); $(t.dataset.jump)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   if (t.dataset.bundle) { const k = t.dataset.bundle; if (S.bundles.has(k)) S.bundles.delete(k); else S.bundles.add(k); const y = scrollY; route(); scrollTo(0, y); return; }
   if (t.dataset.item) { S.item = t.dataset.item; document.querySelectorAll("tr.sel").forEach((r) => r.classList.remove("sel")); t.classList.add("sel"); renderDetail(); $("detail").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); return; }
   const plan = () => D().plans.find((p) => p.supplier_id === S.sup);
