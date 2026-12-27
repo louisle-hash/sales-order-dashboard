@@ -219,15 +219,15 @@ async function loadPlanning() {
   D.run = runs.find((r) => r.status === "completed" || r.status === "approved") || null;
   D.cycle = (D.run && D.run.planning_cycle_id && (await rest(`planning_cycle?select=*&id=eq.${D.run.planning_cycle_id}`))[0]) || cycles[0] || null;
   const jobs = [
-    restAll("supplier_item_policy?select=id,supplier_id,item_id,is_preferred,lead_time_days_override,moq_qty,order_multiple,safety_stock_qty,unit_cbm,unit_cost,supplier_item_code,item:item_master(item_code,item_name)&order=supplier_id.asc").then((x) => (D.policies = x)),
+    restAll("supplier_item_policy?select=id,supplier_id,item_id,is_preferred,lead_time_days_override,moq_qty,order_multiple,safety_stock_qty,unit_cbm,unit_cost,supplier_item_code,item:item_master(item_code,item_name)&order=supplier_id.asc,id.asc").then((x) => (D.policies = x)),
     rest("v_mrp_data_issues?select=*&limit=200").then((x) => (D.issues = x)).catch(() => (D.issues = [])),
     rest("forecast_version?select=id,version_name,status,start_month,end_month,algorithm_key,created_at,approved_at&order=created_at.desc&limit=30").then((x) => (D.versions = x)).catch(() => (D.versions = [])),
   ];
   if (D.run) {
     const rid = D.run.id;
     jobs.push(
-      restAll(`mrp_item_month?select=*,item:item_master(item_code,item_name,base_uom),supplier:suppliers(id,supplier_code,supplier_name,lead_time_days)&mrp_run_id=eq.${rid}&order=month.asc`).then((x) => (D.months = x)),
-      restAll(`mrp_alert?select=*,item:item_master(item_code),supplier:suppliers(supplier_code,supplier_name)&mrp_run_id=eq.${rid}&is_resolved=eq.false&order=severity.asc`).then((x) => (D.alerts = x)),
+      restAll(`mrp_item_month?select=*,item:item_master(item_code,item_name,base_uom),supplier:suppliers(id,supplier_code,supplier_name,lead_time_days)&mrp_run_id=eq.${rid}&order=month.asc,id.asc`).then((x) => (D.months = x)),
+      restAll(`mrp_alert?select=*,item:item_master(item_code),supplier:suppliers(supplier_code,supplier_name)&mrp_run_id=eq.${rid}&is_resolved=eq.false&order=severity.asc,id.asc`).then((x) => (D.alerts = x)),
     );
   }
   if (D.cycle) {
@@ -237,7 +237,7 @@ async function loadPlanning() {
       D.plans = [...latest.values()];
       if (D.plans.length) {
         const ids = D.plans.map((p) => p.id).join(",");
-        const lines = await restAll(`supplier_order_plan_line?select=*,item:item_master(item_code,item_name)&plan_id=in.(${ids})&order=month.asc`);
+        const lines = await restAll(`supplier_order_plan_line?select=*,item:item_master(item_code,item_name)&plan_id=in.(${ids})&order=month.asc,id.asc`);
         for (const p of D.plans) p.lines = lines.filter((l) => l.plan_id === p.id);
       }
     }));
@@ -362,7 +362,7 @@ function vOverview() {
   const firmVal = firmT.reduce((a, t) => a + t.val, 0), firmQty = firmT.reduce((a, t) => a + t.qty, 0);
   const open = ps.filter((p) => deadline(p).k !== "sent" && firmOf(p)).sort((a, b) => firmOf(a).orderByDate.localeCompare(firmOf(b).orderByDate));
   const over = ps.filter((p) => deadline(p).k === "over").length, sent = ps.filter((p) => p.status === "sent").length;
-  const hi = P.alerts.filter((a) => a.severity === "high").length, lo = P.alerts.filter((a) => a.type === "expedite" && a.severity !== "high").length;
+  const hi = P.alerts.filter((a) => a.type === "expedite" && a.severity === "high").length, lo = P.alerts.filter((a) => a.type === "expedite" && a.severity === "low").length; /* U89: stock-out = expedite high, below SS = expedite low (medium = PO overdue) */
   const title = over ? `${over} nhà cung cấp đã quá hạn đặt PO` : open.length ? `${open.length} nhà cung cấp còn phải đặt PO, hạn chót ${dm(open[open.length - 1] && firmOf(open[open.length - 1]).orderByDate)}` : ps.length ? `Đã gửi PO cho cả ${ps.length} nhà cung cấp` : "Chưa có kế hoạch đặt hàng cho kỳ này";
   const kpis = [
     ["blue", "PO kỳ này", firmVal ? usd(firmVal) : n0(firmQty) + " sp", `${n0(firmQty)} sp · ${ps.length} NCC`],
@@ -381,7 +381,7 @@ function vOverview() {
   <section class="panel rule"><div class="panel-head"><div><h2>Cách app chọn tháng đặt PO</h2><p>Áp dụng như nhau cho mọi nhà cung cấp</p></div></div><ol><li>Hạn đặt của tháng M = <b>ngày ${c?.need_day || 7} tháng M − lead time</b>.</li><li>Tháng có hạn đặt <b>đã qua</b> → khoá, chỉ theo dõi PO đang về.</li><li>Tháng đầu tiên có hạn đặt <b>trước kỳ sau</b> (${c?.cycle_days || 30} ngày) → <b>PO</b>.</li><li>Các tháng sau → <b>forecast</b> gửi kèm để NCC chuẩn bị.</li></ol>
     <div class="ex"><span>Kỳ này</span><br>${ps.map((p) => { const f = firmOf(p); return `${esc(p.supplier?.supplier_name)} (LT ${days(p.supplier?.lead_time_days)}): ${f ? `PO <b>${mlabL(f.month)}</b>, ${V("hạn", "due")} ${dmy(f.orderByDate)}` : V("không có PO", "no PO")}`; }).join("<br>") || "—"}</div></section></div>
   <div class="grid-2"><section class="panel"><div class="panel-head"><div><h2>Hàng dự kiến về kho theo tháng</h2><p>Số lượng. Đặc: PO kỳ này. Gạch chéo: forecast gửi NCC. Xám: PO đã đặt đang về.</p></div><div class="legend" id="lg1"></div></div><svg class="chart" id="ch1" role="img" aria-label="Biểu đồ cột chồng số lượng hàng về theo tháng và nhà cung cấp"></svg></section>
-  <section class="panel"><div class="panel-head"><div><h2>Cảnh báo từ MRP</h2><p>${P.alerts.length} cảnh báo chưa xử lý</p></div></div><div class="alerts">${P.alerts.length ? [...P.alerts].sort((a, b) => (a.severity === "high" ? 0 : 1) - (b.severity === "high" ? 0 : 1)).map((a) => `<div class="alert ${esc(a.severity)}">${ic("alert")}<div><b>${a.type === "expedite" ? (a.severity === "high" ? "Sắp hết hàng" : "Dưới tồn an toàn") : a.type === "excess" ? "Tồn dư" : a.type === "missing_bom" ? V("Chưa có BOM", "No BOM") : a.type === "bom_needs_selection" ? V("Chưa chọn BOM", "BOM not chosen") : a.type === "missing_lead_time" ? "Thiếu lead time" : "Thiếu chính sách NCC"} · ${esc(a.supplier?.supplier_name || "")}</b>${esc(alertText(a.message))}</div></div>`).join("") : `<p class="note">Không có cảnh báo.</p>`}</div></section></div>`;
+  <section class="panel"><div class="panel-head"><div><h2>Cảnh báo từ MRP</h2><p>${P.alerts.length} cảnh báo chưa xử lý</p></div></div><div class="alerts">${P.alerts.length ? [...P.alerts].sort((a, b) => (a.severity === "high" ? 0 : 1) - (b.severity === "high" ? 0 : 1)).map((a) => `<div class="alert ${esc(a.severity)}">${ic("alert")}<div><b>${a.type === "expedite" ? (a.severity === "high" ? "Sắp hết hàng" : a.severity === "medium" ? V("PO quá ngày về", "PO overdue") : "Dưới tồn an toàn") : a.type === "excess" ? "Tồn dư" : a.type === "missing_bom" ? V("Chưa có BOM", "No BOM") : a.type === "bom_needs_selection" ? V("Chưa chọn BOM", "BOM not chosen") : a.type === "missing_lead_time" ? "Thiếu lead time" : "Thiếu chính sách NCC"} · ${esc(a.supplier?.supplier_name || "")}</b>${esc(alertText(a.message))}</div></div>`).join("") : `<p class="note">Không có cảnh báo.</p>`}</div></section></div>`;
 }
 function hero(eyebrow, title, desc) { return `<section class="hero"><div><span>${eyebrow}</span><h2>${esc(title)}</h2><p>${esc(desc)}</p></div></section>`; }
 function dlRow(p) {
@@ -566,7 +566,7 @@ const FC_STATUS = { draft: ["amber", "Bản nháp"], submitted: ["amber", "Chờ
 async function loadFcLines(id) {
   S.fcLines = { id, rows: null };
   route();
-  const rows = await restAll(`forecast_line?select=demand_month,final_qty,item:item_master(item_code,item_name)&version_id=eq.${encodeURIComponent(id)}&order=demand_month.asc`);
+  const rows = await restAll(`forecast_line?select=demand_month,final_qty,item:item_master(item_code,item_name)&version_id=eq.${encodeURIComponent(id)}&order=demand_month.asc,id.asc`);
   if (S.fcLines?.id === id) { S.fcLines.rows = rows; route(); }
 }
 function fcPivot(lines, codeOf, monthOf, qtyOf) {
