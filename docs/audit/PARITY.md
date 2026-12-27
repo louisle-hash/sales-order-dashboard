@@ -827,7 +827,7 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 - Chạy lại màn hình: nhóm không có collection lưu theo từng mã và bỏ chọn được (kể cả mã có dấu nháy kép, dấu phẩy, ngoặc); BOM BTP thiếu Cover nằm trong mục "Cần bổ sung BOM theo phương thức"; áp lại BOM bị lỗi thì có thông báo.
 - U133, U134 kiểm bằng đọc mã. Engine 0.8.1: 35 kiểm thử đạt; mã không có BOM nào vẫn ra dòng đặt Havas.
-- Migration 102200 chưa có trên cơ sở dữ liệu thật lúc kiểm (22:58, giờ Việt Nam).
+- Migration 102200 chưa có trên cơ sở dữ liệu thật lúc kiểm (khoảng 22:55, giờ Việt Nam).
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
