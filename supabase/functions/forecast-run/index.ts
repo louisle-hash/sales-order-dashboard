@@ -10,7 +10,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { runForecastFromSales, type PartMasterRow, type SalesPayload } from "../../../packages/mrp-engine/src/index.ts";
 
-const ENGINE_VERSION = "mrp-engine@0.4.0";
+const ENGINE_VERSION = "mrp-engine@0.4.1";
 const PAGE = 1000;
 
 const cors = {

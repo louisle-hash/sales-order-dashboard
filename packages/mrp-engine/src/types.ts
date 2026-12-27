@@ -45,7 +45,8 @@ export interface ForecastSettings {
   /**
    * chain_prev_month (Louis's Excel, 2026-12-27): first forecast month = model qty of the cutoff month
    * × the item's share of the model over the last 3 months × factor of that month; each later month =
-   * previous forecast × its factor (factors = growth vs the previous month). No rounding.
+   * previous forecast × its factor (factors = growth vs the previous month). The chain is unrounded;
+   * each month's output is rounded up to a whole unit.
    * cutoff_month / avg3 / avg6: base × mix × factor relative to the average month, rounded up.
    */
   baseMethod: "chain_prev_month" | "cutoff_month" | "avg3" | "avg6";
