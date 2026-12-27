@@ -11710,3 +11710,28 @@ button svg {
 .forecast-retire .retire-btn { padding: 4px 10px; border: 1px solid #b45309; border-radius: 6px; background: #fff; color: #b45309; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .forecast-retire .retire-btn:hover:not(:disabled) { background: #b45309; color: #fff; }
 .forecast-retire .retire-btn:disabled { opacity: .5; cursor: default; }
+
+/* Cảnh báo forecast sub-page (Louis 2026-12-27) */
+.forecast-alerts-link { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid #d8e0e8; border-radius: 8px; background: #fff; color: #334e68; font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.forecast-alerts-link svg { width: 15px; height: 15px; }
+.forecast-alerts-link.has { border-color: #f3c58b; background: #fffaf2; color: #b45309; }
+.forecast-alerts-link b { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #d97706; color: #fff; font-size: 11px; text-align: center; }
+.forecast-alerts-back { display: inline-flex; align-items: center; gap: 6px; align-self: center; padding: 8px 14px; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; color: #fff; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.forecast-alerts-back svg { width: 16px; height: 16px; }
+.forecast-alerts-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.forecast-alerts-nav a { display: inline-flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid #d8e0e8; border-radius: 8px; background: #fff; color: #102a43; font-size: 13px; text-decoration: none; }
+.forecast-alerts-nav a b { color: #b45309; }
+.forecast-alerts-page > div[id^="fa-"] { margin-bottom: 14px; }
+.forecast-retire .retire-group { cursor: pointer; }
+.forecast-retire .retire-group:hover td { background: #eef3f8; }
+.forecast-retire .retire-toggle { display: inline-flex; vertical-align: middle; margin-right: 6px; padding: 0; border: 0; background: none; color: #486581; cursor: pointer; }
+.forecast-retire .retire-toggle svg { width: 16px; height: 16px; }
+.forecast-retire .retire-part td:first-child { padding-left: 30px; }
+.retire-expand-all { padding: 8px 14px; border-top: 1px solid #f3c58b; background: #fffaf2; }
+.retire-expand-all button { border: 0; background: none; color: #2f6da1; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; padding: 0; }
+.forecast-engine .engine-group { border-top: 1px solid #f3c58b; background: #fff; }
+.forecast-engine .engine-group > summary { padding: 9px 14px; cursor: pointer; font-size: 13px; color: #102a43; }
+.forecast-alerts-page { min-width: 0; max-width: 100%; }
+.forecast-alerts-page > div[id^="fa-"] { min-width: 0; max-width: 100%; }
+.forecast-alerts-page .forecast-missed, .forecast-alerts-page .forecast-retire { max-width: 100%; }
+.forecast-alerts-page .forecast-missed-scroll { max-width: 100%; }

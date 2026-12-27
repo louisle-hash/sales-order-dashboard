@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ComponentType } from "r
 import {
   AlertTriangle, Boxes, BriefcaseBusiness, CircleDollarSign, Database, Earth, ExternalLink, Gauge, Layers, ListPlus, Lock, LogOut,
   Download, Languages, Menu, Truck, Play, Clock3, FileSpreadsheet, PackageSearch, RefreshCw, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
+  TriangleAlert,
 } from "lucide-react";
 import Login, { LanguageButtons } from "./components/Login";
 import { getLocale, isEn, loc, setLocale, type Locale } from "./lib/i18n";
@@ -50,6 +51,7 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
       { id: "ke-hoach-ncc", vi: "Kế hoạch đặt hàng NCC", icon: Truck, ready: true, acc: "mrp" },
       { id: "chay-mrp", vi: "Chạy MRP", icon: Play, ready: true, acc: "mrp" },
       { id: "forecast", vi: "Forecast & phê duyệt", icon: TrendingUp, ready: true, acc: "forecasting" },
+      { id: "forecast-alerts", vi: "Cảnh báo forecast", icon: TriangleAlert, ready: true, acc: "forecasting" },
       { id: "lead-time", vi: "Lead time & chính sách NCC", icon: Clock3, ready: true, acc: "mrp" },
       { id: "nap-du-lieu", vi: "Nạp dữ liệu MRP (Excel)", icon: FileSpreadsheet, ready: true, acc: "mrp" },
       { id: "bom", vi: "BOM", icon: ListPlus, ready: true },
@@ -257,9 +259,9 @@ export default function App() {
                 </section>
               ) : ADMIN_PAGES.has(current.id) ? (
                 <AdminArea page={current.id} access={access} data={data} onSalesImported={() => setReload((r) => r + 1)} onPartsChanged={() => { void supplyParts(true); setReload((r) => r + 1); }} />
-              ) : current.id === "forecast" ? (
+              ) : current.id === "forecast" || current.id === "forecast-alerts" ? (
                 // Louis 2026-12-27: the old app's Forecasting table only (rule forecast, category per row, Excel, Part analysis, "Duyệt cho MRP").
-                <SupplyArea page="forecasting" access={access} salesRows={data?.sales.rows || null} onPartsChanged={refreshParts} />
+                <SupplyArea page={current.id === "forecast-alerts" ? "forecastAlerts" : "forecasting"} access={access} salesRows={data?.sales.rows || null} onPartsChanged={refreshParts} />
               ) : PLAN_PAGES.has(current.id) ? (
                 <PlanPage id={current.id} />
               ) : SUPPLY_READY.has(current.id) ? (

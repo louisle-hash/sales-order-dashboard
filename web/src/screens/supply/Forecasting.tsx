@@ -2,7 +2,7 @@
 // Louis 2026-12-27: this is the ONLY table on #/forecast. Forecast follows the rule (same as forecast-run / MRP); declared category
 // is editable per row (saved to Part Master); "Xuất Excel" exports this layout; clicking a Part opens its analysis; "Duyệt cho MRP" sits in the table header.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarRange, CheckCircle2, FileDown, PackageSearch, Search, TrendingUp, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CalendarRange, ChevronDown, ChevronRight, CheckCircle2, FileDown, PackageSearch, Search, TrendingUp, TriangleAlert } from "lucide-react";
 import type { SalesRow } from "../../lib/sales";
 import { savePart, LIFECYCLE_VI, type PartRow } from "../../lib/partMaster";
 import { forecastWorkbook } from "../../lib/forecastExcel";
@@ -23,7 +23,9 @@ const label = (m: string) => (isEn() ? monShort(Number(m.slice(5, 7))) : `T${m.s
 const dmy = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-export default function Forecasting({ salesRows, parts, settings, settingsError = "", canApprove = false, partsImport = "", onPartSaved }: {
+export default function Forecasting({ salesRows, parts, settings, settingsError = "", canApprove = false, partsImport = "", onPartSaved, view = "table" }: {
+  /** Louis 2026-12-27: "table" = forecast only; "alerts" = sub-page Cảnh báo forecast (#/forecast-alerts) */
+  view?: "table" | "alerts";
   salesRows: SalesRow[]; parts: PartRow[]; settings: ForecastSettingsData; settingsError?: string; canApprove?: boolean; partsImport?: string; onPartSaved?: (p: PartRow) => void;
 }) {
   const en = isEn();
@@ -118,6 +120,17 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     }
     setSaving(""); setMsg(en ? `Discontinued ${done}/${rs.length} parts of ${colName}.` : `Đã khai tử ${done}/${rs.length} mã của ${colName}.`);
   };
+  const [openCols, setOpenCols] = useState<Set<string>>(new Set());
+  const toggleCol = (k: string) => setOpenCols((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const engineWarn = useMemo(() => {
+    const groups = [
+      { id: "norecent", title: en ? "Model with no sales in 3 months: forecast 0" : "Model không bán 3 tháng: forecast 0", lines: plan.lines.filter((l) => l.method === "no_recent_sales") },
+      { id: "size", title: en ? "Size not sold in 6 months, still forecast" : "Size 6 tháng không bán, vẫn forecast", lines: plan.lines.filter((l) => l.sizeStopped) },
+      { id: "sparse", title: en ? "Fewer than 3 months with sales (run-rate, check)" : "Dưới 3 tháng có bán (run-rate, cần kiểm tra)", lines: plan.lines.filter((l) => l.sparse) },
+    ];
+    return { groups, total: sum(groups.map((g) => g.lines.length)) };
+  }, [plan.lines, en]);
+  const alertCount = plan.missed.length + plan.retire.length + engineWarn.total;
   const mlab = (m: string) => `${label(m)}/${m.slice(0, 4)}`;
   const fmtDay = (d: string) => (d ? d.split("-").reverse().join("/") : "—");
 
@@ -164,6 +177,90 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
   const yearTotal = (ls: ForecastLine[], y: string) => <Value total cell={agg(Object.values(monthTotals(ls, plan.targetMonths)).filter((c) => c.month.startsWith(y)), y)} />;
   const grand = (ls: ForecastLine[]) => <Value total cell={agg(ls.flatMap((l) => l.cells), "all")} />;
 
+  if (view === "alerts") return (
+    <div className="forecasting-page forecast-alerts-page">
+      <section className="forecasting-hero">
+        <div>
+          <span>{en ? "FORECAST CHECKS" : "KIỂM TRA FORECAST"}</span>
+          <h2>{en ? "Forecast warnings" : "Cảnh báo forecast"}</h2>
+          <p>{en ? `Base month ${plan.baseMonth}. Parts that sell but get no forecast, parts proposed to discontinue and engine warnings.` : `Tháng chốt ${label(plan.baseMonth)}/${plan.baseMonth.slice(0, 4)}. Mã có bán nhưng không forecast, mã đề xuất khai tử và cảnh báo của engine.`}</p>
+        </div>
+        <a className="forecast-alerts-back" href="#/forecast"><ArrowLeft />{en ? "Forecast table" : "Bảng Forecast"}</a>
+      </section>
+      <nav className="forecast-alerts-nav">
+        <a href="#fa-missed">{en ? "Sold, no forecast" : "Có bán, không forecast"} <b>{plan.missed.length}</b></a>
+        <a href="#fa-retire">{en ? "Proposed to discontinue" : "Đề xuất khai tử"} <b>{plan.retire.length}</b></a>
+        <a href="#fa-engine">{en ? "Engine warnings" : "Cảnh báo engine"} <b>{engineWarn.total}</b></a>
+      </nav>
+      {msg || err ? <div className={`forecast-msg${err ? " error" : ""}`}>{err || msg}</div> : null}
+      <div id="fa-missed">
+      {plan.missed.length ? (
+          <div className="forecast-missed forecasting-panel" role="region" aria-label={en ? "Parts with sales but no forecast" : "Mã có bán nhưng không forecast"}>
+            <header><TriangleAlert /><div><strong>{en ? `${plan.missed.length} parts sold in the last 3 months but get no forecast` : `${plan.missed.length} mã có bán trong 3 tháng gần nhất nhưng không được forecast`}</strong>
+              <small>{en ? `Marked Discontinued, Forecast off or inactive in Part Master. Check for missed forecasts (${plan.missedMonths.map(mlab).join(", ")}).` : `Đang chọn Khai tử, không Forecast hoặc ngừng hoạt động ở Part Master. Kiểm tra chéo để không bỏ sót forecast (${plan.missedMonths.map(mlab).join(", ")}).`}</small>
+              {plan.missed.some((m) => m.notInPartMaster) ? <small><b>{en ? `${plan.missed.filter((m) => m.notInPartMaster).length} codes are not in Part Master: load a newer Part Master under Data management so they can be forecast.` : `${plan.missed.filter((m) => m.notInPartMaster).length} mã chưa có trong Part Master: hãy nạp Part Master mới ở Quản trị dữ liệu để các mã này được forecast.`}</b></small> : null}
+              {plan.missedLeftOut ? <small>{en ? `${plan.missedLeftOut} other codes sold (materials, services, non-mattress) are left out of this list.` : `${plan.missedLeftOut} mã khác có bán (nguyên vật liệu, dịch vụ, không phải nệm) không đưa vào danh sách này.`}</small> : null}</div></header>
+            <div className="forecast-missed-scroll"><table>
+              <thead><tr><th>Part Number</th><th>{en ? "Description" : "Mô tả"}</th><th>Product Model</th><th>{en ? "Status" : "Trạng thái"}</th>{plan.missedMonths.map((m) => <th key={m} className="num">{mlab(m)}</th>)}<th className="num">{en ? "Total 3M" : "Tổng 3T"}</th><th>{en ? "Last sale" : "Bán gần nhất"}</th>{partsImport ? <th>{en ? "Lifecycle" : "Vòng đời"}</th> : null}{partsImport ? <th>Forecast</th> : null}</tr></thead>
+              <tbody>{plan.missed.map((m) => <tr key={m.key}>
+                <td><b>{m.partNumber}</b></td><td className="missed-desc" title={m.description}>{m.description}</td><td>{m.modelName}</td><td className="missed-status">{missedStatus(m)}</td>
+                {m.qty.map((v, i) => <td key={i} className="num">{v ? v.toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>)}
+                <td className="num"><b>{m.qty.reduce((s, v) => s + v, 0).toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 })}</b></td><td>{fmtDay(m.lastSale)}</td>
+                {partsImport && m.notInPartMaster ? <><td>—</td><td>—</td></> : null}
+                {partsImport && !m.notInPartMaster ? <td><select className="forecast-cat-select" value={m.lifecycleStatus || ""} disabled={saving === m.key} aria-label={`${en ? "Lifecycle" : "Vòng đời"} ${m.partNumber}`} onChange={(e) => void setMissed(m.key, m.partNumber, { lifecycleStatus: e.target.value })}>
+                  <option value="">{en ? "Not set" : "Chưa chọn"}</option>{Object.entries(LIFECYCLE_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td> : null}
+                {partsImport && !m.notInPartMaster ? <td><label className="missed-toggle"><input type="checkbox" checked={m.forecastEnabled} disabled={saving === m.key} onChange={(e) => void setMissed(m.key, m.partNumber, { forecastEnabled: e.target.checked })} />{m.forecastEnabled ? (en ? "Yes" : "Có") : (en ? "No" : "Không")}</label></td> : null}
+              </tr>)}</tbody>
+            </table></div>
+          </div>
+        ) : null}
+      </div>
+      <div id="fa-retire">
+      {plan.retire.length ? (
+        <div className="forecast-retire forecasting-panel" role="region" aria-label={en ? "Proposed to discontinue" : "Đề xuất khai tử"}>
+          <header><TriangleAlert /><div><strong>{en ? `Proposed to discontinue: ${plan.retire.length} parts with no sales in the last 3 months` : `Đề xuất khai tử: ${plan.retire.length} mã không phát sinh bán trong 3 tháng gần nhất`}</strong>
+            <small>{en ? `Still active with Forecast on, no sales in ${plan.missedMonths.map(mlab).join(", ")}. Running-month sales are taken into account. New products are left out.${neverCount ? ` ${neverCount} never-sold parts are listed apart at the end and not in whole-collection actions.` : ""} No sales can also mean a stockout: check stock and open POs before discontinuing.` : `Đang hoạt động và bật Forecast nhưng không bán trong ${plan.missedMonths.map(mlab).join(", ")}. Đã tính cả số bán tháng đang chạy. Không tính sản phẩm mới.${neverCount ? ` ${neverCount} mã chưa từng bán để riêng ở cuối, không nằm trong nút khai tử cả collection.` : ""} Không bán cũng có thể do hết hàng: kiểm tra tồn kho và PO đang về trước khi khai tử.`}</small></div></header>
+          <div className="retire-expand-all"><button type="button" onClick={() => setOpenCols(openCols.size ? new Set() : new Set(retireGroups.map(([k]) => k)))}>{openCols.size ? (en ? "Collapse all" : "Thu gọn tất cả") : (en ? "Expand all" : "Xổ tất cả")}</button></div>
+          <div className="forecast-missed-scroll"><table>
+            <thead><tr><th>{en ? "Collection / Part Number" : "Collection / Part Number"}</th><th>{en ? "Description" : "Mô tả"}</th><th>Product Model</th><th>{en ? "Last sale" : "Bán gần nhất"}</th><th className="num">{en ? "Months without sales" : "Số tháng không bán"}</th><th className="num">{en ? `Qty ${mlab(plan.retireBefore[0])}–${mlab(plan.retireBefore[1])}` : `SL ${mlab(plan.retireBefore[0])}–${mlab(plan.retireBefore[1])}`}</th><th>{en ? "Forecast next 12 months" : "Forecast 12 tháng tới"}</th>{partsImport ? <th></th> : null}</tr></thead>
+            {retireGroups.map(([colName, rs]) => { const open = openCols.has(colName), last = rs.map((r) => r.lastSale).filter(Boolean).sort().pop() || ""; return <tbody key={colName}>
+              <tr className="retire-group" onClick={() => toggleCol(colName)} aria-expanded={open}>
+                <td colSpan={3}><button type="button" className="retire-toggle" aria-label={open ? (en ? "Hide parts" : "Ẩn part") : (en ? "Show parts" : "Xem part")}>{open ? <ChevronDown /> : <ChevronRight />}</button>
+                  {colName === NEVER ? <><b>{en ? "Never sold" : "Chưa từng bán"}</b> · {en ? `${rs.length} parts, may not be launched yet: check one by one` : `${rs.length} mã, có thể chưa ra mắt: xem từng mã`}</> : <><b>{colName}</b> · {en ? `${rs.length} of ${plan.lines.filter((l) => l.productName === colName).length} parts with no sales` : `${rs.length}/${plan.lines.filter((l) => l.productName === colName).length} mã không bán`}</>}</td>
+                <td>{last ? fmtDay(last) : "—"}</td>
+                <td className="num"><b>{colName === NEVER ? "—" : Math.min(...rs.map((r) => r.monthsSince ?? 999))}</b></td>
+                <td className="num">{sum(rs.map((r) => r.qtyBefore)) ? sum(rs.map((r) => r.qtyBefore)).toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>
+                <td>{sum(rs.map((r) => r.fc12)) ? (en ? `Still forecast ${sum(rs.map((r) => r.fc12)).toLocaleString("en-US")}` : `Vẫn forecast ${sum(rs.map((r) => r.fc12)).toLocaleString("vi-VN")}`) : "Forecast 0"}</td>
+                {partsImport ? <td onClick={(e) => e.stopPropagation()}>{colName !== NEVER ? <button type="button" className="retire-btn" disabled={!!saving} onClick={() => void retireCollection(colName, rs)}>{en ? "Discontinue collection" : "Khai tử cả collection"}</button> : null}</td> : null}
+              </tr>
+              {open ? rs.map((r) => <tr key={r.key} className="retire-part">
+              <td><b>{r.partNumber}</b></td><td className="missed-desc" title={r.description}>{r.description}</td><td>{r.modelName}</td>
+              <td>{r.lastSale ? fmtDay(r.lastSale) : (en ? "Never sold" : "Chưa từng bán")}</td>
+              <td className="num"><b>{r.monthsSince == null ? "—" : r.monthsSince}</b></td>
+              <td className="num">{r.qtyBefore ? r.qtyBefore.toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>
+              <td className="missed-status">{retireNote(r)}</td>
+              {partsImport ? <td><button type="button" className="retire-btn" disabled={saving === r.key} onClick={() => void retirePart(r)}>{en ? "Discontinue" : "Khai tử"}</button></td> : null}
+            </tr>) : null}</tbody>; })}
+          </table></div>
+        </div>
+      ) : null}
+      </div>
+      <div id="fa-engine">
+      {engineWarn.total ? (
+        <div className="forecast-missed forecast-engine forecasting-panel" role="region" aria-label={en ? "Engine warnings" : "Cảnh báo engine"}>
+          <header><TriangleAlert /><div><strong>{en ? `Engine warnings: ${engineWarn.total}` : `Cảnh báo của engine: ${engineWarn.total}`}</strong>
+            <small>{en ? "From the forecast calculation. Open a group to see the parts." : "Từ phép tính forecast. Mở từng nhóm để xem part."}</small></div></header>
+          {engineWarn.groups.filter((g) => g.lines.length).map((g) => <details key={g.id} className="engine-group"><summary><b>{g.title}</b> · {g.lines.length}</summary>
+            <div className="forecast-missed-scroll"><table><thead><tr><th>Part Number</th><th>Collection</th><th>Product Model</th><th className="num">{en ? "Forecast next 12M" : "Forecast 12 tháng tới"}</th></tr></thead>
+              <tbody>{g.lines.map((l) => <tr key={l.key}><td><b>{l.partNumber}</b></td><td>{l.productName}</td><td>{l.modelName}</td><td className="num">{sum(l.cells.filter((c) => c.kind === "forecast").slice(0, 12).map((c) => c.qty)).toLocaleString(en ? "en-US" : "vi-VN")}</td></tr>)}</tbody></table></div>
+          </details>)}
+        </div>
+      ) : null}
+      </div>
+      {!alertCount ? <section className="forecasting-panel forecast-empty"><strong>{en ? "No warnings" : "Không có cảnh báo"}</strong></section> : null}
+    </div>
+  );
+
   return (
     <div className="forecasting-page">
       <section className="forecasting-hero">
@@ -198,6 +295,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         <header>
           <div><span>BẢNG FORECAST THEO PART NUMBER</span><h3>Tháng nằm ngang · Sản phẩm và size nằm dọc</h3></div>
           <div className="forecast-table-actions">
+            <a className={`forecast-alerts-link${alertCount ? " has" : ""}`} href="#/forecast-alerts"><TriangleAlert />{en ? "Warnings" : "Cảnh báo"}{alertCount ? <b>{alertCount}</b> : null}</a>
             <b>{lines.length.toLocaleString()} Part</b>
             <button type="button" className="forecast-export" disabled={exporting || !lines.length} onClick={() => void exportExcel()}><FileDown />{exporting ? (en ? "Exporting…" : "Đang xuất…") : en ? "Export Excel" : "Xuất Excel"}</button>
             <span className="forecast-mrp" title={approved?.approved_at ? `${en ? "approved" : "duyệt"} ${dmy(approved.approved_at)}` : undefined}>
@@ -270,46 +368,6 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         {drill ? <PartDrill line={drill} salesRows={salesRows} parts={parts} settings={settings} plan={plan} onClose={() => setDrill(null)} /> : null}
         {sparse ? <footer><TriangleAlert />{`${sparse} Part có dưới 3 tháng phát sinh bán hàng; forecast của các Part này là run-rate và cần planner kiểm tra.`}</footer> : null}
       </section>
-        {plan.missed.length ? (
-          <div className="forecast-missed forecasting-panel" role="region" aria-label={en ? "Parts with sales but no forecast" : "Mã có bán nhưng không forecast"}>
-            <header><TriangleAlert /><div><strong>{en ? `${plan.missed.length} parts sold in the last 3 months but get no forecast` : `${plan.missed.length} mã có bán trong 3 tháng gần nhất nhưng không được forecast`}</strong>
-              <small>{en ? `Marked Discontinued, Forecast off or inactive in Part Master. Check for missed forecasts (${plan.missedMonths.map(mlab).join(", ")}).` : `Đang chọn Khai tử, không Forecast hoặc ngừng hoạt động ở Part Master. Kiểm tra chéo để không bỏ sót forecast (${plan.missedMonths.map(mlab).join(", ")}).`}</small>
-              {plan.missed.some((m) => m.notInPartMaster) ? <small><b>{en ? `${plan.missed.filter((m) => m.notInPartMaster).length} codes are not in Part Master: load a newer Part Master under Data management so they can be forecast.` : `${plan.missed.filter((m) => m.notInPartMaster).length} mã chưa có trong Part Master: hãy nạp Part Master mới ở Quản trị dữ liệu để các mã này được forecast.`}</b></small> : null}
-              {plan.missedLeftOut ? <small>{en ? `${plan.missedLeftOut} other codes sold (materials, services, non-mattress) are left out of this list.` : `${plan.missedLeftOut} mã khác có bán (nguyên vật liệu, dịch vụ, không phải nệm) không đưa vào danh sách này.`}</small> : null}</div></header>
-            <div className="forecast-missed-scroll"><table>
-              <thead><tr><th>Part Number</th><th>{en ? "Description" : "Mô tả"}</th><th>Product Model</th><th>{en ? "Status" : "Trạng thái"}</th>{plan.missedMonths.map((m) => <th key={m} className="num">{mlab(m)}</th>)}<th className="num">{en ? "Total 3M" : "Tổng 3T"}</th><th>{en ? "Last sale" : "Bán gần nhất"}</th>{partsImport ? <th>{en ? "Lifecycle" : "Vòng đời"}</th> : null}{partsImport ? <th>Forecast</th> : null}</tr></thead>
-              <tbody>{plan.missed.map((m) => <tr key={m.key}>
-                <td><b>{m.partNumber}</b></td><td className="missed-desc" title={m.description}>{m.description}</td><td>{m.modelName}</td><td className="missed-status">{missedStatus(m)}</td>
-                {m.qty.map((v, i) => <td key={i} className="num">{v ? v.toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>)}
-                <td className="num"><b>{m.qty.reduce((s, v) => s + v, 0).toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 })}</b></td><td>{fmtDay(m.lastSale)}</td>
-                {partsImport && m.notInPartMaster ? <><td>—</td><td>—</td></> : null}
-                {partsImport && !m.notInPartMaster ? <td><select className="forecast-cat-select" value={m.lifecycleStatus || ""} disabled={saving === m.key} aria-label={`${en ? "Lifecycle" : "Vòng đời"} ${m.partNumber}`} onChange={(e) => void setMissed(m.key, m.partNumber, { lifecycleStatus: e.target.value })}>
-                  <option value="">{en ? "Not set" : "Chưa chọn"}</option>{Object.entries(LIFECYCLE_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td> : null}
-                {partsImport && !m.notInPartMaster ? <td><label className="missed-toggle"><input type="checkbox" checked={m.forecastEnabled} disabled={saving === m.key} onChange={(e) => void setMissed(m.key, m.partNumber, { forecastEnabled: e.target.checked })} />{m.forecastEnabled ? (en ? "Yes" : "Có") : (en ? "No" : "Không")}</label></td> : null}
-              </tr>)}</tbody>
-            </table></div>
-          </div>
-        ) : null}
-      {plan.retire.length ? (
-        <div className="forecast-retire forecasting-panel" role="region" aria-label={en ? "Proposed to discontinue" : "Đề xuất khai tử"}>
-          <header><TriangleAlert /><div><strong>{en ? `Proposed to discontinue: ${plan.retire.length} parts with no sales in the last 3 months` : `Đề xuất khai tử: ${plan.retire.length} mã không phát sinh bán trong 3 tháng gần nhất`}</strong>
-            <small>{en ? `Still active with Forecast on, no sales in ${plan.missedMonths.map(mlab).join(", ")}. Running-month sales are taken into account. New products are left out.${neverCount ? ` ${neverCount} never-sold parts are listed apart at the end and not in whole-collection actions.` : ""} No sales can also mean a stockout: check stock and open POs before discontinuing.` : `Đang hoạt động và bật Forecast nhưng không bán trong ${plan.missedMonths.map(mlab).join(", ")}. Đã tính cả số bán tháng đang chạy. Không tính sản phẩm mới.${neverCount ? ` ${neverCount} mã chưa từng bán để riêng ở cuối, không nằm trong nút khai tử cả collection.` : ""} Không bán cũng có thể do hết hàng: kiểm tra tồn kho và PO đang về trước khi khai tử.`}</small></div></header>
-          <div className="forecast-missed-scroll"><table>
-            <thead><tr><th>Part Number</th><th>{en ? "Description" : "Mô tả"}</th><th>Product Model</th><th>{en ? "Last sale" : "Bán gần nhất"}</th><th className="num">{en ? "Months without sales" : "Số tháng không bán"}</th><th className="num">{en ? `Qty ${mlab(plan.retireBefore[0])}–${mlab(plan.retireBefore[1])}` : `SL ${mlab(plan.retireBefore[0])}–${mlab(plan.retireBefore[1])}`}</th><th>{en ? "Forecast next 12 months" : "Forecast 12 tháng tới"}</th>{partsImport ? <th></th> : null}</tr></thead>
-            {retireGroups.map(([colName, rs]) => <tbody key={colName}>
-              <tr className="retire-group"><td colSpan={partsImport ? 8 : 7}>{colName === NEVER ? <><b>{en ? "Never sold" : "Chưa từng bán"}</b> · {en ? `${rs.length} parts, may not be launched yet: check one by one` : `${rs.length} mã, có thể chưa ra mắt: xem từng mã`}</> : <><b>{colName}</b> · {en ? `${rs.length} of ${plan.lines.filter((l) => l.productName === colName).length} parts with no sales` : `${rs.length}/${plan.lines.filter((l) => l.productName === colName).length} mã không bán`}</>}
-                {partsImport && colName !== NEVER ? <button type="button" className="retire-btn" disabled={!!saving} onClick={() => void retireCollection(colName, rs)}>{en ? "Discontinue whole collection" : "Khai tử cả collection"}</button> : null}</td></tr>
-              {rs.map((r) => <tr key={r.key}>
-              <td><b>{r.partNumber}</b></td><td className="missed-desc" title={r.description}>{r.description}</td><td>{r.modelName}</td>
-              <td>{r.lastSale ? fmtDay(r.lastSale) : (en ? "Never sold" : "Chưa từng bán")}</td>
-              <td className="num"><b>{r.monthsSince == null ? "—" : r.monthsSince}</b></td>
-              <td className="num">{r.qtyBefore ? r.qtyBefore.toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>
-              <td className="missed-status">{retireNote(r)}</td>
-              {partsImport ? <td><button type="button" className="retire-btn" disabled={saving === r.key} onClick={() => void retirePart(r)}>{en ? "Discontinue" : "Khai tử"}</button></td> : null}
-            </tr>)}</tbody>)}
-          </table></div>
-        </div>
-      ) : null}
     </div>
   );
 }
