@@ -703,9 +703,23 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U96 | P2 | MỞ (bộ tính MRP) | Nệm dòng "SPLIT HEAD" có size Twin, Full, Queen, King bình thường nhưng bị coi là không có bề rộng kiện vì tên có chữ SPLIT: 25 nệm bị bỏ khỏi ước tính container |
-| U97 | P1 | MỞ (bộ tính MRP) | Khi chưa khai báo số bộ mỗi kiện, tháng có hàng vẫn ghi 0 kiện, 0 container thay vì để trống. Khai báo thiếu một phần thì tổng thấp hơn thực tế mà chỉ có số đếm dòng thiếu đi kèm |
-| U98 | P2 | MỞ (bộ tính MRP, cơ sở dữ liệu) | Lỗi đọc bảng MOQ bị bỏ qua, MRP lặng lẽ dùng MOQ 50 cho mọi nệm. Nệm CKING (5 mã) chưa có bề rộng kiện nhưng không có trong "Dữ liệu cần bổ sung" |
+| U96 | P2 | ĐÃ SỬA trong mã (`6715ec7`, `ae7b731`, kiểm lần 47), chờ triển khai | Nệm dòng "SPLIT HEAD" có size Twin, Full, Queen, King bình thường nhưng bị coi là không có bề rộng kiện vì tên có chữ SPLIT: 25 nệm bị bỏ khỏi ước tính container |
+| U97 | P1 | ĐÃ SỬA trong mã (`6715ec7`, `ae7b731`, kiểm lần 47), chờ triển khai | Khi chưa khai báo số bộ mỗi kiện, tháng có hàng vẫn ghi 0 kiện, 0 container thay vì để trống. Khai báo thiếu một phần thì tổng thấp hơn thực tế mà chỉ có số đếm dòng thiếu đi kèm |
+| U98 | P2 | ĐÃ SỬA trong mã (`6715ec7`, `ae7b731`, kiểm lần 47), chờ triển khai | Lỗi đọc bảng MOQ bị bỏ qua, MRP lặng lẽ dùng MOQ 50 cho mọi nệm. Nệm CKING (5 mã) chưa có bề rộng kiện nhưng không có trong "Dữ liệu cần bổ sung" |
+
+### Lần 47: màn hình MOQ, kiện và container (`d9a2620`, bộ tính 0.7.1 trong mã)
+
+- U96, U97: chạy lại mẫu kiểm, nệm SPLIT HEAD tính theo size, tháng chưa có số bộ/kiện trả về trống. U98: đọc mã, đã bỏ chỗ nuốt lỗi và thêm size chưa có bề rộng kiện vào "Dữ liệu cần bổ sung".
+- Màn hình kế hoạch với dữ liệu mô phỏng: MOQ, nhãn "MOQ tạm 50", số bộ/kiện, số kiện từng tháng, dòng Kiện / Container và số dòng thiếu khớp tính độc lập. Xem được bằng tiếng Việt, tiếng Anh, tài khoản chỉ xem, 1280 px và điện thoại.
+- Bảng khai báo: sửa một ô giữ nguyên ô kia, SKU không khớp được liệt kê, tài khoản chỉ xem không có ô nhập, bảng ẩn khi cơ sở dữ liệu chưa có.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U99 | P1 | MỞ (cơ sở dữ liệu) | `save_mrp_result` không lưu `packing` của dòng kế hoạch và bảng dòng kế hoạch không có cột này. Trên hệ thống thật sẽ không hiện "MOQ tạm 50", số bộ/kiện và số kiện từng dòng |
+| U100 | P1 | MỞ (giao diện) | Sửa số ở cột PO thì dòng Kiện / Container và Excel vẫn giữ số cũ của bộ tính. Mẫu kiểm: tăng 120 lên 900 bộ, vẫn 5 kiện / 0,47 container (đúng là 13 / 1,13) |
+| U101 | P1 | MỞ (giao diện) | Nhập file chỉ có cột MOQ sẽ xóa số bộ/kiện đã khai báo của các SKU trong file; ô để trống cũng xóa giá trị cũ |
+| U102 | P2 | MỞ (giao diện) | File có số bộ/kiện bằng 0 bị cơ sở dữ liệu từ chối cả lô. Ô ghi chữ bị đổi thành trống mà không báo |
+| U103 | P2 | MỞ (giao diện) | Khi chưa có số bộ/kiện, Excel ghi 0 kiện và 0 container (màn hình ghi "—"), và cột "Sets per bale" lại chứa bội số đặt hàng |
 
 ## 8. Chưa kiểm tra được
 
