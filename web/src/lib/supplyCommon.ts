@@ -23,6 +23,9 @@ export function sizeOf(text: string) {
   if (/\bTWIN\b/.test(t)) return { rank: 10, label: "Twin" };
   if (/\b(FULL\s*XL|FXL)\b/.test(t)) return { rank: 40, label: "Full XL / FXL" };
   if (/\bFULL\b/.test(t)) return { rank: 30, label: "Full" };
+  if (/\b(CKING|CAL\s*KING|CALIFORNIA\s*KING)\b/.test(t)) return { rank: 70, label: "Cal King" };
+  if (/\bSPLIT\s*KING\b/.test(t)) return { rank: 65, label: "Split King" };
+  if (/\bSPLIT\s*QUEEN\b/.test(t)) return { rank: 55, label: "Split Queen" };
   if (/\bQUEEN\b/.test(t)) return { rank: 50, label: "Queen" };
   if (/\bKING\b/.test(t)) return { rank: 60, label: "King" };
   return { rank: 90, label: "Khác" };

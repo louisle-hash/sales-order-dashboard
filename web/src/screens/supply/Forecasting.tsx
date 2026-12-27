@@ -91,7 +91,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     setSaving("");
   };
   // U63 suggestion: turn Forecast on for every listed part of one Product Model (Part Master rows only, confirm first)
-  const fcOffModels = useMemo(() => { const g = new Map<string, typeof plan.missed>(); for (const m of plan.missed) if (!m.notInPartMaster && !m.forecastEnabled) g.set(m.modelName, [...(g.get(m.modelName) || []), m]); return [...g].sort((a, b) => a[0].localeCompare(b[0])); }, [plan.missed]);
+  const fcOffModels = useMemo(() => { const g = new Map<string, typeof plan.missed>(); for (const m of plan.missed) if (!m.notInPartMaster && !m.forecastEnabled && m.lifecycleStatus !== "death" && m.isActive) g.set(m.modelName, [...(g.get(m.modelName) || []), m]); return [...g].sort((a, b) => a[0].localeCompare(b[0])); }, [plan.missed]);
   const [fcModel, setFcModel] = useState("");
   const enableModel = async () => {
     const rs = fcOffModels.find(([k]) => k === fcModel)?.[1] || []; if (!rs.length) return;

@@ -12,7 +12,7 @@ export const LIFECYCLE_VI: Record<string, string> = { new: "Mới phát triển"
 export const clean = (v: unknown) => { const t = String(v ?? "").replace(/\s+/g, " ").trim(); return !t || /^[-–—_]+$/.test(t) ? "" : t; };
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").replace(/_/g, "").replace(/[^a-z0-9]+/gi, " ").trim().toUpperCase();
 export function modelFromPart(p: string) {
-  return clean(p).normalize("NFKC").replace(/\b(TWIN\s*XL|TXL|TWIN|FULL\s*XL|FXL|FULL|QUEEN|KING)\b/gi, " ").replace(/\bMATTRESS\b/gi, " ").replace(/\s*[-–—/]\s*$/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+  return clean(p).normalize("NFKC").replace(/\b(SPLIT\s*(?:QUEEN|KING)|CAL(?:IFORNIA)?\s*KING|CKING|TWIN\s*XL|TXL|TWIN|FULL\s*XL|FXL|FULL|QUEEN|KING)\b/gi, " ").replace(/\s*[-–—]\s*SPLIT\s*$/i, " ") /* U64: CKING, Split Queen/King are sizes */.replace(/\bMATTRESS\b/gi, " ").replace(/\s*[-–—/]\s*$/g, "").replace(/\s+/g, " ").trim().toUpperCase();
 }
 export function normParent(v: string) {
   const t = fold(v);
