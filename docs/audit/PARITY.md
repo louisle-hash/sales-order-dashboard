@@ -531,13 +531,17 @@ Trang Forecast chỉ còn bảng forecast và nút "Cảnh báo". Trang mới, d
 |---|---|---|---|
 | U60 | P1 | ĐÃ SỬA (commit `43df736`), kiểm lại cả 3 nút | Ba nút chuyển nhanh ở đầu trang (Có bán không forecast, Đề xuất khai tử, Cảnh báo engine) bấm vào thì nhảy về Tổng quan điều hành, vì link `#fa-...` bị bộ chuyển trang hiểu là tên trang. Cần cuộn bằng `scrollIntoView`, không đổi hash |
 | U61 | P2 | ĐÃ SỬA (commit `43df736`), kiểm lại: 294 mã khác nhau, khớp | Số trên nút "Cảnh báo" cộng trùng: một mã có thể nằm ở cả đề xuất khai tử và hai nhóm cảnh báo engine nên bị đếm 3 lần. Cần đếm mã khác nhau |
-| U62 | P2 | SỬA MỘT PHẦN (commit `43df736`): nút Khai tử và ô Forecast đã thấy ngay; ô Vòng đời còn bị cột Forecast ghim che một nửa ở 1440, tên mã xuống 4 dòng, trên điện thoại nút che tên collection | Màn hình rộng 1440: cột Vòng đời, Forecast ở bảng 1 và nút Khai tử ở bảng 2 (khi xổ ra) nằm ngoài khung, phải cuộn ngang mới thấy. Cần thu hẹp cột tên, mô tả hoặc ghim cột thao tác bên phải |
+| U62 | P2 | ĐÃ SỬA (commit `43df736` và bản `a4e33d7`), kiểm lại ở 1440 và điện thoại | Màn hình rộng 1440: cột Vòng đời, Forecast ở bảng 1 và nút Khai tử ở bảng 2 (khi xổ ra) nằm ngoài khung, phải cuộn ngang mới thấy. Cần thu hẹp cột tên, mô tả hoặc ghim cột thao tác bên phải |
 
 ### Lần 29: bảng cảnh báo sau khi nạp Part Master mới (dữ liệu thật, chỉ đọc)
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U63 | P1 | CHƯA SỬA | Mã mới vào Part Master từ file Fishbowl chưa có Ngành và Forecast đang tắt. Bảng "có bán nhưng không forecast" chỉ nhận mã có Ngành giống các mã đang forecast, nên 58 mã nệm và foundation có bán trong 3 tháng bị bỏ khỏi bảng và bị đếm vào "nguyên vật liệu, dịch vụ". Khi Ngành trống cần xét theo tên như với mã ngoài Part Master. Đối chiếu SQL với điều kiện lọc trong `forecastPlan.ts`, chưa mở màn hình thật |
+| U63 | P1 | ĐÃ SỬA (bản `a4e33d7`), kiểm lại: 119 mã trong Part Master phải hiện, trong đó 56 mã trống Ngành, hiện đủ và đúng số lượng | Mã mới vào Part Master từ file Fishbowl chưa có Ngành và Forecast đang tắt. Bảng "có bán nhưng không forecast" chỉ nhận mã có Ngành giống các mã đang forecast, nên 58 mã nệm và foundation có bán trong 3 tháng bị bỏ khỏi bảng và bị đếm vào "nguyên vật liệu, dịch vụ". Khi Ngành trống cần xét theo tên như với mã ngoài Part Master. Đối chiếu SQL với điều kiện lọc trong `forecastPlan.ts`, chưa mở màn hình thật |
+| U64 | P2 | CHƯA SỬA | Mã mới nạp có Product Model tự tách từ tên nên khác tên đã khai cho các size cũ (còn đuôi độ dày, chữ "M", "-CKING", "-SPLIT"). Khoảng 12 mã thành một model riêng, không chung mức nền và tỷ lệ size với model gốc khi bật Forecast. Cần hiểu size CKing, Split và lấy tên model của các size đã khai |
+| U65 | P2 | CHƯA SỬA | Nút mới "Bật Forecast cả Product Model" tính cả mã đang Khai tử hoặc ngừng hoạt động: báo "Đã bật Forecast" nhưng mã đó vẫn không được forecast và vẫn nằm trong bảng. Cần bỏ qua hoặc ghi rõ trong hộp xác nhận |
+
+Nút "Bật Forecast cả Product Model": số mã theo model khớp, bấm Hủy không ghi gì, xác nhận liệt kê đủ mã và chỉ ghi các mã đó, viewer không thấy nút.
 
 ## 8. Chưa kiểm tra được
 
