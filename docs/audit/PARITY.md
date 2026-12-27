@@ -131,9 +131,9 @@ Công thức KPI (`Ga`, `kr`, `D4`, `L2e`, `QI`, `I4`, `use`, `nbe`, `rbe`, `tbe
 | SP4 | P1 | ĐÃ KHỚP (lần 5) | **Quản lý NCC** (`v2e` 68507): thẻ Tổng quan NCC (4 KPI, 3 biểu đồ, danh sách mở rộng, NCC theo nhóm) và So sánh giá theo CF-Part Group (ma trận giá, mở tới từng Part), ô lọc, ẩn NCC ngưng giao dịch, **Xuất Excel 2 sheet** | Chỉ có Lead time & chính sách |
 | SP5 | P1 | ĐÃ KHỚP (lần 5) | **Màn hình phụ NCC** (`m2e` 67607), mở khi bấm cột biểu đồ, tên NCC hoặc ô giá: 6 KPI; thẻ Phân tích giá (giá trị theo tháng, lịch sử giá từng Part, cơ cấu nhóm, Part đổi giá mạnh), PO đã mua, Chi tiết dòng PO | Không có |
 | SP6 | P1 | ĐÃ KHỚP (lần 5) | **Tồn kho** (`x2e` 69980): 4 KPI, biểu đồ theo location, cơ cấu UOM, bảng lọc/tìm, phân trang 100 dòng | Chỉ có màn nạp file |
-| SP7 | P1 | ĐÃ KHỚP (lần 5) | **Forecast** (`B0e` 63028): bảng Actual + Forecast 2026–2027 theo Part, qty và $, gộp theo Collection, tổng năm, lọc danh mục/Collection, tìm, cảnh báo dữ liệu thưa, ghi chú mượn lịch sử | Có bảng forecast số lượng theo phiên bản, tìm theo mã. Xác nhận khi đọc `vForecast`: thiếu Actual cạnh Forecast, giá trị $, tổng từng năm, gộp theo Collection, lọc danh mục/Collection |
-| SP8 | P1 | ĐÃ KHỚP (lần 5) | **MRP** (`i2e` 66105): mức dịch vụ, sai số forecast, độ lệch lead time, tồn an toàn, MOQ và lead time sửa ngay trong bảng, lọc trạng thái/nhóm, bảng "Cách ra con số", cảnh báo thiếu khẩn và lệch UOM | Đã đọc `supply/app.js` và `packages/mrp-engine`: bộ tính có hỗ trợ tồn an toàn theo mức dịch vụ nhưng **màn hình không có chỗ chỉnh** mức dịch vụ, sai số forecast, độ lệch lead time. MOQ chỉ sửa được qua file Excel mẫu (`vLt` chỉ hiển thị). Bảng MRP không có tìm, lọc trạng thái, lọc nhóm. Không thấy cảnh báo lệch UOM |
-| SP9 | - | ĐẠT | Tổng quan cung ứng của app cũ chỉ là khung trống "Đang chờ format dữ liệu" | Bản mới đầy đủ hơn |
+| SP7 | P1 | THAY BẰNG MÀN MỚI (lần 8) | **Forecast** (`B0e` 63028): bảng Actual + Forecast 2026–2027 theo Part, qty và $, gộp theo Collection, tổng năm, lọc danh mục/Collection, tìm, cảnh báo dữ liệu thưa, ghi chú mượn lịch sử | Có bảng forecast số lượng theo phiên bản, tìm theo mã. Xác nhận khi đọc `vForecast`: thiếu Actual cạnh Forecast, giá trị $, tổng từng năm, gộp theo Collection, lọc danh mục/Collection |
+| SP8 | P1 | THAY BẰNG MÀN MỚI (lần 8) | **MRP** (`i2e` 66105): mức dịch vụ, sai số forecast, độ lệch lead time, tồn an toàn, MOQ và lead time sửa ngay trong bảng, lọc trạng thái/nhóm, bảng "Cách ra con số", cảnh báo thiếu khẩn và lệch UOM | Đã đọc `supply/app.js` và `packages/mrp-engine`: bộ tính có hỗ trợ tồn an toàn theo mức dịch vụ nhưng **màn hình không có chỗ chỉnh** mức dịch vụ, sai số forecast, độ lệch lead time. MOQ chỉ sửa được qua file Excel mẫu (`vLt` chỉ hiển thị). Bảng MRP không có tìm, lọc trạng thái, lọc nhóm. Không thấy cảnh báo lệch UOM |
+| SP9 | - | THAY BẰNG MÀN MỚI (lần 8) | Tổng quan cung ứng của app cũ chỉ là khung trống "Đang chờ format dữ liệu" | Bản mới đầy đủ hơn |
 
 ## 7. Lần 2: chạy hai app cạnh nhau (commit `b1847e6`)
 
@@ -252,6 +252,32 @@ Chưa kiểm tra được: dịch vụ AI thật có trả lời hay không (má
 Chạy lại ở `d03264d`: E8 và E11 đã khớp trên các màn cung ứng, tiếng Việt không đổi. Còn đúng một nhãn trong màn hình phụ NCC khi dùng tiếng Anh: app cũ ghi "CF-Part Groups" (số nhiều), app mới ghi khác. Không cần sửa.
 
 "Not declared" ở Forecasting (app cũ để "Chưa khai báo" cả khi dùng tiếng Anh) là khác có chủ ý.
+
+### Lần 8: gộp còn một phần Hoạch định cung ứng (commit `9da942a`)
+
+Yêu cầu mới: app chỉ có một phần Hoạch định cung ứng, theo thiết kế mới. Yêu cầu giống app cũ 100% chỉ còn áp dụng cho Phân tích bán hàng, Quản trị và 5 màn cung ứng được giữ lại (BOM, Nhu cầu vật tư, Tồn kho, Ongoing, Quản lý NCC). SP7, SP8, SP9 không còn so với app cũ.
+
+Đã kiểm tra bằng dữ liệu mẫu:
+
+- **6 màn hoạch định chuyển vào app chính** (Tổng quan, Kế hoạch đặt hàng NCC, Chạy MRP, Forecast & phê duyệt, Lead time, Nạp dữ liệu MRP): chữ, số và chiều cao trang giống bản `supply/` trước đó. Sửa số PO, chốt kế hoạch, chạy MRP, xem trước và duyệt forecast, sửa lead time gửi đi cùng nội dung.
+- **Link cũ** `#/supplyOverview`, `#/forecasting`, `#/mrp` và `supply/` mở đúng màn mới.
+- **Phân quyền**: người xem chỉ thấy màn được cấp, không sửa số được; mở thẳng link màn khác thì về màn được cấp.
+- **Không phát sinh lệch**: 72 so sánh màn bán hàng, 4 nhóm màn quản trị và nội dung lưu, 5 màn cung ứng giữ lại. Màn cấp quyền đổi tên hai mục theo màn mới, có chủ ý.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U1 | P1 | LỖI | Chọn "BOM cho MRP" ở màn BOM không ảnh hưởng tới Chạy MRP cho đến lần nhập file tiếp theo: MRP mới chỉ đọc lựa chọn này khi `sync_planning_master_from_imports` chạy, mà hàm đó chỉ được gọi sau khi nhập file |
+| U2 | P1 | LỖI | Dữ liệu các màn hoạch định chỉ tải một lần. Nhập file ở Quản trị dữ liệu xong quay lại vẫn thấy số cũ cho tới khi tải lại trang; nút "Tải lại" trước đây đã mất, `reloadPlan` chưa được gọi ở đâu |
+| U3 | P1 | LỖI | Bấm Chạy MRP rồi sang màn khác trước khi xong: chương trình báo lỗi khi hiện thông báo, kết quả mới không được tải, quay lại vẫn thấy lần chạy cũ |
+| U4 | P1 | LỖI | Ô chú thích của biểu đồ chèn tên NCC dưới dạng HTML, nên tên chứa mã lệnh sẽ được chạy trong trình duyệt. Lỗi có từ bản `supply/`, nay nằm trong app chính |
+| U5 | P2 | LỖI | Khi không tải được thư viện Excel từ CDN, bản dự phòng trỏ sai chỗ (`vendor/` thay vì `supply/vendor/`), nên không xuất hay nạp Excel được |
+| U6 | P2 | THIẾU | Tiếng Anh: 5 mục menu mới và nội dung 6 màn hoạch định còn tiếng Việt, lẫn vài chữ dịch sai nghĩa ("Date 7", "FULFILLED") |
+| U7 | P2 | THIẾU | Số NCC quá hạn đặt PO cạnh mục Tổng quan trong menu không còn |
+
+Chức năng của màn cũ chưa có ở màn mới:
+
+- **MRP cũ**: đặt mức dịch vụ, sai số forecast và độ lệch lead time để tính tồn an toàn; lọc theo nhóm, trạng thái, tìm mã; bảng "Cách ra con số".
+- **Forecasting cũ**: Actual cạnh Forecast 2026–2027, giá trị $, tổng năm, gộp và lọc theo Collection, danh mục.
 
 ## 8. Chưa kiểm tra được
 
