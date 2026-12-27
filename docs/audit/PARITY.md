@@ -594,9 +594,13 @@ Mục "Cảnh báo forecast" đã rời menu, thành tab trong "Forecast & phê 
 
 | Mã | Mức | Trạng thái | Nội dung |
 | --- | --- | --- | --- |
-| U75 | P2 | MỞ | Hoàn tác bị lỗi giữa chừng (ví dụ mất mạng) thì nút Hoàn tác biến mất, các mã chưa khôi phục phải sửa tay ở Master Data |
-| U76 | P2 | MỞ | Mã "Mới phát triển" không có bán 3 tháng gần nhất và tháng đang chạy vẫn bị đánh dấu "đang bán" trong hộp xác nhận nhóm |
-| U77 | P2 | MỞ | Trong lúc nút Hoàn tác đang hiện, lưu một thay đổi khác thì thông báo mới nằm đè lên nút Hoàn tác khoảng 5 giây |
+| U75 | P2 | ĐÃ SỬA (`0c4311e`, kiểm lần 37) | Hoàn tác bị lỗi giữa chừng (ví dụ mất mạng) thì nút Hoàn tác biến mất, các mã chưa khôi phục phải sửa tay ở Master Data |
+| U76 | P2 | ĐÃ SỬA (`0c4311e`, kiểm lần 37) | Mã "Mới phát triển" không có bán 3 tháng gần nhất và tháng đang chạy vẫn bị đánh dấu "đang bán" trong hộp xác nhận nhóm |
+| U77 | P2 | ĐÃ SỬA (`0c4311e`, kiểm lần 37) | Trong lúc nút Hoàn tác đang hiện, lưu một thay đổi khác thì thông báo mới nằm đè lên nút Hoàn tác khoảng 5 giây |
+
+### Lần 37: kiểm lại U75–U77 (bản `0c4311e`)
+
+Đã đóng cả 3 mục. Hoàn tác bị lỗi giữa chừng thì nút vẫn còn với đúng các mã chưa khôi phục, bấm lại là khôi phục đủ. Dấu "đang bán" đúng ở mọi nhóm sản phẩm trong dữ liệu mô phỏng. Hai thông báo xếp chồng, không che nhau. Không còn mục P1 hay P2 cần sửa; U49 là giới hạn đã biết.
 
 ## 8. Chưa kiểm tra được
 
