@@ -5,7 +5,8 @@ import type { PartRow } from "../../lib/partMaster";
 import { normPn } from "../../lib/supplyCommon";
 import { syncPlanningMaster } from "../../lib/sourceImports";
 import { bomKey, buildDefinitions, byOutput, fmtUsage, loadBomMeta, loadBomRows, loadSelections, mergedComponents, multilevel, saveSelection, type BomDef, type BomMeta, type BomSelection } from "../../lib/bom";
-import { loc } from "../../lib/i18n";
+import { isEn, loc } from "../../lib/i18n";
+const V = (vi: string, en: string) => (isEn() ? en : vi); /* U79 */
 
 function BomLines({ def }: { def: BomDef }) {
   const merged = mergedComponents(def), repeated = new Set(merged.filter((c) => c.lineCount > 1).map((c) => `${c.partNumber}\u001f${c.uom}`));
@@ -126,10 +127,10 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
         <article><span>THÀNH PHẨM</span><strong>{outs.size.toLocaleString()}</strong><small>Finished Good hợp lệ</small></article>
         <article><span>BOM ACTIVE HỢP LỆ</span><strong>{defs.length.toLocaleString()}</strong><small>Đã bỏ BOM có 2 đầu ra</small></article>
         <article className="amber clickable" role="button" tabIndex={0} onClick={quickRequired} onKeyDown={(e) => { if (e.key === "Enter") quickRequired(); }}>
-          <span>CẦN CHỌN BOM MRP</span><strong>{Math.max(needed.size - ready, 0).toLocaleString()}</strong><small>{`Chỉ mã có Forecast · ${multi} mã có nhiều phương thức · Bấm để lọc nhanh`}</small>
+          <span>{V("CẦN CHỌN BOM MRP", "MRP BOM REQUIRED")}</span><strong>{Math.max(needed.size - ready, 0).toLocaleString()}</strong><small>{V(`Chỉ mã có Forecast · ${multi} mã có nhiều phương thức · Bấm để lọc nhanh`, `Forecast parts only · ${multi} with several methods · Click to filter`)}</small>
         </article>
         <article className="red clickable" role="button" tabIndex={0} onClick={() => { setTab("structures"); setStatus("missing"); }} onKeyDown={(e) => { if (e.key === "Enter") { setTab("structures"); setStatus("missing"); } }}>
-          <span>CÓ FORECAST, CHƯA CÓ BOM</span><strong>{missingBom.length.toLocaleString()}</strong><small>Cần làm BOM · Bấm để xem</small>
+          <span>{V("CÓ FORECAST, CHƯA CÓ BOM", "FORECAST, NO BOM")}</span><strong>{missingBom.length.toLocaleString()}</strong><small>{V("Cần làm BOM · Bấm để xem", "BOM to be made · Click to view")}</small>
         </article>
         <article><span>BOM LẶP VẬT TƯ</span><strong>{repeated.toLocaleString()}</strong><small>Giữ đủ từng lớp và cộng tổng</small></article>
         <article className="blue"><span>BOM NHIỀU TẦNG</span><strong>{ml.length.toLocaleString()}</strong><small>Vừa là đầu ra, vừa là vật tư</small></article>
@@ -145,12 +146,12 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
         </header>
         {!loading && defs.length && tab === "structures" ? (
           <div className="bom-status-filter">
-            <button type="button" className={status === "all" ? "active" : ""} onClick={() => setStatus("all")} title="Mã có Forecast và bán thành phẩm trong BOM của chúng">Có forecast ({counts.all.toLocaleString()})</button>
+            <button type="button" className={status === "all" ? "active" : ""} onClick={() => setStatus("all")} title={V("Mã có Forecast và bán thành phẩm trong BOM của chúng", "Forecast parts and the semi-finished parts in their BOMs")}>{V("Có forecast", "With forecast")} ({counts.all.toLocaleString()})</button>
             <button type="button" className={status === "required" ? "active" : ""} onClick={() => setStatus("required")}><TriangleAlert />Cần chọn ({counts.required.toLocaleString()})</button>
             <button type="button" className={status === "selected" ? "active" : ""} onClick={() => setStatus("selected")}><CircleCheck />Đã chọn ({counts.selected.toLocaleString()})</button>
             <button type="button" className={status === "automatic" ? "active" : ""} onClick={() => setStatus("automatic")}>Tự động ({counts.automatic.toLocaleString()})</button>
-            <button type="button" className={`missing ${status === "missing" ? "active" : ""}`} onClick={() => setStatus("missing")}><PackageX />Có forecast nhưng chưa có BOM ({counts.missing.toLocaleString()})</button>
-            <button type="button" className={`other ${status === "other" ? "active" : ""}`} onClick={() => setStatus("other")} title="BOM của mã không có Forecast hoặc đã Khai tử: không cần chọn, MRP không dùng">Không forecast ({counts.other.toLocaleString()})</button>
+            <button type="button" className={`missing ${status === "missing" ? "active" : ""}`} onClick={() => setStatus("missing")}><PackageX />{V("Có forecast nhưng chưa có BOM", "Forecast but no BOM")} ({counts.missing.toLocaleString()})</button>
+            <button type="button" className={`other ${status === "other" ? "active" : ""}`} onClick={() => setStatus("other")} title={V("BOM của mã không có Forecast hoặc đã Khai tử: không cần chọn, MRP không dùng", "BOMs of parts without Forecast or Discontinued: no choice needed, not used by MRP")}>{V("Không forecast", "No forecast")} ({counts.other.toLocaleString()})</button>
           </div>
         ) : null}
         {loading ? <div className="bom-empty"><RefreshCw className="spin" /><strong>Đang tải BOM từ Supabase</strong></div> : null}
@@ -158,10 +159,10 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
         {!loading && defs.length && tab === "structures" && status === "missing" ? (missingRows.length ? (
           <div className="bom-table-scroll">
             <table>
-              <thead><tr><th>Part Number</th><th>Mô tả</th><th>Collection</th><th>Product Model</th><th>Trạng thái</th></tr></thead>
-              <tbody>{missingRows.map((p) => <tr key={p.sourceRow}><td><strong>{p.partNumber}</strong></td><td>{p.description || "—"}</td><td>{p.consolidatedProductName || "—"}</td><td>{p.productModelName || "—"}</td><td><span className="bom-status required"><PackageX />Chưa có BOM</span></td></tr>)}</tbody>
+              <thead><tr><th>Part Number</th><th>{V("Mô tả", "Description")}</th><th>Collection</th><th>Product Model</th><th>{V("Trạng thái", "Status")}</th></tr></thead>
+              <tbody>{missingRows.map((p) => <tr key={p.sourceRow}><td><strong>{p.partNumber}</strong></td><td>{p.description || "—"}</td><td>{p.consolidatedProductName || "—"}</td><td>{p.productModelName || "—"}</td><td><span className="bom-status required"><PackageX />{V("Chưa có BOM", "No BOM")}</span></td></tr>)}</tbody>
             </table>
-          </div>) : <div className="bom-empty"><CircleCheck /><strong>Mọi mã có Forecast đều đã có BOM</strong></div>) : null}
+          </div>) : <div className="bom-empty"><CircleCheck /><strong>{V("Mọi mã có Forecast đều đã có BOM", "Every forecast part has a BOM")}</strong></div>) : null}
         {!loading && defs.length && tab === "structures" && status !== "missing" && !rows.length ? <div className="bom-empty"><Search /><strong>Không có thành phẩm khớp bộ lọc</strong><span>Thử đổi trạng thái hoặc xoá từ khoá tìm kiếm.</span></div> : null}
         {!loading && defs.length && tab === "structures" && status !== "missing" && rows.length ? (
           <div className="bom-table-scroll">
@@ -176,7 +177,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
                   return [
                     <tr key={pn} className={isOpen ? "expanded" : ""}>
                       <td><button className="bom-output-toggle" onClick={() => setOpen(isOpen ? "" : pn)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{pn}</strong><small>{pm.get(normPn(pn))?.description || shown.output.itemDescription || "—"}</small></span></button></td>
-                      <td className="number"><strong>{list.length}</strong><small>{list.length > 1 ? "cần chọn" : "tự động"}</small>{subOf.has(pn) ? <small className="bom-sub-tag" title={`Bán thành phẩm dùng trong BOM của ${subOf.get(pn)}`}>bán thành phẩm</small> : null}</td>
+                      <td className="number"><strong>{list.length}</strong><small>{list.length === 1 ? V("tự động", "automatic") : stateOf(pn, list) === "required" ? V("cần chọn", "choose") : null /* U81 */}</small>{subOf.has(pn) ? <small className="bom-sub-tag" title={V(`Bán thành phẩm dùng trong BOM của ${subOf.get(pn)}`, `Semi-finished part used in the BOM of ${subOf.get(pn)}`)}>{V("bán thành phẩm", "semi-finished")}</small> : null}</td>
                       <td>
                         <select value={chosen} disabled={!canManage || list.length === 1} onChange={(e) => void choose(pn, e.target.value)} className={chosen ? "" : "required"}>
                           <option value="">— Chọn BOM cho MRP —</option>
@@ -185,7 +186,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
                       </td>
                       <td className="number">{chosenDef ? chosenDef.components.length.toLocaleString() : "—"}</td>
                       <td className="number">{comps.toLocaleString()}</td>
-                      <td>{!needed.has(pn) ? <span className="bom-status other">Không forecast</span> : chosen ? <span className="bom-status ready"><CircleCheck />{list.length === 1 ? "Tự động" : "Đã chọn"}</span> : <span className="bom-status required"><TriangleAlert />{sel.has(pn) ? "BOM đã chọn không còn trong file" : "Chưa chọn"}</span>}</td>
+                      <td>{!needed.has(pn) ? <span className="bom-status other">{V("Không forecast", "No forecast")}</span> : chosen ? <span className="bom-status ready"><CircleCheck />{list.length === 1 ? "Tự động" : "Đã chọn"}</span> : <span className="bom-status required"><TriangleAlert />{sel.has(pn) ? <span title={V("BOM đã chọn không còn trong file BOM mới, hãy chọn lại", "The chosen BOM is not in the latest BOM file, choose again")}>{V("BOM cũ đã mất", "Old BOM gone")}</span> : V("Chưa chọn", "Not chosen")}</span>}</td>
                     </tr>,
                     isOpen ? (
                       <tr key={`${pn}-detail`} className="bom-detail-row">
