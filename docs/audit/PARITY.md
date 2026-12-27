@@ -289,13 +289,36 @@ Chức năng của màn cũ chưa có ở màn mới:
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U2 | P2 | LỖI | Nhập file rồi mở lại màn hoạch định trong vòng 60 giây vẫn thấy số cũ. Cần gọi `reloadPlan` sau khi nhập file và sau khi chọn BOM |
-| U6 | P2 | THIẾU | Tiếng Anh còn câu lẫn tiếng Việt ở Tổng quan ("còn 18 days", "LT 90 ngày", "hết hàng T9/2026") và Kế hoạch NCC ("with PO cho Dec 2026 và forecast 8 tháng tiếp theo", "hạn 09/08") |
-| U8 | P2 | LỖI | Chú thích biểu đồ mã hoá tên NCC hai lần: "A & B" hiện thành "A &amp;amp; B" |
-| U9 | P2 | LỖI | Ô cài tồn an toàn nhận sai số 250% dù giới hạn là 100; xoá trống ô thì lưu thành 0 |
-| U10 | P2 | LỖI | Một dòng kế hoạch thiếu ngày về làm trắng cả app, vì lỗi khi vẽ màn hoạch định không được chặn lại |
-| U11 | P2 | LỖI | Dòng "Tải lúc…" trống khi dữ liệu đã được tải trước lúc mở màn |
-| U12 | P2 | THIẾU | Dựng lại cơ sở dữ liệu từ repo chưa đủ: thiếu cột `dashboard_shared_config.updated_by` và quyền đọc/ghi (RLS policy) của `inventory_imports`, `inventory_import_rows`. Hệ thống thật đã có đủ quyền này |
+| U2 | P2 | ĐẠT (lần 10) | Nhập file rồi mở lại màn hoạch định trong vòng 60 giây vẫn thấy số cũ. Cần gọi `reloadPlan` sau khi nhập file và sau khi chọn BOM |
+| U6 | P2 | CÒN 4 CỤM TỪ (lần 10) | Tiếng Anh còn câu lẫn tiếng Việt ở Tổng quan ("còn 18 days", "LT 90 ngày", "hết hàng T9/2026") và Kế hoạch NCC ("with PO cho Dec 2026 và forecast 8 tháng tiếp theo", "hạn 09/08") |
+| U8 | P2 | ĐẠT (lần 10) | Chú thích biểu đồ mã hoá tên NCC hai lần: "A & B" hiện thành "A &amp;amp; B" |
+| U9 | P2 | ĐẠT (lần 10) | Ô cài tồn an toàn nhận sai số 250% dù giới hạn là 100; xoá trống ô thì lưu thành 0 |
+| U10 | P2 | ĐẠT (lần 10) | Một dòng kế hoạch thiếu ngày về làm trắng cả app, vì lỗi khi vẽ màn hoạch định không được chặn lại |
+| U11 | P2 | ĐẠT (lần 10) | Dòng "Tải lúc…" trống khi dữ liệu đã được tải trước lúc mở màn |
+| U12 | P2 | ĐẠT (lần 10) | Dựng lại cơ sở dữ liệu từ repo chưa đủ: thiếu cột `dashboard_shared_config.updated_by` và quyền đọc/ghi (RLS policy) của `inventory_imports`, `inventory_import_rows`. Hệ thống thật đã có đủ quyền này |
+
+### Lần 10: các lỗi U còn lại và nhập file CSV/Excel (commit `20e2907`)
+
+- **Đã đạt**: U2, U8, U9, U10, U11. 6 màn hoạch định không phát sinh lệch và gửi đi cùng nội dung như trước.
+- **U12**: dựng lại toàn bộ cơ sở dữ liệu từ repo trên Postgres 16 tạm thành công; 5 file test SQL chạy không lỗi.
+- **Giữ lịch sử bán hàng khi nhập file mới** (`20261227100000`): trên cơ sở dữ liệu tạm, tháng không có trong file mới được giữ lại, tháng có trong file được thay bằng file mới.
+- **U6 còn sót khi xem tiếng Anh**: "hết hàng" (Tổng quan), "Số trong cột PO sửa được…" (Kế hoạch NCC), "tồn an toàn" (chi tiết mã ở Chạy MRP). "FC nháp" là tên dữ liệu mẫu, không phải lỗi.
+
+Nhập 5 loại file, so nội dung ghi với bản CSV chuẩn (dữ liệu mẫu):
+
+| File | CSV | CSV UTF-8 có BOM | Excel .xlsx | Excel cũ .xls | CSV dấu chấm phẩy |
+|---|---|---|---|---|---|
+| Bán hàng | đạt, giống app cũ | đạt | đạt, cùng ngày theo giờ Việt Nam | không đọc được | báo thiếu cột |
+| Part Master | giống app cũ, nhưng xem U13 | xem U13 | đạt | không đọc được | báo sai nguyên nhân |
+| Tồn kho | đạt | đạt | đạt | không đọc được | báo thiếu cột |
+| Mua hàng | đạt, giống app cũ | đạt | đạt | không đọc được | báo sai định dạng |
+| BOM | đạt, giống app cũ | đạt | đạt | không đọc được | báo thiếu cột |
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U13 | P1 | LỖI | Part Master dạng CSV luôn được đọc theo bảng mã Macintosh. File lưu UTF-8 bị hỏng chữ tiếng Việt mà không báo: ví dụ trạng thái "Mới" bị mất. App cũ cũng vậy. Nên đọc UTF-8 trước, không hợp lệ mới dùng Macintosh |
+| U14 | P2 | LỖI | Ô chọn file cho phép `.xls` nhưng cả 5 loại đều không đọc được; thông báo là "invalid zip data" hoặc "Thiếu các cột bắt buộc" |
+| U15 | P2 | THIẾU | CSV phân cách bằng dấu chấm phẩy (Excel cài vùng Việt Nam thường lưu kiểu này) không nhập được. Không có dữ liệu nào bị ghi sai |
 
 ## 8. Chưa kiểm tra được
 
