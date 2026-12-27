@@ -751,11 +751,23 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U106 | P1 | ĐÃ XỬ LÝ TẠM (migration `20261227101500`), chờ một lần chạy thật xác nhận | Lưu kết quả MRP quá 8 giây nên lần chạy bị hủy. Giới hạn của riêng hàm lưu đã nâng lên 60 giây; cách lâu dài là lưu theo từng phần |
-| U107 | P2 | MỞ (giao diện) | Nhập được ngày tồn kho ở tương lai; file có Month/Year của tháng đang chạy bị ghi là ngày cuối tháng. MRP lấy ngày lớn nhất nên các lần nạp sau bị bỏ qua |
-| U108 | P2 | MỞ (giao diện) | Chọn file khác khi đang chờ chọn ngày thì ô chọn ngày của file cũ vẫn còn, bấm "Ghi" sẽ ghi file cũ |
-| U109 | P2 | MỞ (giao diện) | Bản tiếng Anh của ô chọn ngày còn lẫn tiếng Việt |
-| U110 | P2 | MỞ (giao diện) | Màn hình lấy lần nạp gần nhất, MRP lấy ngày tồn kho lớn nhất, nên có thể dùng hai bản khác nhau. Màn Tồn kho chỉ ghi tháng/năm |
+| U106 | P1 | ĐÃ SỬA (migration `20261227101500`), một lần chạy thật đã lưu xong | Lưu kết quả MRP quá 8 giây nên lần chạy bị hủy. Giới hạn của riêng hàm lưu đã nâng lên 60 giây; cách lâu dài là lưu theo từng phần |
+| U107 | P2 | ĐÃ SỬA (`7895190`, kiểm lần 52) | Nhập được ngày tồn kho ở tương lai; file có Month/Year của tháng đang chạy bị ghi là ngày cuối tháng. MRP lấy ngày lớn nhất nên các lần nạp sau bị bỏ qua |
+| U108 | P2 | ĐÃ SỬA (`7895190`, kiểm lần 52) | Chọn file khác khi đang chờ chọn ngày thì ô chọn ngày của file cũ vẫn còn, bấm "Ghi" sẽ ghi file cũ |
+| U109 | P2 | ĐÃ SỬA PHẦN CHÍNH (`7895190`, kiểm lần 52), còn chữ "rows được tính" và "rows vật tư" | Bản tiếng Anh của ô chọn ngày còn lẫn tiếng Việt |
+| U110 | P2 | ĐÃ SỬA (`7895190`, kiểm lần 52) | Màn hình lấy lần nạp gần nhất, MRP lấy ngày tồn kho lớn nhất, nên có thể dùng hai bản khác nhau. Màn Tồn kho chỉ ghi tháng/năm |
+
+### Lần 52: mẫu file PO mới, sửa ngày tồn kho, lần chạy MRP thật đầu tiên trên bản 0.7.1 (`7895190`)
+
+- File PO mẫu "Purchase Order Summary": cả 3.781 dòng, 710 PO đọc từ màn hình khớp từng dòng với cách đọc độc lập (mã, NCC, trạng thái, số lượng, đơn vị, ngày).
+- Lần chạy MRP thật (chỉ đọc): phép tính tồn theo tháng không lệch dòng nào, nhu cầu khớp forecast, không có dòng trùng, số đặt của nệm không dưới MOQ, tiền từng dòng đúng, mọi linh kiện trong bộ đều đủ cho nhu cầu.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U111 | P2 | MỞ (giao diện) | Cảnh báo khi đọc file PO (dòng Partial không có số đã nhận, trạng thái lạ) không hiện trên màn hình |
+| U112 | P1 | MỞ (dữ liệu, máy tính MRP) | Mã có từ 2 NCC trở lên và chưa chọn NCC ưu tiên: MRP lấy NCC theo thứ tự mã nội bộ, tức là ngẫu nhiên, và không cảnh báo. 53 mã có nhu cầu bị ảnh hưởng, 24 mã khác với NCC của PO gần nhất. Trong đó 28 mã có Havas là một NCC: các mã này không nằm trong bộ nệm, nên bộ thiếu linh kiện và giá bộ thấp hơn thật. App cũ lấy NCC của PO gần nhất |
+| U113 | P2 | MỞ (dữ liệu) | Nạp PO mới không cập nhật giá mua đã lưu của cặp NCC và mã hàng, nên kế hoạch dùng giá cũ ở một số mã |
+| U114 | P2 | MỞ (dữ liệu) | Dòng PO đang mở có mã không nằm trong Part Master bị bỏ qua mà không báo (3 dòng) |
 
 ## 8. Chưa kiểm tra được
 
