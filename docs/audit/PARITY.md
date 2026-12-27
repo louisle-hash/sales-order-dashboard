@@ -793,7 +793,7 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 | U122 | P2 | ĐÃ SỬA (`c469019`, kiểm lần 57) | Cột "Đang về" của bộ gồm cả tồn linh kiện quy đổi |
 | U123 | P2 | ĐÃ SỬA (`c469019`, kiểm lần 57) | Nệm không có BOM vẫn ghi "Tự sản xuất" |
 | U124 | P2 | ĐÃ SỬA (`c469019`, kiểm lần 57) | Số lượng mỗi nệm làm tròn 1 số lẻ nên định mức nhỏ hiện 0 |
-| U125 | P2 | MỞ (giao diện) | Mở dòng chi tiết thì trang tràn ngang |
+| U125 | P2 | ĐÃ SỬA (`8a62919`, kiểm lần 58) | Mở dòng chi tiết thì trang tràn ngang |
 | U126 | P2 | ĐÃ SỬA (`c469019`, kiểm lần 57) | Đọc BOM hoặc PO lỗi thì báo "Chưa có BOM" và nhớ luôn kết quả đó; nạp PO hoặc BOM mới không làm mới |
 
 ### Lần 57: kiểm lại thẻ "Theo nệm" (`b8e67be`)
@@ -802,8 +802,26 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U127 | P1 | MỞ (giao diện) | Linh kiện trong bộ tính đủ forecast của tháng chạy MRP, trong khi máy tính MRP chỉ tính số ngày còn lại, nên 33 trong 77 mã lệch tháng bắt đầu thiếu |
-| U128 | P2 | MỞ (giao diện) | Nệm có forecast nhưng chưa có BOM ghi nhãn "Không cần" |
+| U127 | P1 | ĐÃ SỬA (`8a62919`, kiểm lần 58) | Linh kiện trong bộ tính đủ forecast của tháng chạy MRP, trong khi máy tính MRP chỉ tính số ngày còn lại, nên 33 trong 77 mã lệch tháng bắt đầu thiếu |
+| U128 | P2 | ĐÃ SỬA (`8a62919`, kiểm lần 58) | Nệm có forecast nhưng chưa có BOM ghi nhãn "Không cần" |
+
+### Lần 58: phương thức sản xuất theo collection (`40522d2`, engine 0.8.0 = `mrp-run` v8, migration 102100)
+
+- Thẻ "Theo nệm": U125, U127, U128 đã hết (tràn ngang 0 ở 1440, 1280 px và điện thoại; tháng chạy MRP tính theo số ngày còn lại).
+- Mã nguồn `mrp-run` đang chạy khớp với kho mã ở phần thay đổi của 0.8.0 (đọc mã).
+- Chạy thử engine: collection đặt BTP Havas mà chưa có BOM BTP vẫn ra dòng đặt Havas theo nệm (đúng MOQ, có trừ tồn), không mua vật tư AS cho mã đó và có cảnh báo mức cao.
+- Chạy thử màn hình (dữ liệu giả lập, VI, EN, người chỉ xem): ô chọn lưu đúng, màn BOM khoá BOM sai phương thức, tự lấy BOM đúng phương thức và báo mã cần bổ sung BOM.
+- Lần chạy MRP thật mới nhất (engine 0.7.1, chỉ đọc): cộng dồn tháng, nhu cầu, MOQ, thành tiền không lệch; 59 bộ Havas chỉ gồm Cover, Foam Box, Foundation Cover. Lần chạy này chưa có phương thức theo collection.
+- Chưa kiểm được: chọn phương thức và chạy MRP 0.8.0 trên dữ liệu thật.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U129 | P1 | MỞ (giao diện) | Nhóm không có collection trong Part Master (38 mã đang forecast): chọn phương thức báo thành công nhưng không có tác dụng, vì lưu theo tên nhóm mà không mã nào khớp |
+| U130 | P1 | MỞ (giao diện, engine) | Collection đặt BTP Havas có BOM thiếu Cover hoặc Foam Box vẫn được tính là "Tự động", không nằm trong mục "Cần bổ sung BOM" và MRP không cảnh báo; chỉ có một dòng chữ nhỏ |
+| U131 | P2 | MỞ (giao diện) | Áp dụng lại lựa chọn BOM bị lỗi thì màn hình vẫn báo thành công |
+| U132 | P2 | MỞ (engine) | Mã đặt BTP Havas không có BOM nào trong file thì không ra dòng đặt Havas, chỉ có cảnh báo (hiện các mã này đều có forecast 0) |
+| U133 | P2 | MỞ (giao diện) | Thẻ "Theo nệm": nệm đặt Havas chưa có BOM BTP ghi nguồn "Tự sản xuất" (đọc mã) |
+| U134 | P2 | MỞ (CSDL, giao diện) | Hai lần chạy MRP bấm cách nhau 13 giây: lần sau hỏng vì quá thời gian lưu. Chưa rõ nguyên nhân; nên chặn chạy MRP khi đang có lần chạy khác |
 
 ## 8. Chưa kiểm tra được
 
