@@ -578,6 +578,16 @@ Mục "Cảnh báo forecast" đã rời menu, thành tab trong "Forecast & phê 
 
 Đã đóng cả 4 mục. Kiểm ở 8 bề rộng từ 390 đến 1920 px, tiếng Việt và tiếng Anh, trước và sau khi duyệt: không tràn ngang, nút Duyệt cho MRP luôn nằm trong khung. Thông báo duyệt chỉ còn một câu; các lưu ý của máy chủ nằm trong khối mở ra được, còn nguyên tới khi bấm đóng. Khung giải thích (i) không bị cắt. Chú thích số lớn, số nhỏ có lại khi rê chuột. Không còn mục P1 hay P2 cần sửa; U49 là giới hạn đã biết.
 
+### Lần 35: Khai tử = không forecast, nút Khai tử theo nhóm (bản `f851a60`)
+
+Đúng: bảng Forecast và 4 sheet Excel không còn mã Khai tử nào; danh sách "Có bán nhưng không forecast" bỏ các mã này và ghi đúng số lượng; chọn Khai tử ở Master Data hay tab Cảnh báo đều tắt Forecast; bật lại Forecast cho mã Khai tử thì hỏi, đồng ý mới bỏ Khai tử và lưu đúng cả hai trường. Nút Khai tử theo nhóm: hủy thì không ghi gì, đồng ý thì lưu đủ các mã và nhóm rời bảng, lỗi giữa chừng thì báo số mã đã lưu; tài khoản không có quyền Master Data không thấy nút. Dữ liệu thật (chỉ đọc): không có mã nào vừa Khai tử vừa bật Forecast; chốt chặn trong cơ sở dữ liệu đang bật; nhu cầu MRP và việc lưu forecast đã bỏ mã Khai tử (đọc mã hàm, chưa chạy thử vì chưa có bản forecast nào được lưu).
+
+| Mã | Mức | Trạng thái | Nội dung |
+| --- | --- | --- | --- |
+| U72 | P2 | MỞ | Hộp xác nhận Khai tử theo nhóm chỉ nhắc mã có bán trong 3 tháng đủ gần nhất, không nhắc mã chỉ mới bán lại trong tháng đang chạy (cùng dạng lỗi U58) |
+| U73 | P2 | MỞ | Khi đang tìm hoặc lọc, hộp ghi "toàn bộ N mã" nhưng chỉ gồm các mã đang hiện; các mã còn lại của sản phẩm vẫn được forecast mà không có lời nhắc |
+| U74 | P2 | MỞ | Khung sửa Master Data: nút Hỏi AI che gần hết nút "Lưu lên Supabase" (1440 px), bấm vào giữa nút sẽ trúng Hỏi AI |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
