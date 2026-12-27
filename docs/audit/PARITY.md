@@ -624,9 +624,20 @@ Dữ liệu mô phỏng 24 BOM có đủ các trường hợp: 1 và nhiều phi
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U82 | P1 | MỞ (cơ sở dữ liệu) | Cảnh báo "có forecast nhưng chưa có BOM" không bao giờ hiện khi mã không có trong file BOM: `is_make` lấy từ file BOM nên mã thiếu BOM thành hàng mua, `item_bom_status` trả về trống. Dữ liệu thật: cả 6 mã forecast chưa có BOM đều bị như vậy |
+| U82 | P1 | ĐÃ SỬA (`68408e7`, `6366771`, kiểm lần 40) | Cảnh báo "có forecast nhưng chưa có BOM" không bao giờ hiện khi mã không có trong file BOM: `is_make` lấy từ file BOM nên mã thiếu BOM thành hàng mua, `item_bom_status` trả về trống. Dữ liệu thật: cả 6 mã forecast chưa có BOM đều bị như vậy |
 | U83 | P1 | MỞ (bộ tính MRP) | Hàm `mrp-run` đang chạy vẫn là phiên bản 1, triển khai trước khi có 2 cảnh báo này. Cần triển khai lại trước lần chạy MRP đầu tiên |
-| U84 | P2 | MỞ (giao diện) | Danh sách "Cảnh báo từ MRP" chưa có tên cho 2 loại mới nên hiện tiêu đề "Thiếu chính sách NCC" |
+| U84 | P2 | ĐÃ SỬA (`3239d4b`, đọc mã lần 40) | Danh sách "Cảnh báo từ MRP" chưa có tên cho 2 loại mới nên hiện tiêu đề "Thiếu chính sách NCC" |
+
+### Lần 40: kiểm lại cảnh báo BOM của MRP (bản `1985822`)
+
+- U82: trạng thái trên dữ liệu thật (chỉ đọc) là 389 mã "ok", 6 mã "missing"; chạy bộ tính với dữ liệu mô phỏng `is_make = false` thì có cảnh báo `missing_bom`. Mã đã có chính sách NCC được coi là hàng mua nguyên chiếc, không cảnh báo.
+- U84: hai loại cảnh báo đã có tên riêng, tiếng Việt và tiếng Anh. Phần nội dung còn thiếu bản tiếng Anh (U86).
+- U83 còn mở: bản `mrp-run` mới chưa được triển khai.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U85 | P2 | MỞ (bộ tính MRP) | Mã chưa có BOM bị báo hai lần: "Chưa có BOM" và thêm "Thiếu chính sách NCC", vì vẫn được tính như hàng mua. Chỉ nên giữ cảnh báo đầu |
+| U86 | P2 | MỞ (giao diện) | Bản tiếng Anh: tiêu đề đã dịch nhưng nội dung hai cảnh báo BOM vẫn là tiếng Việt vì danh sách `ALERT_EN` chưa có mẫu câu của chúng |
 
 ## 8. Chưa kiểm tra được
 
