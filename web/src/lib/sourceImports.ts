@@ -103,7 +103,7 @@ function parsePartRows(aoa: Cell[][]): PartParsed[] {
     out.push({
       sourceRow: i + 2, partNumber: pn, normalizedPartNumber: normPart(pn), isActive: fold(u[c.active] || "") === "TRUE",
       partGroup: clean(u[c.group]), leadTimeDays: Number.isFinite(lt) && lt >= 0 ? lt : null, industry: industry(u[c.ind] || ""),
-      consolidatedProductName: clean(u[c.coll]), productModelName: model, forecastEnabled: fold(u[c.fc] || "") === "YES",
+      consolidatedProductName: clean(u[c.coll]), productModelName: model, forecastEnabled: fold(u[c.fc] || "") === "YES" && lifecycle(u[c.life] || "") !== "death", /* Khai tử = no forecast */
       parentGroup: normParent(u[c.parent] || ""), declaredCategory: normCategory(u[c.cat] || ""), lifecycleStatus: lifecycle(u[c.life] || ""), payload,
     });
   });

@@ -127,7 +127,7 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
     const ms = wb.addWorksheet(x.en ? "Sold but no forecast" : "Co ban khong forecast");
     const mm = x.missedMonths || [];
     ms.columns = [{ width: 26 }, { width: 44 }, { width: 28 }, { width: 30 }, ...mm.map(() => ({ width: 12 })), { width: 12 }, { width: 14 }];
-    ms.getCell(1, 1).value = x.en ? `${x.missed.length} parts sold in the last 3 months but get no forecast (Discontinued / Forecast off / inactive)` : `${x.missed.length} mã có bán trong 3 tháng gần nhất nhưng không được forecast (Khai tử / không Forecast / ngừng hoạt động)`;
+    ms.getCell(1, 1).value = x.en ? `${x.missed.length} parts sold in the last 3 months but get no forecast (Forecast off / inactive / not in Part Master; Discontinued not listed)` : `${x.missed.length} mã có bán trong 3 tháng gần nhất nhưng không được forecast (tắt Forecast / ngừng hoạt động / chưa có Part Master; mã Khai tử không liệt kê)`;
     ms.getCell(1, 1).font = font({ bold: true, color: { argb: "FFB45309" } });
     const hr = ms.getRow(3);
     hr.values = ["Part Number", x.en ? "Description" : "Mô tả", "Product Model", x.en ? "Status" : "Trạng thái", ...mm, x.en ? "Total 3M" : "Tổng 3T", x.en ? "Last sale" : "Bán gần nhất"];

@@ -62,7 +62,7 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
     if (r.shippedQty > 0) { const day = `${m}-${String(d.getDate()).padStart(2, "0")}`; if (!a.lastSale || day > a.lastSale) a.lastSale = day; }
   }
   const missedMonths = monthRange(addMonths(cutoff, -2), cutoff), missed: MissedPart[] = [], seen = new Set<string>();
-  let missedLeftOut = 0; /* U57: materials / services sold but left out of the list */
+  let missedLeftOut = 0, missedDeath = 0; /* Louis 2026-12-27: Khai tử = no forecast, so sold Khai tử parts are not a miss */ /* U57: materials / services sold but left out of the list */
   // finished goods only: same industry as the parts that are forecast (Mattress), or marked Khai tử; materials / services left out
   const fgIndustries = new Set(eligible.map((p) => p.industry).filter(Boolean));
   for (const p of parts) {
@@ -71,6 +71,7 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
     const sold3 = missedMonths.some((m) => (a.monthly[m]?.qty || 0) > 0);
     if ((p.partType && !/^inventory$/i.test(p.partType)) || (p.lifecycleStatus !== "death" && !(p.industry ? fgIndustries.has(p.industry) : FG_NAME.test(`${p.partNumber} ${p.description}`)))) { if (sold3) missedLeftOut++; continue; }
     seen.add(k);
+    if (p.lifecycleStatus === "death") { if (sold3) missedDeath++; continue; }
     const qty = missedMonths.map((m) => a.monthly[m]?.qty || 0);
     if (qty.some((v) => v > 0)) missed.push({ key: k, partNumber: p.partNumber, description: a.description, uom: a.uom, modelName: a.modelName, lifecycleStatus: p.lifecycleStatus, forecastEnabled: p.forecastEnabled, isActive: p.isActive, qty, lastSale: a.lastSale || "" });
   }
@@ -155,7 +156,7 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
       qtyBefore: sum(before.map((m) => a.monthly[m]?.qty || 0)), fc12: sum(l.cells.filter((c) => next12.includes(c.month)).map((c) => c.qty)), method: l.method, sizeStopped: l.sizeStopped });
   }
   retire.sort((x, y) => +x.neverSold - +y.neverSold || cmpTxt(x.collection, y.collection) || cmpTxt(x.modelName, y.modelName) || szr(x) - szr(y) || cmpTxt(x.partNumber, y.partNumber));
-  return { cutoffMonth: cutoff, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines, seasonalIndex, factorProduct: mom.product, missed, missedMonths, missedLeftOut, retire, retireBefore: [before[0], before[before.length - 1]] as [string, string] };
+  return { cutoffMonth: cutoff, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines, seasonalIndex, factorProduct: mom.product, missed, missedMonths, missedLeftOut, missedDeath, retire, retireBefore: [before[0], before[before.length - 1]] as [string, string] };
 }
 
 /** Month totals over a set of lines (legacy _2). */

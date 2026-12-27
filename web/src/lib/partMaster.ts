@@ -55,7 +55,7 @@ export async function loadPartMaster(): Promise<{ meta: PartImport | null; rows:
         industry: r.industry === "Foam" || r.industry === "Mattress" ? r.industry : "",
         consolidatedProductName: r.consolidated_product_name || "", productModelName: r.product_model_name || clean(p["Product Model"]) || modelFromPart(r.part_number || ""),
         parentGroup: r.parent_group || "", declaredCategory: r.declared_category || "", lifecycleStatus: LIFECYCLES.has(r.lifecycle_status) ? r.lifecycle_status : "",
-        forecastEnabled: !!r.forecast_enabled || String(p.Forecast || "").trim().toUpperCase() === "YES",
+        forecastEnabled: r.lifecycle_status !== "death" && (!!r.forecast_enabled || String(p.Forecast || "").trim().toUpperCase() === "YES"), /* Khai tử = no forecast */
         leadTimeDays: r.lead_time_days == null ? null : Number(r.lead_time_days), payload: p,
         description: clean(p.PartDescription), uom: clean(p.UOM), partType: clean(p.PartType),
       };
@@ -73,6 +73,7 @@ export async function savePart(importId: string, r: PartRow) {
     consolidatedProductName: clean(r.consolidatedProductName), productModelName: clean(r.productModelName) || modelFromPart(r.partNumber),
     parentGroup: normParent(r.parentGroup), declaredCategory: normCategory(r.declaredCategory),
   };
+  if (n.lifecycleStatus === "death") n.forecastEnabled = false; // Louis 2026-12-27: Khai tử = no forecast
   n.payload = {
     ...r.payload, PartDescription: n.description, UOM: n.uom, PartType: n.partType, "CF-Part Group": n.partGroup, Leadtime: n.leadTimeDays == null ? "" : String(n.leadTimeDays),
     Ngành: n.industry, Collection: n.consolidatedProductName, "Product Model": n.productModelName, "Nhóm mẹ": n.parentGroup, "Danh mục đã khai báo": n.declaredCategory,
