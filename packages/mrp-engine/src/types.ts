@@ -326,6 +326,8 @@ export interface SupplierPlanLine {
   uom: string | null;
   moqQty: number;
   orderMultiple: number;
+  unitCost?: number | null;
+  unitCbm?: number | null;
   /** Bundle line: components per 1 finished product (component qty = cell qty × qtyPer). */
   components?: BundleComponent[];
   cells: {

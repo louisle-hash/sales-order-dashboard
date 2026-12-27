@@ -249,19 +249,49 @@ test("bundle supplier: planned per mattress, part demand dropped, part POs turne
   const codes = r.items.map((i) => i.itemCode);
   assert.ok(codes.includes("MAT-Q") && codes.includes("MAT-K") && codes.includes("TICK"));
   assert.ok(!codes.includes("FOAM-Q") && !codes.includes("GLUE") && !codes.includes("COVER-K"));
-  // P9: 15 covers, 24 foams at 2 per mattress → 12 mattresses; 3 covers stay as a part line
+  // P9 (Mar): 15 covers + 24 foams (2 per set) → 12 sets in March (backlog from Dec–Feb first); 3 covers left over
   const mq = r.items.find((i) => i.itemCode === "MAT-Q")!;
   assert.equal(mq.months.find((m) => m.month === "2027-03")!.scheduledReceipts, 12);
+  assert.equal(mq.months.find((m) => m.month === "2027-04")!.scheduledReceipts, 0);
   assert.equal(mq.policy.unitCost, 20 + 60 + 0.5);
-  assert.equal(r.items.find((i) => i.itemCode === "COVER-Q")!.months.find((m) => m.month === "2027-03")!.scheduledReceipts, 3);
+  assert.equal(r.items.find((i) => i.itemCode === "COVER-Q")!.openingAvailable, 3);
   const plan = r.supplierPlans.find((p) => p.supplierCode === "HAVAS")!;
   const line = plan.lines.find((l) => l.itemCode === "MAT-Q")!;
   assert.equal(line.uom, "bộ");
   assert.deepEqual(line.components!.map((c) => c.itemCode), ["COVER-Q", "FOAM-Q", "GLUE"]);
-  assert.ok(line.cells.every((c) => c.qty === 0 || c.qty === 10 || c.qty > 0));
+  assert.equal(line.unitCost, 80.5);
   // other supplier untouched
   assert.equal(r.items.find((i) => i.itemCode === "TICK")!.months[2].forecastQty, 10);
   // without bundle mode nothing changes
   const off = runMrp({ ...input, suppliers: [HAVAS, input.suppliers[1]] });
   assert.ok(off.items.some((i) => i.itemCode === "FOAM-Q") && !off.items.some((i) => i.itemCode === "MAT-Q"));
+});
+
+test("bundle: part stock and shared part POs go to mattresses by need (U90/U91)", () => {
+  const months = ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"];
+  const mk = (inventory: MrpInput["inventory"], openPurchases: MrpInput["openPurchases"]): MrpInput => ({
+    settings: { runDate: "2026-12-01", cycle: "2026-12", cycleDays: 30, horizonMonths: 6, needDay: 1, demandRule: "max", backorders: true, excessCoverMonths: 3 },
+    suppliers: [{ ...HAVAS, leadTimeDays: 30, orderMode: "bundle" }],
+    policies: [{ supplierCode: "HAVAS", itemCode: "COVER" }, { supplierCode: "HAVAS", itemCode: "FOAM" }],
+    forecast: [],
+    makeForecast: months.flatMap((m) => [{ itemCode: "A", month: m, qty: 10 }, { itemCode: "B", month: m, qty: 20 }, { itemCode: "Z", month: m, qty: 0 }]),
+    bundles: ["A", "B", "Z"].map((r) => ({ supplierCode: "HAVAS", rootCode: r, components: [{ itemCode: "COVER", qtyPer: 1 }, { itemCode: "FOAM", qtyPer: 1 }] })),
+    inventory, openPurchases,
+  });
+  const ordered = (r: ReturnType<typeof runMrp>) => r.items.filter((i) => ["A", "B", "Z"].includes(i.itemCode)).reduce((t, i) => t + i.months.reduce((a, m) => a + m.plannedReceipt, 0), 0);
+  // U90: 500 covers + 500 foams in stock cover the 180 sets of demand → nothing ordered, 320 parts left
+  const r1 = runMrp(mk([{ itemCode: "COVER", onHandQty: 500 }, { itemCode: "FOAM", onHandQty: 500 }], []));
+  assert.equal(ordered(r1), 0);
+  assert.equal(r1.items.find((i) => i.itemCode === "COVER")!.openingAvailable, 320);
+  // U91: PO of 180 shared sets in Dec → A gets 60, B 120 (by need), Z (no demand) nothing
+  const r2 = runMrp(mk([], [{ itemCode: "COVER", supplierCode: "HAVAS", poNumber: "P", openQty: 180, etaDate: "2026-12-05" }, { itemCode: "FOAM", supplierCode: "HAVAS", poNumber: "P", openQty: 180, etaDate: "2026-12-05" }]));
+  const rec = (c: string) => r2.items.find((i) => i.itemCode === c)!.months.reduce((a, m) => a + m.scheduledReceipts, 0);
+  assert.equal(rec("A"), 60);
+  assert.equal(rec("B"), 120);
+  assert.equal(rec("Z"), 0);
+  assert.equal(ordered(r2), 0);
+  // short pool is shared in proportion: 30 sets for a 30-set month → A 10, B 20
+  const r3 = runMrp(mk([{ itemCode: "COVER", onHandQty: 30 }, { itemCode: "FOAM", onHandQty: 30 }], []));
+  assert.equal(r3.items.find((i) => i.itemCode === "A")!.months[0].scheduledReceipts, 10);
+  assert.equal(r3.items.find((i) => i.itemCode === "B")!.months[0].scheduledReceipts, 20);
 });
