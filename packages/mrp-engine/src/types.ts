@@ -22,9 +22,11 @@ export interface ForecastItem {
   itemCode: string;
   /** Product model the item (size/part) belongs to. Items without a model are forecast on their own. */
   modelKey?: string | null;
-  /** Borrow history from another model (new product replacing an old one). */
+  /** Borrow history from another model (new product replacing an old one). Matched on the folded model name. */
   historyModelKey?: string | null;
   forecastEnabled?: boolean;
+  /** Mattress size rank (sizeOf); used to split borrowed history by size. */
+  sizeRank?: number;
 }
 
 export interface ForecastSettings {

@@ -4,7 +4,7 @@
 
 import { addMonths, monthOf } from "./dates.ts";
 import { backtestForecast, buildForecast } from "./forecast.ts";
-import { prepareSalesHistory, type PartMasterRow, type SalesPayload } from "./salesHistory.ts";
+import { prepareSalesHistory, type HistoryMapping, type PartMasterRow, type SalesPayload } from "./salesHistory.ts";
 import type { ForecastAccuracy, ForecastSettings, Month } from "./types.ts";
 
 export interface ForecastRunOptions {
@@ -16,6 +16,8 @@ export interface ForecastRunOptions {
   baseMethod?: ForecastSettings["baseMethod"];
   /** Override the cutoff; default = last complete month of the sales data. */
   cutoffMonth?: Month;
+  /** forecast_settings.historyMappings: new model (target) uses the history of an old model (source). */
+  historyMappings?: HistoryMapping[];
 }
 
 export interface ForecastVersionPayload {
@@ -43,10 +45,10 @@ export function runForecastFromSales(
   opts: ForecastRunOptions,
 ): ForecastVersionPayload {
   const warnings: string[] = [];
-  const prep = prepareSalesHistory(sales, parts);
+  const prep = prepareSalesHistory(sales, parts, opts.historyMappings);
   const cutoff = opts.cutoffMonth ?? prep.lastCompleteMonth;
   if (!cutoff) throw new Error("Không có dữ liệu bán hàng hợp lệ để tính forecast.");
-  if (!prep.items.length) throw new Error("Part Master chưa có mã nào bật Forecast (forecast_enabled).");
+  if (!prep.items.some((i) => i.forecastEnabled)) throw new Error("Part Master chưa có mã nào bật Forecast (forecast_enabled).");
 
   const runMonth = monthOf(opts.runDate);
   const horizon = opts.horizonMonths ?? 13;
@@ -79,7 +81,7 @@ export function runForecastFromSales(
     start_month: runMonth,
     end_month: endMonth,
     algorithm_key: `old_dashboard_${settings.baseMethod}`,
-    algorithm_parameters: { seasonality, baseMethod: settings.baseMethod, deseasonalise: true, cutoffMonth: cutoff, backtestMonths: 6 },
+    algorithm_parameters: { seasonality, historyMappings: opts.historyMappings ?? [], baseMethod: settings.baseMethod, deseasonalise: true, cutoffMonth: cutoff, backtestMonths: 6 },
     data_through_date: prep.dataThroughDate,
     lines: forecast.map((l) => ({
       item_code: l.itemCode,

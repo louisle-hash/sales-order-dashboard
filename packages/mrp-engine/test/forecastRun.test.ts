@@ -39,7 +39,7 @@ test("prepareSalesHistory matches parts, skips zero rows and finds the last comp
   const p = prepareSalesHistory(sales, parts);
   assert.equal(p.dataThroughDate, "2026-08-10");
   assert.equal(p.lastCompleteMonth, "2026-07");
-  assert.deepEqual(p.items.map((i) => i.itemCode).sort(), ["EF11-K", "EF11-Q"]);
+  assert.deepEqual(p.items.filter((i) => i.forecastEnabled).map((i) => i.itemCode).sort(), ["EF11-K", "EF11-Q"]);
   assert.equal(p.unmatchedProducts.length, 1);
   const july = p.history.filter((h) => h.month === "2026-07" && h.itemCode.startsWith("EF11"));
   assert.equal(july.reduce((a, h) => a + h.qty, 0), 30);
@@ -80,4 +80,23 @@ test("cutoff month is de-seasonalised by default; deseasonalise:false keeps the 
   assert.deepEqual(nw.map((l) => l.statisticalQty), [120, 100]); // 80/0.8 = 100 → Aug ×1.2, Sep ×1
   const old = buildForecast(history, items, { ...base, deseasonalise: false });
   assert.deepEqual(old.map((l) => l.statisticalQty), [96, 80]);
+});
+
+test("historyMappings: a new model borrows the source model's history, split by size like the screen", () => {
+  const parts2 = [
+    { part_number: "OLD-Q", description: "OLD MODEL QUEEN", is_active: true, forecast_enabled: false, product_model_name: "Old Model" },
+    { part_number: "OLD-K", description: "OLD MODEL KING", is_active: true, forecast_enabled: false, product_model_name: "Old Model" },
+    { part_number: "NEW-Q", description: "NEW MODEL QUEEN", is_active: true, forecast_enabled: true, product_model_name: "New Model" },
+    { part_number: "NEW-K", description: "NEW MODEL KING", is_active: true, forecast_enabled: true, product_model_name: "New Model" },
+  ];
+  const sales = [];
+  for (const mm of ["05", "06", "07"]) sales.push(sale("OLD-Q", `2026-${mm}-10`, 75), sale("OLD-K", `2026-${mm}-12`, 25));
+  sales.push({ product: "OLD-K", shippedQty: 0, revenue: 1, itemFulfilled: "2026-07-31" });
+  const v = runForecastFromSales(sales, parts2, {
+    runDate: "2026-08-01", horizonMonths: 1, seasonality: Array(12).fill(1),
+    historyMappings: [{ targetProduct: "new model", sourceProduct: "OLD MODEL" }],
+  });
+  const aug = Object.fromEntries(v.lines.map((l) => [l.item_code, l.statistical_qty]));
+  // base = avg(100,100,100) = 100; mix by size from source YTD: Queen 75%, King 25%
+  assert.deepEqual(aug, { "NEW-Q": 75, "NEW-K": 25 });
 });
