@@ -1,15 +1,18 @@
 // Part-level sales forecast 2026–2027, ported 1:1 from legacy g5 (used by Forecasting, Demand and MRP).
 import type { SalesRow } from "./sales";
 import type { PartRow } from "./partMaster";
-import { DEFAULT_FACTORS, addMonths, fold, modelOf, monthRange, partResolver, saleDate, sizeOf, sum, ymOf, type ForecastSettingsData } from "./supplyCommon";
+import { buildForecast as engineForecast, computeSeasonalIndex, buildSeries } from "../../../packages/mrp-engine/src/forecast.ts";
+import { addMonths, fold, modelOf, monthRange, partResolver, saleDate, sizeOf, sum, ymOf, type ForecastSettingsData } from "./supplyCommon";
 
 export interface Cell { month: string; qty: number; revenue: number; kind: "actual" | "forecast" }
 export interface ForecastLine {
   key: string; industry: string; category: string; productName: string; modelName: string; partNumber: string; description: string; uom: string;
   sizeLabel: string; sizeRank: number; sparse: boolean; discontinued: boolean; collectionBaseQty: number; sizeMix: number; mixSource: string;
   historySourceProduct?: string; historySourceApplied: boolean; cells: Cell[];
-  /** formula inputs for the Excel export: part (or size-share) qty over B-2..B, model qty over B-2..B, ASP */
-  part3: number; model3: number; asp: number;
+  /** Standard method (Louis 2026-12-27, engine seasonal_index): level of the model, how it was found, item mix over 12 months, ASP */
+  level: number; method: "level3" | "croston" | "no_recent_sales"; sizeStopped: boolean; asp: number;
+  /** formula inputs for the Excel export: item (or size-share) qty and model qty over the last 12 months */
+  part12: number; model12: number;
 }
 interface Acc { partNumber: string; description: string; uom: string; industry: string; category: string; productName: string; modelName: string; discontinued: boolean; monthly: Record<string, { qty: number; revenue: number }> }
 
@@ -46,58 +49,57 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
     const c = (a.monthly[m] ||= { qty: 0, revenue: 0 });
     c.qty += r.shippedQty; c.revenue += r.revenue;
   }
-  const groups = new Map<string, [string, Acc][]>();
-  chosen.forEach((a, k) => { const g = a.modelName; /* U28: base and mix per Product Model only, as the engine does (a category edit must not split a model) */ const l = groups.get(g) || []; l.push([k, a]); groups.set(g, l); });
-  const byModel = new Map<string, [string, Acc][]>();
-  all.forEach((a, k) => { const g = fold(a.modelName); const l = byModel.get(g) || []; l.push([k, a]); byModel.set(g, l); });
+  // Louis 2026-12-27: standard method, computed by the MRP engine itself (packages/mrp-engine, baseMethod "seasonal_index"),
+  // so the screen, the Excel export and forecast-run give the same numbers:
+  //   forecast(item, month) = ceil(level(model) × seasonal index(month) × mix(item)), each month on its own.
   const maps = new Map(settings.historyMappings.map((m) => [fold(m.targetProduct), m]));
-  const factors = settings.monthlyFactors.length === 12 ? settings.monthlyFactors : DEFAULT_FACTORS;
   const rank = (a: Acc) => sizeOf(`${a.partNumber} ${a.description}`).rank;
-  const lines: ForecastLine[] = [...groups.values()].flatMap((T) => {
-    const model = T[0]?.[1].modelName || "", map = maps.get(fold(model)), src = map ? byModel.get(fold(map.sourceProduct)) : undefined;
-    // Louis 2026-12-27 (his Excel, engine baseMethod "chain_prev_month"): borrow history only when the source model sold up to the base month
-    const srcQty = src ? sum(src.flatMap(([, a]) => Object.entries(a.monthly).filter(([m]) => m <= cutoff).map(([, v]) => v.qty))) : 0;
-    const applied = !!(src?.length && srcQty > 0), F = applied ? src! : T;
-    const R = (m: string) => sum(F.map(([, a]) => a.monthly[m]?.qty || 0));
-    const last3 = monthRange(addMonths(cutoff, -2), cutoff);
-    const modelNow = R(cutoff), model3 = sum(last3.map(R)); // no de-seasonalising, no fallback: base month 0 → forecast 0
-    const share = new Map<string, number>();
-    if (applied) {
-      const count = T.reduce((mp, [, a]) => mp.set(rank(a), (mp.get(rank(a)) || 0) + 1), new Map<number, number>());
-      const byRank = F.reduce((mp, [, a]) => mp.set(rank(a), (mp.get(rank(a)) || 0) + sum(last3.map((m) => a.monthly[m]?.qty || 0))), new Map<number, number>());
-      T.forEach(([k, a]) => share.set(k, model3 > 0 ? (byRank.get(rank(a)) || 0) / Math.max(count.get(rank(a)) || 1, 1) / model3 : 0));
-    } else T.forEach(([k, a]) => share.set(k, model3 > 0 ? sum(last3.map((m) => a.monthly[m]?.qty || 0)) / model3 : 0));
-    return T.map(([k, he]) => {
-      const sz = sizeOf(`${he.partNumber} ${he.description}`);
-      const same = applied ? F.filter(([, p]) => rank(p) === sz.rank) : [[k, he] as [string, Acc]];
-      const ee = same.length ? same : F;
-      const months = [...new Set(ee.flatMap(([, p]) => Object.keys(p.monthly)))].sort();
-      const selling = months.filter((m) => sum(ee.map(([, p]) => p.monthly[m]?.qty || 0)) > 0);
-      const own = Object.keys(he.monthly).sort();
-      const out: Record<string, { qty: number; revenue: number }> = {};
-      monthRange(own[0] || addMonths(cutoff, -11), cutoff).forEach((m) => { out[m] = he.monthly[m] || { qty: 0, revenue: 0 }; });
-      const last6 = monthRange(addMonths(cutoff, -5), cutoff);
-      let q = sum(last6.flatMap((m) => ee.map(([, p]) => p.monthly[m]?.qty || 0))), rv = sum(last6.flatMap((m) => ee.map(([, p]) => p.monthly[m]?.revenue || 0)));
-      if (q <= 0) { q = sum(months.flatMap((m) => ee.map(([, p]) => p.monthly[m]?.qty || 0))); rv = sum(months.flatMap((m) => ee.map(([, p]) => p.monthly[m]?.revenue || 0))); }
-      const asp = q > 0 ? rv / q : 0;
-      const mix = share.get(k) || 0, mixSource = "last-3";
-      // v(B) = model qty of B × mix; each month after = previous month × its factor (chained on unrounded values; each month's qty rounded up). Starts at B+1, so the running month is forecast too.
-      let v = modelNow * mix;
-      if (cutoff < lastTarget) monthRange(addMonths(cutoff, 1), lastTarget).forEach((m) => {
-        const f = Number(factors[Number(m.slice(5, 7)) - 1]);
-        v = Math.max(v * (Number.isFinite(f) && f >= 0 ? f : 1), 0);
-        const qty = v > 1e-9 ? Math.ceil(v - 1e-9) : 0; // Louis 2026-12-27: each month rounded up to a whole unit; the chain itself stays unrounded
-        out[m] = { qty, revenue: qty * asp };
-      });
-      return {
-        key: k, industry: he.industry, category: he.category, productName: he.productName, modelName: he.modelName, partNumber: he.partNumber, description: he.description, uom: he.uom,
-        sizeLabel: sz.label, sizeRank: sz.rank, sparse: selling.length < 3, discontinued: he.discontinued, collectionBaseQty: modelNow, sizeMix: mix, mixSource,
-        historySourceProduct: map?.sourceProduct, historySourceApplied: applied, part3: applied ? mix * model3 : sum(last3.map((m) => he.monthly[m]?.qty || 0)), model3, asp,
-        cells: targetMonths.map((m) => ({ month: m, qty: out[m]?.qty || 0, revenue: out[m]?.revenue || 0, kind: m <= cutoff ? "actual" : "forecast" })),
-      } as ForecastLine;
-    });
+  const history = [...all].flatMap(([k, a]) => Object.entries(a.monthly).filter(([m]) => m <= cutoff).map(([month, v]) => ({ itemCode: k, month, qty: v.qty })));
+  const items = [...all].map(([k, a]) => ({ itemCode: k, modelKey: a.modelName, forecastEnabled: chosen.has(k), sizeRank: rank(a),
+    historyModelKey: chosen.has(k) ? maps.get(fold(a.modelName))?.sourceProduct ?? null : null }));
+  const overrides = settings.seasonalOverrides;
+  const horizon = Math.max(1, monthRange(cutoff, lastTarget).length - 1);
+  const eng = engineForecast(history, items, { cutoffMonth: cutoff, horizonMonths: horizon, seasonality: Array(12).fill(1), baseMethod: "seasonal_index", seasonalOverrides: overrides, backtestMonths: 6 });
+  const seasonalIndex = computeSeasonalIndex(buildSeries(history), items.filter((i) => i.forecastEnabled).map((i) => i.itemCode), cutoff, overrides);
+  const byItem = new Map<string, typeof eng>();
+  for (const l of eng) { const x = byItem.get(l.itemCode) || []; x.push(l); byItem.set(l.itemCode, x); }
+  const byModelAll = new Map<string, Acc[]>();
+  all.forEach((a) => { const g = fold(a.modelName); byModelAll.set(g, [...(byModelAll.get(g) || []), a]); });
+  const groupOf = new Map<string, [string, Acc][]>();
+  chosen.forEach((a, k) => groupOf.set(a.modelName, [...(groupOf.get(a.modelName) || []), [k, a]]));
+  const last12 = monthRange(addMonths(cutoff, -11), cutoff);
+  const lines: ForecastLine[] = [...chosen].map(([k, he]) => {
+    const map = maps.get(fold(he.modelName)), src = map ? byModelAll.get(fold(map.sourceProduct)) : undefined;
+    const applied = !!src?.some((a) => Object.entries(a.monthly).some(([m, v]) => m <= cutoff && v.qty > 0));
+    const sz = sizeOf(`${he.partNumber} ${he.description}`);
+    const T = groupOf.get(he.modelName) || [[k, he]];
+    const F: Acc[] = applied ? src! : T.map(([, a]) => a);
+    const same = applied ? F.filter((p) => rank(p) === sz.rank) : [he];
+    const ee = same.length ? same : F;
+    const months = [...new Set(ee.flatMap((p) => Object.keys(p.monthly)))].filter((m) => m <= cutoff).sort();
+    const selling = months.filter((m) => sum(ee.map((p) => p.monthly[m]?.qty || 0)) > 0);
+    const out: Record<string, { qty: number; revenue: number }> = {};
+    const own = Object.keys(he.monthly).sort();
+    monthRange(own[0] || addMonths(cutoff, -11), cutoff).forEach((m) => { out[m] = he.monthly[m] || { qty: 0, revenue: 0 }; });
+    const last6 = monthRange(addMonths(cutoff, -5), cutoff);
+    let q = sum(last6.flatMap((m) => ee.map((p) => p.monthly[m]?.qty || 0))), rv = sum(last6.flatMap((m) => ee.map((p) => p.monthly[m]?.revenue || 0)));
+    if (q <= 0) { q = sum(months.flatMap((m) => ee.map((p) => p.monthly[m]?.qty || 0))); rv = sum(months.flatMap((m) => ee.map((p) => p.monthly[m]?.revenue || 0))); }
+    const asp = q > 0 ? rv / q : 0;
+    const fl = byItem.get(k) || [];
+    for (const l of fl) if (l.month > cutoff && l.month <= lastTarget) out[l.month] = { qty: l.statisticalQty, revenue: l.statisticalQty * asp };
+    const f0 = fl[0], mix = f0?.mix ?? 0;
+    const q12 = (a: Acc) => sum(last12.map((m) => a.monthly[m]?.qty || 0));
+    const model12 = applied ? sum(F.map(q12)) : sum(T.map(([, a]) => q12(a)));
+    return {
+      key: k, industry: he.industry, category: he.category, productName: he.productName, modelName: he.modelName, partNumber: he.partNumber, description: he.description, uom: he.uom,
+      sizeLabel: sz.label, sizeRank: sz.rank, sparse: selling.length < 3, discontinued: he.discontinued, collectionBaseQty: f0?.baseRunRate ?? 0, sizeMix: mix, mixSource: "last-12",
+      historySourceProduct: map?.sourceProduct, historySourceApplied: applied,
+      level: f0?.baseRunRate ?? 0, method: f0?.method ?? "no_recent_sales", sizeStopped: !!f0?.sizeStopped, asp,
+      part12: applied ? mix * model12 : q12(he), model12,
+      cells: targetMonths.map((m) => ({ month: m, qty: out[m]?.qty || 0, revenue: out[m]?.revenue || 0, kind: m <= cutoff ? "actual" : "forecast" })),
+    } as ForecastLine;
   }).sort((a, b) => +(a.industry === "Foam") - +(b.industry === "Foam") || a.category.localeCompare(b.category, undefined, { sensitivity: "base" }) || a.productName.localeCompare(b.productName, undefined, { sensitivity: "base" }) || a.modelName.localeCompare(b.modelName, undefined, { numeric: true, sensitivity: "base" }) || a.sizeRank - b.sizeRank || a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true, sensitivity: "base" }));
-  return { cutoffMonth: cutoff, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines };
+  return { cutoffMonth: cutoff, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines, seasonalIndex };
 }
 
 /** Month totals over a set of lines (legacy _2). */

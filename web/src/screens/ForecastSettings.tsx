@@ -6,10 +6,11 @@ import { api, readSession, rest } from "../lib/supabase";
 import { rowDate, type SalesRow } from "../lib/sales";
 import { loadPartMaster, modelFromPart, type PartRow } from "../lib/partMaster";
 import { isEn, loc, monShort } from "../lib/i18n";
+import { buildForecast } from "../lib/forecastPlan";
 
 const DEFAULT = [1, 1, 1.6, 0.81, 0.99, 1, 1.08, 1.06, 0.91, 0.85, 1.2, 1];
 interface Mapping { targetProduct: string; sourceProduct: string }
-interface Settings { monthlyFactors: number[]; historyMappings: Mapping[]; updatedAt?: string }
+interface Settings { monthlyFactors: number[]; historyMappings: Mapping[]; seasonalOverrides: (number | null)[]; updatedAt?: string }
 const tidy = (s: unknown) => (typeof s === "string" ? s.trim().replace(/\s+/g, " ") : "");
 const f1 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const f2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -28,6 +29,8 @@ function normalise(s: any): Settings {
   return {
     monthlyFactors: DEFAULT.map((d, i) => { const v = Number(raw[i]); return Number.isFinite(v) && v >= 0 && v <= 5 ? v : d; }),
     historyMappings: [...maps.values()],
+    // Louis 2026-12-27 standard method: planner's seasonal index per month, null = computed from sales (same reading as forecast-run)
+    seasonalOverrides: Array.from({ length: 12 }, (_, i) => { const x = Array.isArray(s?.seasonalOverrides) && s.seasonalOverrides.length === 12 ? s.seasonalOverrides[i] : null; return x === null || x === "" || x === undefined || !Number.isFinite(Number(x)) || Number(x) < 0 ? null : Number(x); }),
     updatedAt: typeof s?.updatedAt === "string" ? s.updatedAt : typeof s?.updated_at === "string" ? s.updated_at : undefined,
   };
 }
@@ -63,13 +66,14 @@ function seasonality(rows: SalesRow[], parts: PartRow[], now = new Date()) {
   const key = (y: number, m: number) => `${y}-${String(m).padStart(2, "0")}`;
   const q = (y: number, m: number) => qty.get(key(y, m)) || 0;
   const cm = Number(cutoff.slice(5, 7)), dim = new Date(cur, cm, 0).getDate(), partial = cutoff === thisMonth && lastDay > 0 && lastDay < dim; // only the month still running is partial
-  // Louis 2026-12-27 (Excel rule): factors are growth vs the PREVIOUS month, so actual is shown the same way: month qty ÷ previous month qty.
-  const prevQ = (y: number, m: number) => (m === 1 ? q(y - 1, 12) : q(y, m - 1));
-  const ap = 0, ac = 0;
+  // Louis 2026-12-27 standard method: each year's month qty ÷ the average complete month of that year (the running month is left out).
+  const full = (y: number) => Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => (y < cur || m < cm || (m === cm && !partial)));
+  const avg = (y: number) => { const ms = full(y); return ms.length ? ms.reduce((a, m) => a + q(y, m), 0) / ms.length : 0; };
+  const ap = avg(prev), ac = avg(cur);
   const months: MonthRef[] = Array.from({ length: 12 }, (_, i) => {
-    const m = i + 1, isPartial = partial && m === cm, cq = isPartial ? (q(cur, m) * dim) / lastDay : q(cur, m);
-    return { month: m, priorQty: q(prev, m), currentQty: q(cur, m), priorIndex: q(prev, m) > 0 && prevQ(prev, m) > 0 ? q(prev, m) / prevQ(prev, m) : null,
-      currentIndex: m <= cm && cq > 0 && prevQ(cur, m) > 0 ? cq / prevQ(cur, m) : null, partial: isPartial };
+    const m = i + 1, isPartial = partial && m === cm;
+    return { month: m, priorQty: q(prev, m), currentQty: q(cur, m), priorIndex: ap > 0 ? q(prev, m) / ap : null,
+      currentIndex: ac > 0 && full(cur).includes(m) ? q(cur, m) / ac : null, partial: isPartial };
   });
   return { cutoffMonth: cutoff, lastDate: lastDay ? `${String(lastDay).padStart(2, "0")}/${String(cm).padStart(2, "0")}/${cur}` : "", partialMonth: partial ? cm : 0, priorAvg: ap, currentAvg: ac, currentYear: cur, priorYear: prev, months };
 }
@@ -77,7 +81,7 @@ function seasonality(rows: SalesRow[], parts: PartRow[], now = new Date()) {
 const V = (vi: string, en: string) => (isEn() ? en : vi);
 
 export default function ForecastSettings({ canEdit, salesRows }: { canEdit: boolean; products?: string[]; salesRows: SalesRow[] }) {
-  const [settings, setSettings] = useState<Settings>({ monthlyFactors: [...DEFAULT], historyMappings: [] });
+  const [settings, setSettings] = useState<Settings>({ monthlyFactors: [...DEFAULT], historyMappings: [], seasonalOverrides: Array(12).fill(null) });
   const [draft, setDraft] = useState<Settings>(settings);
   const [parts, setParts] = useState<PartRow[]>([]);
   const [loadError, setLoadError] = useState("");
@@ -88,9 +92,11 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
       .catch((e) => setLoadError(e instanceof Error ? e.message : "Không thể tải cài đặt Forecast."));
     loadPartMaster().then((r) => setParts(r.rows)).catch(() => setParts([]));
   }, []);
-  useEffect(() => setDraft({ ...settings, monthlyFactors: [...settings.monthlyFactors], historyMappings: settings.historyMappings.map((m) => ({ ...m })) }), [settings]);
+  useEffect(() => setDraft({ ...settings, monthlyFactors: [...settings.monthlyFactors], seasonalOverrides: [...settings.seasonalOverrides], historyMappings: settings.historyMappings.map((m) => ({ ...m })) }), [settings]);
 
   const ref = useMemo(() => seasonality(salesRows, parts), [salesRows, parts]);
+  // the index the forecast uses: computed by the engine from sales (same call as the Forecast screen), overrides applied
+  const idx = useMemo(() => (parts.length ? buildForecast(salesRows, parts, { monthlyFactors: draft.monthlyFactors, historyMappings: [], seasonalOverrides: draft.seasonalOverrides }).seasonalIndex : null), [salesRows, parts, draft.seasonalOverrides, draft.monthlyFactors]);
   const products = useMemo(() => {
     const m = new Map<string, { name: string; collection: string; target: boolean }>();
     for (const p of parts) {
@@ -104,13 +110,13 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
   const allNames = new Set(products.map((p) => p.name)), targetNames = new Set(targets.map((p) => p.name));
   const usedTargets = new Set(draft.historyMappings.map((m) => m.targetProduct));
 
-  const setFactor = (i: number, v: string) => {
-    const n = Number(v);
-    setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, k) => (k === i && Number.isFinite(n) ? Math.min(Math.max(n, 0), 5) : x)) }));
+  const setOverride = (i: number, v: string) => {
+    const n = v.trim() === "" ? null : Number(v);
+    setDraft((d) => ({ ...d, seasonalOverrides: d.seasonalOverrides.map((x, k) => (k === i ? (n === null || !Number.isFinite(n) ? null : Math.min(Math.max(n, 0), 5)) : x)) }));
     setMsg("");
   };
   const copyYear = (which: "prior" | "current") => {
-    setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, i) => { const v = which === "prior" ? ref.months[i].priorIndex : ref.months[i].partial ? null : ref.months[i].currentIndex; /* never copy the scaled partial month */ return v == null ? x : Number(v.toFixed(2)); }) }));
+    setDraft((d) => ({ ...d, seasonalOverrides: d.seasonalOverrides.map((x, i) => { const v = which === "prior" ? ref.months[i].priorIndex : ref.months[i].partial ? null : ref.months[i].currentIndex; /* never copy the scaled partial month */ return v == null ? x : Number(v.toFixed(2)); }) }));
     setMsg("Đã sao chép hệ số có dữ liệu vào bản nháp. Nhấn Lưu để áp dụng.");
   };
   const setMap = (i: number, patch: Partial<Mapping>) => { setDraft((d) => ({ ...d, historyMappings: d.historyMappings.map((m, k) => (k === i ? { ...m, ...patch } : m)) })); setMsg(""); };
@@ -123,7 +129,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
       await api("/rest/v1/dashboard_shared_config?on_conflict=id", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: { id: "product-classification", forecast_settings: { monthlyFactors: n.monthlyFactors, historyMappings: n.historyMappings, updatedAt: at }, updated_by: readSession()?.user.id, updated_at: at },
+        body: { id: "product-classification", forecast_settings: { monthlyFactors: n.monthlyFactors, seasonalOverrides: n.seasonalOverrides, historyMappings: n.historyMappings, updatedAt: at }, updated_by: readSession()?.user.id, updated_at: at },
       });
       setSettings({ ...n, updatedAt: at });
       setMsg("Đã lưu hệ số mùa vụ và nguồn lịch sử sản phẩm lên Supabase.");
@@ -155,7 +161,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
           <div className="seasonality-actions">
             <button type="button" onClick={() => copyYear("prior")} disabled={lock}><Copy /> {`Sao chép ${ref.priorYear}`}</button>
             <button type="button" onClick={() => copyYear("current")} disabled={lock}><Copy /> {`Sao chép ${ref.currentYear}`}</button>
-            <button type="button" onClick={() => setDraft((d) => ({ ...d, monthlyFactors: [...DEFAULT] }))} disabled={lock}><RefreshCw /> Mặc định</button>
+            <button type="button" onClick={() => { setDraft((d) => ({ ...d, seasonalOverrides: Array(12).fill(null) })); setMsg(""); }} disabled={lock}><RefreshCw /> {V("Dùng chỉ số tự tính", "Use computed index")}</button>
             <button className="primary" type="button" onClick={() => void save()} disabled={lock}><Save /> {busy ? "Đang lưu…" : "Lưu cấu hình"}</button>
           </div>
         </header>
@@ -163,19 +169,26 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
           <table>
             <thead><tr><th>Chỉ tiêu</th>{DEFAULT.map((_, i) => <th key={i}>{isEn() ? monShort(i + 1) : `T${i + 1}`}</th>)}</tr></thead>
             <tbody>
+              <tr>
+                <th><span>{V("Chỉ số tự tính từ số bán", "Index computed from sales")}</span><small>{idx ? V(`Năm dùng: ${idx.years.map((y) => `${y.year} (${y.months} tháng)`).join(", ")}`, `Years used: ${idx.years.map((y) => `${y.year} (${y.months} months)`).join(", ")}`) : "…"}</small></th>
+                {Array.from({ length: 12 }, (_, i) => <td key={i}><strong>{r2(idx?.auto[i] ?? null)}</strong></td>)}
+              </tr>
               <tr className="seasonality-input-row">
-                <th><SlidersHorizontal /><span>Hệ số đang cài đặt</span></th>
-                {draft.monthlyFactors.map((v, i) => <td key={i}><input aria-label={`${monShort(i + 1)} factor`} type="number" min={0} max={5} step={0.01} value={v} disabled={!canEdit} onChange={(e) => setFactor(i, e.target.value)} /></td>)}
+                <th><SlidersHorizontal /><span>{V("Nhập tay (để trống = tự tính)", "Manual (blank = computed)")}</span></th>
+                {draft.seasonalOverrides.map((v, i) => <td key={i}><input aria-label={`${monShort(i + 1)} index`} type="number" min={0} max={5} step={0.01} value={v ?? ""} placeholder={r2(idx?.auto[i] ?? null)} disabled={!canEdit} onChange={(e) => setOverride(i, e.target.value)} /></td>)}
+              </tr>
+              <tr>
+                <th><span>{V("Chỉ số đang dùng", "Index used")}</span><small>{V("Forecast = mức nền × chỉ số này × tỷ trọng", "Forecast = level × this index × mix")}</small></th>
+                {Array.from({ length: 12 }, (_, i) => <td key={i}><strong>{r2(idx?.used[i] ?? null)}</strong></td>)}
               </tr>
               {([["prior", ref.priorYear, ref.priorAvg], ["current", ref.currentYear, ref.currentAvg]] as const).map(([w, y, av]) => (
                 <tr key={w}>
-                  <th><span>{isEn() ? `${y} actual seasonality` : `Mùa vụ thực tế ${y}`}</span><small>{w === "current" && ref.lastDate ? (isEn() ? `Qty ÷ previous month · data to ${ref.lastDate}` : `Qty ÷ tháng trước · dữ liệu đến ${ref.lastDate}`) : (isEn() ? "Qty ÷ previous month" : "Qty tháng ÷ Qty tháng trước")}</small></th>
+                  <th><span>{isEn() ? `${y} actual seasonality` : `Mùa vụ thực tế ${y}`}</span><small>{w === "current" && ref.lastDate ? (isEn() ? `Qty ÷ average month · data to ${ref.lastDate}` : `Qty ÷ TB tháng · dữ liệu đến ${ref.lastDate}`) : (isEn() ? "Qty ÷ average month of the year" : "Qty tháng ÷ TB tháng của năm")}</small></th>
                   {ref.months.map((m, i) => {
                     const v = w === "prior" ? m.priorIndex : m.currentIndex, q = w === "prior" ? m.priorQty : m.currentQty, part = w === "current" && m.partial;
-                    const off = v != null && Math.round(Math.abs(v - (draft.monthlyFactors[i] ?? 1)) * 100) >= 20;
-                    const pq = i === 0 ? (w === "prior" ? null : ref.months[11].priorQty) : (w === "prior" ? ref.months[i - 1].priorQty : ref.months[i - 1].currentQty); void av;
-                    const tip = v == null ? "" : `Qty ${f1.format(q)} · ${isEn() ? "previous month" : "tháng trước"} ${pq == null ? "—" : f1.format(pq)}${part ? (isEn() ? ` · partial month, scaled to a full month` : ` · tháng chưa đủ, đã quy đổi đủ tháng`) : ""}`;
-                    return <td key={m.month} className={v == null ? "future" : off ? "season-off" : ""} title={tip}><strong>{v == null ? "—" : `${r2(v)}${part ? "*" : ""}`}</strong></td>;
+                    const off = v != null && Math.round(Math.abs(v - (idx?.used[i] ?? 1)) * 100) >= 20;
+                    const tip = v == null ? (part ? V("Tháng đang chạy, chưa tính", "Month still running, not used") : "") : `Qty ${f1.format(q)} · ${isEn() ? "average month" : "TB tháng"} ${f1.format(Math.round(av))}`;
+                    return <td key={m.month} className={v == null ? "future" : off ? "season-off" : ""} title={tip}><strong>{v == null ? (part ? "*" : "—") : r2(v)}</strong></td>;
                   })}
                 </tr>
               ))}
@@ -183,8 +196,8 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
           </table>
         </div>
         <p className="seasonality-note">{isEn()
-          ? `Orange: actual differs from the configured factor by 0.2 or more.${ref.partialMonth ? ` * ${monShort(ref.partialMonth)} ${ref.currentYear} is a partial month (data to ${ref.lastDate}), scaled to a full month.` : ""} Hover a cell for the actual quantity.`
-          : `Ô màu cam: thực tế lệch từ 0,2 trở lên so với hệ số đang cài.${ref.partialMonth ? ` * T${ref.partialMonth}/${ref.currentYear} chưa đủ tháng (dữ liệu đến ${ref.lastDate}), đã quy đổi đủ tháng.` : ""} Rê chuột vào ô để xem số lượng thực tế.`}</p>
+          ? `Orange: that year differs from the index used by 0.2 or more.${ref.partialMonth ? ` * ${monShort(ref.partialMonth)} ${ref.currentYear} is still running (data to ${ref.lastDate}) and is not used.` : ""} Hover a cell for the actual quantity.`
+          : `Ô màu cam: năm đó lệch từ 0,2 trở lên so với chỉ số đang dùng.${ref.partialMonth ? ` * T${ref.partialMonth}/${ref.currentYear} chưa hết tháng (dữ liệu đến ${ref.lastDate}) nên chưa tính.` : ""} Rê chuột vào ô để xem số lượng thực tế.`}</p>
         {(msg || err) && <div className={`seasonality-message${err ? " error" : ""}`}>{err ? <RefreshCw /> : <CircleCheck />}{err || msg}</div>}
         {!canEdit && <p className="seasonality-readonly">Bạn đang có quyền xem. Admin, Supply Admin hoặc Planner mới được thay đổi cấu hình.</p>}
       </section>
@@ -251,32 +264,26 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
       <section className="forecast-formula-card">
         <header><Calculator /><div><span>CÁCH TÍNH DỄ HIỂU</span><h3>Từ Product Model xuống từng Part/size</h3></div></header>
         <div className="forecast-formula-flow">
-          <article><b>01</b><strong>{V("Lấy số bán tháng làm nền", "Take the base month's sales")}</strong><p>{V("Tháng làm nền là tháng đủ gần nhất. Lấy tổng số bán của cả Product Model trong tháng đó, không chia hệ số. Tháng đó bằng 0 thì forecast bằng 0.", "The base month is the latest complete month. Take the whole Product Model's sales in that month, not divided by any factor. If it is 0, the forecast is 0.")}</p></article>
-          <article><b>02</b><strong>{V("Tính tỷ trọng Part/size", "Work out the Part/size mix")}</strong><p>{V("Số bán của Part trong 3 tháng gần nhất ÷ số bán của cả Product Model trong 3 tháng đó.", "Part sales over the last 3 months ÷ the whole Product Model's sales over those 3 months.")}</p></article>
-          <article><b>03</b><strong>{V("Nhân dồn hệ số tháng", "Chain the monthly factors")}</strong><p>{V("Hệ số là mức tăng/giảm so với tháng trước. Tháng đầu = số nền × tỷ trọng × hệ số tháng đó; mỗi tháng sau = forecast tháng trước × hệ số của tháng đó.", "A factor is the growth vs the previous month. First month = base × mix × its factor; each later month = previous month × its factor.")}</p></article>
-          <article><b>04</b><strong>{V("Ra Forecast Part", "Part forecast")}</strong><p>{V("Mỗi tháng làm tròn lên số nguyên (chuỗi nhân dồn vẫn giữ số lẻ). Doanh thu dự kiến = Qty × giá bán bình quân gần nhất. Tháng đang chạy cũng có forecast.", "Each month is rounded up to a whole unit (the chain keeps decimals). Expected revenue = Qty × latest average selling price. The running month has a forecast too.")}</p></article>
+          <article><b>01</b><strong>{V("Chỉ số mùa vụ", "Seasonal index")}</strong><p>{V("Từ tổng số bán các mã bật Forecast: mỗi năm, tháng ÷ tháng trung bình của năm đó; lấy bình quân các năm rồi chỉnh để 12 tháng bình quân bằng 1. Ô nhập tay ở bảng trên sẽ thay chỉ số tự tính.", "From total sales of forecast-enabled parts: for each year, month ÷ that year's average month; average the years, then scale so the 12 months average 1. A manual value in the table above replaces the computed one.")}</p></article>
+          <article><b>02</b><strong>{V("Mức nền Product Model", "Product Model level")}</strong><p>{V("Bình quân 3 tháng đủ gần nhất, mỗi tháng ÷ chỉ số của nó (chỉ tính từ tháng bắt đầu bán). Model bán lác đác dùng Croston/SBA. 3 tháng không bán thì mức nền = 0.", "Average of the last 3 complete months, each ÷ its index (counting from the first sale). Sporadic models use Croston/SBA. Nothing sold in 3 months gives level 0.")}</p></article>
+          <article><b>03</b><strong>{V("Tỷ trọng Part/size", "Part/size mix")}</strong><p>{V("Số bán của Part trong 12 tháng gần nhất ÷ số bán của cả Product Model trong 12 tháng đó.", "Part sales over the last 12 months ÷ the whole Product Model's sales over those 12 months.")}</p></article>
+          <article><b>04</b><strong>{V("Ra Forecast Part", "Part forecast")}</strong><p>{V("Mỗi tháng tính riêng: mức nền × chỉ số của tháng × tỷ trọng, làm tròn lên số nguyên. Doanh thu dự kiến = Qty × giá bán bình quân gần nhất.", "Each month on its own: level × the month's index × mix, rounded up to a whole unit. Expected revenue = Qty × latest average selling price.")}</p></article>
         </div>
         <div className="forecast-equation">
           <span>{V("CÔNG THỨC", "FORMULA")}</span>
-          <strong>{V("Forecast tháng đầu = Actual Product Model tháng làm nền × Tỷ trọng Part 3 tháng × Hệ số tháng đầu · Tháng sau = Forecast tháng trước × Hệ số tháng", "First month = Product Model actual of the base month × Part mix (3 months) × first month factor · Later month = previous month × its factor")}</strong>
-          <small>{V("Giống file Excel gốc (dòng \"Growth compared to previous month\"); mỗi tháng làm tròn lên", "Same as the original Excel file (row \"Growth compared to previous month\"); each month rounded up")}</small>
+          <strong>{V("Forecast Part tháng X = Mức nền Product Model × Chỉ số mùa vụ tháng X × Tỷ trọng Part 12 tháng", "Part forecast for month X = Product Model level × seasonal index of X × Part mix (12 months)")}</strong>
+          <small>{V("Mỗi tháng làm tròn lên số nguyên", "Each month rounded up to a whole unit")}</small>
         </div>
         <div className="forecast-example">
-          <div><span>{V("VÍ DỤ MINH HỌA", "EXAMPLE")}</span><strong>{V("Tháng làm nền T11", "Base month Nov")}</strong></div>
+          <div><span>{V("VÍ DỤ MINH HỌA", "EXAMPLE")}</span><strong>{V("Một size Queen", "A Queen size")}</strong></div>
           <div className="forecast-example-numbers">
-            <span><small>{V("Product Model bán T11", "Product Model sold in Nov")}</small><b>86</b></span><i>×</i>
-            <span><small>{V("Tỷ trọng Part 3 tháng", "Part mix, 3 months")}</small><b>0.40</b></span><i>×</i>
-            <span><small>{V("Hệ số T12", "Dec factor")}</small><b>0.80</b></span><i>=</i>
-            <span className="result"><small>{V("27,52 → Forecast T12", "27.52 → Dec forecast")}</small><b>28</b></span>
-          </div>
-          <div className="forecast-example-numbers">
-            <span><small>{V("Chuỗi T12 (chưa làm tròn)", "Dec chain (unrounded)")}</small><b>27.52</b></span><i>×</i>
-            <span><small>{V("Hệ số T1", "Jan factor")}</small><b>1.00</b></span><i>×</i>
-            <span><small>{V("Hệ số T2", "Feb factor")}</small><b>1.10</b></span><i>=</i>
-            <span className="result"><small>{V("30,27 → Forecast T2", "30.27 → Feb forecast")}</small><b>31</b></span>
+            <span><small>{V("Mức nền model", "Model level")}</small><b>96.46</b></span><i>×</i>
+            <span><small>{V("Chỉ số T3", "Mar index")}</small><b>1.12</b></span><i>×</i>
+            <span><small>{V("Tỷ trọng Queen 12 tháng", "Queen mix, 12 months")}</small><b>0.45</b></span><i>=</i>
+            <span className="result"><small>{V("48,6 → làm tròn lên", "48.6 → rounded up")}</small><b>49</b></span>
           </div>
         </div>
-        <footer>{V("Hệ số bằng 0 thì tháng đó và các tháng sau bằng 0; hệ số trống được tính là 1. Sản phẩm có mapping: số nền lấy theo Product Model nguồn tháng làm nền, tỷ trọng chia theo size của model nguồn trong 3 tháng gần nhất.", "A factor of 0 makes that month and every later month 0; a blank factor counts as 1. Mapped products: the base is the source Product Model's base-month sales, and the mix is split by size from the source model's last 3 months.")}</footer>
+        <footer>{V("Sản phẩm có mapping: mức nền lấy theo Product Model nguồn, tỷ trọng chia theo size của model nguồn trong 12 tháng gần nhất.", "Mapped products: the level comes from the source Product Model, and the mix is split by size from the source model's last 12 months.")}</footer>
       </section>
     </div>
   );

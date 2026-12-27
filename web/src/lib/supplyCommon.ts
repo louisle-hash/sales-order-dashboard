@@ -46,7 +46,7 @@ export function partResolver(parts: PartRow[]) {
   };
 }
 
-export interface ForecastSettingsData { monthlyFactors: number[]; historyMappings: { targetProduct: string; sourceProduct: string }[] }
+export interface ForecastSettingsData { monthlyFactors: number[]; historyMappings: { targetProduct: string; sourceProduct: string }[]; /** seasonal index override per month (null = computed from sales) */ seasonalOverrides?: (number | null)[] }
 export const DEFAULT_FACTORS = [1, 1, 1.6, 0.81, 0.99, 1, 1.08, 1.06, 0.91, 0.85, 1.2, 1];
 export async function loadForecastSettings(): Promise<ForecastSettingsData> {
   const r = await rest<{ forecast_settings: any }[]>("dashboard_shared_config?select=forecast_settings&id=eq.product-classification&limit=1"); // U31: a load error reaches the screen (Forecast shows it and blocks approval)
@@ -58,7 +58,11 @@ export async function loadForecastSettings(): Promise<ForecastSettingsData> {
     const t = tidy(m?.targetProduct ?? m?.target_product), src = tidy(m?.sourceProduct ?? m?.source_product);
     if (t && src && t.localeCompare(src, undefined, { sensitivity: "base" }) !== 0) maps.set(t.toLocaleUpperCase(), { targetProduct: t, sourceProduct: src });
   }
-  return { monthlyFactors: DEFAULT_FACTORS.map((d, i) => { const v = Number(raw[i]); return Number.isFinite(v) && v >= 0 && v <= 5 ? v : d; }), historyMappings: [...maps.values()] };
+  // same reading as forecast-run: 12 entries, blank / not a number / negative = computed from sales
+  const so = Array.isArray(s.seasonalOverrides) && s.seasonalOverrides.length === 12
+    ? s.seasonalOverrides.map((x: unknown) => (x === null || x === "" || x === undefined || !Number.isFinite(Number(x)) || Number(x) < 0 ? null : Number(x)))
+    : undefined;
+  return { monthlyFactors: DEFAULT_FACTORS.map((d, i) => { const v = Number(raw[i]); return Number.isFinite(v) && v >= 0 && v <= 5 ? v : d; }), historyMappings: [...maps.values()], seasonalOverrides: so };
 }
 
 let partsCache: Promise<{ meta: PartImport | null; rows: PartRow[] }> | null = null;

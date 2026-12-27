@@ -5,7 +5,7 @@
 // Part rows, using a hidden marker column (PQ = Part Qty row, P$ = Part $ row). exceljs is loaded only when exporting.
 export interface XCell { qty: number; revenue: number }
 /** Inputs of the forecast formula (Louis 2026-12-27: the file keeps live formulas he can audit). */
-export interface XInputs { modelBase: number; part3: number; model3: number; asp: number }
+export interface XInputs { level: number; part12: number; model12: number; mix: number; asp: number }
 export interface XLine { category: string; collection: string; partNumber: string; cells: Record<string, XCell>; inputs?: XInputs }
 export interface XGroup { title: string; subtitle: string; lines: XLine[] }
 export interface ExportInput {
@@ -14,22 +14,21 @@ export interface ExportInput {
 }
 const NAVY = "FF102A43", NAVY2 = "FF2F5C8A", ACT_HEAD = "FF5F7F9B", AMBER = "FFB7791F", GREY = "FFF1F4F8", RUN = "FFFFF3DE", FC = "FFFFFBF2", GROUP = "FFE8EEF5", TOTAL = "FFDCE5EF", LINE = "FFD8E0E8";
 
-const addM = (m: string, k: number) => { const d = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + k, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
 export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
   const { default: ExcelJS } = await import("exceljs");
   const wb = new ExcelJS.Workbook(); wb.creator = "AS Supply Chain App"; wb.created = new Date();
   const ws = wb.addWorksheet("Forecast", { views: [{ state: "frozen", xSplit: 3, ySplit: 7, showGridLines: false }] });
   const years = [...new Set(x.months.map((m) => m.slice(0, 4)))];
-  type Col = { kind: "text" | "input" | "actual" | "running" | "forecast" | "ytotal" | "grand"; month?: string; year?: string; input?: keyof XInputs | "mix"; header: string; width: number };
+  type Col = { kind: "text" | "input" | "actual" | "running" | "forecast" | "ytotal" | "grand"; month?: string; year?: string; input?: keyof XInputs; header: string; width: number };
   const cols: Col[] = [
     { kind: "text", header: x.en ? "DECLARED CATEGORY" : "DANH MỤC KHAI BÁO", width: 20 },
     { kind: "text", header: "COLLECTION", width: 22 },
     { kind: "text", header: "PART NUMBER", width: 40 },
     // formula inputs (filled for Part rows only)
-    { kind: "input", input: "modelBase", header: x.en ? `MODEL QTY ${x.baseMonth}` : `SL MODEL ${x.baseMonth}`, width: 11 },
-    { kind: "input", input: "part3", header: x.en ? "PART QTY LAST 3 M" : "SL PART 3 THÁNG", width: 11 },
-    { kind: "input", input: "model3", header: x.en ? "MODEL QTY LAST 3 M" : "SL MODEL 3 THÁNG", width: 11 },
+    { kind: "input", input: "level", header: x.en ? "MODEL LEVEL (de-seasonalised)" : "MỨC NỀN MODEL (đã bỏ mùa vụ)", width: 12 },
+    { kind: "input", input: "part12", header: x.en ? "PART QTY 12 M" : "SL PART 12 THÁNG", width: 11 },
+    { kind: "input", input: "model12", header: x.en ? "MODEL QTY 12 M" : "SL MODEL 12 THÁNG", width: 11 },
     { kind: "input", input: "mix", header: x.en ? "PART MIX" : "TỶ TRỌNG PART", width: 10 },
     { kind: "input", input: "asp", header: "ASP $", width: 10 },
   ];
@@ -51,14 +50,14 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
   ws.getCell(1, 1).font = font({ size: 16, bold: true }); ws.getRow(1).height = 26;
   ws.mergeCells(2, 1, 2, last);
   ws.getCell(2, 1).value = (x.en
-    ? `Exported ${stamp} · Actual through ${dmy(x.dataThrough)} · Base month ${x.baseMonth} · first forecast month = model qty of the base month × Part mix (last 3 months) × factor; each later month = previous month × factor (factor = growth vs previous month); each month rounded up`
-    : `Xuất lúc ${stamp} · Actual đến ${dmy(x.dataThrough)} · Tháng làm nền ${x.baseMonth} · tháng forecast đầu = SL model tháng làm nền × tỷ trọng Part 3 tháng × hệ số; các tháng sau = tháng trước × hệ số (hệ số = tăng/giảm so với tháng trước); mỗi tháng làm tròn lên`) + (x.filter ? ` · ${x.en ? "Filter" : "Bộ lọc"}: ${x.filter}` : "");
+    ? `Exported ${stamp} · Actual through ${dmy(x.dataThrough)} · Base month ${x.baseMonth} · Forecast = model level × seasonal index of the month × Part mix (12 months), each month rounded up`
+    : `Xuất lúc ${stamp} · Actual đến ${dmy(x.dataThrough)} · Tháng làm nền ${x.baseMonth} · Forecast = mức nền model × chỉ số mùa vụ của tháng × tỷ trọng Part 12 tháng, mỗi tháng làm tròn lên`) + (x.filter ? ` · ${x.en ? "Filter" : "Bộ lọc"}: ${x.filter}` : "");
   ws.getCell(2, 1).font = font({ color: { argb: "FF627D98" } });
   ws.mergeCells(3, 1, 3, last);
   ws.getCell(3, 1).value = { richText: [
     { text: x.en ? "Legend: " : "Chú thích: ", font: font({ bold: true }) },
     { text: x.en ? "grey = Actual   " : "nền xám = Thực tế   ", font: font({ color: { argb: "FF486581" } }) },
-    { text: x.en ? "forecast cells are formulas: ROUNDUP(model qty × mix × product of factors)   " : "ô forecast là công thức: ROUNDUP(SL model × tỷ trọng × tích các hệ số)   ", font: font({ color: { argb: "FF7A4A00" } }) },
+    { text: x.en ? "forecast cells are formulas: ROUNDUP(level × index × mix)   " : "ô forecast là công thức: ROUNDUP(mức nền × chỉ số mùa vụ × tỷ trọng)   ", font: font({ color: { argb: "FF7A4A00" } }) },
     { text: x.en ? "cream = Forecast   " : "nền kem = Forecast   ", font: font({ color: { argb: "FF8A5A00" } }) },
     { text: x.en ? "each value: Qty (bold) and $ below" : "mỗi ô: Qty (đậm) và $ ở dòng dưới", font: font({ italic: true, color: { argb: "FF627D98" } }) },
   ] };
@@ -82,7 +81,7 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
 
   // row 7: configured seasonality factor of each month (Louis 2026-12-27)
   ws.mergeCells(7, 1, 7, NI);
-  ws.getCell(7, 1).value = x.en ? "Seasonality factor (configured)" : "Hệ số mùa vụ (đang cài đặt)";
+  ws.getCell(7, 1).value = x.en ? "Seasonal index (used)" : "Chỉ số mùa vụ (đang dùng)";
   ws.getRow(7).height = 16;
   cols.forEach((c, i) => {
     const cell = ws.getCell(7, i + 1);
@@ -123,7 +122,8 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
       const inp = kind === "part" ? curInputs : undefined;
       if (c.kind === "input") {
         if (inp) {
-          if (c.input === "mix") { q.value = { formula: `IF(${colOf("model3")}${a}=0,0,${colOf("part3")}${a}/${colOf("model3")}${a})`, result: inp.model3 ? inp.part3 / inp.model3 : 0 }; q.numFmt = "0.0%"; }
+          // mix = Part 12 months / model 12 months; when the model sold nothing, the engine's split (equal) is kept as a value
+          if (c.input === "mix") { q.value = { formula: `IF(${colOf("model12")}${a}=0,${inp.mix},${colOf("part12")}${a}/${colOf("model12")}${a})`, result: inp.mix }; q.numFmt = "0.0%"; }
           else { q.value = inp[c.input!]; q.numFmt = c.input === "asp" ? "$#,##0.00" : Number.isInteger(inp[c.input!]) ? "#,##0" : "#,##0.0#"; /* U48 */ }
         }
         q.font = font({ size: 9, color: { argb: "FF334E68" } }); q.alignment = { horizontal: "center", vertical: "middle" };
@@ -131,11 +131,8 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
         return;
       }
       if (inp && c.kind === "forecast" && c.month) {
-        // first forecast month = model qty of the base month × mix × factor; later months = previous month × factor (chained)
-        // Louis 2026-12-27: month = ROUNDUP(model qty of the base month × mix × product of the factors from the first forecast month to this one).
-        // The product is the unrounded chain (previous month × factor); blank year-total cells in row 7 are skipped by PRODUCT.
-        const firstCol = monthCol.get(addM(x.actualThrough, 1)) ?? i + 1;
-        const fq = `MAX(0,ROUNDUP(${colOf("modelBase")}${a}*${colOf("mix")}${a}*PRODUCT($${L(firstCol)}$7:${cl}$7)-1E-9,0))`;
+        // Louis 2026-12-27 standard method: each month on its own = ROUNDUP(model level × seasonal index of the month (row 7) × mix)
+        const fq = `MAX(0,ROUNDUP(${colOf("level")}${a}*${cl}$7*${colOf("mix")}${a}-1E-9,0))`;
         q.value = { formula: fq, result: v.qty }; d.value = { formula: `${cl}${a}*${colOf("asp")}${a}`, result: v.revenue };
       } else if (c.kind === "ytotal" || c.kind === "grand") {
         // year total = SUM of its months; grand total = the year-total cells added (U36: never a range that includes them)

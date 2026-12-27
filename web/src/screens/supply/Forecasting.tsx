@@ -50,7 +50,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
   }, [lines]);
   const years = [...new Set(plan.targetMonths.map((m) => m.slice(0, 4)))]; // U33: 2026, 2027 (+2028 once the horizon reaches it)
   const ym = (y: string) => plan.targetMonths.filter((m) => m.startsWith(y));
-  const factorOf = (m: string) => { const f = Number(settings.monthlyFactors[Number(m.slice(5, 7)) - 1]); return (Number.isFinite(f) ? f : 1).toLocaleString(en ? "en-US" : "vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  const factorOf = (m: string) => { const f = Number(plan.seasonalIndex.used[Number(m.slice(5, 7)) - 1]); return (Number.isFinite(f) ? f : 1).toLocaleString(en ? "en-US" : "vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   // Louis 2026-12-27 (Excel rule): the running month is forecast too (actual to date is in the Part analysis)
   const headClass = (m: string) => (m <= plan.cutoffMonth ? "actual-head" : "forecast-head");
 
@@ -95,8 +95,8 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     setExporting(true); setErr("");
     try {
       const buf = await forecastWorkbook({
-        groups: groups.map((g) => ({ title: g.productName, subtitle: `${g.category} · ${g.lines.length} Part`, lines: g.lines.map((l) => ({ category: partOf(l)?.declaredCategory || l.category, collection: l.productName, partNumber: l.partNumber, cells: Object.fromEntries(l.cells.map((c) => [c.month, { qty: c.qty, revenue: c.revenue }])), inputs: { modelBase: l.collectionBaseQty, part3: l.part3, model3: l.model3, asp: l.asp } })) })),
-        months: plan.targetMonths, factors: settings.monthlyFactors, runningMonth: "", actualThrough: plan.cutoffMonth, dataThrough: plan.dataThrough, baseMonth: plan.baseMonth,
+        groups: groups.map((g) => ({ title: g.productName, subtitle: `${g.category} · ${g.lines.length} Part`, lines: g.lines.map((l) => ({ category: partOf(l)?.declaredCategory || l.category, collection: l.productName, partNumber: l.partNumber, cells: Object.fromEntries(l.cells.map((c) => [c.month, { qty: c.qty, revenue: c.revenue }])), inputs: { level: l.level, part12: l.part12, model12: l.model12, mix: l.sizeMix, asp: l.asp } })) })),
+        months: plan.targetMonths, factors: plan.seasonalIndex.used, runningMonth: "", actualThrough: plan.cutoffMonth, dataThrough: plan.dataThrough, baseMonth: plan.baseMonth,
         filter: [cat !== "all" ? cat : "", col !== "all" ? col : "", q.trim()].filter(Boolean).join(" · "), en, monthLabel: label,
       });
       const a = document.createElement("a");
@@ -128,7 +128,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         <TrendingUp />
         <div>
           <strong>Phương pháp forecast cơ sở</strong>
-          <span>{en ? "First month = Product Model actual of the base month × Part mix of the last 3 months × that month's factor; each later month = previous month × its factor (the factor is growth vs the previous month). Each month is rounded up to a whole unit. New products can use the history of a substitute Product Model." : "Tháng đầu = Actual tháng làm nền của Product Model × tỷ trọng Part 3 tháng gần nhất × hệ số tháng đó; các tháng sau = forecast tháng trước × hệ số tháng (hệ số là mức tăng/giảm so với tháng trước). Mỗi tháng làm tròn lên số nguyên. Sản phẩm mới có thể dùng lịch sử của Product Model thay thế đã cài đặt."}</span>
+          <span>{en ? "Forecast = Product Model level × seasonal index of the month × Part mix (last 12 months), each month rounded up. Level = average of the last 3 complete months, each ÷ its index (Croston/SBA for models that sell sporadically; 0 if nothing sold in 3 months). The index is computed from actual sales (month ÷ average month of its year) unless set by hand in Forecast settings." : "Forecast = mức nền Product Model × chỉ số mùa vụ của tháng × tỷ trọng Part 12 tháng, mỗi tháng làm tròn lên. Mức nền = bình quân 3 tháng đủ gần nhất, mỗi tháng ÷ chỉ số của nó (model bán lác đác dùng Croston/SBA; 3 tháng không bán thì bằng 0). Chỉ số mùa vụ tự tính từ số bán thực tế (tháng ÷ tháng trung bình của năm), trừ khi nhập tay ở Cài đặt Forecast."}</span>
         </div>
         <em>Chỉ Forecast = Yes · Không gồm Khai tử</em>
       </section>
@@ -175,9 +175,9 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
                 ])}
               </tr>
               <tr className="forecast-factor-row">
-                <th colSpan={3} className="forecast-factor-label">{en ? "Seasonality factor (configured)" : "Hệ số mùa vụ (đang cài đặt)"}</th>
+                <th colSpan={3} className="forecast-factor-label">{en ? "Seasonal index (used)" : "Chỉ số mùa vụ (đang dùng)"}</th>
                 {years.map((y) => [
-                  ...ym(y).map((m) => <th key={m} className={m <= plan.cutoffMonth ? "factor-actual" : ""} title={m <= plan.cutoffMonth ? (en ? "Actual month: factor not used" : "Tháng actual: không dùng hệ số") : undefined}>{factorOf(m)}</th>),
+                  ...ym(y).map((m) => <th key={m} className={m <= plan.cutoffMonth ? "factor-actual" : ""} title={m <= plan.cutoffMonth ? (en ? "Actual month: index not used" : "Tháng actual: không dùng chỉ số") : undefined}>{factorOf(m)}</th>),
                   <th key={`t${y}`} className="year-total-head" />,
                 ])}
               </tr>
