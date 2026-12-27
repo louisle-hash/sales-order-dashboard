@@ -353,3 +353,14 @@ test("bundle containers: unknown when no ordered line has packing (U97); SPLIT H
   assert.equal(t.bales, null);
   assert.equal(t.linesWithoutPacking, 1);
 });
+
+test("several suppliers and none preferred raises a high alert (U112)", () => {
+  const input = baseInput();
+  input.suppliers = [HAVAS, { supplierCode: "ALDA", supplierName: "Alda", leadTimeDays: 30 }];
+  input.policies = [{ supplierCode: "HAVAS", itemCode: "M1" }, { supplierCode: "ALDA", itemCode: "M1" }];
+  const r = runMrp(input);
+  const a = r.alerts.find((x) => x.type === "supplier_needs_selection");
+  assert.ok(a && a.itemCode === "M1" && a.severity === "high" && a.message.includes("Alda"));
+  input.policies[1].isPreferred = true;
+  assert.ok(!runMrp(input).alerts.some((x) => x.type === "supplier_needs_selection"));
+});

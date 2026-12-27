@@ -279,7 +279,8 @@ export type AlertType =
   | "missing_policy" // item has demand but no supplier policy
   | "missing_lead_time" // supplier/item lead time not declared
   | "missing_bom" // made in-house with forecast demand but no BOM: components are not planned
-  | "bom_needs_selection"; // several BOM versions and none chosen for MRP: components are not planned
+  | "bom_needs_selection" // several BOM versions and none chosen for MRP: components are not planned
+  | "supplier_needs_selection"; // several suppliers for an item and none preferred: planned with one, flagged
 
 export interface MrpAlert {
   type: AlertType;

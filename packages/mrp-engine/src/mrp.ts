@@ -133,11 +133,16 @@ export function runMrp(input: MrpInput): MrpResult {
 
   const suppliers = new Map(input.suppliers.map((x) => [x.supplierCode, x]));
 
-  // One plan per item: preferred policy, else the first one.
+  // One plan per item: preferred policy, else the first one — and then say so (U112).
   const policyByItem = new Map<string, SupplierItemPolicy>();
+  const supsByItem = new Map<string, { codes: string[]; preferred: number }>();
   for (const p of input.policies) {
     const cur = policyByItem.get(p.itemCode);
     if (!cur || (p.isPreferred && !cur.isPreferred)) policyByItem.set(p.itemCode, p);
+    const g = supsByItem.get(p.itemCode) ?? { codes: [], preferred: 0 };
+    if (!g.codes.includes(p.supplierCode)) g.codes.push(p.supplierCode);
+    if (p.isPreferred) g.preferred++;
+    supsByItem.set(p.itemCode, g);
   }
 
   const fc = new Map<string, number>();
@@ -205,6 +210,19 @@ export function runMrp(input: MrpInput): MrpResult {
           message: `Mã ${itemCode} có nhu cầu nhưng chưa gán NCC (chính sách mua: MOQ, bội số...).`,
         });
       continue;
+    }
+    const sg = supsByItem.get(itemCode);
+    if (sg && sg.codes.length > 1 && sg.preferred === 0 && avgMonthlyDemand > 0) {
+      const names = sg.codes.map((c) => suppliers.get(c)?.supplierName ?? c);
+      alerts.push({
+        type: "supplier_needs_selection",
+        severity: "high",
+        itemCode,
+        supplierCode: sup.supplierCode,
+        month: null,
+        qty: null,
+        message: `${itemCode}: có ${sg.codes.length} NCC (${names.join(", ")}) nhưng chưa chọn NCC chính; đang tạm tính theo ${sup.supplierName}. Cần chọn NCC chính.`,
+      });
     }
     const lt = pick(pol.leadTimeDays, sup.leadTimeDays);
     if (!(lt > 0)) {
