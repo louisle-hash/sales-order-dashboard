@@ -100,7 +100,7 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
   ix.columns = [{ width: 10 }, { width: 22 }, { width: 14 }, { width: 14 }, { width: 4 }, { width: 30 }, { width: 14 }];
   ix.getRow(1).values = [x.en ? "Month" : "Tháng", x.en ? "Factor vs previous month (settings)" : "Hệ số so với tháng trước (cài đặt)", x.en ? "Level" : "Mức (chuỗi)", x.en ? "Seasonal index" : "Chỉ số mùa vụ"];
   ix.getRow(1).font = font({ bold: true, color: { argb: "FFFFFFFF" } }); ix.getRow(1).fill = fill(NAVY);
-  const fv = Array.from({ length: 12 }, (_, i) => { const f = Number(x.plannerFactors[i]); return Number.isFinite(f) && f >= 0 ? f : 1; });
+  const fv = Array.from({ length: 12 }, (_, i) => { const f = Number(x.plannerFactors[i]); return Number.isFinite(f) && f > 0 ? f : 1; });
   const prod = fv.reduce((a, b) => a * b, 1), step = prod > 0 ? Math.pow(prod, -1 / 12) : 1;
   const lv: number[] = []; fv.forEach((f, i) => lv.push(i === 0 ? 1 : lv[i - 1] * f * step));
   for (let m = 1; m <= 12; m++) {
