@@ -253,12 +253,11 @@ export default function App() {
                 </section>
               ) : ADMIN_PAGES.has(current.id) ? (
                 <AdminArea page={current.id} access={access} data={data} onSalesImported={() => setReload((r) => r + 1)} onPartsChanged={() => { void supplyParts(true); setReload((r) => r + 1); }} />
+              ) : current.id === "forecast" ? (
+                // Louis 2026-12-27: one table, forecast by Part Number by the rule; "Duyệt cho MRP" saves + approves it.
+                <SupplyArea page="forecastTable" access={access} salesRows={data?.sales.rows || null} />
               ) : PLAN_PAGES.has(current.id) ? (
-                <>
-                  <PlanPage id={current.id} />
-                  {/* Actual beside forecast by month, with $ values, yearly totals and Collection filters (the old Forecasting screen). */}
-                  {current.id === "forecast" ? <div className="plan-actuals"><SupplyArea page="forecasting" access={access} salesRows={data?.sales.rows || null} /></div> : null}
-                </>
+                <PlanPage id={current.id} />
               ) : SUPPLY_READY.has(current.id) ? (
                 <SupplyArea page={current.id} access={access} salesRows={data?.sales.rows || null} />
               ) : (

@@ -545,6 +545,18 @@ async function invokeFn(name, body) {
   return j;
 }
 
+/** Used by the React forecast table (web/src/screens/supply/ForecastTable.tsx): save the rule forecast as a version and approve it for MRP. */
+export async function publishForecast() {
+  const r = await invokeFn("forecast-run", {});
+  if (!r.forecastVersionId) throw new Error("forecast-run không trả về phiên bản.");
+  await rpc("approve_forecast_version", { p_version_id: r.forecastVersionId });
+  S.data = null; S.loadedAt = 0;
+  return r;
+}
+export async function approvedForecast() {
+  const x = await rest("forecast_version?select=id,version_name,status,start_month,end_month,approved_at,created_at&status=eq.approved&order=approved_at.desc&limit=1");
+  return x[0] || null;
+}
 /* ------------------------------------------------------------------ Forecast */
 const FC_STATUS = { draft: ["amber", "Bản nháp"], submitted: ["amber", "Chờ duyệt"], approved: ["green", "Đã duyệt · MRP dùng bản này"], locked: ["green", "Đã khoá"], archived: ["", "Lưu trữ"] };
 async function loadFcLines(id) {
