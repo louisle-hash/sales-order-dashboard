@@ -81,7 +81,7 @@ export default function Demand({ salesRows, parts, settings }: { salesRows: Sale
               <thead>
                 <tr>
                   <th>CF-PART GROUP</th><th>PART NUMBER</th><th>UOM</th>
-                  {months.map((m) => <th key={m} className={m <= demand.cutoffMonth ? "actual" : "forecast"}>{isEn() ? monShort(Number(m.slice(5, 7))) : `T${Number(m.slice(5, 7))}`}{m === demand.runningMonth ? "*" : ""}<small>{m === demand.runningMonth ? (isEn() ? `${m} · to date` : `${m} · tới nay`) : m}</small></th>)}
+                  {months.map((m) => <th key={m} className={m <= demand.cutoffMonth ? "actual" : "forecast"}>{isEn() ? monShort(Number(m.slice(5, 7))) : `T${Number(m.slice(5, 7))}`}<small>{m}</small></th>)} {/* U45: the running month is forecast now */}
                   <th>{`TỔNG ${year}`}</th>
                 </tr>
               </thead>

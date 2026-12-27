@@ -43,6 +43,9 @@ export default function PartDrill({ line, salesRows, parts, settings, plan, onCl
     return { cust, latest, series, act, fc, fac, customers: byCust.size, asp: totalQty ? totalRev / totalQty : 0,
       top: cust[0] && totalRev ? cust[0].revenue / totalRev : 0, next12: fc.slice(0, 12) };
   }, [line, salesRows, parts, settings]);
+  // unrounded chain: value before each month (base × mix, then × each month's factor)
+  const chain = v.next12.reduce<number[]>((acc, c, i) => { const prev = i === 0 ? line.collectionBaseQty * line.sizeMix : acc[i - 1] * v.fac(v.next12[i - 1].month); acc.push(prev); return acc; }, []);
+  const num2 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
   const sumQ = (cs: { qty: number }[]) => cs.reduce((a, c) => a + c.qty, 0), sumR = (cs: { revenue: number }[]) => cs.reduce((a, c) => a + c.revenue, 0);
 
   return (
@@ -92,9 +95,9 @@ export default function PartDrill({ line, salesRows, parts, settings, plan, onCl
             </div>
             <div className="table-wrap part-drill-calc">
               <table>
-                <thead><tr><th>{en ? "Month" : "Tháng"}</th><th className="num">{en ? "Previous month" : "Tháng trước"}</th><th className="num">{en ? "Month factor" : "Hệ số tháng"}</th><th className="num">Forecast Qty</th><th className="num">{en ? "Forecast $" : "Forecast $"}</th></tr></thead>
+                <thead><tr><th>{en ? "Month" : "Tháng"}</th><th className="num">{en ? "Previous month (unrounded)" : "Tháng trước (chưa làm tròn)"}</th><th className="num">{en ? "Month factor" : "Hệ số tháng"}</th><th className="num">{en ? "× factor, rounded up" : "× hệ số, làm tròn lên"}</th><th className="num">{en ? "Forecast $" : "Forecast $"}</th></tr></thead>
                 <tbody>{v.next12.map((c, i) => (
-                  <tr key={c.month}><td>{c.month}</td><td className="num">{num1.format(Math.round((i === 0 ? line.collectionBaseQty * line.sizeMix : v.next12[i - 1].qty) * 100) / 100)}</td><td className="num">{v.fac(c.month)}</td><td className="num"><b>{num1.format(c.qty)}</b></td><td className="num">{money.format(c.revenue)}</td></tr>
+                  <tr key={c.month}><td>{c.month}</td><td className="num">{num2.format(chain[i])}</td><td className="num">{v.fac(c.month)}</td><td className="num"><b>{num1.format(c.qty)}</b></td><td className="num">{money.format(c.revenue)}</td></tr>
                 ))}{!v.next12.length && <tr><td colSpan={5}>{en ? "No forecast months." : "Không có tháng forecast."}</td></tr>}</tbody>
               </table>
             </div>

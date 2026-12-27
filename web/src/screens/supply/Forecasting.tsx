@@ -95,7 +95,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     setExporting(true); setErr("");
     try {
       const buf = await forecastWorkbook({
-        groups: groups.map((g) => ({ title: g.productName, subtitle: `${g.category} · ${g.lines.length} Part`, lines: g.lines.map((l) => ({ category: partOf(l)?.declaredCategory || l.category, collection: l.productName, partNumber: l.partNumber, cells: Object.fromEntries(l.cells.map((c) => [c.month, { qty: c.qty, revenue: c.revenue }])) })) })),
+        groups: groups.map((g) => ({ title: g.productName, subtitle: `${g.category} · ${g.lines.length} Part`, lines: g.lines.map((l) => ({ category: partOf(l)?.declaredCategory || l.category, collection: l.productName, partNumber: l.partNumber, cells: Object.fromEntries(l.cells.map((c) => [c.month, { qty: c.qty, revenue: c.revenue }])), inputs: { modelBase: l.collectionBaseQty, part3: l.part3, model3: l.model3, asp: l.asp } })) })),
         months: plan.targetMonths, factors: settings.monthlyFactors, runningMonth: "", actualThrough: plan.cutoffMonth, dataThrough: plan.dataThrough, baseMonth: plan.baseMonth,
         filter: [cat !== "all" ? cat : "", col !== "all" ? col : "", q.trim()].filter(Boolean).join(" · "), en, monthLabel: label,
       });
@@ -128,7 +128,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         <TrendingUp />
         <div>
           <strong>Phương pháp forecast cơ sở</strong>
-          <span>Tháng đầu = Actual tháng làm nền của Product Model × tỷ trọng Part 3 tháng gần nhất × hệ số tháng đó; các tháng sau = forecast tháng trước × hệ số tháng (hệ số là mức tăng/giảm so với tháng trước). Không làm tròn. Sản phẩm mới có thể dùng lịch sử của Product Model thay thế đã cài đặt.</span>
+          <span>{en ? "First month = Product Model actual of the base month × Part mix of the last 3 months × that month's factor; each later month = previous month × its factor (the factor is growth vs the previous month). Each month is rounded up to a whole unit. New products can use the history of a substitute Product Model." : "Tháng đầu = Actual tháng làm nền của Product Model × tỷ trọng Part 3 tháng gần nhất × hệ số tháng đó; các tháng sau = forecast tháng trước × hệ số tháng (hệ số là mức tăng/giảm so với tháng trước). Mỗi tháng làm tròn lên số nguyên. Sản phẩm mới có thể dùng lịch sử của Product Model thay thế đã cài đặt."}</span>
         </div>
         <em>Chỉ Forecast = Yes · Không gồm Khai tử</em>
       </section>

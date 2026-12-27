@@ -8,6 +8,8 @@ export interface ForecastLine {
   key: string; industry: string; category: string; productName: string; modelName: string; partNumber: string; description: string; uom: string;
   sizeLabel: string; sizeRank: number; sparse: boolean; discontinued: boolean; collectionBaseQty: number; sizeMix: number; mixSource: string;
   historySourceProduct?: string; historySourceApplied: boolean; cells: Cell[];
+  /** formula inputs for the Excel export: part (or size-share) qty over B-2..B, model qty over B-2..B, ASP */
+  part3: number; model3: number; asp: number;
 }
 interface Acc { partNumber: string; description: string; uom: string; industry: string; category: string; productName: string; modelName: string; discontinued: boolean; monthly: Record<string, { qty: number; revenue: number }> }
 
@@ -79,18 +81,18 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
       if (q <= 0) { q = sum(months.flatMap((m) => ee.map(([, p]) => p.monthly[m]?.qty || 0))); rv = sum(months.flatMap((m) => ee.map(([, p]) => p.monthly[m]?.revenue || 0))); }
       const asp = q > 0 ? rv / q : 0;
       const mix = share.get(k) || 0, mixSource = "last-3";
-      // v(B) = model qty of B × mix; each month after = previous month × its factor (chained, no rounding). Starts at B+1, so the running month is forecast too.
+      // v(B) = model qty of B × mix; each month after = previous month × its factor (chained on unrounded values; each month's qty rounded up). Starts at B+1, so the running month is forecast too.
       let v = modelNow * mix;
       if (cutoff < lastTarget) monthRange(addMonths(cutoff, 1), lastTarget).forEach((m) => {
         const f = Number(factors[Number(m.slice(5, 7)) - 1]);
         v = Math.max(v * (Number.isFinite(f) && f >= 0 ? f : 1), 0);
-        const qty = Math.round(v * 1e4) / 1e4; // engine stores 4 decimals
+        const qty = v > 1e-9 ? Math.ceil(v - 1e-9) : 0; // Louis 2026-12-27: each month rounded up to a whole unit; the chain itself stays unrounded
         out[m] = { qty, revenue: qty * asp };
       });
       return {
         key: k, industry: he.industry, category: he.category, productName: he.productName, modelName: he.modelName, partNumber: he.partNumber, description: he.description, uom: he.uom,
         sizeLabel: sz.label, sizeRank: sz.rank, sparse: selling.length < 3, discontinued: he.discontinued, collectionBaseQty: modelNow, sizeMix: mix, mixSource,
-        historySourceProduct: map?.sourceProduct, historySourceApplied: applied,
+        historySourceProduct: map?.sourceProduct, historySourceApplied: applied, part3: applied ? mix * model3 : sum(last3.map((m) => he.monthly[m]?.qty || 0)), model3, asp,
         cells: targetMonths.map((m) => ({ month: m, qty: out[m]?.qty || 0, revenue: out[m]?.revenue || 0, kind: m <= cutoff ? "actual" : "forecast" })),
       } as ForecastLine;
     });

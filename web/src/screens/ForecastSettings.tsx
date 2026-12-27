@@ -74,6 +74,8 @@ function seasonality(rows: SalesRow[], parts: PartRow[], now = new Date()) {
   return { cutoffMonth: cutoff, lastDate: lastDay ? `${String(lastDay).padStart(2, "0")}/${String(cm).padStart(2, "0")}/${cur}` : "", partialMonth: partial ? cm : 0, priorAvg: ap, currentAvg: ac, currentYear: cur, priorYear: prev, months };
 }
 
+const V = (vi: string, en: string) => (isEn() ? en : vi);
+
 export default function ForecastSettings({ canEdit, salesRows }: { canEdit: boolean; products?: string[]; salesRows: SalesRow[] }) {
   const [settings, setSettings] = useState<Settings>({ monthlyFactors: [...DEFAULT], historyMappings: [] });
   const [draft, setDraft] = useState<Settings>(settings);
@@ -249,33 +251,32 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
       <section className="forecast-formula-card">
         <header><Calculator /><div><span>CÁCH TÍNH DỄ HIỂU</span><h3>Từ Product Model xuống từng Part/size</h3></div></header>
         <div className="forecast-formula-flow">
-          <article><b>01</b><strong>Lấy số bán tháng làm nền</strong><p>Tháng làm nền là tháng đủ gần nhất. Lấy tổng số bán của cả Product Model trong tháng đó, không chia hệ số. Tháng đó bằng 0 thì forecast bằng 0.</p></article>
-          <article><b>02</b><strong>Tính tỷ trọng Part/size</strong><p>Số bán của Part trong 3 tháng gần nhất ÷ số bán của cả Product Model trong 3 tháng đó.</p></article>
-          <article><b>03</b><strong>Nhân dồn hệ số tháng</strong><p>Hệ số là mức tăng/giảm so với tháng trước. Tháng đầu = số nền × tỷ trọng × hệ số tháng đó; mỗi tháng sau = forecast tháng trước × hệ số của tháng đó.</p></article>
-          <article><b>04</b><strong>Ra Forecast Part</strong><p>Giữ số lẻ, không làm tròn. Doanh thu dự kiến = Qty × giá bán bình quân gần nhất. Tháng đang chạy cũng có forecast.</p></article>
+          <article><b>01</b><strong>{V("Lấy số bán tháng làm nền", "Take the base month's sales")}</strong><p>{V("Tháng làm nền là tháng đủ gần nhất. Lấy tổng số bán của cả Product Model trong tháng đó, không chia hệ số. Tháng đó bằng 0 thì forecast bằng 0.", "The base month is the latest complete month. Take the whole Product Model's sales in that month, not divided by any factor. If it is 0, the forecast is 0.")}</p></article>
+          <article><b>02</b><strong>{V("Tính tỷ trọng Part/size", "Work out the Part/size mix")}</strong><p>{V("Số bán của Part trong 3 tháng gần nhất ÷ số bán của cả Product Model trong 3 tháng đó.", "Part sales over the last 3 months ÷ the whole Product Model's sales over those 3 months.")}</p></article>
+          <article><b>03</b><strong>{V("Nhân dồn hệ số tháng", "Chain the monthly factors")}</strong><p>{V("Hệ số là mức tăng/giảm so với tháng trước. Tháng đầu = số nền × tỷ trọng × hệ số tháng đó; mỗi tháng sau = forecast tháng trước × hệ số của tháng đó.", "A factor is the growth vs the previous month. First month = base × mix × its factor; each later month = previous month × its factor.")}</p></article>
+          <article><b>04</b><strong>{V("Ra Forecast Part", "Part forecast")}</strong><p>{V("Mỗi tháng làm tròn lên số nguyên (chuỗi nhân dồn vẫn giữ số lẻ). Doanh thu dự kiến = Qty × giá bán bình quân gần nhất. Tháng đang chạy cũng có forecast.", "Each month is rounded up to a whole unit (the chain keeps decimals). Expected revenue = Qty × latest average selling price. The running month has a forecast too.")}</p></article>
         </div>
         <div className="forecast-equation">
-          <span>CÔNG THỨC</span>
-          <strong>Forecast tháng đầu = Actual Product Model tháng làm nền × Tỷ trọng Part 3 tháng × Hệ số tháng đầu · Tháng sau = Forecast tháng trước × Hệ số tháng</strong>
-          <small>Giống file Excel của anh Louis (dòng "Growth compared to previous month")</small>
+          <span>{V("CÔNG THỨC", "FORMULA")}</span>
+          <strong>{V("Forecast tháng đầu = Actual Product Model tháng làm nền × Tỷ trọng Part 3 tháng × Hệ số tháng đầu · Tháng sau = Forecast tháng trước × Hệ số tháng", "First month = Product Model actual of the base month × Part mix (3 months) × first month factor · Later month = previous month × its factor")}</strong>
+          <small>{V("Giống file Excel gốc (dòng \"Growth compared to previous month\"); mỗi tháng làm tròn lên", "Same as the original Excel file (row \"Growth compared to previous month\"); each month rounded up")}</small>
         </div>
         <div className="forecast-example">
-          <div><span>VÍ DỤ MINH HỌA</span><strong>Tháng làm nền T11</strong></div>
+          <div><span>{V("VÍ DỤ MINH HỌA", "EXAMPLE")}</span><strong>{V("Tháng làm nền T11", "Base month Nov")}</strong></div>
           <div className="forecast-example-numbers">
-            <span><small>Product Model bán T11</small><b>86</b></span><i>×</i>
-            <span><small>Tỷ trọng Part 3 tháng</small><b>0,40</b></span><i>×</i>
-            <span><small>Hệ số T12</small><b>0,80</b></span><i>=</i>
-            <span className="result"><small>Forecast T12</small><b>27,5</b></span>
+            <span><small>{V("Product Model bán T11", "Product Model sold in Nov")}</small><b>86</b></span><i>×</i>
+            <span><small>{V("Tỷ trọng Part 3 tháng", "Part mix, 3 months")}</small><b>0.40</b></span><i>×</i>
+            <span><small>{V("Hệ số T12", "Dec factor")}</small><b>0.80</b></span><i>=</i>
+            <span className="result"><small>{V("27,52 → Forecast T12", "27.52 → Dec forecast")}</small><b>28</b></span>
           </div>
           <div className="forecast-example-numbers">
-            <span><small>Forecast T12</small><b>27,5</b></span><i>×</i>
-            <span><small>Hệ số T1</small><b>1,00</b></span><i>=</i>
-            <span><small>Forecast T1</small><b>27,5</b></span><i>×</i>
-            <span><small>Hệ số T2</small><b>1,10</b></span><i>=</i>
-            <span className="result"><small>Forecast T2</small><b>30,3</b></span>
+            <span><small>{V("Chuỗi T12 (chưa làm tròn)", "Dec chain (unrounded)")}</small><b>27.52</b></span><i>×</i>
+            <span><small>{V("Hệ số T1", "Jan factor")}</small><b>1.00</b></span><i>×</i>
+            <span><small>{V("Hệ số T2", "Feb factor")}</small><b>1.10</b></span><i>=</i>
+            <span className="result"><small>{V("30,27 → Forecast T2", "30.27 → Feb forecast")}</small><b>31</b></span>
           </div>
         </div>
-        <footer>Hệ số bằng 0 thì tháng đó và các tháng sau bằng 0; hệ số trống được tính là 1. Sản phẩm có mapping: số nền lấy theo Product Model nguồn tháng làm nền, tỷ trọng chia theo size của model nguồn trong 3 tháng gần nhất.</footer>
+        <footer>{V("Hệ số bằng 0 thì tháng đó và các tháng sau bằng 0; hệ số trống được tính là 1. Sản phẩm có mapping: số nền lấy theo Product Model nguồn tháng làm nền, tỷ trọng chia theo size của model nguồn trong 3 tháng gần nhất.", "A factor of 0 makes that month and every later month 0; a blank factor counts as 1. Mapped products: the base is the source Product Model's base-month sales, and the mix is split by size from the source model's last 3 months.")}</footer>
       </section>
     </div>
   );
