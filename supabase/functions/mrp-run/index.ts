@@ -79,8 +79,8 @@ Deno.serve(async (req) => {
       fetchAll(sb, "v_mrp_open_purchases", ["po_number", "item_code", "supplier_code", "eta_date", "open_qty", "source"]),
       fetchAll(sb, "v_mrp_previous_plan", ["plan_id", "item_code", "month", "supplier_code", "zone", "qty"]),
       fetchAll(sb, "v_mrp_open_sales", ["item_code", "month", "qty"]),
-      // bundle ordering (Havas): view added by Agent 2; until it exists, no bundles
-      fetchAll(sb, "v_mrp_bundle_components", ["supplier_code", "root_item_code", "component_item_code"]).catch(() => []),
+      // bundle ordering (Havas): parts per finished product for suppliers with order_mode bundle
+      fetchAll(sb, "v_mrp_bundle_components", ["supplier_code", "root_item_code", "component_item_code"]),
     ]);
 
     const input = toMrpInput({
