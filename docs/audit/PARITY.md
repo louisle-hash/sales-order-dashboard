@@ -745,6 +745,18 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 - U104, U105 với 420 nệm mô phỏng: "Dữ liệu cần bổ sung" đếm đủ, bấm liên kết thì tới đúng bảng, dòng cũ xếp cuối. Xuất danh sách, điền số bộ/kiện rồi nhập lại: 420/420 dòng đúng, MOQ giữ nguyên.
 - Chưa có lần chạy MRP nào bằng bản 7, nên chưa đối chiếu được kế hoạch thật.
 
+### Lần 51: nạp tồn kho không có cột ngày, lỗi lưu kết quả MRP (`d142d35`)
+
+- File tồn kho mẫu mới: số mã, số dòng, tổng giá trị trên màn hình và trên hệ thống thật khớp tính độc lập từ file. Chưa bấm "Ghi" thì không ghi gì, "Hủy" không ghi gì.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U106 | P1 | ĐÃ XỬ LÝ TẠM (migration `20261227101500`), chờ một lần chạy thật xác nhận | Lưu kết quả MRP quá 8 giây nên lần chạy bị hủy. Giới hạn của riêng hàm lưu đã nâng lên 60 giây; cách lâu dài là lưu theo từng phần |
+| U107 | P2 | MỞ (giao diện) | Nhập được ngày tồn kho ở tương lai; file có Month/Year của tháng đang chạy bị ghi là ngày cuối tháng. MRP lấy ngày lớn nhất nên các lần nạp sau bị bỏ qua |
+| U108 | P2 | MỞ (giao diện) | Chọn file khác khi đang chờ chọn ngày thì ô chọn ngày của file cũ vẫn còn, bấm "Ghi" sẽ ghi file cũ |
+| U109 | P2 | MỞ (giao diện) | Bản tiếng Anh của ô chọn ngày còn lẫn tiếng Việt |
+| U110 | P2 | MỞ (giao diện) | Màn hình lấy lần nạp gần nhất, MRP lấy ngày tồn kho lớn nhất, nên có thể dùng hai bản khác nhau. Màn Tồn kho chỉ ghi tháng/năm |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
