@@ -3,6 +3,7 @@
 
 import type {
   BomIssue,
+  BundleDef,
   ForecastAccuracy,
   InventoryPosition,
   MrpInput,
@@ -30,6 +31,7 @@ export interface DbRows {
   openPurchases: Row[]; // v_mrp_open_purchases
   previousPlan: Row[]; // v_mrp_previous_plan
   openSales?: Row[]; // v_mrp_open_sales (item_code, month, qty)
+  bundleComponents?: Row[]; // v_mrp_bundle_components (supplier_code, root_item_code, root_description, component_item_code, qty_per_root)
 }
 
 export function safetyStockFromRow(r: Row): SafetyStockPolicy | null {
@@ -69,6 +71,7 @@ export function toMrpInput(rows: DbRows): MrpInput {
     leadTimeDays: num(r.lead_time_days),
     bufferDays: num(r.buffer_days),
     containerCbm: numOrNull(r.container_cbm),
+    orderMode: r.order_mode === "bundle" ? "bundle" : "component",
   }));
 
   const policies: SupplierItemPolicy[] = rows.supplierItemPolicy.map((r) => ({
@@ -148,7 +151,23 @@ export function toMrpInput(rows: DbRows): MrpInput {
     qty: num(r.qty),
   }));
 
-  return { settings, suppliers, policies, forecast, forecastAccuracy, openSales, inventory, openPurchases, previousPlan, bomIssues };
+  // Finished products with a usable BOM: their own demand, for bundle-mode suppliers.
+  const makeForecast = rows.forecastDemand
+    .filter((r) => r.is_make === true && r.bom_status !== "missing" && r.bom_status !== "needs_selection")
+    .map((r) => ({ itemCode: str(r.item_code), month: str(r.month).slice(0, 7), qty: num(r.qty) }));
+  const bundleMap = new Map<string, BundleDef>();
+  for (const r of rows.bundleComponents ?? []) {
+    const k = `${str(r.supplier_code)}|${str(r.root_item_code)}`;
+    const b = bundleMap.get(k) ?? { supplierCode: str(r.supplier_code), rootCode: str(r.root_item_code), description: (r.root_description as string) ?? null, components: [] };
+    const q = num(r.qty_per_root);
+    const code = str(r.component_item_code);
+    const same = b.components.find((c) => c.itemCode === code);
+    if (q > 0) same ? (same.qtyPer += q) : b.components.push({ itemCode: code, qtyPer: q });
+    bundleMap.set(k, b);
+  }
+  const bundles = [...bundleMap.values()];
+
+  return { settings, suppliers, policies, forecast, makeForecast, bundles, forecastAccuracy, openSales, inventory, openPurchases, previousPlan, bomIssues };
 }
 
 /** Open POs without ETA are dropped by the loader; report them so the planner can fix the data. */

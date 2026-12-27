@@ -214,3 +214,54 @@ test("BOM rule: a forecast make item without a usable BOM raises a high alert in
   assert.deepEqual(a.map((x) => [x.type, x.itemCode, x.month, x.qty]), [["missing_bom", "FG-A", "2027-02", 15], ["bom_needs_selection", "FG-B", "2027-02", 7], ["missing_bom", "SEMI-D", "2027-01", 4], ["missing_bom", "FG-F", "2027-04", 3]]);
   assert.ok(!r.alerts.some((x) => x.itemCode === "FG-F" && x.type === "missing_policy")); // U85: only the BOM alert
 });
+
+test("bundle supplier: planned per mattress, part demand dropped, part POs turned into mattresses", () => {
+  const months = ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"];
+  const input: MrpInput = {
+    settings: { runDate: "2026-12-20", cycle: "2026-12", cycleDays: 30, horizonMonths: 6, needDay: 1, demandRule: "max", backorders: true, excessCoverMonths: 3 },
+    suppliers: [{ ...HAVAS, orderMode: "bundle" }, { supplierCode: "ALDA", supplierName: "Alda", leadTimeDays: 30 }],
+    policies: [
+      { supplierCode: "HAVAS", itemCode: "COVER-Q", unitCost: 20 },
+      { supplierCode: "HAVAS", itemCode: "FOAM-Q", unitCost: 30 },
+      { supplierCode: "HAVAS", itemCode: "GLUE", unitCost: 10 },
+      { supplierCode: "HAVAS", itemCode: "COVER-K", unitCost: 25 },
+      { supplierCode: "ALDA", itemCode: "TICK" },
+    ],
+    // exploded part demand from the DB (would be dropped for Havas parts)
+    forecast: months.flatMap((m) => [
+      { itemCode: "COVER-Q", month: m, qty: 10 },
+      { itemCode: "GLUE", month: m, qty: 0.5 },
+      { itemCode: "TICK", month: m, qty: 10 },
+    ]),
+    makeForecast: months.map((m) => ({ itemCode: "MAT-Q", month: m, qty: 10 })),
+    bundles: [
+      { supplierCode: "HAVAS", rootCode: "MAT-Q", description: "Mattress Queen", components: [
+        { itemCode: "COVER-Q", qtyPer: 1 }, { itemCode: "FOAM-Q", qtyPer: 2 }, { itemCode: "GLUE", qtyPer: 0.05 }] },
+      { supplierCode: "HAVAS", rootCode: "MAT-K", components: [{ itemCode: "COVER-K", qtyPer: 1 }] },
+    ],
+    inventory: [],
+    openPurchases: [
+      { itemCode: "COVER-Q", supplierCode: "HAVAS", poNumber: "P9", openQty: 15, etaDate: "2027-03-02" },
+      { itemCode: "FOAM-Q", supplierCode: "HAVAS", poNumber: "P9", openQty: 24, etaDate: "2027-03-05" },
+    ],
+  };
+  const r = runMrp(input);
+  const codes = r.items.map((i) => i.itemCode);
+  assert.ok(codes.includes("MAT-Q") && codes.includes("MAT-K") && codes.includes("TICK"));
+  assert.ok(!codes.includes("FOAM-Q") && !codes.includes("GLUE") && !codes.includes("COVER-K"));
+  // P9: 15 covers, 24 foams at 2 per mattress → 12 mattresses; 3 covers stay as a part line
+  const mq = r.items.find((i) => i.itemCode === "MAT-Q")!;
+  assert.equal(mq.months.find((m) => m.month === "2027-03")!.scheduledReceipts, 12);
+  assert.equal(mq.policy.unitCost, 20 + 60 + 0.5);
+  assert.equal(r.items.find((i) => i.itemCode === "COVER-Q")!.months.find((m) => m.month === "2027-03")!.scheduledReceipts, 3);
+  const plan = r.supplierPlans.find((p) => p.supplierCode === "HAVAS")!;
+  const line = plan.lines.find((l) => l.itemCode === "MAT-Q")!;
+  assert.equal(line.uom, "bộ");
+  assert.deepEqual(line.components!.map((c) => c.itemCode), ["COVER-Q", "FOAM-Q", "GLUE"]);
+  assert.ok(line.cells.every((c) => c.qty === 0 || c.qty === 10 || c.qty > 0));
+  // other supplier untouched
+  assert.equal(r.items.find((i) => i.itemCode === "TICK")!.months[2].forecastQty, 10);
+  // without bundle mode nothing changes
+  const off = runMrp({ ...input, suppliers: [HAVAS, input.suppliers[1]] });
+  assert.ok(off.items.some((i) => i.itemCode === "FOAM-Q") && !off.items.some((i) => i.itemCode === "MAT-Q"));
+});

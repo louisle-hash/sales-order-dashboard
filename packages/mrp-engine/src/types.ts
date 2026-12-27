@@ -101,6 +101,23 @@ export interface SupplierDefaults {
   bufferDays?: number | null;
   /** Optional container size (m3) to summarise shipping volume, e.g. 68 for 40HQ. */
   containerCbm?: number | null;
+  /** "bundle": the supplier is ordered per finished product (one line per mattress, qty in mattresses),
+   *  not per component. Default "component". */
+  orderMode?: "component" | "bundle";
+}
+
+/** One component of a bundle: qty of the component per 1 finished product. */
+export interface BundleComponent {
+  itemCode: string;
+  qtyPer: number;
+}
+
+/** What a bundle-mode supplier delivers for one finished product (its parts in the selected BOM). */
+export interface BundleDef {
+  supplierCode: string;
+  rootCode: string; // finished product (e.g. mattress) item code
+  description?: string | null;
+  components: BundleComponent[];
 }
 
 /** Per supplier × item. Any null field falls back to the supplier default. */
@@ -118,6 +135,8 @@ export interface SupplierItemPolicy {
   unitCbm?: number | null;
   unitCost?: number | null;
   isPreferred?: boolean;
+  /** Set on bundle lines: the supplier's components per 1 finished product. */
+  components?: BundleComponent[];
 }
 
 export type SafetyStockPolicy =
@@ -187,6 +206,10 @@ export interface MrpInput {
   previousPlan?: PreviousPlanLine[];
   /** Made-in-house items with demand whose BOM could not be used (no BOM, or several versions and none selected). */
   bomIssues?: BomIssue[];
+  /** Demand of made-in-house finished products (independent forecast), used for bundle-mode suppliers. */
+  makeForecast?: { itemCode: string; month: Month; qty: number }[];
+  /** Bundles of bundle-mode suppliers (see SupplierDefaults.orderMode). */
+  bundles?: BundleDef[];
 }
 
 export interface BomIssue {
@@ -257,6 +280,8 @@ export interface ItemPlan {
   openingAvailable: number;
   avgMonthlyDemand: number;
   months: ItemMonthPlan[];
+  /** Bundle line: the supplier's components per 1 finished product. */
+  bundleComponents?: BundleComponent[];
 }
 
 export interface ResolvedPolicy {
@@ -301,6 +326,8 @@ export interface SupplierPlanLine {
   uom: string | null;
   moqQty: number;
   orderMultiple: number;
+  /** Bundle line: components per 1 finished product (component qty = cell qty × qtyPer). */
+  components?: BundleComponent[];
   cells: {
     month: Month;
     zone: Zone;
