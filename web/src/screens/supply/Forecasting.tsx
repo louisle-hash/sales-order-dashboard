@@ -47,7 +47,7 @@ export default function Forecasting({ salesRows, parts, settings }: { salesRows:
           <h2>Forecast Sale 2026–2027</h2>
           <p>Actual đến kỳ dữ liệu mới nhất; các tháng tương lai là forecast theo Part Number.</p>
         </div>
-        <div className="forecast-cutoff"><CalendarRange /><div><small>ACTUAL ĐẾN</small><strong>{plan.cutoffMonth}</strong></div></div>
+        <div className="forecast-cutoff"><CalendarRange /><div><small>ACTUAL ĐẾN</small><strong>{plan.dataThrough ? plan.dataThrough.split("-").reverse().join("/") : plan.cutoffMonth}</strong>{plan.runningMonth ? <small>{isEn() ? `${plan.runningMonth} is still running (actual to date, no forecast added). Base month: ${plan.baseMonth}` : `${plan.runningMonth} chưa hết tháng (Actual tới nay, không cộng forecast). Tháng làm nền: ${plan.baseMonth}`}</small> : null}</div></div>
       </section>
       <section className="forecast-method">
         <TrendingUp />
@@ -85,7 +85,7 @@ export default function Forecasting({ salesRows, parts, settings }: { salesRows:
                 <th rowSpan={2}>TỔNG 2 NĂM</th>
               </tr>
               <tr>
-                {y26.map((m) => <th key={m} className={m <= plan.cutoffMonth ? "actual-head" : "forecast-head"}>{label(m)}</th>)}
+                {y26.map((m) => <th key={m} className={m <= plan.cutoffMonth ? "actual-head" : "forecast-head"} title={m === plan.runningMonth ? (isEn() ? "Month still running: actual to date" : "Tháng chưa hết: Actual tới nay") : undefined}>{label(m)}{m === plan.runningMonth ? "*" : ""}</th>)}
                 <th className="year-total-head">Total 2026</th>
                 {y27.map((m) => <th key={m} className="forecast-head">{label(m)}</th>)}
                 <th className="year-total-head">Total 2027</th>

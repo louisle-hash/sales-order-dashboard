@@ -13,7 +13,14 @@ interface Acc { partNumber: string; description: string; uom: string; industry: 
 
 export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: ForecastSettingsData, now = new Date()) {
   const thisMonth = ymOf(now);
-  const cutoff = rows.reduce((best, r) => { const d = saleDate(r); if (!d || (r.shippedQty === 0 && r.revenue === 0)) return best; const m = ymOf(d); return m > thisMonth ? best : m > best ? m : best; }, "") || thisMonth;
+  // dataMonth = last month with sales (actuals shown up to here, may still be running).
+  // cutoff = last COMPLETE month, the base of the forecast, same rule as the engine (salesHistory lastCompleteMonth; U24).
+  let maxDay = "";
+  for (const r of rows) { const d = saleDate(r); if (!d || (r.shippedQty === 0 && r.revenue === 0)) continue; const m = ymOf(d); if (m > thisMonth) continue; const k = `${m}-${String(d.getDate()).padStart(2, "0")}`; if (k > maxDay) maxDay = k; }
+  const dataMonth = maxDay ? maxDay.slice(0, 7) : thisMonth;
+  const dim = new Date(Number(dataMonth.slice(0, 4)), Number(dataMonth.slice(5, 7)), 0).getDate();
+  const runningMonth = maxDay && Number(maxDay.slice(8, 10)) < dim ? dataMonth : "";
+  const cutoff = runningMonth ? addMonths(dataMonth, -1) : dataMonth;
   const targetMonths = monthRange("2026-01", "2027-12"), lastTarget = "2027-12";
   const res = partResolver(parts);
   const eligible = parts.filter((p) => p.isActive && p.forecastEnabled && p.lifecycleStatus !== "death");
@@ -28,7 +35,7 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
     const d = saleDate(r);
     if (!d || (r.shippedQty === 0 && r.revenue === 0)) continue;
     const m = ymOf(d);
-    if (m > cutoff) continue;
+    if (m > dataMonth) continue;
     const p = res.resolve(r.product, r.description);
     if (!p) continue;
     const a = all.get(`${p.partNumber}|||${p.uom || r.uom || "—"}`);
@@ -71,7 +78,7 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
       const selling = months.filter((m) => sum(ee.map(([, p]) => p.monthly[m]?.qty || 0)) > 0);
       const own = Object.keys(he.monthly).sort();
       const out: Record<string, { qty: number; revenue: number }> = {};
-      monthRange(own[0] || addMonths(cutoff, -11), cutoff).forEach((m) => { out[m] = he.monthly[m] || { qty: 0, revenue: 0 }; });
+      monthRange(own[0] || addMonths(cutoff, -11), dataMonth).forEach((m) => { out[m] = he.monthly[m] || { qty: 0, revenue: 0 }; });
       const last6 = monthRange(addMonths(cutoff, -5), cutoff);
       let q = sum(last6.flatMap((m) => ee.map(([, p]) => p.monthly[m]?.qty || 0))), rv = sum(last6.flatMap((m) => ee.map(([, p]) => p.monthly[m]?.revenue || 0)));
       if (q <= 0) { q = sum(months.flatMap((m) => ee.map(([, p]) => p.monthly[m]?.qty || 0))); rv = sum(months.flatMap((m) => ee.map(([, p]) => p.monthly[m]?.revenue || 0))); }
@@ -79,20 +86,21 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
       const Z = sum(ytd.map((m) => he.monthly[m]?.qty || 0)), ve = sum(t12.map((m) => he.monthly[m]?.qty || 0));
       const mixSource = applied ? G : K > 0 ? "ytd" : V > 0 ? "trailing-12" : "equal";
       const mix = applied ? (se > 0 ? (L.get(k) || 0) / se : 1 / Math.max(T.length, 1)) : K > 0 ? Z / K : V > 0 ? ve / V : 1 / Math.max(T.length, 1);
-      if (cutoff < lastTarget) monthRange(addMonths(cutoff, 1), lastTarget).forEach((m) => {
+      // no forecast on top of the running month's actual: forecast starts after the last month with data
+      if (dataMonth < lastTarget) monthRange(addMonths(dataMonth, 1), lastTarget).forEach((m) => {
         const f = Number(factors[Number(m.slice(5, 7)) - 1]);
-        const v = Math.max(base * mix * (Number.isFinite(f) ? f : 1), 0), qty = v > 0 ? Math.ceil(v) : 0;
+        const v = Math.max(base * mix * (Number.isFinite(f) ? f : 1), 0), qty = v > 0 ? Math.ceil(v - 1e-9) : 0; // same tolerance as the engine (U25)
         out[m] = { qty, revenue: qty * asp };
       });
       return {
         key: k, industry: he.industry, category: he.category, productName: he.productName, modelName: he.modelName, partNumber: he.partNumber, description: he.description, uom: he.uom,
         sizeLabel: sz.label, sizeRank: sz.rank, sparse: selling.length < 3, discontinued: he.discontinued, collectionBaseQty: base, sizeMix: mix, mixSource,
         historySourceProduct: map?.sourceProduct, historySourceApplied: applied,
-        cells: targetMonths.map((m) => ({ month: m, qty: out[m]?.qty || 0, revenue: out[m]?.revenue || 0, kind: m <= cutoff ? "actual" : "forecast" })),
+        cells: targetMonths.map((m) => ({ month: m, qty: out[m]?.qty || 0, revenue: out[m]?.revenue || 0, kind: m <= dataMonth ? "actual" : "forecast" })),
       } as ForecastLine;
     });
   }).sort((a, b) => +(a.industry === "Foam") - +(b.industry === "Foam") || a.category.localeCompare(b.category, undefined, { sensitivity: "base" }) || a.productName.localeCompare(b.productName, undefined, { sensitivity: "base" }) || a.modelName.localeCompare(b.modelName, undefined, { numeric: true, sensitivity: "base" }) || a.sizeRank - b.sizeRank || a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true, sensitivity: "base" }));
-  return { cutoffMonth: cutoff, targetMonths, lines };
+  return { cutoffMonth: dataMonth, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines };
 }
 
 /** Month totals over a set of lines (legacy _2). */

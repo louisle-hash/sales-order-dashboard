@@ -72,7 +72,7 @@ export function chosenBom(pn: string, defs: BomDef[], sel: Map<string, BomSelect
 export interface MaterialSource { finishedGoodPartNumber: string; finishedGoodDescription: string; bomNumber: string; revision: string; usagePerFinishedUnit: number; finishedGoodQty: Record<string, number>; materialQty: Record<string, number> }
 export interface MaterialLine { key: string; partGroup: string; partNumber: string; description: string; uom: string; cells: { month: string; qty: number; kind: "actual" | "forecast" }[]; sources: MaterialSource[] }
 /** Level-one material demand from the forecast lines (legacy FI). */
-export function materialDemand(plan: { cutoffMonth: string; targetMonths: string[]; lines: ForecastLine[] }, defs: BomDef[], selections: BomSelection[], parts: PartRow[]) {
+export function materialDemand(plan: { cutoffMonth: string; runningMonth?: string; targetMonths: string[]; lines: ForecastLine[] }, defs: BomDef[], selections: BomSelection[], parts: PartRow[]) {
   const outs = new Map<string, BomDef[]>();
   defs.forEach((d) => { const k = normPn(d.output.partNumber); outs.set(k, [...(outs.get(k) || []), d]); });
   const sel = new Map(selections.map((s) => [normPn(s.outputPartNumber), s]));
@@ -105,5 +105,5 @@ export function materialDemand(plan: { cutoffMonth: string; targetMonths: string
   }
   const lines = [...mats.values()].filter((l) => l.cells.some((c) => c.qty > 0)).sort((a, b) => a.partGroup.localeCompare(b.partGroup, undefined, { numeric: true }) || a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true }));
   const sortN = (s: Set<string>) => [...s].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  return { cutoffMonth: plan.cutoffMonth, targetMonths: plan.targetMonths, lines, linkedFinishedGoods: linked.size, missingBomPartNumbers: sortN(missing), selectionRequiredPartNumbers: sortN(needChoice) };
+  return { cutoffMonth: plan.cutoffMonth, runningMonth: plan.runningMonth || "", targetMonths: plan.targetMonths, lines, linkedFinishedGoods: linked.size, missingBomPartNumbers: sortN(missing), selectionRequiredPartNumbers: sortN(needChoice) };
 }

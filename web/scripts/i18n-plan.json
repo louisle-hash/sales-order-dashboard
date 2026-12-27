@@ -1,7 +1,7 @@
 {
 "exact": {
 "7 sheet: NCC + lead time, chính sách mã hàng, forecast, BOM, tồn kho, PO đang về, đơn bán đang mở.": "7 sheets: suppliers + lead time, item policies, forecast, BOM, inventory, incoming POs, open sales orders.",
-"App tự tính forecast từ file bán hàng mới nhất và Part Master theo công thức của app cũ (doanh số tháng chốt × tỷ trọng mã × hệ số mùa vụ). Tạo bản nháp, kiểm tra, rồi bấm Duyệt. MRP chỉ dùng bản đã duyệt.": "The app calculates the forecast from the latest sales file and Part Master with the old app's formula (cutoff-month sales × item mix × seasonality factor). Create a draft, check it, then press Approve. MRP only uses the approved version.",
+"App tự tính forecast từ file bán hàng mới nhất và Part Master theo công thức (doanh số tháng đủ gần nhất ÷ hệ số mùa vụ của tháng đó × tỷ trọng mã × hệ số mùa vụ tháng dự báo). Tạo bản nháp, kiểm tra, rồi bấm Duyệt. MRP chỉ dùng bản đã duyệt.": "The app calculates the forecast from the latest sales file and Part Master with the formula (latest complete month's sales ÷ that month's seasonality factor × item mix × forecast month's seasonality factor). Create a draft, check it, then press Approve. MRP only uses the approved version.",
 "Biểu đồ cột chồng số lượng hàng về theo tháng và nhà cung cấp": "Stacked bar chart of incoming quantity by month and supplier",
 "Biểu đồ tồn dự kiến theo tháng": "Projected stock by month chart",
 "Bán hàng đến": "Sales through",

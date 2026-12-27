@@ -574,7 +574,7 @@ function vForecast() {
   const pre = S.fcPreview;
   const tools = can.edit() ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" id="fcPreview">${ic("trend")}Xem trước forecast</button><button class="primary" id="fcSave">${ic("check")}Tạo forecast (bản nháp)</button></div>` : "";
   const warn = (w) => (w && w.length ? `<div class="note"><b>Lưu ý:</b><ul>${w.map((x) => `<li>${esc(typeof x === "string" ? x : x.message || JSON.stringify(x))}</li>`).join("")}</ul></div>` : "");
-  return `<section class="hero"><div><span>FORECAST · TỰ TÍNH TỪ LỊCH SỬ BÁN</span><h2>${approved ? `Đang dùng: ${esc(approved.version_name)}` : "Chưa có forecast được duyệt"}</h2><p>App tự tính forecast từ file bán hàng mới nhất và Part Master theo công thức của app cũ (doanh số tháng chốt × tỷ trọng mã × hệ số mùa vụ). Tạo bản nháp, kiểm tra, rồi bấm Duyệt. MRP chỉ dùng bản đã duyệt.</p></div>
+  return `<section class="hero"><div><span>FORECAST · TỰ TÍNH TỪ LỊCH SỬ BÁN</span><h2>${approved ? `Đang dùng: ${esc(approved.version_name)}` : "Chưa có forecast được duyệt"}</h2><p>App tự tính forecast từ file bán hàng mới nhất và Part Master theo công thức (doanh số tháng đủ gần nhất ÷ hệ số mùa vụ của tháng đó × tỷ trọng mã × hệ số mùa vụ tháng dự báo). Tạo bản nháp, kiểm tra, rồi bấm Duyệt. MRP chỉ dùng bản đã duyệt.</p></div>
     <div class="meta"><div><small>Bản đã duyệt</small><b>${approved ? dmy(approved.approved_at || approved.created_at) : "—"}</b></div><div><small>Số phiên bản</small><b>${V.length}</b></div></div></section>
   ${fresh}
   <section class="panel"><div class="panel-head"><div><h2>Tạo forecast mới</h2><p>Xem trước không lưu gì. Tạo forecast sẽ lưu thành bản nháp, chưa ảnh hưởng MRP cho tới khi được duyệt.</p></div>${tools}</div>
