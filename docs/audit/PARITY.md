@@ -266,18 +266,36 @@ Yêu cầu mới: app chỉ có một phần Hoạch định cung ứng, theo th
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U1 | P1 | LỖI | Chọn "BOM cho MRP" ở màn BOM không ảnh hưởng tới Chạy MRP cho đến lần nhập file tiếp theo: MRP mới chỉ đọc lựa chọn này khi `sync_planning_master_from_imports` chạy, mà hàm đó chỉ được gọi sau khi nhập file |
-| U2 | P1 | LỖI | Dữ liệu các màn hoạch định chỉ tải một lần. Nhập file ở Quản trị dữ liệu xong quay lại vẫn thấy số cũ cho tới khi tải lại trang; nút "Tải lại" trước đây đã mất, `reloadPlan` chưa được gọi ở đâu |
-| U3 | P1 | LỖI | Bấm Chạy MRP rồi sang màn khác trước khi xong: chương trình báo lỗi khi hiện thông báo, kết quả mới không được tải, quay lại vẫn thấy lần chạy cũ |
-| U4 | P1 | LỖI | Ô chú thích của biểu đồ chèn tên NCC dưới dạng HTML, nên tên chứa mã lệnh sẽ được chạy trong trình duyệt. Lỗi có từ bản `supply/`, nay nằm trong app chính |
-| U5 | P2 | LỖI | Khi không tải được thư viện Excel từ CDN, bản dự phòng trỏ sai chỗ (`vendor/` thay vì `supply/vendor/`), nên không xuất hay nạp Excel được |
-| U6 | P2 | THIẾU | Tiếng Anh: 5 mục menu mới và nội dung 6 màn hoạch định còn tiếng Việt, lẫn vài chữ dịch sai nghĩa ("Date 7", "FULFILLED") |
-| U7 | P2 | THIẾU | Số NCC quá hạn đặt PO cạnh mục Tổng quan trong menu không còn |
+| U1 | P1 | ĐẠT (lần 9) | Chọn "BOM cho MRP" ở màn BOM không ảnh hưởng tới Chạy MRP cho đến lần nhập file tiếp theo: MRP mới chỉ đọc lựa chọn này khi `sync_planning_master_from_imports` chạy, mà hàm đó chỉ được gọi sau khi nhập file |
+| U2 | P1 | CÒN MỘT PHẦN (lần 9) | Dữ liệu các màn hoạch định chỉ tải một lần. Nhập file ở Quản trị dữ liệu xong quay lại vẫn thấy số cũ cho tới khi tải lại trang; nút "Tải lại" trước đây đã mất, `reloadPlan` chưa được gọi ở đâu |
+| U3 | P1 | ĐẠT (lần 9) | Bấm Chạy MRP rồi sang màn khác trước khi xong: chương trình báo lỗi khi hiện thông báo, kết quả mới không được tải, quay lại vẫn thấy lần chạy cũ |
+| U4 | P1 | ĐẠT (lần 9) | Ô chú thích của biểu đồ chèn tên NCC dưới dạng HTML, nên tên chứa mã lệnh sẽ được chạy trong trình duyệt. Lỗi có từ bản `supply/`, nay nằm trong app chính |
+| U5 | P2 | ĐẠT (lần 9) | Khi không tải được thư viện Excel từ CDN, bản dự phòng trỏ sai chỗ (`vendor/` thay vì `supply/vendor/`), nên không xuất hay nạp Excel được |
+| U6 | P2 | CÒN MỘT PHẦN (lần 9) | Tiếng Anh: 5 mục menu mới và nội dung 6 màn hoạch định còn tiếng Việt, lẫn vài chữ dịch sai nghĩa ("Date 7", "FULFILLED") |
+| U7 | P2 | ĐẠT (lần 9) | Số NCC quá hạn đặt PO cạnh mục Tổng quan trong menu không còn |
 
 Chức năng của màn cũ chưa có ở màn mới:
 
 - **MRP cũ**: đặt mức dịch vụ, sai số forecast và độ lệch lead time để tính tồn an toàn; lọc theo nhóm, trạng thái, tìm mã; bảng "Cách ra con số".
 - **Forecasting cũ**: Actual cạnh Forecast 2026–2027, giá trị $, tổng năm, gộp và lọc theo Collection, danh mục.
+
+### Lần 9: kiểm tra lại các lỗi U (commit `21f1cd8`)
+
+- **Đã đạt**: chọn BOM cho MRP đồng bộ ngay; rời màn khi MRP đang chạy không còn lỗi và quay lại thấy kết quả mới; tên NCC không còn chạy được mã lệnh; xuất Excel khi CDN không tải được; số NCC quá hạn trên menu; nút "Tải lại".
+- **Bảng Actual cạnh Forecast** (nằm dưới màn Forecast & phê duyệt): chữ, số, tìm kiếm và hai bộ lọc khớp màn Forecasting cũ.
+- **Cài tồn an toàn**: lưu đúng giá trị; người xem không sửa được. Migration `20261227090000` chạy được trên cơ sở dữ liệu tạm, chạy lại lần hai không lỗi, các test SQL vẫn đạt. Mã có tồn an toàn riêng (số lượng cố định hoặc cách tính riêng) được giữ. **Chưa áp dụng trên hệ thống thật.** Khi áp dụng, mặc định bật ngay (95%, sai số 15%, lệch 7 ngày) cho mọi mã chưa có cài đặt riêng, nên lượng đề xuất của MRP sẽ tăng.
+- **Không phát sinh lệch**: 54 so sánh bán hàng, màn cấp quyền, 5 màn cung ứng giữ lại, 6 màn hoạch định và nội dung ghi.
+- Chưa có ở màn mới: lọc theo nhóm, trạng thái, tìm mã và bảng "Cách ra con số" của MRP cũ.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U2 | P2 | LỖI | Nhập file rồi mở lại màn hoạch định trong vòng 60 giây vẫn thấy số cũ. Cần gọi `reloadPlan` sau khi nhập file và sau khi chọn BOM |
+| U6 | P2 | THIẾU | Tiếng Anh còn câu lẫn tiếng Việt ở Tổng quan ("còn 18 days", "LT 90 ngày", "hết hàng T9/2026") và Kế hoạch NCC ("with PO cho Dec 2026 và forecast 8 tháng tiếp theo", "hạn 09/08") |
+| U8 | P2 | LỖI | Chú thích biểu đồ mã hoá tên NCC hai lần: "A & B" hiện thành "A &amp;amp; B" |
+| U9 | P2 | LỖI | Ô cài tồn an toàn nhận sai số 250% dù giới hạn là 100; xoá trống ô thì lưu thành 0 |
+| U10 | P2 | LỖI | Một dòng kế hoạch thiếu ngày về làm trắng cả app, vì lỗi khi vẽ màn hoạch định không được chặn lại |
+| U11 | P2 | LỖI | Dòng "Tải lúc…" trống khi dữ liệu đã được tải trước lúc mở màn |
+| U12 | P2 | THIẾU | Dựng lại cơ sở dữ liệu từ repo chưa đủ: thiếu cột `dashboard_shared_config.updated_by` và quyền đọc/ghi (RLS policy) của `inventory_imports`, `inventory_import_rows`. Hệ thống thật đã có đủ quyền này |
 
 ## 8. Chưa kiểm tra được
 
