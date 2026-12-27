@@ -391,6 +391,25 @@ Bảng cũ (tỷ lệ so với tháng trước, số SO) được thay theo yêu
 - 21/21 kiểm thử của phần tính đạt. `forecast-run` trên hệ thống thật là version 3, chỉ kiểm tra số phiên bản, chưa chạy thử trên hệ thống thật.
 - Lưu ý: một tháng được coi là đủ khi có dòng bán vào ngày cuối tháng. Nếu ngày cuối tháng không bán gì, tháng đó chỉ thành tháng chốt sau khi nạp dữ liệu của tháng kế tiếp. Hai bên dùng chung quy tắc này.
 
+### Lần 18: bảng forecast theo Part Number (commit `a6b560f`, `94be879`, `652799d`)
+
+- Số trong bảng khớp số `forecast-run` sẽ lưu: lệch 0 trong 4.160 ô ở bốn trường hợp (tiếng Việt, tiếng Anh, điện thoại, có lịch sử thay thế). Riêng tháng đang chạy, bảng hiện số bán tới nay, còn bản lưu ghi forecast cả tháng. Đây là chủ ý; khi chạy MRP, tháng này chỉ tính phần ngày còn lại.
+- Dòng tổng, tổng năm, tìm kiếm và bộ lọc Collection đúng.
+- "Duyệt cho MRP" lưu rồi mới duyệt. Khi lưu hoặc duyệt lỗi, màn hình báo lỗi và không đổi bản đang dùng. Chỉ thử trên dữ liệu mẫu, chưa bấm trên hệ thống thật.
+- Quyền: planner sửa được danh mục nhưng không có nút duyệt. Tài khoản chỉ xem thấy danh mục dạng chữ.
+- Xuất Excel: 5 file đọc lại khớp bảng 100%, gồm cả dòng tổng, bản đang lọc và bản tiếng Anh. File mở được bằng LibreOffice, chưa mở bằng Excel thật.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U28 | P1 | LỖI | Đổi danh mục cho một Part làm model bị tách thành hai nhóm trên màn hình, nên forecast trên bảng đổi, còn bản lưu cho MRP không đổi. Thử đổi một Part trong model có hai Part: lệch 18 ô. Hiện dữ liệu thật chưa có model nào bị tách, nhưng sẽ xảy ra khi sửa từng Part |
+| U29 | P2 | LỖI | Đổi danh mục xong, dòng nhảy sang chỗ khác vì bảng xếp theo danh mục (thử: từ vị trí 184 lên 77) |
+| U30 | P2 | LỖI (đọc mã) | Đổi danh mục ở bảng này không nạp lại các màn bán hàng như khi sửa ở Master Data, nên phân loại ở đó còn cũ đến khi tải lại trang |
+| U31 | P2 | LỖI | Không đọc được Cài đặt Forecast thì bảng lặng lẽ dùng hệ số mặc định, vẫn bấm duyệt được, và bản lưu dùng hệ số khác với bảng |
+| U32 | P2 | LỖI | `forecast-run` trả về danh sách mã bị bỏ qua và cảnh báo nhưng màn hình không hiện. Hiện cả 504 mã thật đều có trong danh mục hàng nên chưa mã nào bị bỏ |
+| U33 | P2 | LỖI | Từ tháng 1/2027, bản lưu có 13 tháng, đến 01/2028, còn bảng dừng ở 12/2027. Tháng cuối được duyệt mà không nhìn thấy |
+| U34 | P2 | LỖI | Tên Part dài tràn khỏi cột cố định, đè lên cột bên cạnh. Trên điện thoại, cột cố định chiếm khoảng 3/4 bề ngang và ô chọn Collection bị cắt |
+| U35 | P2 | LỖI | Excel: dòng TỔNG là số cố định, lọc trong Excel thì tổng không đổi. Tên file lấy ngày theo giờ UTC, nên trước 7 giờ sáng ghi ngày hôm trước |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
