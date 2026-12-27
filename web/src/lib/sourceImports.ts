@@ -32,6 +32,15 @@ async function sheet(file: File, name?: string): Promise<Cell[][]> {
   return (await readXlsxFile(file, { sheet: 1 })) as Cell[][];
 }
 
+/** Fishbowl exports CSV; Excel copies of the same export are also accepted. Returns text cells like a CSV read. */
+const isXlsx = (file: File, b: ArrayBuffer) => /\.xlsx?$/i.test(file.name) || (new Uint8Array(b.slice(0, 2))[0] === 0x50 && new Uint8Array(b.slice(0, 2))[1] === 0x4b);
+const cellText = (v: Cell) => v instanceof Date ? `${v.getUTCMonth() + 1}/${v.getUTCDate()}/${v.getUTCFullYear()}` : typeof v === "boolean" ? (v ? "TRUE" : "FALSE") : v == null ? "" : String(v);
+async function table(file: File, sheetName?: string): Promise<string[][]> {
+  const b = await file.arrayBuffer();
+  if (isXlsx(file, b)) return (await sheet(file, sheetName)).map((r) => r.map(cellText));
+  return csv(decodeUtf8(b));
+}
+
 // ---------- shared upload: header row "uploading" -> chunks -> count verify -> "complete" (or "failed") ----------
 async function upload(head: string, rowsTable: string, header: Record<string, unknown>, rows: Record<string, unknown>[], chunk: number, onProgress?: (d: number, t: number) => void) {
   const s = readSession();
@@ -117,7 +126,7 @@ export const INVENTORY_LOCATIONS = ["WC-Stock", "WC-Receiving", "WC-Production",
 const LOC = new Map(INVENTORY_LOCATIONS.map((l) => [l.toLowerCase(), l]));
 const numOrNull = (v: Cell) => { const t = Number(typeof v === "string" ? v.replace(/[$,\s]/g, "") : v); return Number.isFinite(t) ? t : null; };
 export async function parseInventoryFile(file: File) {
-  const aoa = await sheet(file, "Inventory Data");
+  const aoa = await table(file, "Inventory Data");
   if (aoa.length < 2) throw new Error("File tồn kho không có dòng dữ liệu.");
   const head = aoa[0].map((h) => String(h ?? "").trim());
   const col = new Map(head.map((h, i) => [h, i]));
@@ -179,7 +188,7 @@ const usDate = (v: unknown) => {
   return dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d ? null : `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 };
 export async function parsePurchasingFile(file: File) {
-  const n = csv(decodeUtf8(await file.arrayBuffer()));
+  const n = await table(file);
   if (n.length < 3) throw new Error("PurchaseOrder.csv thiếu hai dòng tiêu đề bắt buộc.");
   if (!PO_HEAD.every((h, i) => n[0]?.[i] === h)) throw new Error("Dòng tiêu đề thứ nhất của PurchaseOrder.csv không đúng định dạng PO của Fishbowl.");
   if (n[1]?.[0] !== "Flag" || n[1]?.[1] !== "POItemTypeID" || n[1]?.[2] !== "PartNumber") throw new Error("Dòng tiêu đề thứ hai của PurchaseOrder.csv không đúng định dạng dòng hàng của Fishbowl.");
@@ -210,7 +219,7 @@ export async function uploadPurchasing(fileName: string, p: Awaited<ReturnType<t
 const BOM_HEAD = ["BOM NUMBER", "BOM DESCRIPTION", "BOM ACTIVE", "REVISION", "ITEM TYPE", "ITEM DESCRIPTION", "PART NUMBER", "QUANTITY", "UOM", "CONFIGURATION SORT ORDER"];
 const bomKey = (b: string, r: string) => `${b}\u0000${r}`;
 export async function parseBomFile(file: File, forecastParts: Set<string>) {
-  const buf = await file.arrayBuffer(), n = csv(decodeUtf8(buf));
+  const buf = await file.arrayBuffer(), n = await table(file);
   if (n.length < 2) throw new Error("File BOM không có dòng dữ liệu.");
   const col = new Map(n[0].map((h, i) => [h.trim(), i]));
   const miss = BOM_HEAD.filter((h) => !col.has(h));

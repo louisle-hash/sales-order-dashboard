@@ -13,10 +13,10 @@ type Status = Record<string, any> & { revision: number };
 // Same order, names, icons and texts as legacy Qpe.
 const SOURCES: { id: Kind; icon: typeof Boxes; name: string; desc: string; accept: string; sample: string; q: string }[] = [
   { id: "part", icon: PackageSearch, name: "Part Master", desc: "Nguồn chuẩn Part, UOM, CF-Part Group, ngành, Collection và Lead time.", accept: ".csv,.xlsx,.xls", sample: "Part.csv / American-Star-Part-Master.xlsx", q: "part_master_imports?select=id,file_name,row_count,active_row_count,imported_at" },
-  { id: "inventory", icon: Boxes, name: "Tồn kho", desc: "Tự chọn kỳ mới nhất và chỉ lấy sáu location được phê duyệt cho MRP.", accept: ".xlsx,.xls", sample: "Inventory.xlsx", q: "inventory_imports?select=id,file_name,snapshot_year,snapshot_month,included_row_count,item_count,imported_at" },
-  { id: "purchasing", icon: ShoppingCart, name: "Mua hàng", desc: "PO Fishbowl dùng cho Ongoing, giá NCC, NCC ưu tiên và hàng đang về.", accept: ".csv", sample: "PurchaseOrder.csv", q: "purchase_order_imports?select=id,file_name,row_count,po_count,imported_at" },
+  { id: "inventory", icon: Boxes, name: "Tồn kho", desc: "Tự chọn kỳ mới nhất và chỉ lấy sáu location được phê duyệt cho MRP.", accept: ".csv,.xlsx,.xls", sample: "Inventory.csv / Inventory.xlsx", q: "inventory_imports?select=id,file_name,snapshot_year,snapshot_month,included_row_count,item_count,imported_at" },
+  { id: "purchasing", icon: ShoppingCart, name: "Mua hàng", desc: "PO Fishbowl dùng cho Ongoing, giá NCC, NCC ưu tiên và hàng đang về.", accept: ".csv,.xlsx,.xls", sample: "PurchaseOrder.csv", q: "purchase_order_imports?select=id,file_name,row_count,po_count,imported_at" },
   { id: "sales", icon: FileSpreadsheet, name: "Bán hàng", desc: "Nguồn Sales Order cho toàn bộ phân tích bán hàng, Forecast và Demand.", accept: ".csv,.xlsx,.xls", sample: "Sales Order Summary.csv", q: "dashboard_imports?select=id,file_name,row_count,imported_at" },
-  { id: "bom", icon: Database, name: "Cấu trúc BOM", desc: "Chỉ lưu BOM Active, giữ đủ dòng vật tư lặp để tính Demand và MRP cấp 1.", accept: ".csv", sample: "BillOfMaterialsDetails.csv", q: "bom_imports?select=id,file_name,stored_row_count,bom_count,output_count,imported_at" },
+  { id: "bom", icon: Database, name: "Cấu trúc BOM", desc: "Chỉ lưu BOM Active, giữ đủ dòng vật tư lặp để tính Demand và MRP cấp 1.", accept: ".csv,.xlsx,.xls", sample: "BillOfMaterialsDetails.csv", q: "bom_imports?select=id,file_name,stored_row_count,bom_count,output_count,imported_at" },
 ];
 const n0 = (v: unknown) => (Number(v) || 0).toLocaleString();
 /** Legacy Xpe: the scope line of a source card. */
