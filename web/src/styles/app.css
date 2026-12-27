@@ -11735,3 +11735,13 @@ button svg {
 .forecast-alerts-page > div[id^="fa-"] { min-width: 0; max-width: 100%; }
 .forecast-alerts-page .forecast-missed, .forecast-alerts-page .forecast-retire { max-width: 100%; }
 .forecast-alerts-page .forecast-missed-scroll { max-width: 100%; }
+/* U60 / U62 */
+.forecast-alerts-nav button { display: inline-flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid #d8e0e8; border-radius: 8px; background: #fff; color: #102a43; font: inherit; font-size: 13px; cursor: pointer; }
+.forecast-alerts-nav button b { color: #b45309; }
+.forecast-alerts-page > div[id^="fa-"] { scroll-margin-top: 96px; }
+.forecast-alerts-page .forecast-missed td:first-child, .forecast-alerts-page .forecast-retire .retire-part td:first-child { max-width: 220px; white-space: normal; word-break: break-word; }
+.forecast-alerts-page .missed-desc { max-width: 200px; }
+.forecast-alerts-page .forecast-missed td:last-child, .forecast-alerts-page .forecast-missed th:last-child,
+.forecast-alerts-page .forecast-retire td:last-child, .forecast-alerts-page .forecast-retire th:last-child { position: sticky; right: 0; z-index: 1; background: #fff; box-shadow: -1px 0 0 #f3c58b; }
+.forecast-alerts-page .forecast-missed th:last-child, .forecast-alerts-page .forecast-retire th:last-child { z-index: 3; background: #fdf1de; }
+.forecast-alerts-page .forecast-retire .retire-group td:last-child { background: #f6f8fb; }

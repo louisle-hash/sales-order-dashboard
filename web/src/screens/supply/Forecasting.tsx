@@ -128,9 +128,10 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
       { id: "size", title: en ? "Size not sold in 6 months, still forecast" : "Size 6 tháng không bán, vẫn forecast", lines: plan.lines.filter((l) => l.sizeStopped) },
       { id: "sparse", title: en ? "Fewer than 3 months with sales (run-rate, check)" : "Dưới 3 tháng có bán (run-rate, cần kiểm tra)", lines: plan.lines.filter((l) => l.sparse) },
     ];
-    return { groups, total: sum(groups.map((g) => g.lines.length)) };
+    return { groups, total: new Set(groups.flatMap((g) => g.lines.map((l) => l.key))).size };
   }, [plan.lines, en]);
-  const alertCount = plan.missed.length + plan.retire.length + engineWarn.total;
+  // U61: distinct parts (a part can be in several lists)
+  const alertCount = new Set([...plan.missed.map((m) => m.key), ...plan.retire.map((r) => r.key), ...engineWarn.groups.flatMap((g) => g.lines.map((l) => l.key))]).size;
   const mlab = (m: string) => `${label(m)}/${m.slice(0, 4)}`;
   const fmtDay = (d: string) => (d ? d.split("-").reverse().join("/") : "—");
 
@@ -188,9 +189,9 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         <a className="forecast-alerts-back" href="#/forecast"><ArrowLeft />{en ? "Forecast table" : "Bảng Forecast"}</a>
       </section>
       <nav className="forecast-alerts-nav">
-        <a href="#fa-missed">{en ? "Sold, no forecast" : "Có bán, không forecast"} <b>{plan.missed.length}</b></a>
-        <a href="#fa-retire">{en ? "Proposed to discontinue" : "Đề xuất khai tử"} <b>{plan.retire.length}</b></a>
-        <a href="#fa-engine">{en ? "Engine warnings" : "Cảnh báo engine"} <b>{engineWarn.total}</b></a>
+        <button type="button" onClick={() => document.getElementById("fa-missed")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{en ? "Sold, no forecast" : "Có bán, không forecast"} <b>{plan.missed.length}</b></button>
+        <button type="button" onClick={() => document.getElementById("fa-retire")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{en ? "Proposed to discontinue" : "Đề xuất khai tử"} <b>{plan.retire.length}</b></button>
+        <button type="button" onClick={() => document.getElementById("fa-engine")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{en ? "Engine warnings" : "Cảnh báo engine"} <b>{engineWarn.total}</b></button>
       </nav>
       {msg || err ? <div className={`forecast-msg${err ? " error" : ""}`}>{err || msg}</div> : null}
       <div id="fa-missed">
