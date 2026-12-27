@@ -816,12 +816,22 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U129 | P1 | MỞ (giao diện) | Nhóm không có collection trong Part Master (38 mã đang forecast): chọn phương thức báo thành công nhưng không có tác dụng, vì lưu theo tên nhóm mà không mã nào khớp |
-| U130 | P1 | MỞ (giao diện, engine) | Collection đặt BTP Havas có BOM thiếu Cover hoặc Foam Box vẫn được tính là "Tự động", không nằm trong mục "Cần bổ sung BOM" và MRP không cảnh báo; chỉ có một dòng chữ nhỏ |
-| U131 | P2 | MỞ (giao diện) | Áp dụng lại lựa chọn BOM bị lỗi thì màn hình vẫn báo thành công |
-| U132 | P2 | MỞ (engine) | Mã đặt BTP Havas không có BOM nào trong file thì không ra dòng đặt Havas, chỉ có cảnh báo (hiện các mã này đều có forecast 0) |
-| U133 | P2 | MỞ (giao diện) | Thẻ "Theo nệm": nệm đặt Havas chưa có BOM BTP ghi nguồn "Tự sản xuất" (đọc mã) |
-| U134 | P2 | MỞ (CSDL, giao diện) | Hai lần chạy MRP bấm cách nhau 13 giây: lần sau hỏng vì quá thời gian lưu. Chưa rõ nguyên nhân; nên chặn chạy MRP khi đang có lần chạy khác |
+| U129 | P1 | ĐÃ SỬA (`eaa038f`, kiểm lần 59) | Nhóm không có collection trong Part Master (38 mã đang forecast): chọn phương thức báo thành công nhưng không có tác dụng, vì lưu theo tên nhóm mà không mã nào khớp |
+| U130 | P1 | ĐÃ SỬA phần giao diện; phần engine đã sửa trong mã, chưa đưa lên (`eaa038f`, kiểm lần 59) | Collection đặt BTP Havas có BOM thiếu Cover hoặc Foam Box vẫn được tính là "Tự động", không nằm trong mục "Cần bổ sung BOM" và MRP không cảnh báo; chỉ có một dòng chữ nhỏ |
+| U131 | P2 | ĐÃ SỬA (`eaa038f`, kiểm lần 59) | Áp dụng lại lựa chọn BOM bị lỗi thì màn hình vẫn báo thành công |
+| U132 | P2 | ĐÃ SỬA trong mã, chưa đưa lên (`80151e5`, kiểm lần 59) | Mã đặt BTP Havas không có BOM nào trong file thì không ra dòng đặt Havas, chỉ có cảnh báo (hiện các mã này đều có forecast 0) |
+| U133 | P2 | ĐÃ SỬA (`eaa038f`, kiểm lần 59) | Thẻ "Theo nệm": nệm đặt Havas chưa có BOM BTP ghi nguồn "Tự sản xuất" (đọc mã) |
+| U134 | P2 | ĐÃ SỬA (`eaa038f`, kiểm lần 59) | Hai lần chạy MRP bấm cách nhau 13 giây: lần sau hỏng vì quá thời gian lưu. Chưa rõ nguyên nhân; nên chặn chạy MRP khi đang có lần chạy khác |
+
+### Lần 59: kiểm lại phương thức theo collection (`6e1f68a`, engine 0.8.1 trong mã)
+
+- Chạy lại màn hình: nhóm không có collection lưu theo từng mã và bỏ chọn được (kể cả mã có dấu nháy kép, dấu phẩy, ngoặc); BOM BTP thiếu Cover nằm trong mục "Cần bổ sung BOM theo phương thức"; áp lại BOM bị lỗi thì có thông báo.
+- U133, U134 kiểm bằng đọc mã. Engine 0.8.1: 35 kiểm thử đạt; mã không có BOM nào vẫn ra dòng đặt Havas.
+- Migration 102200 chưa có trên cơ sở dữ liệu thật lúc kiểm (22:58, giờ Việt Nam).
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U135 | P2 | MỞ (giao diện) | Cảnh báo MRP mới "BOM BTP thiếu Cover hoặc Foam Box" chưa có bản tiếng Anh |
 
 ## 8. Chưa kiểm tra được
 
