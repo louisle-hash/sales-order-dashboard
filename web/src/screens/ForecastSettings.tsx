@@ -109,7 +109,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
     setMsg("");
   };
   const copyYear = (which: "prior" | "current") => {
-    setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, i) => { const v = which === "prior" ? ref.months[i].priorIndex : ref.months[i].partial ? null : ref.months[i].currentIndex; // never copy the scaled partial month return v == null ? x : Number(v.toFixed(2)); }) }));
+    setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, i) => { const v = which === "prior" ? ref.months[i].priorIndex : ref.months[i].partial ? null : ref.months[i].currentIndex; /* never copy the scaled partial month */ return v == null ? x : Number(v.toFixed(2)); }) }));
     setMsg("Đã sao chép hệ số có dữ liệu vào bản nháp. Nhấn Lưu để áp dụng.");
   };
   const setMap = (i: number, patch: Partial<Mapping>) => { setDraft((d) => ({ ...d, historyMappings: d.historyMappings.map((m, k) => (k === i ? { ...m, ...patch } : m)) })); setMsg(""); };
