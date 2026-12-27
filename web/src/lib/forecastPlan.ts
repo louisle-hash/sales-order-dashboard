@@ -1,7 +1,7 @@
 // Part-level sales forecast 2026–2027, ported 1:1 from legacy g5 (used by Forecasting, Demand and MRP).
 import type { SalesRow } from "./sales";
 import type { PartRow } from "./partMaster";
-import { buildForecast as engineForecast, computeSeasonalIndex, buildSeries } from "../../../packages/mrp-engine/src/forecast.ts";
+import { buildForecast as engineForecast, computeSeasonalIndex, buildSeries, momFactorsToIndex } from "../../../packages/mrp-engine/src/forecast.ts";
 import { addMonths, fold, modelOf, monthRange, partResolver, saleDate, sizeOf, sum, ymOf, type ForecastSettingsData } from "./supplyCommon";
 
 export interface Cell { month: string; qty: number; revenue: number; kind: "actual" | "forecast" }
@@ -57,7 +57,10 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
   const history = [...all].flatMap(([k, a]) => Object.entries(a.monthly).filter(([m]) => m <= cutoff).map(([month, v]) => ({ itemCode: k, month, qty: v.qty })));
   const items = [...all].map(([k, a]) => ({ itemCode: k, modelKey: a.modelName, forecastEnabled: chosen.has(k), sizeRank: rank(a),
     historyModelKey: chosen.has(k) ? maps.get(fold(a.modelName))?.sourceProduct ?? null : null }));
-  const overrides = settings.seasonalOverrides;
+  // Louis 2026-12-27: the index comes from his configured factors (growth vs previous month, given by Sales),
+  // chained into a 12-month profile by the engine (momFactorsToIndex, same as forecast-run v7)
+  const mom = momFactorsToIndex(settings.monthlyFactors.length === 12 ? settings.monthlyFactors : Array(12).fill(1), "spread");
+  const overrides: (number | null)[] = mom.index;
   const horizon = Math.max(1, monthRange(cutoff, lastTarget).length - 1);
   const eng = engineForecast(history, items, { cutoffMonth: cutoff, horizonMonths: horizon, seasonality: Array(12).fill(1), baseMethod: "seasonal_index", seasonalOverrides: overrides, backtestMonths: 6 });
   const seasonalIndex = computeSeasonalIndex(buildSeries(history), items.filter((i) => i.forecastEnabled).map((i) => i.itemCode), cutoff, overrides);
@@ -99,7 +102,7 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
       cells: targetMonths.map((m) => ({ month: m, qty: out[m]?.qty || 0, revenue: out[m]?.revenue || 0, kind: m <= cutoff ? "actual" : "forecast" })),
     } as ForecastLine;
   }).sort((a, b) => +(a.industry === "Foam") - +(b.industry === "Foam") || a.category.localeCompare(b.category, undefined, { sensitivity: "base" }) || a.productName.localeCompare(b.productName, undefined, { sensitivity: "base" }) || a.modelName.localeCompare(b.modelName, undefined, { numeric: true, sensitivity: "base" }) || a.sizeRank - b.sizeRank || a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true, sensitivity: "base" }));
-  return { cutoffMonth: cutoff, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines, seasonalIndex };
+  return { cutoffMonth: cutoff, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines, seasonalIndex, factorProduct: mom.product };
 }
 
 /** Month totals over a set of lines (legacy _2). */

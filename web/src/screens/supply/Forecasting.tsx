@@ -96,7 +96,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     try {
       const buf = await forecastWorkbook({
         groups: groups.map((g) => ({ title: g.productName, subtitle: `${g.category} · ${g.lines.length} Part`, lines: g.lines.map((l) => ({ category: partOf(l)?.declaredCategory || l.category, collection: l.productName, partNumber: l.partNumber, cells: Object.fromEntries(l.cells.map((c) => [c.month, { qty: c.qty, revenue: c.revenue }])), inputs: { level: l.level, part12: l.part12, model12: l.model12, mix: l.sizeMix, asp: l.asp } })) })),
-        months: plan.targetMonths, factors: plan.seasonalIndex.used, runningMonth: "", actualThrough: plan.cutoffMonth, dataThrough: plan.dataThrough, baseMonth: plan.baseMonth,
+        months: plan.targetMonths, factors: plan.seasonalIndex.used, plannerFactors: settings.monthlyFactors, runningMonth: "", actualThrough: plan.cutoffMonth, dataThrough: plan.dataThrough, baseMonth: plan.baseMonth,
         filter: [cat !== "all" ? cat : "", col !== "all" ? col : "", q.trim()].filter(Boolean).join(" · "), en, monthLabel: label,
       });
       const a = document.createElement("a");
@@ -128,7 +128,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         <TrendingUp />
         <div>
           <strong>Phương pháp forecast cơ sở</strong>
-          <span>{en ? "Forecast = Product Model level × seasonal index of the month × Part mix (last 12 months), each month rounded up. Level = average of the last 3 complete months, each ÷ its index (Croston/SBA for models that sell sporadically; 0 if nothing sold in 3 months). The index is computed from actual sales (month ÷ average month of its year) unless set by hand in Forecast settings." : "Forecast = mức nền Product Model × chỉ số mùa vụ của tháng × tỷ trọng Part 12 tháng, mỗi tháng làm tròn lên. Mức nền = bình quân 3 tháng đủ gần nhất, mỗi tháng ÷ chỉ số của nó (model bán lác đác dùng Croston/SBA; 3 tháng không bán thì bằng 0). Chỉ số mùa vụ tự tính từ số bán thực tế (tháng ÷ tháng trung bình của năm), trừ khi nhập tay ở Cài đặt Forecast."}</span>
+          <span>{en ? "Forecast = Product Model level × seasonal index of the month × Part mix (last 12 months), each month rounded up. Level = average of the last 3 complete months, each ÷ its index (Croston/SBA for models that sell sporadically; 0 if nothing sold in 3 months). The seasonal index comes from the growth-vs-previous-month factors set in Forecast settings (provided by Sales)." : "Forecast = mức nền Product Model × chỉ số mùa vụ của tháng × tỷ trọng Part 12 tháng, mỗi tháng làm tròn lên. Mức nền = bình quân 3 tháng đủ gần nhất, mỗi tháng ÷ chỉ số của nó (model bán lác đác dùng Croston/SBA; 3 tháng không bán thì bằng 0). Chỉ số mùa vụ lấy từ hệ số tăng/giảm so với tháng trước đã cài ở Cài đặt Forecast (Sales cung cấp)."}</span>
         </div>
         <em>Chỉ Forecast = Yes · Không gồm Khai tử</em>
       </section>

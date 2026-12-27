@@ -9,11 +9,13 @@ export interface XInputs { level: number; part12: number; model12: number; mix: 
 export interface XLine { category: string; collection: string; partNumber: string; cells: Record<string, XCell>; inputs?: XInputs }
 export interface XGroup { title: string; subtitle: string; lines: XLine[] }
 export interface ExportInput {
-  groups: XGroup[]; months: string[]; factors: number[]; runningMonth: string; actualThrough: string; dataThrough: string; baseMonth: string;
+  groups: XGroup[]; months: string[]; factors: number[]; /** planner's growth-vs-previous-month factors Jan..Dec */ plannerFactors: number[]; runningMonth: string; actualThrough: string; dataThrough: string; baseMonth: string;
   filter: string; en: boolean; monthLabel: (m: string) => string;
 }
 const NAVY = "FF102A43", NAVY2 = "FF2F5C8A", ACT_HEAD = "FF5F7F9B", AMBER = "FFB7791F", GREY = "FFF1F4F8", RUN = "FFFFF3DE", FC = "FFFFFBF2", GROUP = "FFE8EEF5", TOTAL = "FFDCE5EF", LINE = "FFD8E0E8";
 
+
+const IDX = "Chi so mua vu";
 
 export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
   const { default: ExcelJS } = await import("exceljs");
@@ -85,12 +87,30 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
   ws.getRow(7).height = 16;
   cols.forEach((c, i) => {
     const cell = ws.getCell(7, i + 1);
-    if (c.month) { const f = Number(x.factors[Number(c.month.slice(5, 7)) - 1]); cell.value = Number.isFinite(f) && f >= 0 ? f : 1; cell.numFmt = "0.00"; }
+    // live formula: the index of this calendar month on the "index" sheet, built from the planner's factors
+    if (c.month) { const mi = Number(c.month.slice(5, 7)); cell.value = { formula: `'${IDX}'!D${mi + 1}`, result: Number(x.factors[mi - 1]) || 0 }; cell.numFmt = "0.0000"; }
     cell.font = font({ bold: true, size: 9, color: { argb: c.kind === "actual" ? "FF829AB1" : "FF8A5A00" }, italic: i < 3 });
     cell.fill = fill("FFFFF7E6");
     cell.alignment = { vertical: "middle", horizontal: i < 3 ? "left" : "center" };
     cell.border = { bottom: { style: "thin", color: { argb: "FFB9C7D4" } }, right: { style: "hair", color: { argb: LINE } } };
   });
+  // sheet 2: planner's factors (growth vs previous month) -> seasonal index, same rule as the engine (momFactorsToIndex):
+  // level Jan = 1, level m = level m-1 × f(m) × P^(-1/12) where P = product of the 12 factors; index = level ÷ average level
+  const ix = wb.addWorksheet(IDX);
+  ix.columns = [{ width: 10 }, { width: 22 }, { width: 14 }, { width: 14 }, { width: 4 }, { width: 30 }, { width: 14 }];
+  ix.getRow(1).values = [x.en ? "Month" : "Tháng", x.en ? "Factor vs previous month (settings)" : "Hệ số so với tháng trước (cài đặt)", x.en ? "Level" : "Mức (chuỗi)", x.en ? "Seasonal index" : "Chỉ số mùa vụ"];
+  ix.getRow(1).font = font({ bold: true, color: { argb: "FFFFFFFF" } }); ix.getRow(1).fill = fill(NAVY);
+  for (let m = 1; m <= 12; m++) {
+    const r = m + 1, f = Number(x.plannerFactors[m - 1]);
+    ix.getCell(r, 1).value = m;
+    ix.getCell(r, 2).value = Number.isFinite(f) && f >= 0 ? f : 1;
+    ix.getCell(r, 3).value = m === 1 ? 1 : { formula: `C${r - 1}*B${r}*$G$3`, result: 0 };
+    ix.getCell(r, 4).value = { formula: `C${r}/AVERAGE($C$2:$C$13)`, result: Number(x.factors[m - 1]) || 0 };
+    ix.getCell(r, 2).numFmt = "0.00"; ix.getCell(r, 3).numFmt = "0.0000"; ix.getCell(r, 4).numFmt = "0.0000";
+  }
+  ix.getCell(2, 6).value = x.en ? "Product of 12 factors" : "Tích 12 hệ số"; ix.getCell(2, 7).value = { formula: "PRODUCT(B2:B13)", result: 0 };
+  ix.getCell(3, 6).value = x.en ? "Step correction P^(-1/12)" : "Hệ số khép vòng P^(-1/12)"; ix.getCell(3, 7).value = { formula: "IF(G2>0,G2^(-1/12),1)", result: 0 };
+  ix.getCell(5, 6).value = x.en ? "The 12-month gap (product ≠ 1) is spread evenly so the chain returns to January; the index averages 1." : "Phần lệch 12 tháng (tích ≠ 1) được chia đều cho mỗi bước để chuỗi quay về tháng 1; chỉ số bình quân bằng 1.";
   const val = (cells: Record<string, XCell>, c: Col): XCell => {
     const ms = c.month ? [c.month] : c.year ? x.months.filter((m) => m.startsWith(c.year!)) : x.months;
     return ms.reduce((a, m) => ({ qty: a.qty + (cells[m]?.qty || 0), revenue: a.revenue + (cells[m]?.revenue || 0) }), { qty: 0, revenue: 0 });
