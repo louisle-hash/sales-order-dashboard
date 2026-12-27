@@ -364,3 +364,30 @@ test("several suppliers and none preferred raises a high alert (U112)", () => {
   input.policies[1].isPreferred = true;
   assert.ok(!runMrp(input).alerts.some((x) => x.type === "supplier_needs_selection"));
 });
+
+test("route = selected BOM: only Havas BTP parts form the set, other Havas parts stay part lines (Louis option A)", () => {
+  const months = ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"];
+  const input: MrpInput = {
+    settings: { runDate: "2026-12-20", cycle: "2026-12", cycleDays: 30, horizonMonths: 6, needDay: 1, demandRule: "max", backorders: true, excessCoverMonths: 3 },
+    suppliers: [{ ...HAVAS, orderMode: "bundle" }],
+    policies: [
+      { supplierCode: "HAVAS", itemCode: "COVER-Q", unitCost: 20 },
+      { supplierCode: "HAVAS", itemCode: "FOAMBOX-Q", unitCost: 30 },
+      { supplierCode: "HAVAS", itemCode: "THREAD", unitCost: 1 },
+    ],
+    // BTP mattress (PT5 BOM): Cover + Foam Box in the set. Make-at-AS mattress: Havas thread only, exploded per part.
+    forecast: months.map((m) => ({ itemCode: "THREAD", month: m, qty: 40 })),
+    makeForecast: months.flatMap((m) => [{ itemCode: "MAT-PT5", month: m, qty: 10 }, { itemCode: "MAT-AS", month: m, qty: 20 }]),
+    bundles: [{ supplierCode: "HAVAS", rootCode: "MAT-PT5", components: [{ itemCode: "COVER-Q", qtyPer: 1 }, { itemCode: "FOAMBOX-Q", qtyPer: 1 }] }],
+    inventory: [],
+    openPurchases: [],
+  };
+  const r = runMrp(input);
+  const plan = r.supplierPlans.find((p) => p.supplierCode === "HAVAS")!;
+  const codes = new Set(plan.lines.map((l) => l.itemCode));
+  assert.ok(codes.has("MAT-PT5") && codes.has("THREAD"));
+  assert.ok(!codes.has("MAT-AS") && !codes.has("COVER-Q") && !codes.has("FOAMBOX-Q"));
+  assert.equal(plan.lines.find((l) => l.itemCode === "MAT-PT5")!.uom, "bộ");
+  assert.notEqual(plan.lines.find((l) => l.itemCode === "THREAD")!.uom, "bộ");
+  assert.equal(r.items.find((i) => i.itemCode === "THREAD")!.months[3].forecastQty, 40);
+});

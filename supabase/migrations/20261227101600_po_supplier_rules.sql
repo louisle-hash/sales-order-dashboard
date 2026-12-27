@@ -1,5 +1,4 @@
--- QA U112/U113/U114 (2026-12-27). NOT applied until Louis picks the supplier rule.
--- Latest-PO rules for supplier_item_policy (QA U112/U113/U115, rule chosen by Louis):
+-- QA U112/U113/U115/U116 (2026-12-27). Latest-PO rules for supplier_item_policy (Louis chose "Áp dụng ngay" 14:35 UTC).
 --  * unit_cost = price (> 0) on the latest PO line (by due date, all loaded PO files, void
 --    excluded) for that supplier+item, only on rows nobody edited by hand (updated_by is null).
 --  * Item with 2+ suppliers and no row edited by a person: the supplier of its latest PO line
