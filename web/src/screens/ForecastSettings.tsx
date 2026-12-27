@@ -77,6 +77,8 @@ function seasonality(rows: SalesRow[], parts: PartRow[], now = new Date()) {
 }
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
+/** U55: "0,85" or "0.85" -> 0.85; anything else, or outside 0..5, -> null (shown red, Save locked) */
+const parseFactor = (t: string): number | null => { const x = t.trim().replace(",", "."); if (!/^(\d+\.?\d*|\.\d+)$/.test(x)) return null; const n = Number(x); return Number.isFinite(n) && n >= 0 && n <= 5 ? n : null; };
 
 export default function ForecastSettings({ canEdit, salesRows }: { canEdit: boolean; products?: string[]; salesRows: SalesRow[] }) {
   const [settings, setSettings] = useState<Settings>({ monthlyFactors: [...DEFAULT], historyMappings: [] });
@@ -91,6 +93,9 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
     loadPartMaster().then((r) => setParts(r.rows)).catch(() => setParts([]));
   }, []);
   useEffect(() => setDraft({ ...settings, monthlyFactors: [...settings.monthlyFactors], historyMappings: settings.historyMappings.map((m) => ({ ...m })) }), [settings]);
+  // U55: the factor cells keep the text being typed (type=text, "," or "." accepted); checked on blur and on save, never silently changed
+  const [ftext, setFtext] = useState<string[]>(() => DEFAULT.map(String));
+  useEffect(() => setFtext(settings.monthlyFactors.map(String)), [settings]);
 
   const ref = useMemo(() => seasonality(salesRows, parts), [salesRows, parts]);
   // the index the forecast uses: computed by the engine from sales (same call as the Forecast screen), overrides applied
@@ -109,12 +114,20 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
   const usedTargets = new Set(draft.historyMappings.map((m) => m.targetProduct));
 
   const setFactor = (i: number, v: string) => {
-    const n = Number(v);
-    setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, k) => (k === i && v.trim() !== "" && Number.isFinite(n) ? Math.min(Math.max(n, 0), 5) : x)) }));
+    setFtext((t) => t.map((x, k) => (k === i ? v : x)));
+    const n = parseFactor(v);
+    if (n != null) setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, k) => (k === i ? n : x)) }));
     setMsg("");
   };
+  const blurFactor = (i: number) => {
+    const t = ftext[i].trim();
+    if (t === "" || parseFactor(t) === 0) { setFtext((a) => a.map((x, k) => (k === i ? "1" : x))); setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, k) => (k === i ? 1 : x)) })); }
+    else if (parseFactor(t) != null) setFtext((a) => a.map((x, k) => (k === i ? String(parseFactor(t)) : x)));
+  };
+  const badFactors = ftext.map((t, i) => (t.trim() !== "" && parseFactor(t) == null ? i : -1)).filter((i) => i >= 0);
   const setMap = (i: number, patch: Partial<Mapping>) => { setDraft((d) => ({ ...d, historyMappings: d.historyMappings.map((m, k) => (k === i ? { ...m, ...patch } : m)) })); setMsg(""); };
   const save = async () => {
+    if (badFactors.length) return setMsg(V(`Hệ số ${badFactors.map((i) => `T${i + 1}`).join(", ")} không hợp lệ: nhập số từ 0 đến 5 (dùng dấu . hoặc ,).`, `Invalid factor for ${badFactors.map((i) => monShort(i + 1)).join(", ")}: enter a number from 0 to 5 (. or , as decimal).`));
     if (draft.historyMappings.some((m) => !m.targetProduct || !m.sourceProduct)) return setMsg("Hãy chọn đủ sản phẩm mới và sản phẩm lịch sử trước khi lưu.");
     if (draft.historyMappings.some((m) => !targetNames.has(m.targetProduct) || !allNames.has(m.sourceProduct))) return setMsg("Hãy chọn sản phẩm trong danh sách gợi ý sau khi tìm kiếm.");
     setBusy(true); setMsg("");
@@ -153,8 +166,8 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
         <header>
           <div><span>HỆ SỐ MÙA VỤ THEO THÁNG</span><h3>Thông số đang dùng và dữ liệu tham khảo</h3></div>
           <div className="seasonality-actions">
-            <button type="button" onClick={() => { setDraft((d) => ({ ...d, monthlyFactors: [...DEFAULT] })); setMsg(""); }} disabled={lock}><RefreshCw /> {V("Mặc định", "Default")}</button>
-            <button className="primary" type="button" onClick={() => void save()} disabled={lock}><Save /> {busy ? "Đang lưu…" : "Lưu cấu hình"}</button>
+            <button type="button" onClick={() => { setDraft((d) => ({ ...d, monthlyFactors: [...DEFAULT] })); setFtext(DEFAULT.map(String)); setMsg(""); }} disabled={lock}><RefreshCw /> {V("Mặc định", "Default")}</button>
+            <button className="primary" type="button" onClick={() => void save()} disabled={lock || badFactors.length > 0}><Save /> {busy ? "Đang lưu…" : "Lưu cấu hình"}</button>
           </div>
         </header>
         <div className="seasonality-scroll">
@@ -163,7 +176,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
             <tbody>
               <tr className="seasonality-input-row">
                 <th><SlidersHorizontal /><span>{V("Hệ số so với tháng trước (Sales cung cấp)", "Growth vs previous month (from Sales)")}</span><small>{idx ? V(`Tích 12 hệ số: ${f2.format(idx.product)}`, `Product of the 12 factors: ${f2.format(idx.product)}`) : ""}</small></th>
-                {draft.monthlyFactors.map((v, i) => <td key={i}><input aria-label={`${monShort(i + 1)} factor`} type="number" min={0.01} max={5} step={0.01} value={v} title={V("Hệ số phải lớn hơn 0; để 0 sẽ tính là 1 (không đổi so với tháng trước)", "Factor must be above 0; 0 counts as 1 (no change vs previous month)")} disabled={!canEdit} onChange={(e) => setFactor(i, e.target.value)} onBlur={() => { if (!(v > 0)) setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, k) => (k === i ? 1 : x)) })); }} /></td>)}
+                {ftext.map((v, i) => { const bad = badFactors.includes(i); return <td key={i}><input aria-label={`${monShort(i + 1)} factor`} type="text" inputMode="decimal" value={v} aria-invalid={bad} style={bad ? { borderColor: "#c0392b", color: "#c0392b", background: "#fdecea" } : undefined} title={bad ? V("Nhập số từ 0 đến 5", "Enter a number from 0 to 5") : V("Hệ số so với tháng trước, từ 0 đến 5; để trống hoặc 0 sẽ tính là 1", "Factor vs previous month, 0 to 5; blank or 0 counts as 1")} disabled={!canEdit} onChange={(e) => setFactor(i, e.target.value)} onBlur={() => blurFactor(i)} /></td>; })}
               </tr>
               <tr>
                 <th><span>{V("Chỉ số mùa vụ đang dùng", "Seasonal index used")}</span><small>{V("Quy đổi từ hệ số trên: nhân dồn từ T1, chia đều phần lệch 12 tháng, bình quân = 1", "From the factors above: chained from Jan, 12-month gap spread evenly, averages 1")}</small></th>
