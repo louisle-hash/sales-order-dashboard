@@ -6,6 +6,10 @@ import { normPn } from "../../lib/supplyCommon";
 import { syncPlanningMaster } from "../../lib/sourceImports";
 import { bomKey, buildDefinitions, byOutput, fmtUsage, loadBomMeta, loadBomRows, loadSelections, mergedComponents, multilevel, saveSelection, type BomDef, type BomMeta, type BomSelection } from "../../lib/bom";
 import { isEn, loc } from "../../lib/i18n";
+import { api, restAll } from "../../lib/supabase";
+import { applyBomChoices, ROUTE_LABEL, type Route } from "../../lib/productionRoute";
+interface BomRoute { route: Route; req: Route | null; ok: boolean }
+const routeName = (r: Route | null | undefined) => (r ? V(...ROUTE_LABEL[r]) : "");
 const V = (vi: string, en: string) => (isEn() ? en : vi); /* U79 */
 
 function BomLines({ def }: { def: BomDef }) {
@@ -37,10 +41,18 @@ function BomLines({ def }: { def: BomDef }) {
   );
 }
 
-type Status = "all" | "automatic" | "selected" | "required" | "missing" | "other";
+type Status = "all" | "automatic" | "selected" | "required" | "missing" | "routemissing" | "other";
 export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage: boolean }) {
   const [defs, setDefs] = useState<BomDef[]>([]), [excluded, setExcluded] = useState<BomMeta["excludedBoms"]>([]), [meta, setMeta] = useState<BomMeta | null>(null);
   const [selections, setSelections] = useState<BomSelection[]>([]);
+  /* Louis 2026-12-27 15:37 UTC: production route per collection. v_bom_route says which route each BOM is and whether
+     it fits the route chosen for its output; BOMs of the wrong route can't be chosen. */
+  const [routes, setRoutes] = useState<Map<string, BomRoute>>(new Map()), [routeIssues, setRouteIssues] = useState<Map<string, string>>(new Map());
+  const loadRouteInfo = () => Promise.all([
+    restAll<any>("v_bom_route?select=bom_number,revision,bom_route,required_route,route_ok&order=bom_number.asc,revision.asc").then((r) => setRoutes(new Map(r.map((x) => [bomKey(x.bom_number, x.revision), { route: x.bom_route, req: x.required_route || null, ok: x.route_ok !== false }])))),
+    api<any[]>("/rest/v1/v_mrp_data_issues?select=issue_type,entity_code,message&issue_type=in.(bom_missing_route,bom_btp_incomplete)&limit=2000").then((r) => setRouteIssues(new Map((r.data || []).map((x) => { const [out, bom] = String(x.entity_code || "").split(" / "); return [x.issue_type === "bom_btp_incomplete" ? `bom_btp_incomplete|${bom || out}` : `${x.issue_type}|${normPn(out)}`, x.message || ""]; })))),
+  ]).catch(() => undefined);
+  useEffect(() => { void loadRouteInfo(); }, []);
   const [loading, setLoading] = useState(true), [err, setErr] = useState(""), [ok, setOk] = useState("");
   const [tab, setTab] = useState<"structures" | "multilevel" | "excluded">("structures"), [status, setStatus] = useState<Status>("all");
   const [q, setQ] = useState(""), [open, setOpen] = useState(""), [openMl, setOpenMl] = useState(""), [preview, setPreview] = useState<Record<string, string>>({});
@@ -63,7 +75,9 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
   // Louis 2026-12-27: a BOM choice is only needed for parts with Forecast on (not Khai tử, active), plus the
   // semi-finished parts their BOMs use. One version = automatic; several = Cần chọn. A selection whose BOM is
   // no longer in the latest BOM file counts as not chosen.
-  const validSel = (pn: string, list: BomDef[]) => { const s = sel.get(pn); return s && list.some((d) => d.key === bomKey(s.bomNumber, s.revision)) ? s : undefined; };
+  const reqOf = (list: BomDef[]) => { for (const d of list) { const r = routes.get(d.key); if (r?.req) return r.req; } return null; };
+  const allowed = (list: BomDef[]) => list.filter((d) => routes.get(d.key)?.ok !== false); // BOMs that fit the chosen route
+  const validSel = (pn: string, list: BomDef[]) => { const s = sel.get(pn); return s && allowed(list).some((d) => d.key === bomKey(s.bomNumber, s.revision)) ? s : undefined; };
   const fcParts = useMemo(() => parts.filter((p) => p.forecastEnabled && p.lifecycleStatus !== "death" && p.isActive), [parts]);
   const outByNorm = useMemo(() => new Map([...outs.keys()].map((pn) => [normPn(pn), pn])), [outs]);
   const { needed, subOf } = useMemo(() => {
@@ -77,21 +91,21 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
     return { needed: need, subOf: sub };
   }, [fcParts, outByNorm, outs, sel]); // eslint-disable-line react-hooks/exhaustive-deps
   const missingBom = useMemo(() => fcParts.filter((p) => !outByNorm.has(normPn(p.partNumber))).sort((a, b) => a.partNumber.localeCompare(b.partNumber)), [fcParts, outByNorm]);
-  const stateOf = (pn: string, list: BomDef[]): Status => (!needed.has(pn) ? "other" : list.length === 1 ? "automatic" : validSel(pn, list) ? "selected" : "required");
+  const stateOf = (pn: string, list: BomDef[]): Status => { if (!needed.has(pn)) return "other"; const a = allowed(list); return !a.length ? "routemissing" : a.length === 1 ? "automatic" : validSel(pn, list) ? "selected" : "required"; };
   const counts = useMemo(() => {
-    const c = { all: needed.size, automatic: 0, selected: 0, required: 0, missing: missingBom.length, other: 0 };
+    const c = { all: needed.size, automatic: 0, selected: 0, required: 0, missing: missingBom.length, routemissing: 0, other: 0 };
     outs.forEach((l, pn) => { c[stateOf(pn, l) as "automatic"]++; });
     return c;
-  }, [outs, sel, needed, missingBom]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [outs, sel, needed, missingBom, routes]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = useMemo(() => [...outs.entries()].filter(([pn, l]) => {
     const st = stateOf(pn, l);
     if (status === "all" ? st === "other" : st !== status) return false;
     return Q ? pn.toUpperCase().includes(Q) || l.some((d) => d.bomNumber.toUpperCase().includes(Q) || d.bomDescription.toUpperCase().includes(Q)) : true;
-  }), [outs, Q, status, sel, needed]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [outs, Q, status, sel, needed, routes]); // eslint-disable-line react-hooks/exhaustive-deps
   const missingRows = useMemo(() => missingBom.filter((p) => !Q || p.partNumber.toUpperCase().includes(Q) || (p.description || "").toUpperCase().includes(Q)), [missingBom, Q]);
   const mlRows = useMemo(() => ml.filter((m) => !Q || m.partNumber.toUpperCase().includes(Q) || m.parentBoms.some((d) => d.output.partNumber.toUpperCase().includes(Q))), [ml, Q]);
-  const ready = [...outs.entries()].filter(([pn, l]) => needed.has(pn) && (l.length === 1 || validSel(pn, l))).length;
-  const multi = [...outs.entries()].filter(([pn, l]) => needed.has(pn) && l.length > 1).length;
+  const ready = [...outs.entries()].filter(([pn, l]) => needed.has(pn) && (allowed(l).length === 1 || validSel(pn, l))).length;
+  const multi = [...outs.entries()].filter(([pn, l]) => needed.has(pn) && allowed(l).length > 1).length;
   const repeated = defs.filter((d) => mergedComponents(d).some((c) => c.lineCount > 1)).length;
   const choose = async (pn: string, key: string) => {
     if (!key) return;
@@ -101,6 +115,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
       const s = { outputPartNumber: pn, bomNumber: d.bomNumber, revision: d.revision };
       await saveSelection(s);
       await syncPlanningMaster().catch(() => undefined); // the MRP engine reads BOMs from the planning master
+      await applyBomChoices(); // Agent 2: re-applies the BOM choice now instead of at the next sync
       window.dispatchEvent(new Event("planning-data-changed"));
       setSelections((cur) => [...cur.filter((x) => x.outputPartNumber !== pn), s]);
       setPreview((p) => ({ ...p, [pn]: d.key }));
@@ -151,6 +166,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
             <button type="button" className={status === "selected" ? "active" : ""} onClick={() => setStatus("selected")}><CircleCheck />Đã chọn ({counts.selected.toLocaleString()})</button>
             <button type="button" className={status === "automatic" ? "active" : ""} onClick={() => setStatus("automatic")}>Tự động ({counts.automatic.toLocaleString()})</button>
             <button type="button" className={`missing ${status === "missing" ? "active" : ""}`} onClick={() => setStatus("missing")}><PackageX />{V("Có forecast nhưng chưa có BOM", "Forecast but no BOM")} ({counts.missing.toLocaleString()})</button>
+            {counts.routemissing ? <button type="button" className={`missing ${status === "routemissing" ? "active" : ""}`} onClick={() => setStatus("routemissing")} title={V("Collection đã chọn phương thức nhưng chưa có BOM theo phương thức đó", "The collection has a route but no BOM of that route")}><PackageX />{V("Cần bổ sung BOM theo phương thức", "BOM for the chosen route needed")} ({counts.routemissing.toLocaleString()})</button> : null}
             <button type="button" className={`other ${status === "other" ? "active" : ""}`} onClick={() => setStatus("other")} title={V("BOM của mã không có Forecast hoặc đã Khai tử: không cần chọn, MRP không dùng", "BOMs of parts without Forecast or Discontinued: no choice needed, not used by MRP")}>{V("Không forecast", "No forecast")} ({counts.other.toLocaleString()})</button>
           </div>
         ) : null}
@@ -167,10 +183,11 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
         {!loading && defs.length && tab === "structures" && status !== "missing" && rows.length ? (
           <div className="bom-table-scroll">
             <table>
-              <thead><tr><th>Thành phẩm / Finished Good</th><th>Số phương thức</th><th>BOM dùng cho MRP</th><th>Dòng vật tư</th><th>Mã vật tư</th><th>Trạng thái</th></tr></thead>
+              <thead><tr><th>Thành phẩm / Finished Good</th><th>Số phương thức</th><th>{V("Sản xuất", "Route")}</th><th>BOM dùng cho MRP</th><th>Dòng vật tư</th><th>Mã vật tư</th><th>Trạng thái</th></tr></thead>
               <tbody>
                 {rows.map(([pn, list]) => {
-                  const s = validSel(pn, list), chosen = s ? bomKey(s.bomNumber, s.revision) : list.length === 1 ? list[0].key : "";
+                  const ok = allowed(list), req = reqOf(list), st = stateOf(pn, list);
+                  const s = validSel(pn, list), chosen = s ? bomKey(s.bomNumber, s.revision) : ok.length === 1 ? ok[0].key : "";
                   const chosenDef = list.find((d) => d.key === chosen), shown = list.find((d) => d.key === preview[pn]) || chosenDef || list[0];
                   const isOpen = open === pn;
                   const comps = chosenDef ? mergedComponents(chosenDef).length : new Set(list.flatMap((d) => d.components.map((c) => `${c.partNumber}\u001f${c.uom}`))).size;
@@ -178,19 +195,21 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
                     <tr key={pn} className={isOpen ? "expanded" : ""}>
                       <td><button className="bom-output-toggle" onClick={() => setOpen(isOpen ? "" : pn)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{pn}</strong><small>{pm.get(normPn(pn))?.description || shown.output.itemDescription || "—"}</small></span></button></td>
                       <td className="number"><strong>{list.length}</strong><small>{list.length === 1 ? V("tự động", "automatic") : stateOf(pn, list) === "required" ? V("cần chọn", "choose") : null /* U81 */}</small>{subOf.has(pn) ? <small className="bom-sub-tag" title={V(`Bán thành phẩm dùng trong BOM của ${subOf.get(pn)}`, `Semi-finished part used in the BOM of ${subOf.get(pn)}`)}>{V("bán thành phẩm", "semi-finished")}</small> : null}</td>
+                      <td>{req ? <span className={`bom-route ${req}`} title={V("Phương thức đã chọn cho collection / mã", "Route chosen for the collection / part")}>{routeName(req)}</span> : chosenDef && routes.get(chosenDef.key) ? <span className="bom-route suggest" title={V("Chưa chọn phương thức: theo BOM đang dùng", "No route chosen: follows the BOM in use")}>{routeName(routes.get(chosenDef.key)!.route)}</span> : "—"}</td>
                       <td>
-                        <select value={chosen} disabled={!canManage || list.length === 1} onChange={(e) => void choose(pn, e.target.value)} className={chosen ? "" : "required"}>
-                          <option value="">— Chọn BOM cho MRP —</option>
-                          {list.map((d) => <option key={d.key} value={d.key}>{d.bomNumber} · Rev {d.revision}</option>)}
+                        <select value={chosen} disabled={!canManage || ok.length <= 1} onChange={(e) => void choose(pn, e.target.value)} className={chosen ? "" : "required"}>
+                          <option value="">{st === "routemissing" ? V(`— Chưa có BOM ${routeName(req)} —`, `— No ${routeName(req)} BOM —`) : "— Chọn BOM cho MRP —"}</option>
+                          {list.map((d) => { const r = routes.get(d.key); return <option key={d.key} value={d.key} disabled={r?.ok === false}>{d.bomNumber} · Rev {d.revision}{r ? ` · ${routeName(r.route)}` : ""}{r?.ok === false ? V(" (sai phương thức)", " (wrong route)") : ""}</option>; })}
                         </select>
+                        {chosenDef && routeIssues.get(`bom_btp_incomplete|${chosenDef.bomNumber} ${chosenDef.revision}`) ? <small className="bom-route-warn"><TriangleAlert />{isEn() ? (/Cover/.test(routeIssues.get(`bom_btp_incomplete|${chosenDef.bomNumber} ${chosenDef.revision}`) || "") ? "BTP BOM has no Cover (check it; MRP still uses this BOM)" : "BTP BOM has no Foam Box (check it; MRP still uses this BOM)") : routeIssues.get(`bom_btp_incomplete|${chosenDef.bomNumber} ${chosenDef.revision}`)}</small> : null}
                       </td>
                       <td className="number">{chosenDef ? chosenDef.components.length.toLocaleString() : "—"}</td>
                       <td className="number">{comps.toLocaleString()}</td>
-                      <td>{!needed.has(pn) ? <span className="bom-status other">{V("Không forecast", "No forecast")}</span> : chosen ? <span className="bom-status ready"><CircleCheck />{list.length === 1 ? "Tự động" : "Đã chọn"}</span> : <span className="bom-status required"><TriangleAlert />{sel.has(pn) ? <span title={V("BOM đã chọn không còn trong file BOM mới, hãy chọn lại", "The chosen BOM is not in the latest BOM file, choose again")}>{V("BOM cũ đã mất", "Old BOM gone")}</span> : V("Chưa chọn", "Not chosen")}</span>}</td>
+                      <td>{st === "routemissing" ? <span className="bom-status required" title={routeIssues.get(`bom_missing_route|${normPn(pn)}`) || ""}><PackageX />{req === "havas_btp" ? V("Cần bổ sung BOM đặt BTP từ HV", "Havas BTP BOM needed") : V("Cần bổ sung BOM sản xuất tại AS", "AS production BOM needed")}</span> : !needed.has(pn) ? <span className="bom-status other">{V("Không forecast", "No forecast")}</span> : chosen ? <span className="bom-status ready"><CircleCheck />{list.length === 1 ? "Tự động" : "Đã chọn"}</span> : <span className="bom-status required"><TriangleAlert />{sel.has(pn) ? <span title={V("BOM đã chọn không còn trong file BOM mới, hãy chọn lại", "The chosen BOM is not in the latest BOM file, choose again")}>{V("BOM cũ đã mất", "Old BOM gone")}</span> : V("Chưa chọn", "Not chosen")}</span>}</td>
                     </tr>,
                     isOpen ? (
                       <tr key={`${pn}-detail`} className="bom-detail-row">
-                        <td colSpan={6}>
+                        <td colSpan={7}>
                           {list.length > 1 ? (
                             <div className="bom-method-preview">
                               <div className="bom-method-preview-heading">
