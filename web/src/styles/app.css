@@ -11685,3 +11685,22 @@ button svg {
 .forecast-table-card thead tr.forecast-factor-row th.forecast-factor-label { position: sticky; left: 0; z-index: 9; text-align: left; font-style: italic; }
 .forecast-table-card thead tr.forecast-factor-row th.year-total-head { background: #f3e6c8; }
 .part-drill-calc th.num, .part-drill-calc td.num { text-align: right !important; }
+
+/* Forecast: parts sold in the last 3 months but not forecast (Louis 2026-12-27) */
+.forecast-missed { margin: 0; border: 1px solid #f3c58b; border-radius: 10px; background: #fffaf2; overflow: hidden; }
+.forecast-missed > header { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; color: #92400e; }
+.forecast-missed > header svg { flex: none; width: 18px; height: 18px; color: #d97706; margin-top: 2px; }
+.forecast-missed > header strong { display: block; font-size: 14px; color: #7c2d12; }
+.forecast-missed > header small { display: block; margin-top: 2px; font-size: 12px; color: #92400e; }
+.forecast-missed-scroll { max-height: 360px; overflow: auto; border-top: 1px solid #f3c58b; background: #fff; }
+.forecast-missed table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.forecast-missed th { position: sticky; top: 0; background: #fdf1de; color: #7c2d12; text-align: left; font-weight: 700; padding: 7px 8px; white-space: nowrap; border-bottom: 1px solid #f3c58b; }
+.forecast-missed td { padding: 6px 8px; border-bottom: 1px solid #f4e6d2; color: #102a43; vertical-align: middle; }
+.forecast-missed .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.forecast-missed .missed-status { color: #b45309; font-weight: 600; white-space: nowrap; }
+.forecast-missed .forecast-cat-select { font-size: 12px; min-width: 120px; }
+.forecast-missed .missed-toggle { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; cursor: pointer; }
+.forecast-missed td, .forecast-missed th { text-align: left; }
+.forecast-missed td.num, .forecast-missed th.num { text-align: right; }
+.forecast-missed td:first-child { white-space: nowrap; }
+.forecast-missed .missed-desc { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #486581; }

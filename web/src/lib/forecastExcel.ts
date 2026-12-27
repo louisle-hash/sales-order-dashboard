@@ -9,7 +9,9 @@ export interface XInputs { level: number; part12: number; model12: number; mix: 
 export interface XLine { category: string; collection: string; partNumber: string; cells: Record<string, XCell>; inputs?: XInputs }
 export interface XGroup { title: string; subtitle: string; lines: XLine[] }
 export interface ExportInput {
-  groups: XGroup[]; months: string[]; factors: number[]; /** planner's growth-vs-previous-month factors Jan..Dec */ plannerFactors: number[]; runningMonth: string; actualThrough: string; dataThrough: string; baseMonth: string;
+  groups: XGroup[]; months: string[]; factors: number[];
+  /** parts with sales in the last 3 complete months but no forecast (Louis 2026-12-27) */
+  missed?: { partNumber: string; description: string; model: string; status: string; qty: number[]; lastSale: string }[]; missedMonths?: string[]; /** planner's growth-vs-previous-month factors Jan..Dec */ plannerFactors: number[]; runningMonth: string; actualThrough: string; dataThrough: string; baseMonth: string;
   filter: string; en: boolean; monthLabel: (m: string) => string;
 }
 const NAVY = "FF102A43", NAVY2 = "FF2F5C8A", ACT_HEAD = "FF5F7F9B", AMBER = "FFB7791F", GREY = "FFF1F4F8", RUN = "FFFFF3DE", FC = "FFFFFBF2", GROUP = "FFE8EEF5", TOTAL = "FFDCE5EF", LINE = "FFD8E0E8";
@@ -119,6 +121,26 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
     ? "Note: changing a factor here changes the index (Forecast row 7) and the forecast, but the model level (Forecast column D) is a fixed value from the app, de-seasonalised with the index at export time. To get the app's exact numbers for new factors, change them in Forecast settings and export again."
     : "Lưu ý: đổi hệ số ở đây sẽ đổi chỉ số (dòng 7 sheet Forecast) và số forecast, nhưng mức nền (cột D sheet Forecast) là số cố định app tính lúc xuất, đã chia theo chỉ số lúc đó. Muốn ra đúng số của app với hệ số mới, hãy đổi ở Cài đặt Forecast rồi xuất lại.";
   ix.getCell(7, 6).font = font({ color: { argb: "FFB45309" } });
+  // sheet 3: parts with sales in the last 3 months but no forecast
+  if (x.missed?.length) {
+    const ms = wb.addWorksheet(x.en ? "Sold but no forecast" : "Co ban khong forecast");
+    const mm = x.missedMonths || [];
+    ms.columns = [{ width: 26 }, { width: 44 }, { width: 28 }, { width: 30 }, ...mm.map(() => ({ width: 12 })), { width: 12 }, { width: 14 }];
+    ms.getCell(1, 1).value = x.en ? `${x.missed.length} parts sold in the last 3 months but get no forecast (Discontinued / Forecast off / inactive)` : `${x.missed.length} mã có bán trong 3 tháng gần nhất nhưng không được forecast (Khai tử / không Forecast / ngừng hoạt động)`;
+    ms.getCell(1, 1).font = font({ bold: true, color: { argb: "FFB45309" } });
+    const hr = ms.getRow(3);
+    hr.values = ["Part Number", x.en ? "Description" : "Mô tả", "Product Model", x.en ? "Status" : "Trạng thái", ...mm, x.en ? "Total 3M" : "Tổng 3T", x.en ? "Last sale" : "Bán gần nhất"];
+    hr.font = font({ bold: true, color: { argb: "FFFFFFFF" } }); hr.fill = fill(NAVY);
+    x.missed.forEach((m, i) => {
+      const r = 4 + i, row = ms.getRow(r), tc = 5 + mm.length;
+      row.values = [m.partNumber, m.description, m.model, m.status, ...m.qty];
+      const a = ms.getCell(r, 5).address, b = ms.getCell(r, tc - 1).address;
+      ms.getCell(r, tc).value = { formula: `SUM(${a}:${b})`, result: m.qty.reduce((s, v) => s + v, 0) };
+      ms.getCell(r, tc + 1).value = m.lastSale;
+      for (let c = 5; c <= tc; c++) ms.getCell(r, c).numFmt = "#,##0";
+    });
+    ms.views = [{ state: "frozen", ySplit: 3 }];
+  }
   const val = (cells: Record<string, XCell>, c: Col): XCell => {
     const ms = c.month ? [c.month] : c.year ? x.months.filter((m) => m.startsWith(c.year!)) : x.months;
     return ms.reduce((a, m) => ({ qty: a.qty + (cells[m]?.qty || 0), revenue: a.revenue + (cells[m]?.revenue || 0) }), { qty: 0, revenue: 0 });

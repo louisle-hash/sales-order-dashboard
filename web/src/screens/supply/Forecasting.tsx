@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarRange, CheckCircle2, FileDown, PackageSearch, Search, TrendingUp, TriangleAlert } from "lucide-react";
 import type { SalesRow } from "../../lib/sales";
-import { savePart, type PartRow } from "../../lib/partMaster";
+import { savePart, LIFECYCLE_VI, type PartRow } from "../../lib/partMaster";
 import { forecastWorkbook } from "../../lib/forecastExcel";
 import { approvedForecast, publishForecast } from "../plan/planModule";
 import PartDrill from "./PartDrill";
@@ -74,6 +74,23 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     </select>;
   };
 
+  // Louis 2026-12-27: parts with sales in the last 3 complete months but no forecast (Khai tử / Forecast off / inactive).
+  // Status is editable here with the same Part Master save as the category select (same permission as Quản trị Master Data).
+  const missedStatus = (m: { lifecycleStatus: string; forecastEnabled: boolean; isActive: boolean }) => [
+    m.lifecycleStatus === "death" ? (en ? "Discontinued" : "Khai tử") : "",
+    !m.forecastEnabled ? (en ? "Forecast off" : "Không forecast") : "",
+    !m.isActive ? (en ? "Inactive in Part Master" : "Ngừng hoạt động") : "",
+  ].filter(Boolean).join(" · ");
+  const setMissed = async (key: string, partNumber: string, patch: Partial<PartRow>) => {
+    const p = parts.find((x) => `${x.partNumber}|||${x.uom || "—"}` === key) || parts.find((x) => x.partNumber === partNumber); if (!p || !partsImport) return;
+    setSaving(key); setErr(""); setMsg("");
+    try { const n = await savePart(partsImport, { ...p, ...patch }); onPartSaved?.(n); setMsg(en ? `Saved ${n.partNumber}. The forecast table updates with it.` : `Đã lưu ${n.partNumber}. Bảng forecast cập nhật theo.`); }
+    catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    setSaving("");
+  };
+  const mlab = (m: string) => `${label(m)}/${m.slice(0, 4)}`;
+  const fmtDay = (d: string) => (d ? d.split("-").reverse().join("/") : "—");
+
   // Approve for MRP (admin / supply_admin): forecast-run saves this same rule forecast as a version, then it is approved.
   const [approved, setApproved] = useState<Awaited<ReturnType<typeof approvedForecast>>>(null), [busy, setBusy] = useState(false);
   useEffect(() => { approvedForecast().then(setApproved).catch(() => setApproved(null)); }, []);
@@ -96,6 +113,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     try {
       const buf = await forecastWorkbook({
         groups: groups.map((g) => ({ title: g.productName, subtitle: `${g.category} · ${g.lines.length} Part`, lines: g.lines.map((l) => ({ category: partOf(l)?.declaredCategory || l.category, collection: l.productName, partNumber: l.partNumber, cells: Object.fromEntries(l.cells.map((c) => [c.month, { qty: c.qty, revenue: c.revenue }])), inputs: { level: l.level, part12: l.part12, model12: l.model12, mix: l.sizeMix, asp: l.asp } })) })),
+        missed: plan.missed.map((m) => ({ partNumber: m.partNumber, description: m.description, model: m.modelName, status: missedStatus(m), qty: m.qty, lastSale: fmtDay(m.lastSale) })), missedMonths: plan.missedMonths.map(mlab),
         months: plan.targetMonths, factors: plan.seasonalIndex.used, plannerFactors: settings.monthlyFactors, runningMonth: "", actualThrough: plan.cutoffMonth, dataThrough: plan.dataThrough, baseMonth: plan.baseMonth,
         filter: [cat !== "all" ? cat : "", col !== "all" ? col : "", q.trim()].filter(Boolean).join(" · "), en, monthLabel: label,
       });
@@ -220,6 +238,23 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         {drill ? <PartDrill line={drill} salesRows={salesRows} parts={parts} settings={settings} plan={plan} onClose={() => setDrill(null)} /> : null}
         {sparse ? <footer><TriangleAlert />{`${sparse} Part có dưới 3 tháng phát sinh bán hàng; forecast của các Part này là run-rate và cần planner kiểm tra.`}</footer> : null}
       </section>
+        {plan.missed.length ? (
+          <div className="forecast-missed forecasting-panel" role="region" aria-label={en ? "Parts with sales but no forecast" : "Mã có bán nhưng không forecast"}>
+            <header><TriangleAlert /><div><strong>{en ? `${plan.missed.length} parts sold in the last 3 months but get no forecast` : `${plan.missed.length} mã có bán trong 3 tháng gần nhất nhưng không được forecast`}</strong>
+              <small>{en ? `Marked Discontinued, Forecast off or inactive in Part Master. Check for missed forecasts (${plan.missedMonths.map(mlab).join(", ")}).` : `Đang chọn Khai tử, không Forecast hoặc ngừng hoạt động ở Part Master. Kiểm tra chéo để không bỏ sót forecast (${plan.missedMonths.map(mlab).join(", ")}).`}</small></div></header>
+            <div className="forecast-missed-scroll"><table>
+              <thead><tr><th>Part Number</th><th>{en ? "Description" : "Mô tả"}</th><th>Product Model</th><th>{en ? "Status" : "Trạng thái"}</th>{plan.missedMonths.map((m) => <th key={m} className="num">{mlab(m)}</th>)}<th className="num">{en ? "Total 3M" : "Tổng 3T"}</th><th>{en ? "Last sale" : "Bán gần nhất"}</th>{partsImport ? <th>{en ? "Lifecycle" : "Vòng đời"}</th> : null}{partsImport ? <th>Forecast</th> : null}</tr></thead>
+              <tbody>{plan.missed.map((m) => <tr key={m.key}>
+                <td><b>{m.partNumber}</b></td><td className="missed-desc" title={m.description}>{m.description}</td><td>{m.modelName}</td><td className="missed-status">{missedStatus(m)}</td>
+                {m.qty.map((v, i) => <td key={i} className="num">{v ? v.toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>)}
+                <td className="num"><b>{m.qty.reduce((s, v) => s + v, 0).toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 })}</b></td><td>{fmtDay(m.lastSale)}</td>
+                {partsImport ? <td><select className="forecast-cat-select" value={m.lifecycleStatus || ""} disabled={saving === m.key} aria-label={`${en ? "Lifecycle" : "Vòng đời"} ${m.partNumber}`} onChange={(e) => void setMissed(m.key, m.partNumber, { lifecycleStatus: e.target.value })}>
+                  <option value="">{en ? "Not set" : "Chưa chọn"}</option>{Object.entries(LIFECYCLE_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td> : null}
+                {partsImport ? <td><label className="missed-toggle"><input type="checkbox" checked={m.forecastEnabled} disabled={saving === m.key} onChange={(e) => void setMissed(m.key, m.partNumber, { forecastEnabled: e.target.checked })} />{m.forecastEnabled ? (en ? "Yes" : "Có") : (en ? "No" : "Không")}</label></td> : null}
+              </tr>)}</tbody>
+            </table></div>
+          </div>
+        ) : null}
     </div>
   );
 }

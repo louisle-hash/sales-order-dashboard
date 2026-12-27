@@ -14,7 +14,9 @@ export interface ForecastLine {
   /** formula inputs for the Excel export: item (or size-share) qty and model qty over the last 12 months */
   part12: number; model12: number;
 }
-interface Acc { partNumber: string; description: string; uom: string; industry: string; category: string; productName: string; modelName: string; discontinued: boolean; monthly: Record<string, { qty: number; revenue: number }> }
+interface Acc { partNumber: string; description: string; uom: string; industry: string; category: string; productName: string; modelName: string; discontinued: boolean; monthly: Record<string, { qty: number; revenue: number }>; lastSale?: string }
+/** Louis 2026-12-27: parts with sales in the last 3 complete months that get no forecast (Khai tử / Forecast off / inactive), to cross-check */
+export interface MissedPart { key: string; partNumber: string; description: string; uom: string; modelName: string; lifecycleStatus: string; forecastEnabled: boolean; isActive: boolean; qty: number[]; lastSale: string }
 
 export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: ForecastSettingsData, now = new Date()) {
   const thisMonth = ymOf(now);
@@ -48,7 +50,21 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
     if (!a) continue;
     const c = (a.monthly[m] ||= { qty: 0, revenue: 0 });
     c.qty += r.shippedQty; c.revenue += r.revenue;
+    if (r.shippedQty > 0) { const day = `${m}-${String(d.getDate()).padStart(2, "0")}`; if (!a.lastSale || day > a.lastSale) a.lastSale = day; }
   }
+  const missedMonths = monthRange(addMonths(cutoff, -2), cutoff), missed: MissedPart[] = [], seen = new Set<string>();
+  // finished goods only: same industry as the parts that are forecast (Mattress), or marked Khai tử; materials / services left out
+  const fgIndustries = new Set(eligible.map((p) => p.industry).filter(Boolean));
+  for (const p of parts) {
+    const k = `${p.partNumber}|||${p.uom || "—"}`, a = all.get(k);
+    if (!a || chosen.has(k) || seen.has(k)) continue;
+    if (p.partType && !/^inventory$/i.test(p.partType)) continue;
+    if (p.lifecycleStatus !== "death" && !fgIndustries.has(p.industry)) continue;
+    seen.add(k);
+    const qty = missedMonths.map((m) => a.monthly[m]?.qty || 0);
+    if (qty.some((v) => v > 0)) missed.push({ key: k, partNumber: p.partNumber, description: a.description, uom: a.uom, modelName: a.modelName, lifecycleStatus: p.lifecycleStatus, forecastEnabled: p.forecastEnabled, isActive: p.isActive, qty, lastSale: a.lastSale || "" });
+  }
+  missed.sort((x, y) => y.qty.reduce((s, v) => s + v, 0) - x.qty.reduce((s, v) => s + v, 0));
   // Louis 2026-12-27: standard method, computed by the MRP engine itself (packages/mrp-engine, baseMethod "seasonal_index"),
   // so the screen, the Excel export and forecast-run give the same numbers:
   //   forecast(item, month) = ceil(level(model) × seasonal index(month) × mix(item)), each month on its own.
@@ -102,7 +118,7 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
       cells: targetMonths.map((m) => ({ month: m, qty: out[m]?.qty || 0, revenue: out[m]?.revenue || 0, kind: m <= cutoff ? "actual" : "forecast" })),
     } as ForecastLine;
   }).sort((a, b) => +(a.industry === "Foam") - +(b.industry === "Foam") || a.category.localeCompare(b.category, undefined, { sensitivity: "base" }) || a.productName.localeCompare(b.productName, undefined, { sensitivity: "base" }) || a.modelName.localeCompare(b.modelName, undefined, { numeric: true, sensitivity: "base" }) || a.sizeRank - b.sizeRank || a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true, sensitivity: "base" }));
-  return { cutoffMonth: cutoff, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines, seasonalIndex, factorProduct: mom.product };
+  return { cutoffMonth: cutoff, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines, seasonalIndex, factorProduct: mom.product, missed, missedMonths };
 }
 
 /** Month totals over a set of lines (legacy _2). */
