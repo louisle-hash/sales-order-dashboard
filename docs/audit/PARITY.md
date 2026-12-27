@@ -523,6 +523,16 @@ Dữ liệu mẫu, so với phép tính riêng. Mã ngoài Part Master: phải c
 | U58 | P1 | ĐÃ SỬA (commit `8b60728`), kiểm lại: 107 mã đúng mọi cột, mã chưa từng bán nằm nhóm riêng không có nút cả collection | Mã không bán 3 tháng chốt nhưng đã bán lại trong tháng đang chạy vẫn bị đề xuất khai tử. Cột "Bán gần nhất" lại hiện ngày 01 của tháng bán cũ (ngày không có thật), nên người xem không biết mã vừa bán. Dữ liệu mẫu 15 mã, dữ liệu thật 6 mã. Cần bỏ các mã này khỏi đề xuất và luôn hiện ngày bán thật |
 | U59 | P2 | ĐÃ SỬA (commit `8b60728`), kiểm lại: 107 mã đúng mọi cột, mã chưa từng bán nằm nhóm riêng không có nút cả collection | Mã chưa từng bán nằm chung với mã ngừng bán. Dữ liệu thật có khoảng 125 mã đề xuất, trong đó khoảng 70 mã chưa từng bán, và không mã nào được khai "Mới", nên câu "Không tính sản phẩm mới" không có tác dụng. Khai tử cả collection có thể tắt nhầm mã sắp bán. Cần tách nhóm hoặc bộ lọc "Chưa từng bán" và ghi số lượng trong hộp xác nhận |
 
+### Lần 28: trang "Cảnh báo forecast" (bản `b20d6b7`)
+
+Trang Forecast chỉ còn bảng forecast và nút "Cảnh báo". Trang mới, dữ liệu mẫu: 90 mã có bán không forecast, 107 mã đề xuất khai tử, 56 dòng nhóm, cảnh báo "model không bán 3 tháng" 99 mã, đều khớp phép tính riêng. Hai nhóm "Size 6 tháng" và "Dưới 3 tháng có bán" chỉ đọc code, chưa tính lại riêng. Nhóm đóng sẵn, xổ và thu gọn đúng; khai tử từng mã và cả collection ghi đúng dòng. Menu, viewer, tiếng Anh, điện thoại, file Excel đạt.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U60 | P1 | CHƯA SỬA | Ba nút chuyển nhanh ở đầu trang (Có bán không forecast, Đề xuất khai tử, Cảnh báo engine) bấm vào thì nhảy về Tổng quan điều hành, vì link `#fa-...` bị bộ chuyển trang hiểu là tên trang. Cần cuộn bằng `scrollIntoView`, không đổi hash |
+| U61 | P2 | CHƯA SỬA | Số trên nút "Cảnh báo" cộng trùng: một mã có thể nằm ở cả đề xuất khai tử và hai nhóm cảnh báo engine nên bị đếm 3 lần. Cần đếm mã khác nhau |
+| U62 | P2 | CHƯA SỬA | Màn hình rộng 1440: cột Vòng đời, Forecast ở bảng 1 và nút Khai tử ở bảng 2 (khi xổ ra) nằm ngoài khung, phải cuộn ngang mới thấy. Cần thu hẹp cột tên, mô tả hoặc ghim cột thao tác bên phải |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
