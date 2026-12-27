@@ -30,7 +30,7 @@ import AiAssistant, { SafeAi } from "./components/AiAssistant";
 import { buildAiContext } from "./lib/aiContext";
 
 const OLD_APP = "https://louisle-hash.github.io/sales-order-dashboard/";
-type Page = { id: string; vi: string; icon: ComponentType; ready?: boolean; href?: string; acc?: string };
+type Page = { id: string; vi: string; icon: ComponentType; ready?: boolean; href?: string; acc?: string; hidden?: boolean };
 const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
   {
     id: "sales", vi: "Phân tích bán hàng", items: [
@@ -51,7 +51,8 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
       { id: "ke-hoach-ncc", vi: "Kế hoạch đặt hàng NCC", icon: Truck, ready: true, acc: "mrp" },
       { id: "chay-mrp", vi: "Chạy MRP", icon: Play, ready: true, acc: "mrp" },
       { id: "forecast", vi: "Forecast & phê duyệt", icon: TrendingUp, ready: true, acc: "forecasting" },
-      { id: "forecast-alerts", vi: "Cảnh báo forecast", icon: TriangleAlert, ready: true, acc: "forecasting" },
+      // Louis 2026-12-27: warnings are a tab of "Forecast & phê duyệt" (not in the menu); #/forecast-alerts opens that tab
+      { id: "forecast-alerts", vi: "Forecast & phê duyệt", icon: TriangleAlert, ready: true, acc: "forecasting", hidden: true },
       { id: "lead-time", vi: "Lead time & chính sách NCC", icon: Clock3, ready: true, acc: "mrp" },
       { id: "nap-du-lieu", vi: "Nạp dữ liệu MRP (Excel)", icon: FileSpreadsheet, ready: true, acc: "mrp" },
       { id: "bom", vi: "BOM", icon: ListPlus, ready: true },
@@ -168,7 +169,7 @@ export default function App() {
   if (!data && !err) return <div className="boot"><div className="loader" /><strong>Đang đối soát dữ liệu bán hàng</strong><span>{progress[1] ? `Đang tải ${num1.format(progress[0])} / ${num1.format(progress[1])} dòng từ Supabase…` : "Đang đọc file và kiểm tra các cân đối…"}</span></div>;
 
   const allowed = (id: string) => access.profile.role_key === "admin" || access.pages.includes(ALL.find((p) => p.id === id)?.acc || id);
-  const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((p) => allowed(p.id)) })).filter((s) => s.items.length);
+  const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((p) => allowed(p.id) && !p.hidden) })).filter((s) => s.items.length);
   const firstAllowed = sections[0]?.items[0];
   if (sections.some((x) => x.items.some((p) => p.id === "tong-quan"))) setTimeout(preloadPlan, 0);
   const current = ALL.find((p) => p.id === page) || ALL[0];
@@ -201,7 +202,7 @@ export default function App() {
                     <span>{p.vi}</span>
                   </a>
                 ) : (
-                  <button key={p.id} className={page === p.id ? "nav-item active" : "nav-item"} onClick={() => { location.hash = `#/${p.id}`; setNavOpen(false); }}>
+                  <button key={p.id} className={page === p.id || (p.id === "forecast" && page === "forecast-alerts") ? "nav-item active" : "nav-item"} onClick={() => { location.hash = `#/${p.id}`; setNavOpen(false); }}>
                     <p.icon />
                     <span>{p.vi}</span>
                     {p.id === "dataManagement" && criticalFlags > 0 ? <b>{criticalFlags}</b> : null}

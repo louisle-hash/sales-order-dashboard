@@ -2,7 +2,7 @@
 // Louis 2026-12-27: this is the ONLY table on #/forecast. Forecast follows the rule (same as forecast-run / MRP); declared category
 // is editable per row (saved to Part Master); "Xuất Excel" exports this layout; clicking a Part opens its analysis; "Duyệt cho MRP" sits in the table header.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CalendarRange, ChevronDown, ChevronRight, CheckCircle2, FileDown, PackageSearch, Search, TrendingUp, TriangleAlert } from "lucide-react";
+import { CalendarRange, ChevronDown, ChevronRight, CheckCircle2, FileDown, PackageSearch, Search, TrendingUp, TriangleAlert } from "lucide-react";
 import type { SalesRow } from "../../lib/sales";
 import { savePart, LIFECYCLE_VI, type PartRow } from "../../lib/partMaster";
 import { forecastWorkbook } from "../../lib/forecastExcel";
@@ -193,15 +193,21 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
   const yearTotal = (ls: ForecastLine[], y: string) => <Value total cell={agg(Object.values(monthTotals(ls, plan.targetMonths)).filter((c) => c.month.startsWith(y)), y)} />;
   const grand = (ls: ForecastLine[]) => <Value total cell={agg(ls.flatMap((l) => l.cells), "all")} />;
 
+  const tabsEl = (cur: "table" | "alerts") => (
+      <nav className="forecast-tabs" role="tablist">
+        <a role="tab" aria-selected={cur === "table"} className={cur === "table" ? "active" : ""} href="#/forecast"><TrendingUp />Forecast</a>
+        <a role="tab" aria-selected={cur === "alerts"} className={cur === "alerts" ? "active" : ""} href="#/forecast-alerts"><TriangleAlert />{en ? "Warnings" : "Cảnh báo"}{alertCount ? <b>{alertCount}</b> : null}</a>
+      </nav>
+  );
   if (view === "alerts") return (
     <div className="forecasting-page forecast-alerts-page">
+      {tabsEl("alerts")}
       <section className="forecasting-hero">
         <div>
           <span>{en ? "FORECAST CHECKS" : "KIỂM TRA FORECAST"}</span>
           <h2>{en ? "Forecast warnings" : "Cảnh báo forecast"}</h2>
           <p>{en ? `Base month ${plan.baseMonth}. Parts that sell but get no forecast, parts proposed to discontinue and engine warnings.` : `Tháng chốt ${label(plan.baseMonth)}/${plan.baseMonth.slice(0, 4)}. Mã có bán nhưng không forecast, mã đề xuất khai tử và cảnh báo của engine.`}</p>
         </div>
-        <a className="forecast-alerts-back" href="#/forecast"><ArrowLeft />{en ? "Forecast table" : "Bảng Forecast"}</a>
       </section>
       <nav className="forecast-alerts-nav">
         <button type="button" onClick={() => document.getElementById("fa-missed")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{en ? "Sold, no forecast" : "Có bán, không forecast"} <b>{plan.missed.length}</b></button>
@@ -282,6 +288,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
 
   return (
     <div className="forecasting-page">
+      {tabsEl("table")}
       <section className="forecasting-hero">
         <div>
           <span>HOẠCH ĐỊNH NHU CẦU THÀNH PHẨM</span>
@@ -314,7 +321,6 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         <header>
           <div><span>BẢNG FORECAST THEO PART NUMBER</span><h3>Tháng nằm ngang · Sản phẩm và size nằm dọc</h3></div>
           <div className="forecast-table-actions">
-            <a className={`forecast-alerts-link${alertCount ? " has" : ""}`} href="#/forecast-alerts"><TriangleAlert />{en ? "Warnings" : "Cảnh báo"}{alertCount ? <b>{alertCount}</b> : null}</a>
             <b>{lines.length.toLocaleString()} Part</b>
             <button type="button" className="forecast-export" disabled={exporting || !lines.length} onClick={() => void exportExcel()}><FileDown />{exporting ? (en ? "Exporting…" : "Đang xuất…") : en ? "Export Excel" : "Xuất Excel"}</button>
             <span className="forecast-mrp" title={approved?.approved_at ? `${en ? "approved" : "duyệt"} ${dmy(approved.approved_at)}` : undefined}>

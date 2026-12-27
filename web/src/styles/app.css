@@ -11758,3 +11758,11 @@ button svg {
 .missed-bulk .forecast-cat-select { width: auto; min-width: 220px; font-size: 12px; }
 .missed-bulk .retire-btn { padding: 4px 10px; border: 1px solid #b45309; border-radius: 6px; background: #fff; color: #b45309; font: inherit; font-weight: 600; cursor: pointer; }
 .missed-bulk .retire-btn:disabled { opacity: .5; cursor: default; }
+/* Forecast & phê duyệt: tabs Forecast / Cảnh báo (Louis 2026-12-27) */
+.forecast-tabs { display: flex; gap: 4px; margin: 0 0 14px; border-bottom: 1px solid #d8e0e8; }
+.forecast-tabs a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; margin-bottom: -1px; border: 1px solid transparent; border-radius: 8px 8px 0 0; color: #486581; font-size: 14px; font-weight: 600; text-decoration: none; }
+.forecast-tabs a svg { width: 16px; height: 16px; }
+.forecast-tabs a.active { border-color: #d8e0e8; border-bottom-color: #f5f7fa; background: #fff; color: #102a43; }
+.forecast-tabs a:hover:not(.active) { color: #163e6c; }
+.forecast-tabs a b { min-width: 20px; padding: 1px 7px; border-radius: 999px; background: #d97706; color: #fff; font-size: 11px; text-align: center; }
+.forecast-alerts-page .forecast-missed td:nth-last-child(2), .forecast-alerts-page .forecast-missed th:nth-last-child(2) { min-width: 92px; white-space: nowrap; }
