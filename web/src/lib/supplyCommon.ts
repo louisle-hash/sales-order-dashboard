@@ -17,19 +17,7 @@ export function monthRange(a: string, b: string) { const out: string[] = []; for
 export const saleDate = (r: SalesRow) => r.itemFulfilled || r.orderFulfilled || r.orderIssued;
 export const modelOf = (s: string) => modelFromPart(s);
 /** Mattress size from a part number/description (legacy zd). */
-export function sizeOf(text: string) {
-  const t = text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[_/]+/g, " ").replace(/[^A-Z0-9]+/gi, " ").trim().toUpperCase();
-  if (/\b(TWIN\s*XL|TXL)\b/.test(t)) return { rank: 20, label: "Twin XL / TXL" };
-  if (/\bTWIN\b/.test(t)) return { rank: 10, label: "Twin" };
-  if (/\b(FULL\s*XL|FXL)\b/.test(t)) return { rank: 40, label: "Full XL / FXL" };
-  if (/\bFULL\b/.test(t)) return { rank: 30, label: "Full" };
-  if (/\b(CKING|CAL\s*KING|CALIFORNIA\s*KING)\b/.test(t)) return { rank: 70, label: "Cal King" };
-  if (/\bSPLIT\s*KING\b/.test(t)) return { rank: 76, label: "Split King" };
-  if (/\bSPLIT\s*QUEEN\b/.test(t)) return { rank: 75, label: "Split Queen" };
-  if (/\bQUEEN\b/.test(t)) return { rank: 50, label: "Queen" };
-  if (/\bKING\b/.test(t)) return { rank: 60, label: "King" };
-  return { rank: 90, label: "Khác" };
-}
+export { sizeOf } from "../../../packages/mrp-engine/src/salesHistory.ts"; // one shared rule with forecast-run (U66)
 /** Part lookup by exact number, normalised number, then unique description (legacy Ac). */
 export function partResolver(parts: PartRow[]) {
   const exact = new Map<string, PartRow>(), norm = new Map<string, PartRow | null>(), desc = new Map<string, PartRow | null>();
