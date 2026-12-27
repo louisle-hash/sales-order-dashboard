@@ -20,6 +20,9 @@ interface Acc { partNumber: string; description: string; uom: string; industry: 
 export interface RetireCandidate { key: string; collection: string; partNumber: string; description: string; uom: string; modelName: string; lifecycleStatus: string; lastSale: string; monthsSince: number | null; neverSold: boolean; qtyBefore: number; fc12: number; method: string; sizeStopped: boolean }
 export interface MissedPart { key: string; partNumber: string; description: string; uom: string; modelName: string; lifecycleStatus: string; forecastEnabled: boolean; isActive: boolean; notInPartMaster?: boolean; qty: number[]; lastSale: string }
 
+/** finished goods by name when no industry is declared (U56/U63) */
+const FG_NAME = /mattress|foundation|low\s*profile/i;
+
 export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: ForecastSettingsData, now = new Date()) {
   const thisMonth = ymOf(now);
   // dataMonth = last month with sales (actuals shown up to here, may still be running).
@@ -66,7 +69,7 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
     const k = `${p.partNumber}|||${p.uom || "—"}`, a = all.get(k);
     if (!a || chosen.has(k) || seen.has(k)) continue;
     const sold3 = missedMonths.some((m) => (a.monthly[m]?.qty || 0) > 0);
-    if ((p.partType && !/^inventory$/i.test(p.partType)) || (p.lifecycleStatus !== "death" && !fgIndustries.has(p.industry))) { if (sold3) missedLeftOut++; continue; }
+    if ((p.partType && !/^inventory$/i.test(p.partType)) || (p.lifecycleStatus !== "death" && !(p.industry ? fgIndustries.has(p.industry) : FG_NAME.test(`${p.partNumber} ${p.description}`)))) { if (sold3) missedLeftOut++; continue; }
     seen.add(k);
     const qty = missedMonths.map((m) => a.monthly[m]?.qty || 0);
     if (qty.some((v) => v > 0)) missed.push({ key: k, partNumber: p.partNumber, description: a.description, uom: a.uom, modelName: a.modelName, lifecycleStatus: p.lifecycleStatus, forecastEnabled: p.forecastEnabled, isActive: p.isActive, qty, lastSale: a.lastSale || "" });
@@ -75,7 +78,7 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
   for (const [code, u] of unmatched) {
     const qty = missedMonths.map((m) => u.monthly[m] || 0);
     if (!qty.some((v) => v > 0)) continue;
-    if (!/mattress|foundation|low\s*profile/i.test(`${code} ${u.description}`)) { missedLeftOut++; continue; }
+    if (!FG_NAME.test(`${code} ${u.description}`)) { missedLeftOut++; continue; }
     missed.push({ key: `nopm|||${code}`, partNumber: code, description: u.description || code, uom: u.uom, modelName: modelOf(code) || modelOf(u.description) || code, lifecycleStatus: "", forecastEnabled: false, isActive: false, notInPartMaster: true, qty, lastSale: u.lastSale });
   }
   missed.sort((x, y) => y.qty.reduce((s, v) => s + v, 0) - x.qty.reduce((s, v) => s + v, 0));

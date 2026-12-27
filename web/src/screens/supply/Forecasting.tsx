@@ -90,6 +90,21 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     setSaving("");
   };
+  // U63 suggestion: turn Forecast on for every listed part of one Product Model (Part Master rows only, confirm first)
+  const fcOffModels = useMemo(() => { const g = new Map<string, typeof plan.missed>(); for (const m of plan.missed) if (!m.notInPartMaster && !m.forecastEnabled) g.set(m.modelName, [...(g.get(m.modelName) || []), m]); return [...g].sort((a, b) => a[0].localeCompare(b[0])); }, [plan.missed]);
+  const [fcModel, setFcModel] = useState("");
+  const enableModel = async () => {
+    const rs = fcOffModels.find(([k]) => k === fcModel)?.[1] || []; if (!rs.length) return;
+    if (!window.confirm(en ? `Turn Forecast on for ${rs.length} parts of ${fcModel}?\n\n${rs.map((r) => r.partNumber).join("\n")}` : `Bật Forecast cho ${rs.length} mã của ${fcModel}?\n\n${rs.map((r) => r.partNumber).join("\n")}`)) return;
+    let done = 0; setErr(""); setMsg("");
+    for (const r of rs) {
+      const p = parts.find((x) => `${x.partNumber}|||${x.uom || "—"}` === r.key) || parts.find((x) => x.partNumber === r.partNumber); if (!p || !partsImport) continue;
+      setSaving(r.key);
+      try { const n = await savePart(partsImport, { ...p, forecastEnabled: true }); onPartSaved?.(n); done++; }
+      catch (e) { setErr(e instanceof Error ? e.message : String(e)); break; }
+    }
+    setSaving(""); setFcModel(""); setMsg(en ? `Forecast turned on for ${done}/${rs.length} parts of ${fcModel}.` : `Đã bật Forecast cho ${done}/${rs.length} mã của ${fcModel}.`);
+  };
   const retireNote = (r: { method: string; sizeStopped: boolean; fc12: number }) =>
     r.method === "no_recent_sales" ? (en ? "Engine: model with no sales in 3 months, forecast 0" : "Engine: model không bán 3 tháng, forecast 0")
     : r.sizeStopped ? (en ? `Engine: size not sold in 6 months, still forecast ${r.fc12.toLocaleString("en-US")}` : `Engine: size 6 tháng không bán, vẫn forecast ${r.fc12.toLocaleString("vi-VN")}`)
@@ -201,16 +216,19 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
               <small>{en ? `Marked Discontinued, Forecast off or inactive in Part Master. Check for missed forecasts (${plan.missedMonths.map(mlab).join(", ")}).` : `Đang chọn Khai tử, không Forecast hoặc ngừng hoạt động ở Part Master. Kiểm tra chéo để không bỏ sót forecast (${plan.missedMonths.map(mlab).join(", ")}).`}</small>
               {plan.missed.some((m) => m.notInPartMaster) ? <small><b>{en ? `${plan.missed.filter((m) => m.notInPartMaster).length} codes are not in Part Master: load a newer Part Master under Data management so they can be forecast.` : `${plan.missed.filter((m) => m.notInPartMaster).length} mã chưa có trong Part Master: hãy nạp Part Master mới ở Quản trị dữ liệu để các mã này được forecast.`}</b></small> : null}
               {plan.missedLeftOut ? <small>{en ? `${plan.missedLeftOut} other codes sold (materials, services, non-mattress) are left out of this list.` : `${plan.missedLeftOut} mã khác có bán (nguyên vật liệu, dịch vụ, không phải nệm) không đưa vào danh sách này.`}</small> : null}</div></header>
+            {partsImport && fcOffModels.length ? <div className="missed-bulk"><span>{en ? "Turn Forecast on for a whole Product Model:" : "Bật Forecast cả Product Model:"}</span>
+              <select className="forecast-cat-select" value={fcModel} onChange={(e) => setFcModel(e.target.value)} aria-label="Product Model"><option value="">{en ? "Choose a model" : "Chọn Product Model"}</option>{fcOffModels.map(([k, rs]) => <option key={k} value={k}>{`${k} (${rs.length})`}</option>)}</select>
+              <button type="button" className="retire-btn" disabled={!fcModel || !!saving} onClick={() => void enableModel()}>{en ? "Turn Forecast on" : "Bật Forecast"}</button></div> : null}
             <div className="forecast-missed-scroll"><table>
-              <thead><tr><th>Part Number</th><th>{en ? "Description" : "Mô tả"}</th><th>Product Model</th><th>{en ? "Status" : "Trạng thái"}</th>{plan.missedMonths.map((m) => <th key={m} className="num">{mlab(m)}</th>)}<th className="num">{en ? "Total 3M" : "Tổng 3T"}</th><th>{en ? "Last sale" : "Bán gần nhất"}</th>{partsImport ? <th>{en ? "Lifecycle" : "Vòng đời"}</th> : null}{partsImport ? <th>Forecast</th> : null}</tr></thead>
+              <thead><tr><th>Part Number</th><th>{en ? "Description" : "Mô tả"}</th><th>Product Model</th><th>{en ? "Status" : "Trạng thái"}</th>{plan.missedMonths.map((m) => <th key={m} className="num">{mlab(m)}</th>)}<th className="num">{en ? "Total 3M" : "Tổng 3T"}</th><th>{en ? "Last sale" : "Bán gần nhất"}</th>{partsImport ? <th>{en ? "Lifecycle · Forecast" : "Vòng đời · Forecast"}</th> : null}</tr></thead>
               <tbody>{plan.missed.map((m) => <tr key={m.key}>
                 <td><b>{m.partNumber}</b></td><td className="missed-desc" title={m.description}>{m.description}</td><td>{m.modelName}</td><td className="missed-status">{missedStatus(m)}</td>
                 {m.qty.map((v, i) => <td key={i} className="num">{v ? v.toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>)}
                 <td className="num"><b>{m.qty.reduce((s, v) => s + v, 0).toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 })}</b></td><td>{fmtDay(m.lastSale)}</td>
-                {partsImport && m.notInPartMaster ? <><td>—</td><td>—</td></> : null}
-                {partsImport && !m.notInPartMaster ? <td><select className="forecast-cat-select" value={m.lifecycleStatus || ""} disabled={saving === m.key} aria-label={`${en ? "Lifecycle" : "Vòng đời"} ${m.partNumber}`} onChange={(e) => void setMissed(m.key, m.partNumber, { lifecycleStatus: e.target.value })}>
-                  <option value="">{en ? "Not set" : "Chưa chọn"}</option>{Object.entries(LIFECYCLE_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td> : null}
-                {partsImport && !m.notInPartMaster ? <td><label className="missed-toggle"><input type="checkbox" checked={m.forecastEnabled} disabled={saving === m.key} onChange={(e) => void setMissed(m.key, m.partNumber, { forecastEnabled: e.target.checked })} />{m.forecastEnabled ? (en ? "Yes" : "Có") : (en ? "No" : "Không")}</label></td> : null}
+                {partsImport && m.notInPartMaster ? <td>—</td> : null}
+                {partsImport && !m.notInPartMaster ? <td className="missed-actions"><select className="forecast-cat-select" value={m.lifecycleStatus || ""} disabled={saving === m.key} aria-label={`${en ? "Lifecycle" : "Vòng đời"} ${m.partNumber}`} onChange={(e) => void setMissed(m.key, m.partNumber, { lifecycleStatus: e.target.value })}>
+                  <option value="">{en ? "Not set" : "Chưa chọn"}</option>{Object.entries(LIFECYCLE_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+                <label className="missed-toggle"><input type="checkbox" checked={m.forecastEnabled} disabled={saving === m.key} onChange={(e) => void setMissed(m.key, m.partNumber, { forecastEnabled: e.target.checked })} />{m.forecastEnabled ? (en ? "Yes" : "Có") : (en ? "No" : "Không")}</label></td> : null}
               </tr>)}</tbody>
             </table></div>
           </div>
