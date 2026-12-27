@@ -156,3 +156,8 @@
 .plan-module a.btn-link svg{ width: 16px; height: 16px; }.plan-module a{color:var(--blue2)}
 .plan-module .plan-toolbar{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-bottom:12px}.plan-module .plan-toolbar small{color:var(--muted);font-size:12px}
 .plan-actuals{margin-top:22px}
+/* bundle-mode supplier (Havas): set rows expand to their parts */
+.plan-module .bundle-tog{border:0;background:none;padding:0 6px 0 0;cursor:pointer;color:#2f6da1;font:inherit;font-weight:700}
+.plan-module .bundle-pill{margin-left:6px;font-size:10px;padding:1px 6px}
+.plan-module tr.bundle-comp td{background:#f8fafc;font-size:12px;border-top:0}
+.plan-module tr.bundle-comp td:first-child{padding-left:26px}

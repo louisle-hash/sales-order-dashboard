@@ -172,7 +172,7 @@ function toast(t) { const e = $("toast"); if (!e) return; e.textContent = t; e.s
 function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x || 1))); const f = x / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
 
 /* ------------------------------------------------------------------ state */
-const S = { session: null, profile: null, allowed: [], data: null, loading: false, err: null, sup: null, item: null };
+const S = { session: null, profile: null, allowed: [], data: null, loading: false, err: null, sup: null, item: null, bundles: new Set() };
 const can = {
   edit: () => ["admin", "supply_admin", "planner"].includes(S.profile?.role_key),
   approve: () => ["admin", "supply_admin"].includes(S.profile?.role_key),
@@ -275,6 +275,9 @@ function planMonths(p) {
 }
 const firmOf = (p) => planMonths(p).find((m) => m.zone === "firm") || null;
 const qtyOf = (l) => num(l.final_qty) ?? num(l.proposed_qty) ?? 0;
+/* Louis 2026-12-27 (engine 0.6.0): bundle-mode suppliers (Havas) order per mattress; line.components = [{itemCode, qtyPer}] parts per 1 unit */
+const compsOf = (cells) => { for (const c of Object.values(cells)) { const x = c && c.components; if (Array.isArray(x) && x.length) return x; } return []; };
+const compQty = (c, per) => Math.ceil(qtyOf(c) * (Number(per) || 0) - 1e-9);
 function planTotals(p) {
   const cont = Number(p.supplier?.container_cbm) || 68;
   return planMonths(p).map((m) => {
@@ -510,12 +513,12 @@ function vPlan() {
   <div class="doc-head"><div><small>Lead time</small><b>${days(esc(p.supplier?.lead_time_days))}</b></div><div><small>Hạn đặt PO</small><b>${f ? dmy(f.orderByDate) : "—"}</b></div><div><small>Hàng về kho</small><b>${f ? dmy(f.arrivalDate) : "—"}</b></div><div><small>Giá trị PO</small><b>${ft.val ? usd(ft.val) : "Chưa có giá"}</b></div><div><small>Thể tích PO</small><b>${ft.cbm ? `${ft.cbm.toFixed(1)} m³ · ${ft.cont.toFixed(2)} cont` : "Chưa có m³"}</b></div></div>
   <section class="panel"><div class="panel-head"><div><h2>Bảng gửi nhà cung cấp</h2><p>Dòng nhỏ dưới số: chênh lệch so với kế hoạch đã gửi kỳ trước.</p></div><div class="legend"><span><i class="z-firm"></i>PO (cam kết đặt)</span><span><i class="z-reference"></i>Forecast (tham khảo)</span></div></div>
   <div class="table-wrap"><table><thead><tr><th>Mã hàng</th><th>Mã NCC</th><th class="num">MOQ / bội số</th>${months.map((m) => `<th class="num" style="${m.zone === "firm" ? "background:#fde7c2;color:#7a4a00" : ""}">${m.zone === "firm" ? "PO " : ""}${mlab(m.month)}<br><span style="font-weight:400;text-transform:none;letter-spacing:0">${V("hạn", "due")} ${dm(m.orderByDate)}</span></th>`).join("")}</tr></thead><tbody>
-  ${[...items.values()].map(({ l, cells }) => `<tr><td>${esc(l.item?.item_code)}</td><td class="muted">${esc(l.supplier_item_code || "")}</td><td class="num">${n0(l.moq_qty)} / ${n0(l.order_multiple)}</td>${months.map((m) => {
+  ${[...items.values()].map(({ l, cells }) => { const comps = compsOf(cells), open = comps.length && S.bundles.has(String(l.item_id)); return `<tr${comps.length ? ' class="bundle-row"' : ""}><td>${comps.length ? `<button type="button" class="bundle-tog" data-bundle="${esc(l.item_id)}" aria-expanded="${open ? "true" : "false"}" title="${V("Xem linh kiện của bộ", "Show the parts of this set")}">${open ? "▾" : "▸"}</button>` : ""}${esc(l.item?.item_code)}${comps.length ? ` <span class="pill gray bundle-pill">${V("bộ", "set")} · ${comps.length} ${V("linh kiện", "parts")}</span>` : ""}</td><td class="muted">${esc(l.supplier_item_code || "")}</td><td class="num">${n0(l.moq_qty)} / ${n0(l.order_multiple)}</td>${months.map((m) => {
     const c = cells[m.month]; if (!c) return "<td></td>";
     const v = qtyOf(c), d = c.previous_qty == null ? null : v - Number(c.previous_qty);
     const dd = d ? `<span class="delta ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${n0(d)}</span>` : "";
     if (m.zone === "firm") { const mo = Number(c.moq_qty) || 0, mu = Number(c.order_multiple) || 0, bad = v > 0 && ((mo && v < mo) || (mu && v % mu)); return `<td class="num c-firm"><input class="cell-in${bad ? " warn" : ""}" type="number" min="0" ${mu ? `step="${mu}"` : ""} value="${v}" data-line="${esc(c.id)}" aria-label="PO ${esc(l.item?.item_code)}" ${editable ? "" : "disabled"}>${c.final_qty != null && Number(c.final_qty) !== Number(c.proposed_qty) ? `<span class="delta">đề xuất ${n0(c.proposed_qty)}</span>` : ""}${dd}</td>`; }
-    return `<td class="num">${v ? n0(v) : '<span class="muted">0</span>'}${dd}</td>`; }).join("")}</tr>`).join("")}
+    return `<td class="num">${v ? n0(v) : '<span class="muted">0</span>'}${dd}</td>`; }).join("")}</tr>${open ? comps.map((k) => `<tr class="bundle-comp"><td>↳ ${esc(k.itemCode)}</td><td class="muted">× ${n0(k.qtyPer)} / ${V("bộ", "set")}</td><td></td>${months.map((m) => { const c = cells[m.month], q = c ? compQty(c, k.qtyPer) : 0; return `<td class="num muted">${q ? n0(q) : ""}</td>`; }).join("")}</tr>`).join("") : ""}`; }).join("")}
   ${[["Tổng số lượng", (t) => n0(t.qty)], ["Thể tích (m³)", (t) => (t.cbm ? t.cbm.toFixed(1) : "—")], ["Container", (t) => (t.cbm ? t.cont.toFixed(2) : "—")], ["Giá trị", (t) => (t.val ? usd(t.val) : "—")]].map(([lab, fn]) => `<tr class="tot"><td colspan="3">${lab}</td>${tot.map((t) => `<td class="num">${fn(t)}</td>`).join("")}</tr>`).join("")}
   </tbody></table></div><p class="note">File Excel lấy đúng số đang hiển thị (số anh đã sửa nếu có), gồm bảng PO + forecast và danh sách PO đang về để NCC xác nhận ETA.</p></section>
   <section class="panel"><div class="panel-head"><div><h2>PO đang về cần NCC xác nhận ETA</h2><p>${opens.length} dòng</p></div></div>${opens.length ? `<div class="table-wrap" style="max-height:300px"><table><thead><tr><th>Số PO</th><th>Mã hàng</th><th class="num">SL còn về</th><th>ETA kho</th></tr></thead><tbody>${opens.map((o) => `<tr><td>${esc(o.poNumber || o.po_number)}</td><td>${esc(o.itemCode || o.item_code)}</td><td class="num">${n0(o.openQty ?? o.open_qty)}</td><td>${dmy(o.etaDate || o.eta_date)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="note">Không có PO đang về.</p>`}</section>`;
@@ -706,6 +709,7 @@ async function onClick(e) {
   const t = e.target.closest("button,[data-item],a[data-sup]"); if (!t) return;
   if (t.dataset.sup) { S.sup = t.dataset.sup; return; }
   if (t.dataset.tab) { S.sup = t.dataset.tab; route(); return; }
+  if (t.dataset.bundle) { const k = t.dataset.bundle; if (S.bundles.has(k)) S.bundles.delete(k); else S.bundles.add(k); const y = scrollY; route(); scrollTo(0, y); return; }
   if (t.dataset.item) { S.item = t.dataset.item; document.querySelectorAll("tr.sel").forEach((r) => r.classList.remove("sel")); t.classList.add("sel"); renderDetail(); $("detail").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); return; }
   const plan = () => D().plans.find((p) => p.supplier_id === S.sup);
   try {
@@ -791,6 +795,10 @@ async function exportXlsx(p) {
   const wb = X.utils.book_new();
   const ws = X.utils.aoa_to_sheet(aoa); ws["!cols"] = [{ wch: 34 }, { wch: 18 }, { wch: 34 }, { wch: 6 }, { wch: 8 }, { wch: 8 }, ...months.map(() => ({ wch: 14 }))];
   X.utils.book_append_sheet(wb, ws, "Order plan");
+  /* bundle suppliers: parts per set and per month (qty = set qty × qtyPer, rounded up) */
+  const det = [];
+  for (const { l, cells } of items.values()) for (const k of compsOf(cells)) det.push([l.item?.item_code, k.itemCode, Number(k.qtyPer) || 0, ...months.map((m) => (cells[m.month] ? compQty(cells[m.month], k.qtyPer) : 0))]);
+  if (det.length) { const wd = X.utils.aoa_to_sheet([["Set (mattress)", "Part", "Qty per set", ...months.map((m) => `${m.zone === "firm" ? "PO" : "Forecast"} ${m.month}`)], ...det]); wd["!cols"] = [{ wch: 34 }, { wch: 30 }, { wch: 10 }, ...months.map(() => ({ wch: 14 }))]; X.utils.book_append_sheet(wb, wd, "Chi tiết linh kiện"); }
   const opens = (Array.isArray(p.open_purchases) ? p.open_purchases : []).map((o) => [o.poNumber || o.po_number, o.itemCode || o.item_code, Number(o.openQty ?? o.open_qty) || 0, o.etaDate || o.eta_date, ""]);
   X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([["PO number", "Item", "Open qty", "ETA (our warehouse)", "Supplier confirmed ETA"], ...opens]), "Open POs");
   X.writeFile(wb, `${String(p.supplier?.supplier_name || "Supplier").replace(/[^A-Za-z0-9]+/g, "_")}_RollingOrderPlan_${ym(D().cycle?.cycle_month || todayLocal())}.xlsx`);
