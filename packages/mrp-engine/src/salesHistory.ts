@@ -42,12 +42,16 @@ export function normalizeKey(s: string | null | undefined): string {
 }
 
 /** Old app's ag(): model name from a part number / description (size words removed). */
+/** Model name from a part number/description: sizes and "Mattress" removed. Shared with the web (partMaster.modelFromPart). */
 export function modelFromName(s: string | null | undefined): string {
-  return String(s ?? "")
+  const t = String(s ?? "").replace(/\s+/g, " ").trim();
+  if (!t || /^[-\u2013\u2014_]+$/.test(t)) return "";
+  return t
     .normalize("NFKC")
-    .replace(/\b(TWIN\s*XL|TXL|TWIN|FULL\s*XL|FXL|FULL|QUEEN|KING)\b/gi, " ")
+    .replace(/\b(SPLIT\s*(?:QUEEN|KING)|CAL(?:IFORNIA)?\s*KING|CKING|TWIN\s*XL|TXL|TWIN|FULL\s*XL|FXL|FULL|QUEEN|KING)\b/gi, " ")
+    .replace(/\s*[-\u2013\u2014]\s*SPLIT\s*$/i, " ") // U64: CKING, Split Queen/King, trailing -SPLIT are sizes
     .replace(/\bMATTRESS\b/gi, " ")
-    .replace(/\s*[-–—/]\s*$/g, "")
+    .replace(/\s*[-\u2013\u2014/]\s*$/g, "")
     .replace(/\s+/g, " ")
     .trim()
     .toUpperCase();
@@ -82,12 +86,16 @@ export interface PreparedHistory {
 export interface HistoryMapping { targetProduct: string; sourceProduct: string }
 
 /** Mattress size from a part number/description (legacy zd, same as the screen). */
+/** Size and its sort rank. Shared with the web (supplyCommon.sizeOf). */
 export function sizeOf(text: string): { rank: number; label: string } {
   const t = text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[_/]+/g, " ").replace(/[^A-Z0-9]+/gi, " ").trim().toUpperCase();
   if (/\b(TWIN\s*XL|TXL)\b/.test(t)) return { rank: 20, label: "Twin XL / TXL" };
   if (/\bTWIN\b/.test(t)) return { rank: 10, label: "Twin" };
   if (/\b(FULL\s*XL|FXL)\b/.test(t)) return { rank: 40, label: "Full XL / FXL" };
   if (/\bFULL\b/.test(t)) return { rank: 30, label: "Full" };
+  if (/\b(CKING|CAL\s*KING|CALIFORNIA\s*KING)\b/.test(t)) return { rank: 70, label: "Cal King" };
+  if (/\bSPLIT\s*KING\b/.test(t)) return { rank: 65, label: "Split King" };
+  if (/\bSPLIT\s*QUEEN\b/.test(t)) return { rank: 55, label: "Split Queen" };
   if (/\bQUEEN\b/.test(t)) return { rank: 50, label: "Queen" };
   if (/\bKING\b/.test(t)) return { rank: 60, label: "King" };
   return { rank: 90, label: "Khác" };
