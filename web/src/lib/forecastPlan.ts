@@ -21,7 +21,8 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
   const dim = new Date(Number(dataMonth.slice(0, 4)), Number(dataMonth.slice(5, 7)), 0).getDate();
   const runningMonth = maxDay && Number(maxDay.slice(8, 10)) < dim ? dataMonth : "";
   const cutoff = runningMonth ? addMonths(dataMonth, -1) : dataMonth;
-  const targetMonths = monthRange("2026-01", "2027-12"), lastTarget = "2027-12";
+  // U33: same horizon as forecast-run (run month + 12), never shorter than 2026–2027.
+  const lastTarget = addMonths(thisMonth, 12) > "2027-12" ? addMonths(thisMonth, 12) : "2027-12", targetMonths = monthRange("2026-01", lastTarget);
   const res = partResolver(parts);
   const eligible = parts.filter((p) => p.isActive && p.forecastEnabled && p.lifecycleStatus !== "death");
   const all = new Map<string, Acc>();
@@ -44,7 +45,7 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
     c.qty += r.shippedQty; c.revenue += r.revenue;
   }
   const groups = new Map<string, [string, Acc][]>();
-  chosen.forEach((a, k) => { const g = `${a.industry}|||${a.category}|||${a.productName}|||${a.modelName}`; const l = groups.get(g) || []; l.push([k, a]); groups.set(g, l); });
+  chosen.forEach((a, k) => { const g = a.modelName; /* U28: base and mix per Product Model only, as the engine does (a category edit must not split a model) */ const l = groups.get(g) || []; l.push([k, a]); groups.set(g, l); });
   const byModel = new Map<string, [string, Acc][]>();
   all.forEach((a, k) => { const g = fold(a.modelName); const l = byModel.get(g) || []; l.push([k, a]); byModel.set(g, l); });
   const maps = new Map(settings.historyMappings.map((m) => [fold(m.targetProduct), m]));

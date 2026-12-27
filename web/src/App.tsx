@@ -149,6 +149,10 @@ export default function App() {
       .catch((e) => alive && setErr(e instanceof Error ? e.message : String(e)));
     return () => { alive = false; };
   }, [userId, reload]);
+  // U30: a category edit on the Forecast screen refreshes the classification used by the sales screens (no full sales reload).
+  const refreshParts = useCallback(() => {
+    loadPartClasses().then((parts) => setData((d) => (d ? { ...d, parts, cls: deriveClassification(d.sales.rows, parts) } : d))).catch(() => undefined);
+  }, []);
   const aiContext = useMemo(() => {
     if (!data) return null;
     const pg = ALL.find((p) => p.id === page) || ALL[0];
@@ -254,8 +258,8 @@ export default function App() {
               ) : ADMIN_PAGES.has(current.id) ? (
                 <AdminArea page={current.id} access={access} data={data} onSalesImported={() => setReload((r) => r + 1)} onPartsChanged={() => { void supplyParts(true); setReload((r) => r + 1); }} />
               ) : current.id === "forecast" ? (
-                // Louis 2026-12-27: one table, forecast by Part Number by the rule; "Duyệt cho MRP" saves + approves it.
-                <SupplyArea page="forecastTable" access={access} salesRows={data?.sales.rows || null} />
+                // Louis 2026-12-27: the old app's Forecasting table only (rule forecast, category per row, Excel, Part analysis, "Duyệt cho MRP").
+                <SupplyArea page="forecasting" access={access} salesRows={data?.sales.rows || null} onPartsChanged={refreshParts} />
               ) : PLAN_PAGES.has(current.id) ? (
                 <PlanPage id={current.id} />
               ) : SUPPLY_READY.has(current.id) ? (

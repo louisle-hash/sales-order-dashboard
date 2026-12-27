@@ -545,7 +545,7 @@ async function invokeFn(name, body) {
   return j;
 }
 
-/** Used by the React forecast table (web/src/screens/supply/ForecastTable.tsx): save the rule forecast as a version and approve it for MRP. */
+/** Used by the React Forecast screen (web/src/screens/supply/Forecasting.tsx): save the rule forecast as a version and approve it for MRP. */
 export async function publishForecast() {
   const r = await invokeFn("forecast-run", {});
   if (!r.forecastVersionId) throw new Error("forecast-run không trả về phiên bản.");

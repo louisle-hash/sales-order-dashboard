@@ -4,5 +4,5 @@ export function reloadPlan(): void;
 export function planOverdue(): number;
 export function preloadPlan(): void;
 
-export function publishForecast(): Promise<{ forecastVersionId?: string; version_name?: string }>;
+export function publishForecast(): Promise<{ forecastVersionId?: string; version_name?: string; warnings?: string[]; skipped_item_codes?: string[] }>;
 export function approvedForecast(): Promise<{ id: string; version_name: string; status: string; start_month: string; end_month: string; approved_at: string | null; created_at: string } | null>;

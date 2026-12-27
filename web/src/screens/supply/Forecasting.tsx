@@ -1,8 +1,13 @@
-// Forecasting: 1:1 port of legacy B0e (Part Number forecast table 2026–2027 with actuals, $ values, yearly totals, Collection subtotals).
-import { useMemo, useState } from "react";
-import { CalendarRange, PackageSearch, Search, TrendingUp, TriangleAlert } from "lucide-react";
+// Forecasting: the old app's Part Number forecast table (legacy B0e: actuals, $ values, yearly totals, Collection subtotals).
+// Louis 2026-12-27: this is the ONLY table on #/forecast. Forecast follows the rule (same as forecast-run / MRP); declared category
+// is editable per row (saved to Part Master); "Xuất Excel" exports this layout; clicking a Part opens its analysis; "Duyệt cho MRP" sits in the table header.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CalendarRange, CheckCircle2, FileDown, PackageSearch, Search, TrendingUp, TriangleAlert } from "lucide-react";
 import type { SalesRow } from "../../lib/sales";
-import type { PartRow } from "../../lib/partMaster";
+import { savePart, type PartRow } from "../../lib/partMaster";
+import { forecastWorkbook } from "../../lib/forecastExcel";
+import { approvedForecast, publishForecast } from "../plan/planModule";
+import PartDrill from "./PartDrill";
 import { buildForecast, monthTotals, type Cell, type ForecastLine } from "../../lib/forecastPlan";
 import { isEn, monShort } from "../../lib/i18n";
 import { moneyShort, qtyFmt, sum, type ForecastSettingsData } from "../../lib/supplyCommon";
@@ -15,36 +20,104 @@ const agg = (cells: Cell[], month: string): Cell => ({ month, qty: sum(cells.map
 const yearCell = (l: ForecastLine, y: string) => agg(l.cells.filter((c) => c.month.startsWith(y)), y);
 const label = (m: string) => (isEn() ? monShort(Number(m.slice(5, 7))) : `T${m.slice(5, 7)}`);
 
-export default function Forecasting({ salesRows, parts, settings }: { salesRows: SalesRow[]; parts: PartRow[]; settings: ForecastSettingsData }) {
+const dmy = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+export default function Forecasting({ salesRows, parts, settings, settingsError = "", canApprove = false, partsImport = "", onPartSaved }: {
+  salesRows: SalesRow[]; parts: PartRow[]; settings: ForecastSettingsData; settingsError?: string; canApprove?: boolean; partsImport?: string; onPartSaved?: (p: PartRow) => void;
+}) {
+  const en = isEn();
   const plan = useMemo(() => buildForecast(salesRows, parts, settings), [salesRows, parts, settings]);
+  // U29: keep each Part's place (group and order) as first shown until the screen reloads, so a category edit doesn't make the row jump.
+  const place = useRef(new Map<string, { cat: string; idx: number }>());
+  for (const l of plan.lines) if (!place.current.has(l.key)) place.current.set(l.key, { cat: l.category, idx: place.current.size });
+  const catOf = (l: ForecastLine) => place.current.get(l.key)?.cat ?? l.category;
   const [q, setQ] = useState(""), [cat, setCat] = useState("all"), [col, setCol] = useState("all");
-  const cats = useMemo(() => [...new Set(plan.lines.map((l) => l.category))].sort((a, b) => {
-    const fa = plan.lines.some((l) => l.category === a && l.industry === "Foam"), fb = plan.lines.some((l) => l.category === b && l.industry === "Foam");
+  const cats = useMemo(() => [...new Set(plan.lines.map(catOf))].sort((a, b) => {
+    const fa = plan.lines.some((l) => catOf(l) === a && l.industry === "Foam"), fb = plan.lines.some((l) => catOf(l) === b && l.industry === "Foam");
     return Number(fa) - Number(fb) || a.localeCompare(b, undefined, { sensitivity: "base" });
   }), [plan.lines]);
-  const cols = useMemo(() => [...new Set(plan.lines.filter((l) => cat === "all" || l.category === cat).map((l) => l.productName))].sort(), [plan.lines, cat]);
+  const cols = useMemo(() => [...new Set(plan.lines.filter((l) => cat === "all" || catOf(l) === cat).map((l) => l.productName))].sort(), [plan.lines, cat]);
   const lines = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return plan.lines.filter((l) => (cat === "all" || l.category === cat) && (col === "all" || l.productName === col) && (!t || [l.category, l.productName, l.partNumber, l.description, l.sizeLabel].some((v) => v.toLowerCase().includes(t))));
+    return plan.lines.filter((l) => (cat === "all" || catOf(l) === cat) && (col === "all" || l.productName === col) && (!t || [l.category, l.productName, l.partNumber, l.description, l.sizeLabel].some((v) => v.toLowerCase().includes(t))))
+      .sort((a, b) => (place.current.get(a.key)?.idx ?? 0) - (place.current.get(b.key)?.idx ?? 0));
   }, [plan.lines, cat, col, q]);
   const groups = useMemo(() => {
     const g: Record<string, { key: string; category: string; productName: string; lines: ForecastLine[] }> = {};
-    for (const l of lines) { const k = `${l.category}|||${l.productName}`; (g[k] ||= { key: k, category: l.category, productName: l.productName, lines: [] }).lines.push(l); }
+    for (const l of lines) { const k = `${catOf(l)}|||${l.productName}`; (g[k] ||= { key: k, category: catOf(l), productName: l.productName, lines: [] }).lines.push(l); }
     return Object.values(g);
   }, [lines]);
-  const y26 = plan.targetMonths.filter((m) => m.startsWith("2026")), y27 = plan.targetMonths.filter((m) => m.startsWith("2027"));
+  const years = [...new Set(plan.targetMonths.map((m) => m.slice(0, 4)))]; // U33: 2026, 2027 (+2028 once the horizon reaches it)
+  const ym = (y: string) => plan.targetMonths.filter((m) => m.startsWith(y));
+  const factorOf = (m: string) => { const f = Number(settings.monthlyFactors[Number(m.slice(5, 7)) - 1]); return (Number.isFinite(f) ? f : 1).toLocaleString(en ? "en-US" : "vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  const headClass = (m: string) => (m === plan.runningMonth ? "running-head" : m <= plan.cutoffMonth ? "actual-head" : "forecast-head");
+
+  // Declared category, editable per row (Louis 2026-12-27): saved to the same Part Master row as Quản trị Master Data.
+  const categories = useMemo(() => [...new Set(parts.map((p) => p.declaredCategory).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })), [parts]);
+  const partOf = (l: ForecastLine) => parts.find((p) => p.partNumber === l.partNumber && (p.uom || "—") === l.uom) || parts.find((p) => p.partNumber === l.partNumber);
+  const [saving, setSaving] = useState(""), [msg, setMsg] = useState(""), [err, setErr] = useState("");
+  const setCategory = async (l: ForecastLine, v: string) => {
+    const p = partOf(l); if (!p || !partsImport) return;
+    setSaving(l.key); setErr(""); setMsg("");
+    try { const n = await savePart(partsImport, { ...p, declaredCategory: v }); onPartSaved?.(n); setMsg(en ? `Saved category of ${n.partNumber}: ${n.declaredCategory || "not declared"}. The row keeps its place until the page reloads.` : `Đã lưu danh mục của ${n.partNumber}: ${n.declaredCategory || "chưa khai báo"}. Dòng giữ nguyên vị trí tới khi tải lại trang.`); }
+    catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    setSaving("");
+  };
+  const categoryCell = (l: ForecastLine) => {
+    const p = partOf(l), cur = p?.declaredCategory || "";
+    if (!partsImport || !p) return <span>{l.category}</span>;
+    return <select className="forecast-cat-select" value={cur} disabled={saving === l.key} onClick={(e) => e.stopPropagation()} aria-label={`${en ? "Declared category" : "Danh mục khai báo"} ${l.partNumber}`} onChange={(e) => void setCategory(l, e.target.value)}>
+      <option value="">{en ? "Not declared" : "Chưa khai báo"}</option>
+      {(cur && !categories.includes(cur) ? [cur, ...categories] : categories).map((c) => <option key={c} value={c}>{c}</option>)}
+    </select>;
+  };
+
+  // Approve for MRP (admin / supply_admin): forecast-run saves this same rule forecast as a version, then it is approved.
+  const [approved, setApproved] = useState<Awaited<ReturnType<typeof approvedForecast>>>(null), [busy, setBusy] = useState(false);
+  useEffect(() => { approvedForecast().then(setApproved).catch(() => setApproved(null)); }, []);
+  const publish = async () => {
+    if (!window.confirm(en ? "Save this forecast as a new version and approve it for MRP? The previous approved version is archived." : "Lưu forecast này thành phiên bản mới và duyệt cho MRP? Bản đang được duyệt sẽ chuyển sang lưu trữ.")) return;
+    setBusy(true); setErr(""); setMsg("");
+    try {
+      const r = await publishForecast();
+      const notes = [...(r.warnings || []), ...(r.skipped_item_codes?.length ? [en ? `${r.skipped_item_codes.length} codes skipped: ${r.skipped_item_codes.slice(0, 10).join(", ")}${r.skipped_item_codes.length > 10 ? "…" : ""}` : `Bỏ qua ${r.skipped_item_codes.length} mã: ${r.skipped_item_codes.slice(0, 10).join(", ")}${r.skipped_item_codes.length > 10 ? "…" : ""}`] : [])];
+      setMsg((en ? `Saved and approved ${r.version_name || ""}. The next MRP run uses it.` : `Đã lưu và duyệt ${r.version_name || ""}. Lần chạy MRP sau sẽ dùng bản này.`) + (notes.length ? ` ${en ? "Notes" : "Lưu ý"}: ${notes.join(" · ")}` : ""));
+      setApproved(await approvedForecast());
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    setBusy(false);
+  };
+
+  // Excel: same layout as this table (groups, Qty + $, year totals).
+  const [exporting, setExporting] = useState(false);
+  const exportExcel = async () => {
+    setExporting(true); setErr("");
+    try {
+      const buf = await forecastWorkbook({
+        groups: groups.map((g) => ({ title: g.productName, subtitle: `${g.category} · ${g.lines.length} Part`, lines: g.lines.map((l) => ({ category: partOf(l)?.declaredCategory || l.category, collection: l.productName, partNumber: l.partNumber, cells: Object.fromEntries(l.cells.map((c) => [c.month, { qty: c.qty, revenue: c.revenue }])) })) })),
+        months: plan.targetMonths, factors: settings.monthlyFactors, runningMonth: plan.runningMonth, actualThrough: plan.cutoffMonth, dataThrough: plan.dataThrough, baseMonth: plan.baseMonth,
+        filter: [cat !== "all" ? cat : "", col !== "all" ? col : "", q.trim()].filter(Boolean).join(" · "), en, monthLabel: (m) => `${label(m)}${m === plan.runningMonth ? "*" : ""}`,
+      });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      a.download = `Forecast_Part_Number_${localDay()}.xlsx`;
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    setExporting(false);
+  };
+  const [drill, setDrill] = useState<ForecastLine | null>(null);
   const totals = monthTotals(lines, plan.targetMonths);
   const actual = lines.flatMap((l) => l.cells.filter((c) => c.kind === "actual")), fc = lines.flatMap((l) => l.cells.filter((c) => c.kind === "forecast"));
   const sparse = lines.filter((l) => l.sparse).length;
   const yearTotal = (ls: ForecastLine[], y: string) => <Value total cell={agg(Object.values(monthTotals(ls, plan.targetMonths)).filter((c) => c.month.startsWith(y)), y)} />;
-  const grand = (ls: ForecastLine[]) => <Value total cell={agg(ls.flatMap((l) => l.cells), "2026-2027")} />;
+  const grand = (ls: ForecastLine[]) => <Value total cell={agg(ls.flatMap((l) => l.cells), "all")} />;
 
   return (
     <div className="forecasting-page">
       <section className="forecasting-hero">
         <div>
           <span>HOẠCH ĐỊNH NHU CẦU THÀNH PHẨM</span>
-          <h2>Forecast Sale 2026–2027</h2>
+          <h2>Forecast Sale {years[0]}–{years[years.length - 1]}</h2>
           <p>Actual đến kỳ dữ liệu mới nhất; các tháng tương lai là forecast theo Part Number.</p>
         </div>
         <div className="forecast-cutoff"><CalendarRange /><div><small>ACTUAL ĐẾN</small><strong>{plan.dataThrough ? plan.dataThrough.split("-").reverse().join("/") : plan.cutoffMonth}</strong>{plan.runningMonth ? <small>{isEn() ? `${plan.runningMonth} is still running (actual to date, no forecast added). Base month: ${plan.baseMonth}` : `${plan.runningMonth} chưa hết tháng (Actual tới nay, không cộng forecast). Tháng làm nền: ${plan.baseMonth}`}</small> : null}</div></div>
@@ -72,8 +145,17 @@ export default function Forecasting({ salesRows, parts, settings }: { salesRows:
       <section className="forecast-table-card">
         <header>
           <div><span>BẢNG FORECAST THEO PART NUMBER</span><h3>Tháng nằm ngang · Sản phẩm và size nằm dọc</h3></div>
-          <b>{lines.length.toLocaleString()} Part</b>
+          <div className="forecast-table-actions">
+            <b>{lines.length.toLocaleString()} Part</b>
+            <button type="button" className="forecast-export" disabled={exporting || !lines.length} onClick={() => void exportExcel()}><FileDown />{exporting ? (en ? "Exporting…" : "Đang xuất…") : en ? "Export Excel" : "Xuất Excel"}</button>
+            <span className="forecast-mrp" title={approved?.approved_at ? `${en ? "approved" : "duyệt"} ${dmy(approved.approved_at)}` : undefined}>
+              {en ? "MRP uses" : "MRP đang dùng"}: <em>{approved ? approved.version_name : en ? "none approved" : "chưa có bản duyệt"}</em>
+              {canApprove ? <button type="button" disabled={busy || !!settingsError} title={settingsError ? (en ? "Forecast settings did not load" : "Chưa tải được Cài đặt Forecast") : undefined} onClick={() => void publish()}><CheckCircle2 />{busy ? (en ? "Saving…" : "Đang lưu…") : en ? "Approve for MRP" : "Duyệt cho MRP"}</button> : null}
+            </span>
+          </div>
         </header>
+        {settingsError ? <div className="forecast-msg error">{en ? `Forecast settings did not load (${settingsError}). The table uses default seasonality factors and cannot be approved. Reload the page.` : `Không tải được Cài đặt Forecast (${settingsError}). Bảng đang dùng hệ số mùa vụ mặc định và không duyệt được. Hãy tải lại trang.`}</div> : null}
+        {msg || err ? <div className={`forecast-msg${err ? " error" : ""}`}>{err || msg}</div> : null}
         <div className="forecast-table-scroll">
           <table>
             <thead>
@@ -81,14 +163,21 @@ export default function Forecasting({ salesRows, parts, settings }: { salesRows:
                 <th rowSpan={2} className="forecast-fixed-category">Danh mục khai báo</th>
                 <th rowSpan={2} className="forecast-fixed-product">Collection</th>
                 <th rowSpan={2} className="forecast-fixed-part">Part Number</th>
-                <th colSpan={13}>2026</th><th colSpan={13}>2027</th>
-                <th rowSpan={2}>TỔNG 2 NĂM</th>
+                {years.map((y) => <th key={y} colSpan={ym(y).length + 1}>{y}</th>)}
+                <th rowSpan={3}>{years.length === 2 ? "TỔNG 2 NĂM" : `TỔNG ${years.length} NĂM`}</th>
               </tr>
               <tr>
-                {y26.map((m) => <th key={m} className={m <= plan.cutoffMonth ? "actual-head" : "forecast-head"} title={m === plan.runningMonth ? (isEn() ? "Month still running: actual to date" : "Tháng chưa hết: Actual tới nay") : undefined}>{label(m)}{m === plan.runningMonth ? "*" : ""}</th>)}
-                <th className="year-total-head">Total 2026</th>
-                {y27.map((m) => <th key={m} className="forecast-head">{label(m)}</th>)}
-                <th className="year-total-head">Total 2027</th>
+                {years.map((y) => [
+                  ...ym(y).map((m) => <th key={m} className={headClass(m)} title={m === plan.runningMonth ? (en ? "Month still running: actual to date" : "Tháng chưa hết: Actual tới nay") : undefined}>{label(m)}{m === plan.runningMonth ? "*" : ""}</th>),
+                  <th key={`t${y}`} className="year-total-head">Total {y}</th>,
+                ])}
+              </tr>
+              <tr className="forecast-factor-row">
+                <th colSpan={3} className="forecast-factor-label">{en ? "Seasonality factor (configured)" : "Hệ số mùa vụ (đang cài đặt)"}</th>
+                {years.map((y) => [
+                  ...ym(y).map((m) => <th key={m} className={m <= plan.cutoffMonth ? "factor-actual" : ""} title={m <= plan.cutoffMonth ? (en ? "Actual month: factor not used" : "Tháng actual: không dùng hệ số") : undefined}>{factorOf(m)}</th>),
+                  <th key={`t${y}`} className="year-total-head" />,
+                ])}
               </tr>
             </thead>
             <tbody>
@@ -97,24 +186,19 @@ export default function Forecasting({ salesRows, parts, settings }: { salesRows:
                 return [
                   <tr key={`${g.key}-subtotal`} className="forecast-product-subtotal">
                     <td colSpan={3}><strong>{g.productName}</strong><span>{g.category} · {g.lines.length} Part</span></td>
-                    {y26.map((m) => <td key={m}><Value total cell={t[m]} /></td>)}
-                    <td>{yearTotal(g.lines, "2026")}</td>
-                    {y27.map((m) => <td key={m}><Value total cell={t[m]} /></td>)}
-                    <td>{yearTotal(g.lines, "2027")}</td>
+                    {years.map((y) => [...ym(y).map((m) => <td key={m}><Value total cell={t[m]} /></td>), <td key={`t${y}`}>{yearTotal(g.lines, y)}</td>])}
                     <td>{grand(g.lines)}</td>
                   </tr>,
                   ...g.lines.map((l) => (
-                    <tr key={l.key} className={l.discontinued ? "discontinued" : ""}>
-                      <td>{l.category}</td>
+                    <tr key={l.key} className={`forecast-part-row${l.discontinued ? " discontinued" : ""}`} tabIndex={0} title={en ? "Open the analysis of this Part" : "Mở phân tích mã hàng này"}
+                      onClick={() => setDrill(l)} onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); setDrill(l); } }}>
+                      <td>{categoryCell(l)}</td>
                       <td><strong>{l.productName}</strong></td>
                       <td>
-                        <strong>{l.partNumber}</strong>
+                        <strong className="forecast-part-link" title={l.description}>{l.partNumber}</strong>
                         {l.historySourceProduct ? <small className={`forecast-line-history-note${l.historySourceApplied ? "" : " missing"}`}>{l.historySourceApplied ? `Dùng lịch sử sale của ${l.historySourceProduct}` : `Chưa tìm thấy lịch sử của ${l.historySourceProduct}`}</small> : null}
                       </td>
-                      {y26.map((m) => <td key={m}><Value cell={l.cells.find((c) => c.month === m)} /></td>)}
-                      <td><Value total cell={yearCell(l, "2026")} /></td>
-                      {y27.map((m) => <td key={m}><Value cell={l.cells.find((c) => c.month === m)} /></td>)}
-                      <td><Value total cell={yearCell(l, "2027")} /></td>
+                      {years.map((y) => [...ym(y).map((m) => <td key={m}><Value cell={l.cells.find((c) => c.month === m)} /></td>), <td key={`t${y}`}><Value total cell={yearCell(l, y)} /></td>])}
                       <td>{grand([l])}</td>
                     </tr>
                   )),
@@ -124,16 +208,14 @@ export default function Forecasting({ salesRows, parts, settings }: { salesRows:
             <tfoot>
               <tr>
                 <td colSpan={3}><strong>TỔNG TẤT CẢ SẢN PHẨM</strong><small>{lines.length} Part</small></td>
-                {y26.map((m) => <td key={m}><Value total cell={totals[m]} /></td>)}
-                <td>{yearTotal(lines, "2026")}</td>
-                {y27.map((m) => <td key={m}><Value total cell={totals[m]} /></td>)}
-                <td>{yearTotal(lines, "2027")}</td>
+                {years.map((y) => [...ym(y).map((m) => <td key={m}><Value total cell={totals[m]} /></td>), <td key={`t${y}`}>{yearTotal(lines, y)}</td>])}
                 <td>{grand(lines)}</td>
               </tr>
             </tfoot>
           </table>
         </div>
         {lines.length ? null : <div className="forecast-empty"><PackageSearch /><strong>Không có Part phù hợp bộ lọc</strong></div>}
+        {drill ? <PartDrill line={drill} salesRows={salesRows} parts={parts} settings={settings} plan={plan} onClose={() => setDrill(null)} /> : null}
         {sparse ? <footer><TriangleAlert />{`${sparse} Part có dưới 3 tháng phát sinh bán hàng; forecast của các Part này là run-rate và cần planner kiểm tra.`}</footer> : null}
       </section>
     </div>
