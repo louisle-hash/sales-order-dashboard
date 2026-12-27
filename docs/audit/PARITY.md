@@ -549,7 +549,8 @@ Mục "Cảnh báo forecast" đã rời menu, thành tab trong "Forecast & phê 
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U66 | P2 | CHƯA SỬA | Engine (`packages/mrp-engine/src/salesHistory.ts`, hàm `sizeOf` và `modelFromName`) chưa có quy tắc size CKing, Split như màn hình. Khi model mới mượn lịch sử model khác mà có các size này, bản forecast lưu cho MRP sẽ chia size khác với màn hình. Hiện mọi dòng Part Master đều có Product Model nên phần tách tên chưa gây lệch |
+| U66 | P2 | ĐÃ SỬA (commit `07187a9`, forecast-run v8), màn hình và engine dùng chung một quy tắc; kiểm lại với phép tính riêng, gồm cả trường hợp mượn lịch sử có CKing và Split Queen | Engine (`packages/mrp-engine/src/salesHistory.ts`, hàm `sizeOf` và `modelFromName`) chưa có quy tắc size CKing, Split như màn hình. Khi model mới mượn lịch sử model khác mà có các size này, bản forecast lưu cho MRP sẽ chia size khác với màn hình. Hiện mọi dòng Part Master đều có Product Model nên phần tách tên chưa gây lệch |
+| U67 | P2 | CHƯA SỬA | `forecast-run` đọc mô tả Part Master ở khóa `description`, trong khi dữ liệu lưu ở `PartDescription`, nên máy chủ không khớp được mã bán theo mô tả như màn hình. Dữ liệu thật có 5 mã khớp theo mô tả (chủ yếu Platform Base) và đều đang tắt Forecast nên chưa lệch số; bật Forecast cho các mã này thì bản lưu sẽ khác màn hình |
 
 ## 8. Chưa kiểm tra được
 
