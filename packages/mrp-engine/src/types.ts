@@ -126,6 +126,8 @@ export interface BundleDef {
   components: BundleComponent[];
   moqQty?: number | null; // MOQ in sets, declared per finished product
   pcsPerBale?: number | null; // sets (Cover/Qpad pieces) per bale
+  /** route Havas BTP chosen but no BTP BOM: ordered per mattress, parts unknown (cost/CBM unknown) */
+  withoutBom?: boolean;
 }
 
 /** Packing of a bundle line, for the container estimate. */
