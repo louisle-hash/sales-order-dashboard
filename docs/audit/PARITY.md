@@ -466,7 +466,7 @@ U31 còn lỗi vì `loadForecastSettings` (`web/src/lib/supplyCommon.ts:52`) t�
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U48 | P2 | LỖI | File Xuất Excel, 3 cột số lượng đầu vào dùng định dạng `#,##0.##`: Excel hiện số nguyên có dấu chấm thừa, ví dụ "26." |
+| U48 | P2 | ĐÃ SỬA (commit `5153cb9`) | File Xuất Excel, 3 cột số lượng đầu vào dùng định dạng `#,##0.##`: Excel hiện số nguyên có dấu chấm thừa, ví dụ "26." |
 
 ## 8. Chưa kiểm tra được
 
