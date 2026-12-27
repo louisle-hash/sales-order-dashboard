@@ -13,7 +13,7 @@ type Status = Record<string, any> & { revision: number };
 // Same order, names, icons and texts as legacy Qpe.
 const SOURCES: { id: Kind; icon: typeof Boxes; name: string; desc: string; accept: string; sample: string; q: string }[] = [
   { id: "part", icon: PackageSearch, name: "Part Master", desc: "Nguồn chuẩn Part, UOM, CF-Part Group, ngành, Collection và Lead time.", accept: ".csv,.xlsx,.xls", sample: "Part.csv / American-Star-Part-Master.xlsx", q: "part_master_imports?select=id,file_name,row_count,active_row_count,imported_at" },
-  { id: "inventory", icon: Boxes, name: "Tồn kho", desc: "Tự chọn kỳ mới nhất và chỉ lấy sáu location được phê duyệt cho MRP.", accept: ".csv,.xlsx,.xls", sample: "Inventory.csv / Inventory.xlsx", q: "inventory_imports?select=id,file_name,snapshot_year,snapshot_month,included_row_count,item_count,imported_at" },
+  { id: "inventory", icon: Boxes, name: "Tồn kho", desc: "Tự chọn kỳ mới nhất và chỉ lấy sáu location được phê duyệt cho MRP.", accept: ".csv,.xlsx,.xls", sample: "Inventory.csv / Inventory.xlsx", q: "inventory_imports?select=id,file_name,snapshot_year,snapshot_month,snapshot_date,included_row_count,item_count,imported_at" },
   { id: "purchasing", icon: ShoppingCart, name: "Mua hàng", desc: "PO Fishbowl dùng cho Ongoing, giá NCC, NCC ưu tiên và hàng đang về.", accept: ".csv,.xlsx,.xls", sample: "PurchaseOrder.csv", q: "purchase_order_imports?select=id,file_name,row_count,po_count,imported_at" },
   { id: "sales", icon: FileSpreadsheet, name: "Bán hàng", desc: "Nguồn Sales Order cho toàn bộ phân tích bán hàng, Forecast và Demand.", accept: ".csv,.xlsx,.xls", sample: "Sales Order Summary.csv", q: "dashboard_imports?select=id,file_name,row_count,imported_at" },
   { id: "bom", icon: Database, name: "Cấu trúc BOM", desc: "Chỉ lưu BOM Active, giữ đủ dòng vật tư lặp để tính Demand và MRP cấp 1.", accept: ".csv,.xlsx,.xls", sample: "BillOfMaterialsDetails.csv", q: "bom_imports?select=id,file_name,stored_row_count,bom_count,output_count,imported_at" },
@@ -22,7 +22,7 @@ const n0 = (v: unknown) => (Number(v) || 0).toLocaleString();
 /** Legacy Xpe: the scope line of a source card. */
 function scope(id: Kind, s: Status | null) {
   if (!s) return "Chưa có snapshot trên Supabase";
-  if (id === "inventory") return `${String(s.snapshot_month).padStart(2, "0")}/${s.snapshot_year} · ${n0(s.included_row_count)} dòng được tính`;
+  if (id === "inventory") return `${s.snapshot_date ? `Tồn kho ngày ${String(s.snapshot_date).slice(0, 10).split("-").reverse().join("/")}` : `${String(s.snapshot_month).padStart(2, "0")}/${s.snapshot_year}`} · ${n0(s.included_row_count)} dòng được tính`;
   if (id === "purchasing") return `${n0(s.po_count)} PO · ${n0(s.row_count)} dòng vật tư`;
   if (id === "part") return `${n0(s.active_row_count ?? s.row_count)} Part Active`;
   if (id === "bom") return `${n0(s.bom_count)} BOM · ${n0(s.output_count)} thành phẩm`;
@@ -34,6 +34,9 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<Kind | "">(""), [progress, setProgress] = useState(""), [msg, setMsg] = useState(""), [isErr, setIsErr] = useState(false);
   const files = useRef<Record<string, HTMLInputElement | null>>({});
+  /* stock file without Month/Year: wait for the planner to pick the stock date */
+  const [invPending, setInvPending] = useState<{ file: File; inv: Awaited<ReturnType<typeof parseInventoryFile>>; date: string } | null>(null);
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const load = async () => {
     setLoading(true);
     const out: Record<string, Status | null> = {};
@@ -58,7 +61,9 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
       } else if (kind === "part") {
         await uploadPart(f.name, await parsePartFile(f), prog);
       } else if (kind === "inventory") {
-        await uploadInventory(f.name, await parseInventoryFile(f), prog);
+        const inv = await parseInventoryFile(f);
+        if (inv.needsDate) { setInvPending({ file: f, inv, date: inv.dateHint || today() }); setMsg(`${f.name}: ${inv.items.length.toLocaleString()} mã, ${inv.includedRowCount.toLocaleString()} dòng ở 6 location được duyệt. File không có ngày, hãy chọn ngày tồn kho rồi bấm Ghi.`); return; }
+        await uploadInventory(f.name, inv, prog);
       } else if (kind === "purchasing") {
         await uploadPurchasing(f.name, await parsePurchasingFile(f), prog);
       } else {
@@ -81,6 +86,19 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
       setBusy(""); setProgress("");
       const el = files.current[kind]; if (el) el.value = "";
     }
+  };
+  const saveInv = async () => {
+    if (!invPending) return;
+    const { file, inv, date } = invPending;
+    setBusy("inventory"); setIsErr(false); setProgress(""); setMsg(`Đang ghi tồn kho ngày ${date.split("-").reverse().join("/")}…`);
+    try {
+      await uploadInventory(file.name, { ...inv, snapshotDate: date }, (d, t) => setProgress(`${d.toLocaleString()} / ${t.toLocaleString()}`));
+      setInvPending(null);
+      window.dispatchEvent(new Event("planning-data-changed"));
+      await load();
+      setMsg(`Đã cập nhật ${file.name} (tồn kho ngày ${date.split("-").reverse().join("/")}) lên Supabase thành công.`);
+    } catch (e) { setIsErr(true); setMsg(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(""); setProgress(""); }
   };
   return (
     <section className="data-source-admin">
@@ -109,6 +127,13 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
                 <div><dt>CẬP NHẬT LÚC</dt><dd>{st ? new Date(st.imported_at).toLocaleString(loc()) : "—"}</dd></div>
                 <div><dt>PHẠM VI</dt><dd>{loading ? "Đang kiểm tra…" : scope(s.id, st)}</dd></div>
               </dl>
+              {s.id === "inventory" && invPending ? (
+                <div className="inv-date-pick">
+                  <label><span>Ngày tồn kho</span><input type="date" value={invPending.date} max={today()} onChange={(e) => setInvPending({ ...invPending, date: e.target.value })} /></label>
+                  <small>{invPending.file.name} · {invPending.inv.items.length.toLocaleString()} mã · giá trị {invPending.inv.totalValue.toLocaleString(loc(), { maximumFractionDigits: 2 })}</small>
+                  <div><button type="button" className="secondary" disabled={!!busy} onClick={() => { setInvPending(null); setMsg(""); }}>Hủy</button><button type="button" disabled={!!busy || !/^\d{4}-\d{2}-\d{2}$/.test(invPending.date)} onClick={() => void saveInv()}>Ghi tồn kho</button></div>
+                </div>
+              ) : null}
               <footer>
                 <span>{active && progress ? progress : "Chỉ phiên hoàn tất mới được dùng"}</span>
                 <button type="button" disabled={!canImport || !!busy} onClick={() => files.current[s.id]?.click()}>

@@ -134,22 +134,27 @@ export async function parseInventoryFile(file: File) {
   if (aoa.length < 2) throw new Error("File tồn kho không có dòng dữ liệu.");
   const head = aoa[0].map((h) => String(h ?? "").trim());
   const col = new Map(head.map((h, i) => [h, i]));
-  const miss = ["PartNumber", "PartDescription", "Location", "Qty", "UOM", "Cost", "Month", "Year"].filter((h) => !col.has(h));
+  /* Louis 2026-12-27: Fishbowl InvQtys.csv has no Month/Year; the planner then picks the stock date before saving */
+  const miss = ["PartNumber", "PartDescription", "Location", "Qty", "UOM", "Cost"].filter((h) => !col.has(h));
   if (miss.length) throw new Error(`File tồn kho thiếu cột: ${miss.join(", ")}.`);
+  const hasPeriod = col.has("Month") && col.has("Year");
   const g = (r: Cell[], k: string) => r[col.get(k)!];
   const lines: { partNumber: string; description: string; location: string; quantity: number; uom: string; cost: number; year: number; month: number }[] = [];
   for (const r of aoa.slice(1)) {
     const pn = String(g(r, "PartNumber") ?? "").trim();
     if (!pn || pn.toLowerCase() === "partnumber") continue;
-    const q = numOrNull(g(r, "Qty")), cost = numOrNull(g(r, "Cost")), m = numOrNull(g(r, "Month")), y = numOrNull(g(r, "Year"));
-    if (q === null || cost === null || m === null || y === null || m < 1 || m > 12) continue;
+    const q = numOrNull(g(r, "Qty")), cost = numOrNull(g(r, "Cost")), m = hasPeriod ? numOrNull(g(r, "Month")) : 0, y = hasPeriod ? numOrNull(g(r, "Year")) : 0;
+    if (q === null || cost === null || m === null || y === null || (hasPeriod && (m < 1 || m > 12))) continue;
     lines.push({ partNumber: pn, description: String(g(r, "PartDescription") ?? "").trim(), location: String(g(r, "Location") ?? "").trim(), quantity: q, uom: String(g(r, "UOM") ?? "").trim(), cost, year: Math.trunc(y), month: Math.trunc(m) });
   }
-  if (!lines.length) throw new Error("File tồn kho không có dòng Month/Year hợp lệ.");
+  if (!lines.length) throw new Error(hasPeriod ? "File tồn kho không có dòng Month/Year hợp lệ." : "File tồn kho không có dòng dữ liệu hợp lệ.");
+  /* date hint from a Date column when it has values (most common one) */
+  let dateHint = "";
+  if (!hasPeriod && col.has("Date")) { const c = new Map<string, number>(); for (const r of aoa.slice(1)) { const d = usDate(r[col.get("Date")!]); if (d) c.set(d, (c.get(d) || 0) + 1); } dateHint = [...c].sort((a, b) => b[1] - a[1])[0]?.[0] || ""; }
   const latest = Math.max(...lines.map((l) => l.year * 100 + l.month)), year = Math.trunc(latest / 100), month = latest % 100;
   const period = lines.filter((l) => l.year === year && l.month === month);
   const used = period.flatMap((l) => { const loc = LOC.get(l.location.toLowerCase()); return loc ? [{ ...l, location: loc }] : []; });
-  if (!used.length) throw new Error(`Kỳ tồn kho mới nhất ${year}-${String(month).padStart(2, "0")} không có dòng nào ở các location được duyệt.`);
+  if (!used.length) throw new Error(hasPeriod ? `Kỳ tồn kho mới nhất ${year}-${String(month).padStart(2, "0")} không có dòng nào ở các location được duyệt.` : "File tồn kho không có dòng nào ở các location được duyệt.");
   const items = new Map<string, any>();
   for (const l of used) {
     const n = normPart(l.partNumber), k = `${n}\u0000${l.uom}`, v = l.quantity * l.cost;
@@ -170,14 +175,16 @@ export async function parseInventoryFile(file: File) {
   const ex = new Map<string, { location: string; rowCount: number; value: number }>();
   period.forEach((l) => { if (LOC.has(l.location.toLowerCase())) return; const e = ex.get(l.location) || { location: l.location || "(Blank)", rowCount: 0, value: 0 }; e.rowCount++; e.value += l.quantity * l.cost; ex.set(l.location, e); });
   return {
-    year, month, rawPeriodRowCount: period.length, includedRowCount: used.length, excludedRowCount: period.length - used.length,
+    year, month, needsDate: !hasPeriod, dateHint, snapshotDate: hasPeriod ? new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10) : "", rawPeriodRowCount: period.length, includedRowCount: used.length, excludedRowCount: period.length - used.length,
     totalValue: list.reduce((a, i) => a + i.value, 0), items: list, locations,
     excludedLocations: [...ex.values()].sort((a, b) => b.rowCount - a.rowCount || a.location.localeCompare(b.location)),
   };
 }
 export async function uploadInventory(fileName: string, inv: Awaited<ReturnType<typeof parseInventoryFile>>, onProgress?: (d: number, t: number) => void) {
+  if (!inv.snapshotDate || !/^\d{4}-\d{2}-\d{2}$/.test(inv.snapshotDate)) throw new Error("Chưa chọn ngày tồn kho.");
+  const [sy, sm] = inv.snapshotDate.split("-").map(Number); inv = { ...inv, year: sy, month: sm };
   return upload("inventory_imports", "inventory_import_rows", {
-    file_name: fileName, snapshot_year: inv.year, snapshot_month: inv.month, raw_period_row_count: inv.rawPeriodRowCount, included_row_count: inv.includedRowCount,
+    file_name: fileName, snapshot_year: inv.year, snapshot_month: inv.month, snapshot_date: inv.snapshotDate || null, raw_period_row_count: inv.rawPeriodRowCount, included_row_count: inv.includedRowCount,
     excluded_row_count: inv.excludedRowCount, item_count: inv.items.length, total_value: inv.totalValue, summary: { locations: inv.locations, excludedLocations: inv.excludedLocations },
   }, inv.items.map((x, i) => ({ source_row: i + 1, part_number: x.partNumber, normalized_part_number: x.normalizedPartNumber, uom: x.uom, quantity: x.quantity, inventory_value: x.value, payload: x })), 250, onProgress);
 }
