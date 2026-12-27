@@ -285,13 +285,17 @@ const packOf = (cells) => { for (const c of Object.values(cells)) if (c && c.pac
 const balesOf = (c) => { const k = Number(c?.packing?.pcsPerBale) || 0, q = qtyOf(c); return k > 0 && q > 0 ? Math.ceil(q / k - 1e-9) : 0; };
 /* bales + 40HC per month: engine totals when stored, else from the lines */
 function bundleTotals(p, months) {
+  /* U100: from the lines (edited qty) whenever they carry packing; stored engine totals only when no line has packing.
+     Same rule as the engine: an ordered line without pcsPerBale or balesPerContainer is "missing" and left out;
+     null = ordered but nothing computable, 0 = nothing ordered. */
+  const lines = (p.lines || []).filter((l) => l.components), hasPack = lines.some((l) => l.packing);
   const eng = p.totals, pick = (m) => (Array.isArray(eng) ? eng.find((t) => ym(t.month) === m) : eng && typeof eng === "object" ? eng[m] : null);
   return months.map((mo) => {
-    const t = pick(mo.month);
-    if (t && "bales" in t) return { month: mo.month, bales: t.bales == null ? null : Number(t.bales) || 0, cont: t.containers == null ? null : Number(t.containers) || 0, missing: Number(t.linesWithoutPacking) || 0 }; /* U97: null = cannot compute, no fallback */
-    let bales = 0, cont = 0, missing = 0;
-    for (const l of (p.lines || []).filter((l) => ym(l.month) === mo.month && l.components)) { if (!(qtyOf(l) > 0)) continue; const b = balesOf(l); if (!b) { missing++; continue; } bales += b; const bc = Number(l.packing?.balesPerContainer) || 0; if (bc > 0) cont += b / bc; }
-    return { month: mo.month, bales, cont, missing };
+    const t = hasPack ? null : pick(mo.month);
+    if (t && "bales" in t) return { month: mo.month, bales: t.bales == null ? null : Number(t.bales) || 0, cont: t.containers == null ? null : Number(t.containers) || 0, missing: Number(t.linesWithoutPacking) || 0 };
+    let bales = 0, cont = 0, missing = 0, ordered = 0;
+    for (const l of lines.filter((l) => ym(l.month) === mo.month)) { if (!(qtyOf(l) > 0)) continue; ordered++; const b = balesOf(l), bc = Number(l.packing?.balesPerContainer) || 0; if (!b || !(bc > 0)) { missing++; continue; } bales += b; cont += b / bc; }
+    return ordered && missing === ordered ? { month: mo.month, bales: null, cont: null, missing } : { month: mo.month, bales, cont, missing };
   });
 }
 /* total per part and month over all sets, rounded up once */
@@ -565,7 +569,7 @@ function bundlePanel() {
     <div class="dl-act">${bs.length > 1 ? `<select id="bsup">${bs.map((x) => `<option value="${esc(x.id)}" ${x.id === sup.id ? "selected" : ""}>${esc(x.supplier_name)}</option>`).join("")}</select>` : `<span class="pill gray">${esc(sup.supplier_name)}</span>`}
     ${ed ? `<label class="secondary file-btn">${ic("box")}${V("Nhập file MOQ", "Import MOQ file")}<input type="file" id="bpolFile" accept=".xlsx,.xls,.csv" hidden></label>` : ""}</div></div>
     <p class="note">${V("File cần 3 cột: SKU nệm, MOQ (pcs), Số bộ/kiện. SKU so khớp với mã hàng không phân biệt hoa thường. Chạy lại MRP sau khi nhập.", "The file needs 3 columns: SKU nệm, MOQ (pcs), Số bộ/kiện. SKUs match item codes case-insensitively. Run MRP again after importing.")}</p>
-    ${rep ? `<div class="note ${rep.bad.length ? "warn" : ""}">${V(`Đã lưu ${rep.ok} dòng.`, `Saved ${rep.ok} rows.`)}${rep.bad.length ? ` ${V(`${rep.bad.length} SKU không khớp mã hàng:`, `${rep.bad.length} SKUs match no item:`)} <b>${rep.bad.slice(0, 40).map(esc).join(", ")}${rep.bad.length > 40 ? " …" : ""}</b>` : ""}</div>` : ""}
+    ${rep ? `<div class="note ${rep.bad.length ? "warn" : ""}">${V(`Đã lưu ${rep.ok} dòng.`, `Saved ${rep.ok} rows.`)}${rep.bad.length ? ` ${V(`${rep.bad.length} dòng không nhập được (SKU không khớp mã hàng hoặc số không hợp lệ):`, `${rep.bad.length} rows not imported (SKU matches no item, or invalid number):`)} <b>${rep.bad.slice(0, 40).map(esc).join(", ")}${rep.bad.length > 40 ? " …" : ""}</b>` : ""}</div>` : ""}
     ${list.length ? `<div class="table-wrap" style="max-height:420px"><table><thead><tr><th>${V("SKU nệm", "Mattress SKU")}</th><th>${V("Mô tả", "Description")}</th><th class="num">MOQ (pcs)</th><th class="num">${V("Số bộ/kiện", "Sets per bale")}</th></tr></thead><tbody>${list.map((r) => `<tr><td>${esc(r.code)}</td><td class="muted">${esc(r.name)}</td><td class="num">${ed ? `<input class="lt-in" type="number" min="0" data-bpol="${esc(r.itemId)}" data-f="moq_qty" value="${r.moq ?? ""}" placeholder="50" aria-label="MOQ ${esc(r.code)}">` : n0(r.moq ?? 50)}</td><td class="num">${ed ? `<input class="lt-in${Number(r.pcs) > 0 ? "" : " warn"}" type="number" min="0" data-bpol="${esc(r.itemId)}" data-f="pcs_per_bale" value="${r.pcs ?? ""}" aria-label="${V("Số bộ/kiện", "Sets per bale")} ${esc(r.code)}">` : r.pcs ?? "—"}</td></tr>`).join("")}</tbody></table></div>` : `<p class="note">${V("Chưa có SKU nệm nào. Nhập file hoặc chạy MRP để có danh sách.", "No mattress SKUs yet. Import a file or run MRP.")}</p>`}</section>`;
 }
 async function saveBundlePol(supplierId, rows) {
@@ -579,9 +583,18 @@ async function importBundlePol(file) {
   if (hi < 0) throw new Error(V("Không thấy cột SKU nệm trong file.", "No SKU column found in the file."));
   const h = aoa[hi].map(fold), cS = h.findIndex((x) => x.startsWith("sku")), cM = h.findIndex((x) => x.startsWith("moq")), cP = h.findIndex((x) => x.includes("kien") || x.includes("bale"));
   const items = await restAll("item_master?select=id,item_code&order=id.asc"), byCode = new Map(items.map((i) => [String(i.item_code).trim().toUpperCase(), i.id]));
-  const numOrNull = (v) => { const t = String(v).trim().replace(/,/g, ""); if (!t) return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : null; };
+  /* U101: only the columns the file has; a blank cell keeps the current value. U102: 0 / text rejected and listed */
+  const cur = new Map((D().bundlePol || []).filter((r) => r.supplier_id === S.bsup).map((r) => [r.item_id, r]));
+  const parse = (v) => { const t = String(v ?? "").trim().replace(/,/g, ""); if (!t) return { blank: true }; const n = Number(t); return Number.isFinite(n) && n > 0 ? { n: Math.round(n) } : { bad: true }; };
   const out = new Map(), bad = [];
-  for (const r of aoa.slice(hi + 1)) { const sku = String(r[cS] ?? "").trim(); if (!sku) continue; const id = byCode.get(sku.toUpperCase()); if (!id) { bad.push(sku); continue; } out.set(id, { item_id: id, moq_qty: cM >= 0 ? numOrNull(r[cM]) : null, pcs_per_bale: cP >= 0 ? numOrNull(r[cP]) : null }); }
+  for (const r of aoa.slice(hi + 1)) {
+    const sku = String(r[cS] ?? "").trim(); if (!sku) continue;
+    const id = byCode.get(sku.toUpperCase()); if (!id) { bad.push(sku); continue; }
+    const m = cM >= 0 ? parse(r[cM]) : { blank: true }, k = cP >= 0 ? parse(r[cP]) : { blank: true };
+    if (m.bad || k.bad) { bad.push(`${sku} (${V("số không hợp lệ", "invalid number")})`); continue; }
+    const c = cur.get(id) || {};
+    out.set(id, { item_id: id, moq_qty: m.blank ? c.moq_qty ?? null : m.n, pcs_per_bale: k.blank ? c.pcs_per_bale ?? null : k.n });
+  }
   if (out.size) await saveBundlePol(S.bsup, [...out.values()]);
   return { ok: out.size, bad: [...new Set(bad)] };
 }
@@ -812,7 +825,8 @@ async function onChange(e) {
     if (el.id === "bsup") { S.bsup = el.value; S.bimp = null; route(); return; }
     if (el.id === "bpolFile" && el.files?.[0]) { toast(V("Đang nhập file MOQ…", "Importing MOQ file…")); S.bimp = await importBundlePol(el.files[0]); await reloadPlanData(); toast(V(`Đã nhập ${S.bimp.ok} dòng. Chạy lại MRP để cập nhật kế hoạch.`, `Imported ${S.bimp.ok} rows. Run MRP again to update the plan.`)); return; }
     if (el.dataset.bpol) {
-      const f = el.dataset.f, v = el.value.trim() === "" ? null : Math.max(0, Math.round(Number(el.value) || 0));
+      const f = el.dataset.f, v = el.value.trim() === "" ? null : Math.round(Number(el.value));
+      if (v != null && !(v > 0)) { toast(V("Nhập số lớn hơn 0, hoặc để trống.", "Enter a number above 0, or leave it empty.")); route(); return; }
       const cur = (D().bundlePol || []).find((r) => r.supplier_id === S.bsup && r.item_id === el.dataset.bpol) || {};
       await saveBundlePol(S.bsup, [{ item_id: el.dataset.bpol, moq_qty: f === "moq_qty" ? v : cur.moq_qty ?? null, pcs_per_bale: f === "pcs_per_bale" ? v : cur.pcs_per_bale ?? null }]);
       await reloadPlanData(); toast(V("Đã lưu. Chạy lại MRP để cập nhật kế hoạch.", "Saved. Run MRP again to update the plan.")); return;
@@ -862,7 +876,7 @@ async function exportXlsx(p) {
   for (const l of p.lines || []) { if (!items.has(l.item_id)) items.set(l.item_id, { l, cells: {} }); items.get(l.item_id).cells[ym(l.month)] = l; }
   const isBundle = (p.lines || []).some((l) => l.components);
   const head = ["Item", "Supplier item code", "Description", "UOM", "MOQ", isBundle ? "Sets per bale" : "Multiple", ...months.map((m) => `${m.zone === "firm" ? "PO" : "Forecast"} ${m.month}`)];
-  const rows = [...items.values()].map(({ l, cells }) => { const pk = packOf(cells); return [l.item?.item_code, l.supplier_item_code || "", l.description || l.item?.item_name || "", l.uom || "", pk?.moqDefaulted ? `${Number(l.moq_qty) || 50} (temporary)` : Number(l.moq_qty) || 0, pk ? Number(pk.pcsPerBale) || "" : Number(l.order_multiple) || 0, ...months.map((m) => (cells[m.month] ? qtyOf(cells[m.month]) : 0))]; });
+  const rows = [...items.values()].map(({ l, cells }) => { const pk = packOf(cells); return [l.item?.item_code, l.supplier_item_code || "", l.description || l.item?.item_name || "", l.uom || "", pk?.moqDefaulted ? `${Number(l.moq_qty) || 50} (temporary)` : Number(l.moq_qty) || 0, isBundle ? Number(pk?.pcsPerBale) || "" : Number(l.order_multiple) || 0, ...months.map((m) => (cells[m.month] ? qtyOf(cells[m.month]) : 0))]; });
   const tot = planTotals(p);
   const aoa = [
     ["American Star – Rolling order plan"], ["Supplier", p.supplier?.supplier_name], ["Document", p.doc_no, "Revision", p.revision], ["Issue date", iso(p.issue_date)],
@@ -870,7 +884,7 @@ async function exportXlsx(p) {
     head, ...rows, ["Total qty", "", "", "", "", "", ...tot.map((t) => t.qty)], ["CBM", "", "", "", "", "", ...tot.map((t) => +t.cbm.toFixed(2))],
   ];
   const bt = (p.lines || []).some((l) => l.components) ? bundleTotals(p, months) : null;
-  if (bt) { aoa.push(["Bales", "", "", "", "", "", ...bt.map((t) => (t.bales == null ? "n/a" : t.bales))], ["40HC containers", "", "", "", "", "", ...bt.map((t) => (t.cont == null ? "n/a" : +t.cont.toFixed(2)))]); if (bt.some((t) => t.missing)) aoa.push(["Lines without sets per bale (not in containers)", "", "", "", "", "", ...bt.map((t) => t.missing)]); }
+  if (bt) { aoa.push(["Bales", "", "", "", "", "", ...bt.map((t) => (t.bales == null ? "n/a" : t.bales || ""))], ["40HC containers", "", "", "", "", "", ...bt.map((t) => (t.cont == null ? "n/a" : t.bales ? +t.cont.toFixed(2) : ""))]); /* U103: blank when nothing to count */ if (bt.some((t) => t.missing)) aoa.push(["Lines without sets per bale (not in containers)", "", "", "", "", "", ...bt.map((t) => t.missing)]); }
   const wb = X.utils.book_new();
   const ws = X.utils.aoa_to_sheet(aoa); ws["!cols"] = [{ wch: 34 }, { wch: 18 }, { wch: 34 }, { wch: 6 }, { wch: 8 }, { wch: 8 }, ...months.map(() => ({ wch: 14 }))];
   X.utils.book_append_sheet(wb, ws, "Order plan");
