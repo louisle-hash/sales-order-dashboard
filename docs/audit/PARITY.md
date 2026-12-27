@@ -771,6 +771,15 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 | U115 | P2 | ĐÃ SỬA TRONG MÃ NGUỒN (`d71375c`), chưa áp dụng | Bản sửa U112 chỉ chọn NCC một lần: mã đã có NCC do hệ thống tự gán thì PO mới của NCC khác không đổi được nữa (hiện có 3 mã) |
 | U116 | P1 | ĐÃ SỬA (dữ liệu thật; `d71375c` để không chép lại), cần chạy lại MRP | Lead time khai theo mã ở app cũ bị chép cho mọi NCC của mã đó, nên 18 mã có nhu cầu dùng 90 ngày thay vì 30 ngày của NCC |
 
+### Lần 54: tăng tốc tải dữ liệu (`423290f`)
+
+- Tải nhiều trang cùng lúc: đủ dòng, không trùng, nội dung 4 màn hình hoạch định giống hệt bản trước (dữ liệu giả 19.760 dòng tháng, 15.200 dòng kế hoạch). Ô đang gõ không bị xóa.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U117 | P1 | MỞ (giao diện) | Sửa số lượng PO trong lúc màn hình đang làm mới ngầm: đã lưu đúng nhưng màn hình quay về số cũ đến khi bấm "Tải lại" |
+| U118 | P1 | MỞ (giao diện) | Lần làm mới ngầm về trễ ghi đè dữ liệu mới hơn vừa tải, có thể hiện lại kế hoạch cũ |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
