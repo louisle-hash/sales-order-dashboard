@@ -411,7 +411,7 @@ function ssPanel(P) {
   if (!("default_service_z" in st)) return `<div class="note">Cài đặt tồn an toàn (mức phục vụ, sai số forecast, độ lệch lead time) cần bản cập nhật cơ sở dữ liệu chưa được áp dụng.</div>`;
   const dis = can.approve() ? "" : " disabled", on = st.default_safety_stock_method === "statistical";
   const z = Number(st.default_service_z);
-  return `<div class="panel-head" style="margin-top:14px"><div><h2>Tồn an toàn</h2><p>Áp dụng cho mọi mã chưa có tồn an toàn riêng. Tồn an toàn = z × √(σ² × LT/30 + (nhu cầu ngày × độ lệch LT)²). Chạy lại MRP sau khi đổi.</p></div></div>
+  return `<div class="panel-head" style="margin-top:14px"><div><h2>Tồn an toàn</h2><p>Áp dụng cho mọi mã chưa có tồn an toàn riêng. Tồn an toàn = z × √(σ² × LT/30 + (nhu cầu ngày × độ lệch LT)²). σ lấy từ sai số backtest của forecast; mã không có backtest dùng Sai số forecast %. Chạy lại MRP sau khi đổi.</p></div></div>
     <div class="form-grid"><label>Cách tính<select id="ss-method"${dis}><option value="statistical"${on ? " selected" : ""}>Theo mức phục vụ</option><option value=""${on ? "" : " selected"}>Không giữ tồn an toàn</option></select></label>
     <label>Mức phục vụ<select id="ss-z"${dis}>${SERVICE.map(([v, l]) => `<option value="${v}"${Math.abs(v - z) < 1e-6 ? " selected" : ""}>${l} · z ${v}</option>`).join("")}${SERVICE.some(([v]) => Math.abs(v - z) < 1e-6) ? "" : `<option value="${z}" selected>z ${z}</option>`}</select></label>
     <label>Sai số forecast %<input type="number" id="ss-err" min="0" max="100" step="1" value="${Number(st.default_forecast_error_pct)}"${dis}></label>

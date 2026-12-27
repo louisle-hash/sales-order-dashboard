@@ -1360,7 +1360,7 @@
 "Tự tạo mã hàng chưa có trong Master Data": "Create items missing from Master Data",
 "chưa có.": "none.",
 "Cài đặt tồn an toàn (mức phục vụ, sai số forecast, độ lệch lead time) cần bản cập nhật cơ sở dữ liệu chưa được áp dụng.": "Safety-stock settings (service level, forecast error, lead-time deviation) need a database update that has not been applied yet.",
-"Áp dụng cho mọi mã chưa có tồn an toàn riêng. Tồn an toàn = z × √(σ² × LT/30 + (nhu cầu ngày × độ lệch LT)²). Chạy lại MRP sau khi đổi.": "Applies to every item without its own safety stock. Safety stock = z × √(σ² × LT/30 + (daily demand × LT deviation)²). Rerun MRP after a change.",
+"Áp dụng cho mọi mã chưa có tồn an toàn riêng. Tồn an toàn = z × √(σ² × LT/30 + (nhu cầu ngày × độ lệch LT)²). σ lấy từ sai số backtest của forecast; mã không có backtest dùng Sai số forecast %. Chạy lại MRP sau khi đổi.": "Applies to every item without its own safety stock. Safety stock = z × √(σ² × LT/30 + (daily demand × LT deviation)²). σ comes from the forecast backtest error; items without a backtest use Forecast error %. Rerun MRP after a change.",
 "Cách tính": "Method",
 "Theo mức phục vụ": "By service level",
 "Không giữ tồn an toàn": "No safety stock",

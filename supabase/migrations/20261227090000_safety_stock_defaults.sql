@@ -1,7 +1,7 @@
 -- Safety-stock defaults for every item (Louis 2026-12-27: bring back the old MRP's service level / forecast error settings).
 -- planning_settings holds the defaults; v_mrp_supplier_item_policy falls back to them when an item has no own setting,
 -- so the mrp-run Edge Function (packages/mrp-engine, method "statistical") uses them without a code change.
--- An item with a fixed safety_stock_qty keeps it. Additive and idempotent.
+-- An item with a fixed safety_stock_qty keeps it. Left join: a missing settings row never empties the view. Additive and idempotent.
 alter table public.planning_settings
   add column if not exists default_safety_stock_method text default 'statistical'
     check (default_safety_stock_method is null or default_safety_stock_method in ('fixed', 'days_of_cover', 'statistical')),
@@ -35,7 +35,7 @@ select p.id as policy_id,
 from public.supplier_item_policy p
 join public.suppliers s on s.id = p.supplier_id
 join public.item_master i on i.id = p.item_id
-cross join public.planning_settings ps
-where ps.id and s.is_active and i.is_active and i.planning_enabled
+left join public.planning_settings ps on ps.id
+where s.is_active and i.is_active and i.planning_enabled
   and p.active_from <= current_date
   and (p.active_to is null or p.active_to >= current_date);
