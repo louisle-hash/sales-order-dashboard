@@ -11,11 +11,17 @@
 //    month they are shared in proportion to demand. A set is limited by its whole-unit parts
 //    (qty per mattress ≥ 1). Covered sets become receipts of the mattress; only the rest is ordered.
 //    Parts the demand never uses stay on the plan as part lines (opening = what is left over);
+//    when the whole-unit parts cover a set but a fractional part (qty < 1, e.g. foam block) is short,
+//    the missing part qty is planned as a part line (U94);
+//  - the real part POs stay on the plan (Open POs sheet, overdue alerts) but are netted only through
+//    the converted sets (U95);
+//  - MOQ per set = declared per finished product, else the supplier's bundle default (Louis: 50);
+//  - packing for the container estimate: sets per Cover/Qpad bale (declared), bale width by size;
 //  - unit cost / CBM of a set = Σ part cost × qty per mattress, when every part has one.
 // Other suppliers are untouched.
 
 import { addMonths, daysInMonth, monthOf, monthRange } from "./dates.ts";
-import type { BundleDef, MrpInput, OpenPurchaseLine, SupplierItemPolicy } from "./types.ts";
+import type { BundleDef, MrpInput, OpenPurchaseLine, SupplierDefaults, SupplierItemPolicy } from "./types.ts";
 
 const EPS = 1e-9;
 export const BUNDLE_PART_SUPPLY = "Linh kiện tồn/đang về quy đổi ra bộ";
@@ -71,10 +77,14 @@ export function applyBundles(input: MrpInput): MrpInput {
   for (const po of input.openPurchases) {
     if (bundleSup.has(po.supplierCode) && isPart(po.itemCode, po.supplierCode) && po.openQty > 0) {
       const mi = po.etaDate < s.runDate ? 0 : months.indexOf(monthOf(po.etaDate));
-      if (mi < 0) continue; // beyond the horizon
+      if (mi < 0) {
+        openPurchases.push({ ...po, displayOnly: true });
+        continue; // beyond the horizon
+      }
       const a = arrivals.get(po.itemCode) ?? new Map<number, number>();
       a.set(mi, (a.get(mi) ?? 0) + po.openQty);
       arrivals.set(po.itemCode, a);
+      openPurchases.push({ ...po, displayOnly: true }); // U95: the real PO stays on the plan and keeps its overdue check
     } else openPurchases.push(po);
   }
 
@@ -83,8 +93,21 @@ export function applyBundles(input: MrpInput): MrpInput {
     const whole = d.components.filter((c) => c.qtyPer >= 1 - EPS);
     return whole.length ? whole : d.components;
   };
-  const take = (d: BundleDef, kits: number) => {
-    for (const c of d.components) if (pool.has(c.itemCode)) pool.set(c.itemCode, Math.max(0, pool.get(c.itemCode)! - kits * c.qtyPer));
+  // U94: a set covered by its whole-unit parts may still lack a fractional part (foam block, glue...):
+  // the missing quantity is planned as a part line of the supplier, so it is never silently dropped.
+  const partNeed = new Map<string, number[]>();
+  const take = (d: BundleDef, kits: number, mi: number) => {
+    const keys = new Set(keysOf(d).map((c) => c.itemCode));
+    for (const c of d.components) {
+      const want = kits * c.qtyPer;
+      const have = pool.get(c.itemCode) ?? 0;
+      if (have > 0) pool.set(c.itemCode, Math.max(0, have - want));
+      if (!keys.has(c.itemCode) && want > have + EPS) {
+        const arr = partNeed.get(c.itemCode) ?? months.map(() => 0);
+        arr[mi] += want - Math.max(0, have);
+        partNeed.set(c.itemCode, arr);
+      }
+    }
   };
   for (let mi = 0; mi < months.length; mi++) {
     for (const [item, a] of arrivals) if (a.has(mi)) pool.set(item, (pool.get(item) ?? 0) + a.get(mi)!);
@@ -102,7 +125,7 @@ export function applyBundles(input: MrpInput): MrpInput {
     for (const [item, r] of req) scale.set(item, Math.min(1, (pool.get(item) ?? 0) / r));
     const give = (d: BundleDef, kits: number) => {
       if (kits <= 0) return;
-      take(d, kits);
+      take(d, kits, mi);
       covered.get(d.rootCode)![mi] += kits;
       need.get(d.rootCode)![mi] = Math.max(0, need.get(d.rootCode)![mi] - kits);
     };
@@ -123,7 +146,7 @@ export function applyBundles(input: MrpInput): MrpInput {
   // covered sets → receipts of the mattress in that month
   for (const d of defs) {
     covered.get(d.rootCode)!.forEach((q, mi) => {
-      if (q > 0) openPurchases.push({ itemCode: d.rootCode, supplierCode: d.supplierCode, poNumber: BUNDLE_PART_SUPPLY, openQty: q, etaDate: mi === 0 ? s.runDate : `${months[mi]}-01` });
+      if (q > 0) openPurchases.push({ itemCode: d.rootCode, supplierCode: d.supplierCode, poNumber: BUNDLE_PART_SUPPLY, openQty: q, etaDate: mi === 0 ? s.runDate : `${months[mi]}-01`, nettingOnly: true });
     });
   }
 
@@ -136,17 +159,39 @@ export function applyBundles(input: MrpInput): MrpInput {
   // ---- demand and policies ----
   const forecast = input.forecast.filter((f) => !compSup.has(f.itemCode) && !rootSet.has(f.itemCode));
   for (const f of input.makeForecast ?? []) if (rootSet.has(f.itemCode)) forecast.push(f);
+  for (const [item, arr] of partNeed) arr.forEach((q, mi) => q > EPS && forecast.push({ itemCode: item, month: months[mi], qty: Math.round(q * 1e4) / 1e4 }));
   const partPol = new Map<string, SupplierItemPolicy>();
   for (const p of input.policies) if (isPart(p.itemCode, p.supplierCode)) partPol.set(p.itemCode, p);
   const policies = input.policies.filter(
-    (p) => !(isPart(p.itemCode, p.supplierCode) && !leftover.has(p.itemCode)) && !rootSet.has(p.itemCode),
+    (p) => !(isPart(p.itemCode, p.supplierCode) && !leftover.has(p.itemCode) && !partNeed.has(p.itemCode)) && !rootSet.has(p.itemCode),
   );
-  for (const d of defs) policies.push(bundlePolicy(d, partPol));
+  const supBy = new Map(input.suppliers.map((x) => [x.supplierCode, x]));
+  for (const d of defs) policies.push(bundlePolicy(d, partPol, supBy.get(d.supplierCode)!));
 
   return { ...input, forecast, openPurchases, policies, inventory };
 }
 
-function bundlePolicy(d: BundleDef, partPol: Map<string, SupplierItemPolicy>): SupplierItemPolicy {
+/** Bale width along the container length by mattress size (Louis 2026-12-27); other sizes are not declared. */
+export function baleWidthMm(rootCode: string): number | null {
+  const t = rootCode.toUpperCase();
+  if (/SPLIT|CAL\s*KING|CKING/.test(t)) return null;
+  const size = t.slice(t.lastIndexOf("-") + 1).trim();
+  if (/^(TWIN( XL)?|TXL)$/.test(size)) return 1000;
+  if (/^(FULL( XL)?|FXL)$/.test(size)) return 1350;
+  if (size === "QUEEN") return 1530;
+  if (size === "KING") return 1930;
+  return null;
+}
+
+export function balesPerContainer(widthMm: number | null, sup: SupplierDefaults): number | null {
+  if (!widthMm) return null;
+  const length = sup.containerLengthMm ?? 12000;
+  const layers = sup.baleLayers ?? 2;
+  const fill = (sup.containerFillPct ?? 90) / 100;
+  return Math.floor(Math.floor(length / widthMm + EPS) * layers * fill + EPS) || null;
+}
+
+function bundlePolicy(d: BundleDef, partPol: Map<string, SupplierItemPolicy>, sup: SupplierDefaults): SupplierItemPolicy {
   const sum = (f: (p: SupplierItemPolicy) => number | null | undefined) => {
     let t = 0;
     for (const c of d.components) {
@@ -163,12 +208,18 @@ function bundlePolicy(d: BundleDef, partPol: Map<string, SupplierItemPolicy>): S
     supplierItemCode: null,
     description: d.description ?? d.rootCode,
     uom: "bộ",
-    moqQty: null,
+    moqQty: d.moqQty ?? sup.bundleDefaultMoq ?? null,
     orderMultiple: null,
     safetyStock: null,
     unitCost: sum((p) => p.unitCost),
     unitCbm: sum((p) => p.unitCbm),
     isPreferred: true,
     components: d.components,
+    packing: {
+      pcsPerBale: d.pcsPerBale ?? null,
+      baleWidthMm: baleWidthMm(d.rootCode),
+      balesPerContainer: balesPerContainer(baleWidthMm(d.rootCode), sup),
+      moqDefaulted: d.moqQty == null,
+    },
   };
 }

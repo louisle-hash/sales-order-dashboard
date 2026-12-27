@@ -31,6 +31,7 @@ export interface DbRows {
   openPurchases: Row[]; // v_mrp_open_purchases
   previousPlan: Row[]; // v_mrp_previous_plan
   openSales?: Row[]; // v_mrp_open_sales (item_code, month, qty)
+  bundlePolicy?: Row[]; // v_mrp_bundle_policy (supplier_code, root_item_code, moq_qty, pcs_per_bale)
   bundleComponents?: Row[]; // v_mrp_bundle_components (supplier_code, root_item_code, root_description, component_item_code, qty_per_root)
 }
 
@@ -72,6 +73,10 @@ export function toMrpInput(rows: DbRows): MrpInput {
     bufferDays: num(r.buffer_days),
     containerCbm: numOrNull(r.container_cbm),
     orderMode: r.order_mode === "bundle" ? "bundle" : "component",
+    bundleDefaultMoq: numOrNull(r.bundle_default_moq),
+    containerLengthMm: numOrNull(r.container_length_mm),
+    baleLayers: numOrNull(r.bale_layers),
+    containerFillPct: numOrNull(r.container_fill_pct),
   }));
 
   const policies: SupplierItemPolicy[] = rows.supplierItemPolicy.map((r) => ({
@@ -164,6 +169,12 @@ export function toMrpInput(rows: DbRows): MrpInput {
     const same = b.components.find((c) => c.itemCode === code);
     if (q > 0) same ? (same.qtyPer += q) : b.components.push({ itemCode: code, qtyPer: q });
     bundleMap.set(k, b);
+  }
+  for (const r of rows.bundlePolicy ?? []) {
+    const b = bundleMap.get(`${str(r.supplier_code)}|${str(r.root_item_code)}`);
+    if (!b) continue;
+    b.moqQty = numOrNull(r.moq_qty);
+    b.pcsPerBale = numOrNull(r.pcs_per_bale);
   }
   const bundles = [...bundleMap.values()];
 

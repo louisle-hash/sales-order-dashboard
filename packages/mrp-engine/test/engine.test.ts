@@ -248,7 +248,9 @@ test("bundle supplier: planned per mattress, part demand dropped, part POs turne
   const r = runMrp(input);
   const codes = r.items.map((i) => i.itemCode);
   assert.ok(codes.includes("MAT-Q") && codes.includes("MAT-K") && codes.includes("TICK"));
-  assert.ok(!codes.includes("FOAM-Q") && !codes.includes("GLUE") && !codes.includes("COVER-K"));
+  assert.ok(!codes.includes("FOAM-Q") && !codes.includes("COVER-K"));
+  // U94: the 12 sets covered by covers + foams still need 12 × 0.05 glue, planned as a part line
+  assert.equal(r.items.find((i) => i.itemCode === "GLUE")!.months.find((m) => m.month === "2027-03")!.forecastQty, 0.6);
   // P9 (Mar): 15 covers + 24 foams (2 per set) → 12 sets in March (backlog from Dec–Feb first); 3 covers left over
   const mq = r.items.find((i) => i.itemCode === "MAT-Q")!;
   assert.equal(mq.months.find((m) => m.month === "2027-03")!.scheduledReceipts, 12);
@@ -294,4 +296,40 @@ test("bundle: part stock and shared part POs go to mattresses by need (U90/U91)"
   const r3 = runMrp(mk([{ itemCode: "COVER", onHandQty: 30 }, { itemCode: "FOAM", onHandQty: 30 }], []));
   assert.equal(r3.items.find((i) => i.itemCode === "A")!.months[0].scheduledReceipts, 10);
   assert.equal(r3.items.find((i) => i.itemCode === "B")!.months[0].scheduledReceipts, 20);
+});
+
+test("bundle: real part POs stay on the plan, MOQ default and container estimate (U95, Louis MOQ/bales)", () => {
+  const months = ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"];
+  const r = runMrp({
+    settings: { runDate: "2026-12-10", cycle: "2026-12", cycleDays: 30, horizonMonths: 6, needDay: 1, demandRule: "max", backorders: true, excessCoverMonths: 3 },
+    suppliers: [{ ...HAVAS, leadTimeDays: 30, orderMode: "bundle", bundleDefaultMoq: 50, containerLengthMm: 12000, baleLayers: 2, containerFillPct: 90 }],
+    policies: [{ supplierCode: "HAVAS", itemCode: "COVER-Q" }, { supplierCode: "HAVAS", itemCode: "COVER-K" }],
+    forecast: [],
+    makeForecast: months.flatMap((m) => [{ itemCode: "X Mattress-QUEEN", month: m, qty: 100 }, { itemCode: "X Mattress-KING", month: m, qty: 20 }]),
+    bundles: [
+      { supplierCode: "HAVAS", rootCode: "X Mattress-QUEEN", components: [{ itemCode: "COVER-Q", qtyPer: 1 }], pcsPerBale: 90, moqQty: 120 },
+      { supplierCode: "HAVAS", rootCode: "X Mattress-KING", components: [{ itemCode: "COVER-K", qtyPer: 1 }], pcsPerBale: null },
+    ],
+    inventory: [],
+    openPurchases: [{ itemCode: "COVER-Q", supplierCode: "HAVAS", poNumber: "ASHT-1", openQty: 30, etaDate: "2026-11-30" }],
+  });
+  // U95: the real PO line is listed and flagged overdue; the converted sets are not listed
+  const plan = r.supplierPlans[0];
+  assert.deepEqual(plan.openPurchases.map((p) => p.poNumber), ["ASHT-1"]);
+  assert.ok(r.alerts.some((a) => a.type === "expedite" && a.itemCode === "COVER-Q" && a.message.includes("ASHT-1")));
+  assert.equal(r.items.find((i) => i.itemCode === "X Mattress-QUEEN")!.months[0].scheduledReceipts, 30);
+  // MOQ: declared 120 for Queen, supplier default 50 for King
+  const q = r.items.find((i) => i.itemCode === "X Mattress-QUEEN")!;
+  const k = r.items.find((i) => i.itemCode === "X Mattress-KING")!;
+  assert.equal(q.policy.moqQty, 120);
+  assert.equal(k.policy.moqQty, 50);
+  assert.equal(k.packing!.moqDefaulted, true);
+  // containers: Queen bale 1530 mm → floor(floor(12000/1530)=7 × 2 × 0.9) = 12 bales per 40HC
+  assert.equal(q.packing!.balesPerContainer, 12);
+  assert.equal(k.packing!.balesPerContainer, 10);
+  const t = plan.totals.find((x) => x.month === "2027-02")!;
+  const qq = q.months.find((m) => m.month === "2027-02")!.plannedReceipt;
+  assert.equal(t.bales, Math.ceil(qq / 90));
+  assert.equal(t.containers, Math.round((Math.ceil(qq / 90) / 12) * 100) / 100);
+  assert.equal(t.linesWithoutPacking, k.months.find((m) => m.month === "2027-02")!.plannedReceipt > 0 ? 1 : 0);
 });
