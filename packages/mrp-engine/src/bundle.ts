@@ -1,6 +1,10 @@
 // Bundle ordering (Louis 2026-12-27): some suppliers (Havas) are ordered per finished product —
 // one line per mattress, qty in mattresses — although the BOM lists the supplier's parts one by one.
 //
+// Route = the selected BOM (Louis option A, 2026-12-27 15:04 UTC): the DB view lists as set components only the
+// supplier's semi-finished goods (Havas: Mattress Cover incl. QPAD, Foam Box, Foundation Cover); every other part of
+// that supplier (thread, labels, tape, foam block...) stays an ordinary part line.
+//
 // For a supplier with orderMode "bundle" the input is rewritten before planning:
 //  - each finished product whose selected BOM holds parts of that supplier becomes one planned line
 //    (item = the finished product, demand = its forecast / open orders), so netting happens in mattresses;
