@@ -11766,3 +11766,8 @@ button svg {
 .forecast-tabs a:hover:not(.active) { color: #163e6c; }
 .forecast-tabs a b { min-width: 20px; padding: 1px 7px; border-radius: 999px; background: #d97706; color: #fff; font-size: 11px; text-align: center; }
 .forecast-alerts-page .forecast-missed td:nth-last-child(2), .forecast-alerts-page .forecast-missed th:nth-last-child(2) { min-width: 92px; white-space: nowrap; }
+.forecast-subtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.forecast-subtabs button { display: inline-flex; gap: 8px; align-items: center; padding: 9px 14px; border: 1px solid #d8e0e8; border-radius: 999px; background: #fff; color: #486581; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.forecast-subtabs button b { color: #b45309; }
+.forecast-subtabs button.active { border-color: #163e6c; background: #163e6c; color: #fff; }
+.forecast-subtabs button.active b { color: #fcd34d; }

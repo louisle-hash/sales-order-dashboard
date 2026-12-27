@@ -137,16 +137,9 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
   };
   const [openCols, setOpenCols] = useState<Set<string>>(new Set());
   const toggleCol = (k: string) => setOpenCols((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
-  const engineWarn = useMemo(() => {
-    const groups = [
-      { id: "norecent", title: en ? "Model with no sales in 3 months: forecast 0" : "Model không bán 3 tháng: forecast 0", lines: plan.lines.filter((l) => l.method === "no_recent_sales") },
-      { id: "size", title: en ? "Size not sold in 6 months, still forecast" : "Size 6 tháng không bán, vẫn forecast", lines: plan.lines.filter((l) => l.sizeStopped) },
-      { id: "sparse", title: en ? "Fewer than 3 months with sales (run-rate, check)" : "Dưới 3 tháng có bán (run-rate, cần kiểm tra)", lines: plan.lines.filter((l) => l.sparse) },
-    ];
-    return { groups, total: new Set(groups.flatMap((g) => g.lines.map((l) => l.key))).size };
-  }, [plan.lines, en]);
   // U61: distinct parts (a part can be in several lists)
-  const alertCount = new Set([...plan.missed.map((m) => m.key), ...plan.retire.map((r) => r.key), ...engineWarn.groups.flatMap((g) => g.lines.map((l) => l.key))]).size;
+  const alertCount = new Set([...plan.missed.map((m) => m.key), ...plan.retire.map((r) => r.key)]).size;
+  const [alertTab, setAlertTab] = useState<"missed" | "retire">("missed");
   const mlab = (m: string) => `${label(m)}/${m.slice(0, 4)}`;
   const fmtDay = (d: string) => (d ? d.split("-").reverse().join("/") : "—");
 
@@ -206,16 +199,15 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         <div>
           <span>{en ? "FORECAST CHECKS" : "KIỂM TRA FORECAST"}</span>
           <h2>{en ? "Forecast warnings" : "Cảnh báo forecast"}</h2>
-          <p>{en ? `Base month ${plan.baseMonth}. Parts that sell but get no forecast, parts proposed to discontinue and engine warnings.` : `Tháng chốt ${label(plan.baseMonth)}/${plan.baseMonth.slice(0, 4)}. Mã có bán nhưng không forecast, mã đề xuất khai tử và cảnh báo của engine.`}</p>
+          <p>{en ? `Base month ${plan.baseMonth}. Parts that sell but get no forecast, and parts proposed to discontinue.` : `Tháng chốt ${label(plan.baseMonth)}/${plan.baseMonth.slice(0, 4)}. Mã có bán nhưng không forecast và mã đề xuất khai tử.`}</p>
         </div>
       </section>
-      <nav className="forecast-alerts-nav">
-        <button type="button" onClick={() => document.getElementById("fa-missed")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{en ? "Sold, no forecast" : "Có bán, không forecast"} <b>{plan.missed.length}</b></button>
-        <button type="button" onClick={() => document.getElementById("fa-retire")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{en ? "Proposed to discontinue" : "Đề xuất khai tử"} <b>{plan.retire.length}</b></button>
-        <button type="button" onClick={() => document.getElementById("fa-engine")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{en ? "Engine warnings" : "Cảnh báo engine"} <b>{engineWarn.total}</b></button>
+      <nav className="forecast-subtabs" role="tablist">
+        <button type="button" role="tab" aria-selected={alertTab === "missed"} className={alertTab === "missed" ? "active" : ""} onClick={() => setAlertTab("missed")}>{en ? "Sold, no forecast" : "Có bán nhưng không forecast"} <b>{plan.missed.length}</b></button>
+        <button type="button" role="tab" aria-selected={alertTab === "retire"} className={alertTab === "retire" ? "active" : ""} onClick={() => setAlertTab("retire")}>{en ? "Proposed to discontinue" : "Đề xuất khai tử"} <b>{plan.retire.length}</b></button>
       </nav>
       {msg || err ? <div className={`forecast-msg${err ? " error" : ""}`}>{err || msg}</div> : null}
-      <div id="fa-missed">
+      {alertTab === "missed" ? <div id="fa-missed">
       {plan.missed.length ? (
           <div className="forecast-missed forecasting-panel" role="region" aria-label={en ? "Parts with sales but no forecast" : "Mã có bán nhưng không forecast"}>
             <header><TriangleAlert /><div><strong>{en ? `${plan.missed.length} parts sold in the last 3 months but get no forecast` : `${plan.missed.length} mã có bán trong 3 tháng gần nhất nhưng không được forecast`}</strong>
@@ -239,8 +231,8 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
             </table></div>
           </div>
         ) : null}
-      </div>
-      <div id="fa-retire">
+      </div> : null}
+      {alertTab === "retire" ? <div id="fa-retire">
       {plan.retire.length ? (
         <div className="forecast-retire forecasting-panel" role="region" aria-label={en ? "Proposed to discontinue" : "Đề xuất khai tử"}>
           <header><TriangleAlert /><div><strong>{en ? `Proposed to discontinue: ${plan.retire.length} parts with no sales in the last 3 months` : `Đề xuất khai tử: ${plan.retire.length} mã không phát sinh bán trong 3 tháng gần nhất`}</strong>
@@ -269,19 +261,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
           </table></div>
         </div>
       ) : null}
-      </div>
-      <div id="fa-engine">
-      {engineWarn.total ? (
-        <div className="forecast-missed forecast-engine forecasting-panel" role="region" aria-label={en ? "Engine warnings" : "Cảnh báo engine"}>
-          <header><TriangleAlert /><div><strong>{en ? `Engine warnings: ${engineWarn.total}` : `Cảnh báo của engine: ${engineWarn.total}`}</strong>
-            <small>{en ? "From the forecast calculation. Open a group to see the parts." : "Từ phép tính forecast. Mở từng nhóm để xem part."}</small></div></header>
-          {engineWarn.groups.filter((g) => g.lines.length).map((g) => <details key={g.id} className="engine-group"><summary><b>{g.title}</b> · {g.lines.length}</summary>
-            <div className="forecast-missed-scroll"><table><thead><tr><th>Part Number</th><th>Collection</th><th>Product Model</th><th className="num">{en ? "Forecast next 12M" : "Forecast 12 tháng tới"}</th></tr></thead>
-              <tbody>{g.lines.map((l) => <tr key={l.key}><td><b>{l.partNumber}</b></td><td>{l.productName}</td><td>{l.modelName}</td><td className="num">{sum(l.cells.filter((c) => c.kind === "forecast").slice(0, 12).map((c) => c.qty)).toLocaleString(en ? "en-US" : "vi-VN")}</td></tr>)}</tbody></table></div>
-          </details>)}
-        </div>
-      ) : null}
-      </div>
+      </div> : null}
       {!alertCount ? <section className="forecasting-panel forecast-empty"><strong>{en ? "No warnings" : "Không có cảnh báo"}</strong></section> : null}
     </div>
   );

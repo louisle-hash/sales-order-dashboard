@@ -81,7 +81,10 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
     if (!FG_NAME.test(`${code} ${u.description}`)) { missedLeftOut++; continue; }
     missed.push({ key: `nopm|||${code}`, partNumber: code, description: u.description || code, uom: u.uom, modelName: modelOf(code) || modelOf(u.description) || code, lifecycleStatus: "", forecastEnabled: false, isActive: false, notInPartMaster: true, qty, lastSale: u.lastSale });
   }
-  missed.sort((x, y) => y.qty.reduce((s, v) => s + v, 0) - x.qty.reduce((s, v) => s + v, 0));
+  /* Louis 2026-12-27: same product together, sizes ascending (Twin, Twin XL, Full, Full XL, Queen, King, Cal King, Split, others) */
+  const cmpTxt = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  const szr = (m: { partNumber: string; description: string }) => sizeOf(`${m.partNumber} ${m.description}`).rank;
+  missed.sort((x, y) => cmpTxt(x.modelName, y.modelName) || szr(x) - szr(y) || cmpTxt(x.partNumber, y.partNumber));
   // Louis 2026-12-27: standard method, computed by the MRP engine itself (packages/mrp-engine, baseMethod "seasonal_index"),
   // so the screen, the Excel export and forecast-run give the same numbers:
   //   forecast(item, month) = ceil(level(model) × seasonal index(month) × mix(item)), each month on its own.
@@ -151,7 +154,7 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
       lastSale: a.lastSale || "", monthsSince, neverSold: !lastM,
       qtyBefore: sum(before.map((m) => a.monthly[m]?.qty || 0)), fc12: sum(l.cells.filter((c) => next12.includes(c.month)).map((c) => c.qty)), method: l.method, sizeStopped: l.sizeStopped });
   }
-  retire.sort((x, y) => +x.neverSold - +y.neverSold || x.collection.localeCompare(y.collection, undefined, { sensitivity: "base" }) || (y.monthsSince ?? 999) - (x.monthsSince ?? 999) || y.fc12 - x.fc12);
+  retire.sort((x, y) => +x.neverSold - +y.neverSold || cmpTxt(x.collection, y.collection) || cmpTxt(x.modelName, y.modelName) || szr(x) - szr(y) || cmpTxt(x.partNumber, y.partNumber));
   return { cutoffMonth: cutoff, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines, seasonalIndex, factorProduct: mom.product, missed, missedMonths, missedLeftOut, retire, retireBefore: [before[0], before[before.length - 1]] as [string, string] };
 }
 
