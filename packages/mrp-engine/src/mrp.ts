@@ -119,13 +119,17 @@ export function runMrp(input: MrpInput): MrpResult {
   for (const b of input.bomIssues ?? []) {
     const qty = Math.ceil(b.qty - 1e-9);
     alerts.push({
-      type: b.status === "missing" ? "missing_bom" : "bom_needs_selection",
+      type: b.status === "needs_selection" ? "bom_needs_selection" : "missing_bom",
       severity: "high",
       itemCode: b.itemCode,
       supplierCode: null,
       month: b.firstMonth,
       qty,
-      message: b.status === "missing"
+      message: b.status === "missing_route_bom"
+        ? b.route === "havas_btp"
+          ? `${b.itemCode}: collection chọn đặt BTP từ Havas nhưng chưa có BOM đặt BTP từ HV, nên vật tư của mã này (forecast ${qty}) chưa được tính. Cần bổ sung BOM đặt BTP từ HV.`
+          : `${b.itemCode}: collection chọn tự sản xuất tại AS nhưng chưa có BOM sản xuất tại AS, nên vật tư của mã này (forecast ${qty}) chưa được tính. Cần bổ sung BOM sản xuất tại AS.`
+        : b.status === "missing"
         ? `${b.itemCode}: có forecast (${qty}) nhưng chưa có BOM, nên vật tư của mã này chưa được tính. Cần khai báo BOM.`
         : `${b.itemCode}: có ${b.versions ?? "nhiều"} phiên bản BOM nhưng chưa chọn bản dùng cho MRP, nên vật tư của mã này (forecast ${qty}) chưa được tính. Cần chọn BOM.`,
     });

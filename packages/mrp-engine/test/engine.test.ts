@@ -391,3 +391,26 @@ test("route = selected BOM: only Havas BTP parts form the set, other Havas parts
   assert.notEqual(plan.lines.find((l) => l.itemCode === "THREAD")!.uom, "bộ");
   assert.equal(r.items.find((i) => i.itemCode === "THREAD")!.months[3].forecastQty, 40);
 });
+
+test("production route per collection: Havas BTP chosen but no BTP BOM → high alert, not planned as AS make", async () => {
+  const { toMrpInput } = await import("../src/loader.ts");
+  const { runMrp } = await import("../src/mrp.ts");
+  const input = toMrpInput({
+    parameters: { runDate: "2027-01-05" },
+    supplierDefaults: [{ supplier_code: "ALDA", supplier_name: "Alda", lead_time_days: 30 }],
+    supplierItemPolicy: [{ supplier_code: "ALDA", item_code: "SPRING", is_preferred: true }],
+    inventory: [], openPurchases: [], previousPlan: [],
+    forecastDemand: [
+      { item_code: "MIDNIGHT-Q", month: "2027-02", qty: 12, demand_type: "independent", is_make: true, bom_status: "missing_route_bom", production_route: "havas_btp" },
+      { item_code: "SPRING", month: "2027-02", qty: 12, demand_type: "dependent", is_make: false, bom_status: "missing_route_bom", production_route: "havas_btp" },
+      { item_code: "ROSE-Q", month: "2027-02", qty: 3, demand_type: "independent", is_make: true, bom_status: "missing_route_bom", production_route: "as_make" },
+    ],
+  });
+  const r = runMrp(input);
+  const a = r.alerts.filter((x) => x.type === "missing_bom");
+  assert.deepEqual(a.map((x) => [x.itemCode, x.qty]), [["MIDNIGHT-Q", 12], ["SPRING", 12], ["ROSE-Q", 3]]);
+  assert.match(a[0].message, /BOM đặt BTP từ HV/);
+  assert.match(a[2].message, /BOM sản xuất tại AS/);
+  assert.equal(a[0].severity, "high");
+  assert.ok(!r.items.some((i) => i.itemCode === "SPRING" && i.months.some((m) => m.grossDemand > 0)));
+});

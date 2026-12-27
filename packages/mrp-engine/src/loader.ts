@@ -16,6 +16,9 @@ import type {
   Zone,
 } from "./types.ts";
 
+/** bom_status values that stop a line from being planned (only the BOM alert is raised). */
+const BOM_BLOCKING = new Set(["missing", "needs_selection", "missing_route_bom"]);
+
 type Row = Record<string, unknown>;
 const num = (v: unknown, d = 0): number => (v === null || v === undefined || v === "" ? d : Number(v));
 const numOrNull = (v: unknown): number | null => (v === null || v === undefined || v === "" ? null : Number(v));
@@ -96,14 +99,16 @@ export function toMrpInput(rows: DbRows): MrpInput {
   }));
 
   // Make items are produced in-house: their components come through the BOM explosion.
-  // mrp_forecast_demand flags lines (independent or dependent) whose BOM is unusable (bom_status 'missing' | 'needs_selection').
+  // mrp_forecast_demand flags lines (independent or dependent) whose BOM is unusable (bom_status 'missing' | 'needs_selection'
+  // | 'missing_route_bom' = the collection's production route (Louis 2026-12-27: AS make / Havas BTP) has no BOM of that route).
   const issues = new Map<string, BomIssue>();
   for (const r of rows.forecastDemand) {
     const st = r.bom_status;
     // independent and dependent (semi-finished) rows; the DB decides when 'missing' applies (U82: not tied to is_make)
-    if (st !== "missing" && st !== "needs_selection") continue;
+    if (!BOM_BLOCKING.has(st as string)) continue;
     const code = str(r.item_code), month = str(r.month).slice(0, 7);
-    const cur = issues.get(code) ?? { itemCode: code, status: st, firstMonth: null, qty: 0, versions: numOrNull(r.bom_versions) ?? undefined };
+    const route = r.production_route === "havas_btp" || r.production_route === "as_make" ? r.production_route : undefined;
+    const cur = issues.get(code) ?? { itemCode: code, status: st as BomIssue["status"], firstMonth: null, qty: 0, versions: numOrNull(r.bom_versions) ?? undefined, ...(route ? { route } : {}) };
     if (num(r.qty) > 0) {
       cur.qty += num(r.qty);
       if (!cur.firstMonth || month < cur.firstMonth) cur.firstMonth = month;
@@ -113,7 +118,7 @@ export function toMrpInput(rows: DbRows): MrpInput {
   const bomIssues = [...issues.values()].filter((b) => b.qty > 0);
   // U85: lines whose BOM is unusable raise only the BOM alert, they are not planned as purchases
   const forecast = rows.forecastDemand
-    .filter((r) => r.is_make !== true && r.bom_status !== "missing" && r.bom_status !== "needs_selection")
+    .filter((r) => r.is_make !== true && !BOM_BLOCKING.has(r.bom_status as string))
     .map((r) => ({ itemCode: str(r.item_code), month: str(r.month).slice(0, 7), qty: num(r.qty) }));
 
   const forecastAccuracy: ForecastAccuracy[] = (rows.forecastAccuracy ?? []).map((r) => ({
@@ -158,7 +163,7 @@ export function toMrpInput(rows: DbRows): MrpInput {
 
   // Finished products with a usable BOM: their own demand, for bundle-mode suppliers.
   const makeForecast = rows.forecastDemand
-    .filter((r) => r.is_make === true && r.bom_status !== "missing" && r.bom_status !== "needs_selection")
+    .filter((r) => r.is_make === true && !BOM_BLOCKING.has(r.bom_status as string))
     .map((r) => ({ itemCode: str(r.item_code), month: str(r.month).slice(0, 7), qty: num(r.qty) }));
   const bundleMap = new Map<string, BundleDef>();
   for (const r of rows.bundleComponents ?? []) {
