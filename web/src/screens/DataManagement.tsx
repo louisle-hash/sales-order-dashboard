@@ -22,8 +22,8 @@ const n0 = (v: unknown) => (Number(v) || 0).toLocaleString();
 /** Legacy Xpe: the scope line of a source card. */
 function scope(id: Kind, s: Status | null) {
   if (!s) return "Chưa có snapshot trên Supabase";
-  if (id === "inventory") return `${s.snapshot_date ? `Tồn kho ngày ${String(s.snapshot_date).slice(0, 10).split("-").reverse().join("/")}` : `${String(s.snapshot_month).padStart(2, "0")}/${s.snapshot_year}`} · ${n0(s.included_row_count)} dòng được tính`;
-  if (id === "purchasing") return `${n0(s.po_count)} PO · ${n0(s.row_count)} dòng vật tư`;
+  if (id === "inventory") return `${s.snapshot_date ? `Tồn kho ngày ${String(s.snapshot_date).slice(0, 10).split("-").reverse().join("/")}` : `${String(s.snapshot_month).padStart(2, "0")}/${s.snapshot_year}`} · ${n0(s.included_row_count)} ${isEn() ? "rows counted" : "dòng được tính"}`;
+  if (id === "purchasing") return `${n0(s.po_count)} PO · ${n0(s.row_count)} ${isEn() ? "item lines" : "dòng vật tư"}`;
   if (id === "part") return `${n0(s.active_row_count ?? s.row_count)} Part Active`;
   if (id === "bom") return `${n0(s.bom_count)} BOM · ${n0(s.output_count)} thành phẩm`;
   return `${n0(s.row_count ?? s.stored_row_count)} dòng dữ liệu`;
@@ -51,6 +51,7 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
   };
   useEffect(() => { void load(); }, []);
   const run = async (kind: Kind, f: File) => {
+    let warn: string[] = [];
     setBusy(kind); setIsErr(false); setProgress(""); setMsg(`Đang kiểm tra ${f.name}…`);
     const prog = (d: number, t: number) => setProgress(`${d.toLocaleString()} / ${t.toLocaleString()}`);
     try {
@@ -66,7 +67,9 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
         if (inv.needsDate) { const h = inv.dateHint && inv.dateHint <= today() ? inv.dateHint : today(); setInvPending({ file: f, inv, date: h }); setMsg(isEn() ? `${f.name}: ${inv.items.length.toLocaleString()} parts, ${inv.includedRowCount.toLocaleString()} rows in the 6 approved locations. The file has no date: pick the stock date, then press Save stock.` : `${f.name}: ${inv.items.length.toLocaleString()} mã, ${inv.includedRowCount.toLocaleString()} dòng ở 6 location được duyệt. File không có ngày, hãy chọn ngày tồn kho rồi bấm Ghi.`); return; }
         await uploadInventory(f.name, inv, prog);
       } else if (kind === "purchasing") {
-        await uploadPurchasing(f.name, await parsePurchasingFile(f), prog);
+        const pp = await parsePurchasingFile(f);
+        warn = pp.warnings || [];
+        await uploadPurchasing(f.name, pp, prog);
       } else {
         const meta = (await rest<{ id: string; row_count: number }[]>("part_master_imports?select=id,row_count&import_status=eq.complete&order=imported_at.desc&limit=1"))[0];
         const parts = meta ? (await restAll<{ part_number: string; forecast_enabled: boolean }>(`part_master_rows?select=part_number,forecast_enabled&import_id=eq.${meta.id}&order=source_row.asc`, meta.row_count)).filter((p) => p.forecast_enabled) : [];
@@ -79,6 +82,11 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
       window.dispatchEvent(new Event("planning-data-changed")); // plan screens read fresh data next time
       await load();
       setMsg(`Đã cập nhật ${f.name} lên Supabase thành công.`);
+      if (warn.length) { /* U111: parser warnings (unknown PO status drops the PO from supply) */
+        const bad = warn.some((w) => /trạng thái lạ|không có PO cha/.test(w));
+        setIsErr(bad);
+        setMsg(`${isEn() ? `Saved ${f.name}, with ${warn.length} warning(s)` : `Đã cập nhật ${f.name}, có ${warn.length} cảnh báo`}${bad ? (isEn() ? " (some lines are NOT counted as supply)" : " (có dòng KHÔNG được tính vào nguồn cung)") : ""}:\n• ${warn.slice(0, 20).join("\n• ")}${warn.length > 20 ? `\n… +${warn.length - 20}` : ""}`);
+      }
       if (kind === "sales") onSalesImported();
       if (kind === "part") onPartsChanged();
     } catch (e) {
@@ -111,7 +119,7 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
         </div>
         <button type="button" className="secondary" onClick={() => void load()} disabled={loading || !!busy}><RefreshCw />Làm mới trạng thái</button>
       </div>
-      {msg ? <div className={`data-source-message ${isErr ? "error" : "success"}`}>{isErr ? <Database /> : <CircleCheck />}<span>{msg}</span></div> : null}
+      {msg ? <div className={`data-source-message ${isErr ? "error" : "success"}`}>{isErr ? <Database /> : <CircleCheck />}<span style={{ whiteSpace: "pre-line" }}>{msg}</span></div> : null}
       <div className="data-source-grid">
         {SOURCES.map((s) => {
           const st = status[s.id] || null, active = busy === s.id, Icon = s.icon;
