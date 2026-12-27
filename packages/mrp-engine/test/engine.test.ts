@@ -204,9 +204,12 @@ test("BOM rule: a forecast make item without a usable BOM raises a high alert in
       { item_code: "FG-A", month: "2027-03", qty: 5, demand_type: "independent", is_make: true, bom_status: "missing" },
       { item_code: "FG-B", month: "2027-02", qty: 7, demand_type: "independent", is_make: true, bom_status: "needs_selection", bom_versions: 2 },
       { item_code: "FG-C", month: "2027-02", qty: 7, demand_type: "independent", is_make: true, bom_status: "ok" },
+      { item_code: "SEMI-D", month: "2027-01", qty: 4, demand_type: "dependent", is_make: true, bom_status: "missing" },
+      { item_code: "RM-E", month: "2027-02", qty: 9, demand_type: "dependent", is_make: false, bom_status: null },
+      { item_code: "FG-F", month: "2027-04", qty: 3, demand_type: "independent", is_make: false, bom_status: "missing" },
     ],
   });
   const r = runMrp(input);
   const a = r.alerts.filter((x) => x.type === "missing_bom" || x.type === "bom_needs_selection");
-  assert.deepEqual(a.map((x) => [x.type, x.itemCode, x.month, x.qty]), [["missing_bom", "FG-A", "2027-02", 15], ["bom_needs_selection", "FG-B", "2027-02", 7]]);
+  assert.deepEqual(a.map((x) => [x.type, x.itemCode, x.month, x.qty]), [["missing_bom", "FG-A", "2027-02", 15], ["bom_needs_selection", "FG-B", "2027-02", 7], ["missing_bom", "SEMI-D", "2027-01", 4], ["missing_bom", "FG-F", "2027-04", 3]]);
 });

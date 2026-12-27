@@ -7,7 +7,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { runMrp } from "../../../packages/mrp-engine/src/index.ts";
 import { openPurchasesWithoutEta, toMrpInput } from "../../../packages/mrp-engine/src/loader.ts";
 
-const ENGINE_VERSION = "mrp-engine@0.1.0";
+const ENGINE_VERSION = "mrp-engine@0.5.4";
 const PAGE = 1000; // PostgREST max rows per request
 
 const cors = {
