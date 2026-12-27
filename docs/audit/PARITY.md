@@ -520,8 +520,8 @@ Dữ liệu mẫu, so với phép tính riêng. Mã ngoài Part Master: phải c
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U58 | P1 | CHƯA SỬA | Mã không bán 3 tháng chốt nhưng đã bán lại trong tháng đang chạy vẫn bị đề xuất khai tử. Cột "Bán gần nhất" lại hiện ngày 01 của tháng bán cũ (ngày không có thật), nên người xem không biết mã vừa bán. Dữ liệu mẫu 15 mã, dữ liệu thật 6 mã. Cần bỏ các mã này khỏi đề xuất và luôn hiện ngày bán thật |
-| U59 | P2 | CHƯA SỬA | Mã chưa từng bán nằm chung với mã ngừng bán. Dữ liệu thật có khoảng 125 mã đề xuất, trong đó khoảng 70 mã chưa từng bán, và không mã nào được khai "Mới", nên câu "Không tính sản phẩm mới" không có tác dụng. Khai tử cả collection có thể tắt nhầm mã sắp bán. Cần tách nhóm hoặc bộ lọc "Chưa từng bán" và ghi số lượng trong hộp xác nhận |
+| U58 | P1 | ĐÃ SỬA (commit `8b60728`), kiểm lại: 107 mã đúng mọi cột, mã chưa từng bán nằm nhóm riêng không có nút cả collection | Mã không bán 3 tháng chốt nhưng đã bán lại trong tháng đang chạy vẫn bị đề xuất khai tử. Cột "Bán gần nhất" lại hiện ngày 01 của tháng bán cũ (ngày không có thật), nên người xem không biết mã vừa bán. Dữ liệu mẫu 15 mã, dữ liệu thật 6 mã. Cần bỏ các mã này khỏi đề xuất và luôn hiện ngày bán thật |
+| U59 | P2 | ĐÃ SỬA (commit `8b60728`), kiểm lại: 107 mã đúng mọi cột, mã chưa từng bán nằm nhóm riêng không có nút cả collection | Mã chưa từng bán nằm chung với mã ngừng bán. Dữ liệu thật có khoảng 125 mã đề xuất, trong đó khoảng 70 mã chưa từng bán, và không mã nào được khai "Mới", nên câu "Không tính sản phẩm mới" không có tác dụng. Khai tử cả collection có thể tắt nhầm mã sắp bán. Cần tách nhóm hoặc bộ lọc "Chưa từng bán" và ghi số lượng trong hộp xác nhận |
 
 ## 8. Chưa kiểm tra được
 
