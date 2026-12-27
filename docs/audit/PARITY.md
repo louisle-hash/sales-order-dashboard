@@ -765,10 +765,10 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
 | U111 | P2 | ĐÃ SỬA (`1367aea`, kiểm lần 53) | Cảnh báo khi đọc file PO (dòng Partial không có số đã nhận, trạng thái lạ) không hiện trên màn hình |
-| U112 | P1 | ĐÃ SỬA TRONG MÃ NGUỒN (`590689e`, `d71375c`), chưa áp dụng lên hệ thống thật, chờ chọn quy tắc | Mã có từ 2 NCC trở lên và chưa chọn NCC ưu tiên: MRP lấy NCC theo thứ tự mã nội bộ, tức là ngẫu nhiên, và không cảnh báo. 53 mã có nhu cầu bị ảnh hưởng, 24 mã khác với NCC của PO gần nhất. Trong đó 28 mã có Havas là một NCC: các mã này không nằm trong bộ nệm, nên bộ thiếu linh kiện và giá bộ thấp hơn thật. App cũ lấy NCC của PO gần nhất |
-| U113 | P2 | ĐÃ SỬA TRONG MÃ NGUỒN (`d71375c`), chưa áp dụng | Nạp PO mới không cập nhật giá mua đã lưu của cặp NCC và mã hàng, nên kế hoạch dùng giá cũ ở một số mã |
-| U114 | P2 | ĐÃ SỬA TRONG MÃ NGUỒN (`d71375c`), chưa áp dụng | Dòng PO đang mở có mã không nằm trong Part Master bị bỏ qua mà không báo (3 dòng) |
-| U115 | P2 | ĐÃ SỬA TRONG MÃ NGUỒN (`d71375c`), chưa áp dụng | Bản sửa U112 chỉ chọn NCC một lần: mã đã có NCC do hệ thống tự gán thì PO mới của NCC khác không đổi được nữa (hiện có 3 mã) |
+| U112 | P1 | ĐÃ SỬA (migration `101600`, `101800`, `101900` đã áp dụng, kiểm lần 56), cần chạy lại MRP | Mã có từ 2 NCC trở lên và chưa chọn NCC ưu tiên: MRP lấy NCC theo thứ tự mã nội bộ, tức là ngẫu nhiên, và không cảnh báo. 53 mã có nhu cầu bị ảnh hưởng, 24 mã khác với NCC của PO gần nhất. Trong đó 28 mã có Havas là một NCC: các mã này không nằm trong bộ nệm, nên bộ thiếu linh kiện và giá bộ thấp hơn thật. App cũ lấy NCC của PO gần nhất |
+| U113 | P2 | ĐÃ SỬA (migration `101600`, `101800`, `101900` đã áp dụng, kiểm lần 56), cần chạy lại MRP | Nạp PO mới không cập nhật giá mua đã lưu của cặp NCC và mã hàng, nên kế hoạch dùng giá cũ ở một số mã |
+| U114 | P2 | ĐÃ SỬA (migration `101600`, `101800`, `101900` đã áp dụng, kiểm lần 56), cần chạy lại MRP | Dòng PO đang mở có mã không nằm trong Part Master bị bỏ qua mà không báo (3 dòng) |
+| U115 | P2 | ĐÃ SỬA (migration `101600`, `101800`, `101900` đã áp dụng, kiểm lần 56), cần chạy lại MRP | Bản sửa U112 chỉ chọn NCC một lần: mã đã có NCC do hệ thống tự gán thì PO mới của NCC khác không đổi được nữa (hiện có 3 mã) |
 | U116 | P1 | ĐÃ SỬA (dữ liệu thật; `d71375c` để không chép lại), cần chạy lại MRP | Lead time khai theo mã ở app cũ bị chép cho mọi NCC của mã đó, nên 18 mã có nhu cầu dùng 90 ngày thay vì 30 ngày của NCC |
 
 ### Lần 54: tăng tốc tải dữ liệu (`423290f`)
@@ -779,6 +779,22 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 |---|---|---|---|
 | U117 | P1 | ĐÃ SỬA (`38304f6`, kiểm lần 55) | Sửa số lượng PO trong lúc màn hình đang làm mới ngầm: đã lưu đúng nhưng màn hình quay về số cũ đến khi bấm "Tải lại" |
 | U118 | P1 | ĐÃ SỬA (`38304f6`, kiểm lần 55) | Lần làm mới ngầm về trễ ghi đè dữ liệu mới hơn vừa tải, có thể hiện lại kế hoạch cũ |
+
+### Lần 56: thẻ "Theo nệm: NVL thiếu / dư" (`9a02311`), quy tắc chọn NCC đã áp dụng
+
+- Hệ thống thật sau khi áp dụng: mỗi mã có đúng 1 NCC chính, 133 mã nhiều NCC đều khớp quy tắc (NCC mặc định của nhóm, sau đó PO gần nhất). 306 trong 318 nệm có forecast là bộ Havas.
+- Thẻ mới: cách tính tháng đủ dùng và nhãn đúng trên dữ liệu giả, lọc, tìm và giữ thẻ khi tải lại đều chạy.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U119 | P1 | MỞ (giao diện) | Nệm không đặt theo bộ (12 mã) sẽ mất khỏi thẻ sau lần chạy MRP tới, vì kết quả MRP chỉ có dòng nệm cho bộ Havas |
+| U120 | P1 | MỞ (giao diện) | Linh kiện trong bộ Havas (89 mã) hiện tồn 0, đang về 0, "Không cần" dù đang có PO |
+| U121 | P1 | MỞ (giao diện) | Nệm theo bộ chỉ liệt kê linh kiện trong bộ. 294 bộ còn dùng vật tư khác đang thiếu mà thẻ không hiện |
+| U122 | P2 | MỞ (giao diện) | Cột "Đang về" của bộ gồm cả tồn linh kiện quy đổi |
+| U123 | P2 | MỞ (giao diện) | Nệm không có BOM vẫn ghi "Tự sản xuất" |
+| U124 | P2 | MỞ (giao diện) | Số lượng mỗi nệm làm tròn 1 số lẻ nên định mức nhỏ hiện 0 |
+| U125 | P2 | MỞ (giao diện) | Mở dòng chi tiết thì trang tràn ngang |
+| U126 | P2 | MỞ (giao diện) | Đọc BOM hoặc PO lỗi thì báo "Chưa có BOM" và nhớ luôn kết quả đó; nạp PO hoặc BOM mới không làm mới |
 
 ## 8. Chưa kiểm tra được
 
