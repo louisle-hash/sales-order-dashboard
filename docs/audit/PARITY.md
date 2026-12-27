@@ -476,7 +476,7 @@ U31 còn lỗi vì `loadForecastSettings` (`web/src/lib/supplyCommon.ts:52`) t�
 - Bảng Forecast so với số lưu cho MRP: lệch 0, tổng đúng.
 - Màn phụ: 6 mã, đủ ba cách lấy mức nền, đúng.
 - Số thật, chỉ đọc: tự tính lại một mã mẫu từ dữ liệu bán, ra đúng mức nền, tỷ trọng và 4 tháng đã báo. Chưa so toàn bộ mã trên số thật.
-- File Xuất Excel: 7 file, tính lại bằng LibreOffice, số lượng và tổng lệch 0. Doanh thu của mã dùng lịch sử thay thế lấy giá của model nguồn, chưa so bằng phép tính riêng.
+- File Xuất Excel: 6 file, tính lại bằng LibreOffice, số lượng và tổng lệch 0. Doanh thu của mã dùng lịch sử thay thế lấy giá của model nguồn, chưa so bằng phép tính riêng.
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
