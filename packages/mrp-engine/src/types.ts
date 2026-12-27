@@ -185,6 +185,16 @@ export interface MrpInput {
   inventory: InventoryPosition[];
   openPurchases: OpenPurchaseLine[];
   previousPlan?: PreviousPlanLine[];
+  /** Made-in-house items with demand whose BOM could not be used (no BOM, or several versions and none selected). */
+  bomIssues?: BomIssue[];
+}
+
+export interface BomIssue {
+  itemCode: string;
+  status: "missing" | "needs_selection";
+  firstMonth: Month | null;
+  qty: number; // total independent demand that could not be exploded
+  versions?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -223,7 +233,9 @@ export type AlertType =
   | "expedite" // shortage in locked zone, or open PO overdue
   | "excess" // projected stock above max → defer open PO
   | "missing_policy" // item has demand but no supplier policy
-  | "missing_lead_time"; // supplier/item lead time not declared
+  | "missing_lead_time" // supplier/item lead time not declared
+  | "missing_bom" // made in-house with forecast demand but no BOM: components are not planned
+  | "bom_needs_selection"; // several BOM versions and none chosen for MRP: components are not planned
 
 export interface MrpAlert {
   type: AlertType;

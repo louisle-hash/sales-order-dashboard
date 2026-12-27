@@ -192,3 +192,21 @@ test("loader maps Agent 2 view rows to MrpInput", async () => {
   const r = runMrp(inp);
   assert.equal(r.items[0].policy.leadTimeDays, 100);
 });
+
+test("BOM rule: a forecast make item without a usable BOM raises a high alert instead of guessing", async () => {
+  const { toMrpInput } = await import("../src/loader.ts");
+  const { runMrp } = await import("../src/mrp.ts");
+  const input = toMrpInput({
+    parameters: { runDate: "2027-01-05" },
+    supplierDefaults: [], supplierItemPolicy: [], inventory: [], openPurchases: [], previousPlan: [],
+    forecastDemand: [
+      { item_code: "FG-A", month: "2027-02", qty: 10, demand_type: "independent", is_make: true, bom_status: "missing" },
+      { item_code: "FG-A", month: "2027-03", qty: 5, demand_type: "independent", is_make: true, bom_status: "missing" },
+      { item_code: "FG-B", month: "2027-02", qty: 7, demand_type: "independent", is_make: true, bom_status: "needs_selection", bom_versions: 2 },
+      { item_code: "FG-C", month: "2027-02", qty: 7, demand_type: "independent", is_make: true, bom_status: "ok" },
+    ],
+  });
+  const r = runMrp(input);
+  const a = r.alerts.filter((x) => x.type === "missing_bom" || x.type === "bom_needs_selection");
+  assert.deepEqual(a.map((x) => [x.type, x.itemCode, x.month, x.qty]), [["missing_bom", "FG-A", "2027-02", 15], ["bom_needs_selection", "FG-B", "2027-02", 7]]);
+});

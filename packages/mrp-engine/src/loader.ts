@@ -2,6 +2,7 @@
 // Pure: the Edge Function fetches the rows and passes them here.
 
 import type {
+  BomIssue,
   ForecastAccuracy,
   InventoryPosition,
   MrpInput,
@@ -87,6 +88,20 @@ export function toMrpInput(rows: DbRows): MrpInput {
   }));
 
   // Make items are produced in-house: their components come through the BOM explosion.
+  // mrp_forecast_demand may flag independent make lines whose BOM is unusable (bom_status 'missing' | 'needs_selection').
+  const issues = new Map<string, BomIssue>();
+  for (const r of rows.forecastDemand) {
+    const st = r.bom_status;
+    if (r.is_make !== true || (st !== "missing" && st !== "needs_selection") || r.demand_type === "dependent") continue;
+    const code = str(r.item_code), month = str(r.month).slice(0, 7);
+    const cur = issues.get(code) ?? { itemCode: code, status: st, firstMonth: null, qty: 0, versions: numOrNull(r.bom_versions) ?? undefined };
+    if (num(r.qty) > 0) {
+      cur.qty += num(r.qty);
+      if (!cur.firstMonth || month < cur.firstMonth) cur.firstMonth = month;
+    }
+    issues.set(code, cur);
+  }
+  const bomIssues = [...issues.values()].filter((b) => b.qty > 0);
   const forecast = rows.forecastDemand
     .filter((r) => r.is_make !== true)
     .map((r) => ({ itemCode: str(r.item_code), month: str(r.month).slice(0, 7), qty: num(r.qty) }));
@@ -131,7 +146,7 @@ export function toMrpInput(rows: DbRows): MrpInput {
     qty: num(r.qty),
   }));
 
-  return { settings, suppliers, policies, forecast, forecastAccuracy, openSales, inventory, openPurchases, previousPlan };
+  return { settings, suppliers, policies, forecast, forecastAccuracy, openSales, inventory, openPurchases, previousPlan, bomIssues };
 }
 
 /** Open POs without ETA are dropped by the loader; report them so the planner can fix the data. */
