@@ -328,8 +328,18 @@ Nhập 5 loại file, so nội dung ghi với bản CSV chuẩn (dữ liệu m�
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U16 | P0 | LỖI | CSV do Excel cài vùng Việt Nam lưu ra (dấu chấm phẩy, số `5,1`, ngày `15/02/2025`) được nhận nhưng ghi sai mà không báo. Dấu phẩy thập phân bị bỏ: giá trị tồn kho 7.384,8 thành 73.848, định mức BOM 1,00 thành 100. Ngày và tháng bị đảo trong file bán hàng; ngày trong file mua hàng bị đảo hoặc mất. Trước bản này, loại file đó bị từ chối nên không ghi sai. Với bán hàng, ngày sai còn làm thay nhầm tháng khi ghép lịch sử |
-| U17 | P1 | LỖI | File mua hàng `.xls` có ô kiểu ngày bị lùi một ngày khi trình duyệt ở giờ Việt Nam (1/1/2025 thành 31/12/2024). File `.xlsx` và bán hàng `.xls` đúng |
+| U16 | P0 | ĐẠT (lần 12) | CSV do Excel cài vùng Việt Nam lưu ra (dấu chấm phẩy, số `5,1`, ngày `15/02/2025`) được nhận nhưng ghi sai mà không báo. Dấu phẩy thập phân bị bỏ: giá trị tồn kho 7.384,8 thành 73.848, định mức BOM 1,00 thành 100. Ngày và tháng bị đảo trong file bán hàng; ngày trong file mua hàng bị đảo hoặc mất. Trước bản này, loại file đó bị từ chối nên không ghi sai. Với bán hàng, ngày sai còn làm thay nhầm tháng khi ghép lịch sử |
+| U17 | P1 | ĐẠT (lần 12) | File mua hàng `.xls` có ô kiểu ngày bị lùi một ngày khi trình duyệt ở giờ Việt Nam (1/1/2025 thành 31/12/2024). File `.xlsx` và bán hàng `.xls` đúng |
+
+### Lần 12: CSV kiểu Việt Nam và ngày trong file .xls (commit `e3d7731`)
+
+- **U16, U17 đã đạt**: cả 5 loại file, lưu bằng CSV kiểu Việt Nam, CSV dấu chấm phẩy hoặc tab kiểu Mỹ, và `.xls`, đều ghi đúng số và ngày như CSV chuẩn. File lẫn hai kiểu số hoặc ngày bị từ chối kèm thông báo.
+- **Lần nhập bán hàng thật đầu tiên qua quy tắc giữ lịch sử**: các tháng không có trong file mới giữ nguyên số dòng và số lượng so với lần nhập trước; không có ngày trong tương lai. Chỉ đọc để kiểm tra, không sửa gì.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U18 | P2 | LỖI | CSV dấu chấm phẩy kiểu Việt Nam mà mọi số lẻ đều có đúng 3 chữ số thập phân (`0,125`) vẫn bị đọc thành 125, kể cả khi ngày đã cho biết là kiểu Việt Nam. Hiếm gặp: dữ liệu BOM thật có nhiều số 1-2 chữ số lẻ nên được nhận ra đúng |
+| U19 | P2 | LỖI | Việc đổi số và ngày áp dụng cho mọi cột, nên mã hàng dạng `12.000` hoặc `10-12-24` trong file kiểu Việt Nam bị đổi. Dữ liệu thật hiện không có mã nào dạng này |
 
 ## 8. Chưa kiểm tra được
 
