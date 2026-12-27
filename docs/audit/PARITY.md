@@ -468,6 +468,24 @@ U31 còn lỗi vì `loadForecastSettings` (`web/src/lib/supplyCommon.ts:52`) t�
 |---|---|---|---|
 | U48 | P2 | ĐÃ SỬA (commit `5153cb9`) | File Xuất Excel, 3 cột số lượng đầu vào dùng định dạng `#,##0.##`: Excel hiện số nguyên có dấu chấm thừa, ví dụ "26." |
 
+### Lần 23: cách tính chuẩn, mức nền × chỉ số mùa vụ × tỷ trọng (commit `f90d638`, `ba19ed3`, `forecast-run` v7)
+
+Đã quyết định ngày 27/12/2026, thay cho cách nhân dồn ở Lần 21 và 22. Forecast = mức nền của model × chỉ số mùa vụ của tháng × tỷ trọng Part 12 tháng, mỗi tháng làm tròn lên. Chỉ số được quy đổi từ 12 hệ số đã cài (so với tháng trước), trung bình bằng 1.
+
+- `forecast-run` so với phép tính viết riêng: 9 trường hợp, 4.160 ô mỗi trường hợp, lệch 0 ở số lượng, mức nền, tỷ trọng và chỉ số. Gồm hàng bán lác đác (Croston), 3 tháng không bán, lịch sử thay thế, hệ số 0, chốt ở 12/2025 và 08/2025.
+- Bảng Forecast so với số lưu cho MRP: lệch 0, tổng đúng.
+- Màn phụ: 6 mã, đủ ba cách lấy mức nền, đúng.
+- Số thật, chỉ đọc: tự tính lại một mã mẫu từ dữ liệu bán, ra đúng mức nền, tỷ trọng và 4 tháng đã báo. Chưa so toàn bộ mã trên số thật.
+- File Xuất Excel: 6 file, tính lại bằng LibreOffice, số lượng và tổng lệch 0. Doanh thu của mã dùng lịch sử thay thế lấy giá của model nguồn, chưa so bằng phép tính riêng.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U49 | P2 | LỖI | File Xuất Excel: sửa hệ số trong sheet "Chi so mua vu" thì chỉ số đổi nhưng mức nền (cột D) vẫn là số cố định, nên kết quả khác app khi cài cùng hệ số. Thử T10 = 1 và T1 = 0,9: 1.136/5.760 ô khác |
+| U50 | P2 | LỖI | Sheet "Chi so mua vu": cột Mức, ô Tích và ô Hệ số khép vòng lưu sẵn giá trị 0, nên chế độ xem trước hoặc Protected View có thể hiện 0 |
+| U51 | P2 | LỖI | Cài đặt Forecast, hàng Mùa vụ thực tế: tháng cuối chưa đủ dữ liệu vẫn được tính nếu tháng đó đã qua (dữ liệu đến 17/07, xem vào tháng 8), trong khi forecast coi tháng đó là chưa đủ |
+| U52 | P2 | LỖI | Hệ số 0: đặt 0 cho T1 thì không có tác dụng; đặt 0 cho tháng khác thì tháng đó đến T12 bằng 0, rồi T1 có forecast lại. Màn hình không giải thích |
+| U53 | P2 | LỖI | Ví dụ ở Cài đặt Forecast còn dùng chỉ số tự tính (96,46 × 1,12), không khớp hệ số đang cài |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
