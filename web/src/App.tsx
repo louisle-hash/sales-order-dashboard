@@ -254,7 +254,11 @@ export default function App() {
               ) : ADMIN_PAGES.has(current.id) ? (
                 <AdminArea page={current.id} access={access} data={data} onSalesImported={() => setReload((r) => r + 1)} onPartsChanged={() => { void supplyParts(true); setReload((r) => r + 1); }} />
               ) : PLAN_PAGES.has(current.id) ? (
-                <PlanPage id={current.id} />
+                <>
+                  <PlanPage id={current.id} />
+                  {/* Actual beside forecast by month, with $ values, yearly totals and Collection filters (the old Forecasting screen). */}
+                  {current.id === "forecast" ? <div className="plan-actuals"><SupplyArea page="forecasting" access={access} salesRows={data?.sales.rows || null} /></div> : null}
+                </>
               ) : SUPPLY_READY.has(current.id) ? (
                 <SupplyArea page={current.id} access={access} salesRows={data?.sales.rows || null} />
               ) : (

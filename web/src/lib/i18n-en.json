@@ -1358,7 +1358,17 @@
 "Không có cảnh báo.": "No alerts.",
 "Từ lần nhập bán hàng mới nhất": "From the latest sales import",
 "Tự tạo mã hàng chưa có trong Master Data": "Create items missing from Master Data",
-"chưa có.": "none."
+"chưa có.": "none.",
+"Cài đặt tồn an toàn (mức phục vụ, sai số forecast, độ lệch lead time) cần bản cập nhật cơ sở dữ liệu chưa được áp dụng.": "Safety-stock settings (service level, forecast error, lead-time deviation) need a database update that has not been applied yet.",
+"Áp dụng cho mọi mã chưa có tồn an toàn riêng. Tồn an toàn = z × √(σ² × LT/30 + (nhu cầu ngày × độ lệch LT)²). Chạy lại MRP sau khi đổi.": "Applies to every item without its own safety stock. Safety stock = z × √(σ² × LT/30 + (daily demand × LT deviation)²). Rerun MRP after a change.",
+"Cách tính": "Method",
+"Theo mức phục vụ": "By service level",
+"Không giữ tồn an toàn": "No safety stock",
+"Mức phục vụ": "Service level",
+"Sai số forecast %": "Forecast error %",
+"Độ lệch lead time (ngày)": "Lead-time deviation (days)",
+"Chỉ quản trị hoặc quản trị cung ứng sửa được.": "Only administrators or supply administrators can change this.",
+"Đã lưu cài đặt tồn an toàn. Chạy lại MRP để áp dụng.": "Safety-stock settings saved. Rerun MRP to apply them."
 },
 "patterns": [
 [

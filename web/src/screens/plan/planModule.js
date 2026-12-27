@@ -403,11 +403,27 @@ function drawOverviewChart() {
   draw(); const ro = new ResizeObserver(draw); ro.observe(svg);
 }
 
+/* Safety-stock defaults (old app's MRP: service level, forecast error, lead-time deviation). Stored in planning_settings,
+   used by the MRP run for every item without its own setting (migration 20261227090000_safety_stock_defaults). */
+const SERVICE = [[1.28, "90%"], [1.65, "95%"], [1.96, "97,5%"], [2.33, "99%"]];
+function ssPanel(P) {
+  const st = P.settings || {};
+  if (!("default_service_z" in st)) return `<div class="note">Cài đặt tồn an toàn (mức phục vụ, sai số forecast, độ lệch lead time) cần bản cập nhật cơ sở dữ liệu chưa được áp dụng.</div>`;
+  const dis = can.approve() ? "" : " disabled", on = st.default_safety_stock_method === "statistical";
+  const z = Number(st.default_service_z);
+  return `<div class="panel-head" style="margin-top:14px"><div><h2>Tồn an toàn</h2><p>Áp dụng cho mọi mã chưa có tồn an toàn riêng. Tồn an toàn = z × √(σ² × LT/30 + (nhu cầu ngày × độ lệch LT)²). Chạy lại MRP sau khi đổi.</p></div></div>
+    <div class="form-grid"><label>Cách tính<select id="ss-method"${dis}><option value="statistical"${on ? " selected" : ""}>Theo mức phục vụ</option><option value=""${on ? "" : " selected"}>Không giữ tồn an toàn</option></select></label>
+    <label>Mức phục vụ<select id="ss-z"${dis}>${SERVICE.map(([v, l]) => `<option value="${v}"${Math.abs(v - z) < 1e-6 ? " selected" : ""}>${l} · z ${v}</option>`).join("")}${SERVICE.some(([v]) => Math.abs(v - z) < 1e-6) ? "" : `<option value="${z}" selected>z ${z}</option>`}</select></label>
+    <label>Sai số forecast %<input type="number" id="ss-err" min="0" max="100" step="1" value="${Number(st.default_forecast_error_pct)}"${dis}></label>
+    <label>Độ lệch lead time (ngày)<input type="number" id="ss-sigma" min="0" max="90" step="1" value="${Number(st.default_lead_time_sigma_days)}"${dis}></label></div>
+    ${can.approve() ? "" : `<p class="muted">Chỉ quản trị hoặc quản trị cung ứng sửa được.</p>`}`;
+}
 function vMrp() {
   const P = D(), fresh = freshStrip();
   const runPanel = `<section class="panel"><div class="panel-head"><div><h2>Chạy MRP</h2><p>Sales thực tế chốt ngày 4 → đề xuất chạy ngày 5 hằng tháng. Lần chạy gần nhất: ${P.lastRun ? `${dmy(P.lastRun.created_at)} · ${esc(P.lastRun.status)}` : "chưa có"}.</p></div>
     ${can.edit() ? `<button class="primary" id="runBtn">${ic("play")}Chạy MRP</button>` : ""}</div>
     <div class="form-grid"><label>Ngày chạy<input type="date" id="f-run" value="${todayLocal()}"${can.edit() ? "" : " disabled"}></label><label>Ngày hàng cần về kho<input value="${isEn() ? "Day" : "Ngày"} ${P.settings?.need_day || 7}" readonly></label><label>Tầm nhìn<input value="${P.settings?.horizon_months || 13} ${isEn() ? "months" : "tháng"}" readonly></label><label>Chu kỳ đặt hàng<input value="${P.settings?.order_cycle_days || 30} ${isEn() ? "days" : "ngày"}" readonly></label><label>Nhu cầu<input value="${P.settings?.demand_rule === "sum" ? (isEn() ? "forecast + orders" : "forecast + đơn hàng") : isEn() ? "max(forecast, orders)" : "max(forecast, đơn hàng)"}" readonly></label><label>Nhà cung cấp<input value="${P.suppliers.length} NCC" readonly></label></div>
+    ${ssPanel(P)}
     ${issuesList() ? `<div class="note">${issuesList()}</div>` : ""}</section>`;
   if (!P.installed) return hero("CHẠY MRP", "Chưa thể chạy MRP", "Cần cài phần cơ sở dữ liệu hoạch định cung ứng trước.") + fresh + emptyInstall();
   if (!P.run) return hero("CHẠY MRP", "Chưa có kết quả MRP", "Chạy MRP để tính lượng cần nhận theo từng mã và tháng.") + fresh + runPanel;
@@ -698,7 +714,15 @@ async function onChange(e) {
   try {
     if (el.id === "impFile") { await importCheck(); return; }
     if (el.id === "impCreate") { if (S.imp) S.imp.createMissing = el.checked; if (S.imp?.parsed) { const f = S.imp; f.busy = "Đang kiểm tra lại…"; route(); try { f.result = await rpc("import_planning_template", { p: f.parsed.payload, p_dry_run: true, p_create_missing_items: !!f.createMissing }); } finally { f.busy = null; route(); } } return; }
-    if (el.id === "ltOnlyMissing") { S.ltOnlyMissing = el.checked; route(); return; }
+    if (["ss-method", "ss-z", "ss-err", "ss-sigma"].includes(el.id)) {
+    const body = el.id === "ss-method" ? { default_safety_stock_method: el.value || null } : el.id === "ss-z" ? { default_service_z: Number(el.value) } : el.id === "ss-err" ? { default_forecast_error_pct: Math.max(0, Number(el.value) || 0) } : { default_lead_time_sigma_days: Math.max(0, Number(el.value) || 0) };
+    try {
+      await rest("planning_settings?id=eq.true", { method: "PATCH", body, headers: { Prefer: "return=minimal" } });
+      Object.assign(D().settings, body); toast("Đã lưu cài đặt tồn an toàn. Chạy lại MRP để áp dụng.");
+    } catch (e) { toast(friendly(e)); }
+    route(); return;
+  }
+  if (el.id === "ltOnlyMissing") { S.ltOnlyMissing = el.checked; route(); return; }
     if (el.id === "fcSearch") { S.fcSearch = el.value; route(); return; }
     if (el.dataset.line) {
       const v = Math.max(0, Math.round(Number(el.value) || 0));
