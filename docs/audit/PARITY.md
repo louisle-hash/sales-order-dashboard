@@ -401,14 +401,33 @@ Bảng cũ (tỷ lệ so với tháng trước, số SO) được thay theo yêu
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U28 | P1 | LỖI | Đổi danh mục cho một Part làm model bị tách thành hai nhóm trên màn hình, nên forecast trên bảng đổi, còn bản lưu cho MRP không đổi. Thử đổi một Part trong model có hai Part: lệch 18 ô. Hiện dữ liệu thật chưa có model nào bị tách, nhưng sẽ xảy ra khi sửa từng Part |
-| U29 | P2 | LỖI | Đổi danh mục xong, dòng nhảy sang chỗ khác vì bảng xếp theo danh mục (thử: từ vị trí 184 lên 77) |
-| U30 | P2 | LỖI (đọc mã) | Đổi danh mục ở bảng này không nạp lại các màn bán hàng như khi sửa ở Master Data, nên phân loại ở đó còn cũ đến khi tải lại trang |
-| U31 | P2 | LỖI | Không đọc được Cài đặt Forecast thì bảng lặng lẽ dùng hệ số mặc định, vẫn bấm duyệt được, và bản lưu dùng hệ số khác với bảng |
-| U32 | P2 | LỖI | `forecast-run` trả về danh sách mã bị bỏ qua và cảnh báo nhưng màn hình không hiện. Hiện cả 504 mã thật đều có trong danh mục hàng nên chưa mã nào bị bỏ |
-| U33 | P2 | LỖI | Từ tháng 1/2027, bản lưu có 13 tháng, đến 01/2028, còn bảng dừng ở 12/2027. Tháng cuối được duyệt mà không nhìn thấy |
-| U34 | P2 | LỖI | Tên Part dài tràn khỏi cột cố định, đè lên cột bên cạnh. Trên điện thoại, cột cố định chiếm khoảng 3/4 bề ngang và ô chọn Collection bị cắt |
-| U35 | P2 | LỖI | Excel: dòng TỔNG là số cố định, lọc trong Excel thì tổng không đổi. Tên file lấy ngày theo giờ UTC, nên trước 7 giờ sáng ghi ngày hôm trước |
+| U28 | P1 | ĐẠT (lần 19) | Đổi danh mục cho một Part làm model bị tách thành hai nhóm trên màn hình, nên forecast trên bảng đổi, còn bản lưu cho MRP không đổi. Thử đổi một Part trong model có hai Part: lệch 18 ô. Hiện dữ liệu thật chưa có model nào bị tách, nhưng sẽ xảy ra khi sửa từng Part |
+| U29 | P2 | ĐẠT (lần 19) | Đổi danh mục xong, dòng nhảy sang chỗ khác vì bảng xếp theo danh mục (thử: từ vị trí 184 lên 77) |
+| U30 | P2 | ĐẠT (lần 19) | Đổi danh mục ở bảng này không nạp lại các màn bán hàng như khi sửa ở Master Data, nên phân loại ở đó còn cũ đến khi tải lại trang |
+| U31 | P2 | CÒN LỖI (lần 19) | Không đọc được Cài đặt Forecast thì bảng lặng lẽ dùng hệ số mặc định, vẫn bấm duyệt được, và bản lưu dùng hệ số khác với bảng |
+| U32 | P2 | ĐẠT (lần 19) | `forecast-run` trả về danh sách mã bị bỏ qua và cảnh báo nhưng màn hình không hiện. Hiện cả 504 mã thật đều có trong danh mục hàng nên chưa mã nào bị bỏ |
+| U33 | P2 | ĐẠT (lần 19) | Từ tháng 1/2027, bản lưu có 13 tháng, đến 01/2028, còn bảng dừng ở 12/2027. Tháng cuối được duyệt mà không nhìn thấy |
+| U34 | P2 | ĐẠT (lần 19) | Tên Part dài tràn khỏi cột cố định, đè lên cột bên cạnh. Trên điện thoại, cột cố định chiếm khoảng 3/4 bề ngang và ô chọn Collection bị cắt |
+| U35 | P2 | ĐÃ ĐỔI, xem U36 (lần 19) | Excel: dòng TỔNG là số cố định, lọc trong Excel thì tổng không đổi. Tên file lấy ngày theo giờ UTC, nên trước 7 giờ sáng ghi ngày hôm trước |
+
+### Lần 19: màn Forecast kiểu bảng app cũ (commit `bc32b58`)
+
+- Số trên bảng khớp số `forecast-run` sẽ lưu ở mọi tháng dự báo (4.160 ô mỗi trường hợp, lệch 0): tiếng Việt, tiếng Anh, điện thoại, có lịch sử thay thế, và chạy trong tháng 01/2027 (bảng tự thêm cột 2028).
+- Dòng tổng, tổng nhóm, tổng năm đúng. Đổi danh mục của một Part: không ô số nào đổi (8.640 ô), dòng giữ nguyên chỗ, các màn bán hàng được nạp lại phân loại.
+- Màn phụ khi nhấn vào Part: số bán, doanh thu, giá bình quân, số khách, tỷ trọng và mức nền khớp phép tính riêng ở 4 Part. Đóng được bằng Esc và nhấn ra ngoài, mở được bằng phím Enter.
+- Excel (4 file): số lượng, tiền từng tháng, tổng nhóm và tổng năm khớp. Cột tổng các năm sai công thức, xem U36.
+- Chỉ thử trên dữ liệu mẫu, chưa bấm "Duyệt cho MRP" trên hệ thống thật.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U36 | P1 | LỖI | Excel: công thức cột "TỔNG 2 NĂM" cộng cả cột "TOTAL 2026" nên năm 2026 bị tính hai lần khi Excel tính lại. Ví dụ một dòng đúng là 553, tính lại ra 815. Có từ 3 năm trở lên thì sai thêm |
+| U37 | P2 | LỖI | Excel: tháng đang chạy có hai dấu sao (`T07**`) |
+| U38 | P2 | LỖI | Màn phụ: khi model không bán gì trong tháng làm nền, app lấy bình quân các tháng gần nhất có bán, nhưng màn phụ vẫn ghi "≈ 4 bán trong 2026-06" dù tháng đó bán 0 |
+| U39 | P2 | LỖI | Tiếng Anh: phần lưu ý sau khi duyệt còn tiếng Việt |
+| U40 | P2 | LỖI | Trình bày: hở 6 px giữa hàng năm và hàng tháng ở tiêu đề bảng. Ở màn phụ, hai cột "Nền × tỷ trọng" và "Hệ số tháng" có tiêu đề căn phải nhưng số căn trái |
+| U41 | P2 | LỖI (đọc mã) | Từ tháng 1/2027, ô "ACTUAL QTY 2026" trên bảng và màn phụ sẽ cộng cả số bán 2027 |
+
+U31 còn lỗi vì `loadForecastSettings` (`web/src/lib/supplyCommon.ts:52`) tự bỏ qua lỗi tải và trả về danh sách rỗng, nên màn hình không biết để báo và khóa nút duyệt.
 
 ## 8. Chưa kiểm tra được
 
