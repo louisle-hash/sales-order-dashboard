@@ -18,7 +18,15 @@ export async function loadBomMeta(): Promise<BomMeta | null> {
   if (!a) return null;
   return { importId: a.id, fileName: a.file_name, storedRowCount: Number(a.stored_row_count) || 0, bomCount: Number(a.bom_count) || 0, outputCount: Number(a.output_count) || 0, excludedBomCount: Number(a.excluded_bom_count) || 0, excludedBoms: Array.isArray(a.excluded_boms) ? a.excluded_boms : [], revision, updatedAt: a.imported_at };
 }
-export async function loadBomRows(meta: BomMeta): Promise<BomRow[]> {
+const bomRowsCache = new Map<string, Promise<BomRow[]>>();
+/** BOM rows of one import never change, so they are kept in memory per import id (Speed, Louis 2026-12-27). */
+export function loadBomRows(meta: BomMeta): Promise<BomRow[]> {
+  const k = `${meta.importId}|${meta.storedRowCount}`;
+  let p = bomRowsCache.get(k);
+  if (!p) { p = fetchBomRows(meta); bomRowsCache.set(k, p); p.catch(() => bomRowsCache.delete(k)); }
+  return p;
+}
+async function fetchBomRows(meta: BomMeta): Promise<BomRow[]> {
   const raw = await restAll<any>(`bom_import_rows?select=source_row,bom_number,bom_description,revision,item_type,item_description,part_number,quantity,uom,configuration_sort_order&import_id=eq.${encodeURIComponent(meta.importId)}&order=source_row.asc`, meta.storedRowCount);
   if (raw.length !== meta.storedRowCount) throw new Error("The latest BOM snapshot did not pass row-count verification.");
   return raw.map((u) => ({ sourceRow: u.source_row, bomNumber: u.bom_number, bomDescription: u.bom_description || "", revision: u.revision, itemType: u.item_type, itemDescription: u.item_description || "", partNumber: u.part_number, quantity: Number(u.quantity), uom: u.uom, sortOrder: Number(u.configuration_sort_order) || 0 }));

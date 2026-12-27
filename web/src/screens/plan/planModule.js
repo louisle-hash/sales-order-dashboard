@@ -101,13 +101,17 @@ async function api(path, opt = {}) {
   return { data: j, headers: r.headers };
 }
 const rest = (q, opt) => api(`/rest/v1/${q}`, opt).then((r) => r.data);
+/* Speed (Louis 2026-12-27): page 1 brings the row count, the other pages load 6 at a time instead of one after another. */
 async function restAll(q) {
-  const out = [];
-  for (let from = 0; ; from += 1000) {
-    const { data } = await api(`/rest/v1/${q}`, { headers: { Range: `${from}-${from + 999}` } });
-    out.push(...(data || []));
-    if (!data || data.length < 1000) return out;
-  }
+  const first = await api(`/rest/v1/${q}`, { headers: { Range: "0-999", Prefer: "count=exact" } });
+  const rows = first.data || [];
+  if (rows.length < 1000) return rows;
+  const n = Number((first.headers.get("content-range") || "").split("/").pop());
+  const page = (from) => api(`/rest/v1/${q}`, { headers: { Range: `${from}-${from + 999}` } }).then((r) => r.data || []);
+  if (!Number.isFinite(n)) { const out = [...rows]; for (let from = 1000; ; from += 1000) { const d = await page(from); out.push(...d); if (d.length < 1000) return out; } }
+  const pages = Math.ceil(n / 1000), out = [rows];
+  for (let p = 1; p < pages; p += 6) out.push(...(await Promise.all(Array.from({ length: Math.min(6, pages - p) }, (_, k) => page((p + k) * 1000)))));
+  return out.flat();
 }
 async function restCount(table, filter = "") {
   const { headers } = await api(`/rest/v1/${table}?select=id${filter}`, { method: "HEAD", headers: { Prefer: "count=exact", Range: "0-0" } });
@@ -962,6 +966,21 @@ async function loadAll() {
   route();
   window.dispatchEvent(new CustomEvent("plan-data-loaded"));
 }
+/* Speed (Louis 2026-12-27): coming back to a plan screen shows the data already loaded at once and refreshes it quietly
+   in the background; the screen is redrawn only when the user is not typing in it. */
+async function refreshQuiet() {
+  if (S.loading || !S.data) return;
+  S.loading = true;
+  try {
+    const [fresh, plan] = await Promise.all([loadFreshness(), loadPlanning()]);
+    if (!S.data) return;
+    S.data = { ...S.data, fresh, plan }; S.loadedAt = Date.now();
+    srcNote();
+    const a = document.activeElement, v = $("view");
+    if (!(v && a && v.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) route();
+    window.dispatchEvent(new CustomEvent("plan-data-loaded"));
+  } catch (e) { /* keep showing the loaded data */ } finally { S.loading = false; }
+}
 export const PLAN_TITLES = TITLES;
 /** Renders one plan screen into host; data is loaded once and kept until reloadPlan(). */
 export function mountPlan(host, id) {
@@ -970,7 +989,7 @@ export function mountPlan(host, id) {
     HOST = host;
     host.innerHTML = `<div class="plan-toolbar"><small id="srcNote"></small><button class="secondary" type="button" id="planReload">Tải lại</button></div><div class="rail" id="rail" style="display:none"></div><div id="view"></div><div class="toast" id="toast"></div><div class="tip" id="tip"></div>`;
     $("planReload").onclick = () => loadAll();
-    if (Date.now() - (S.loadedAt || 0) > 60000) S.data = null; // coming back to the plan screens: read fresh data
+    if (S.data && Date.now() - (S.loadedAt || 0) > 60000) setTimeout(() => void refreshQuiet(), 0); // coming back: show loaded data, refresh in background
     const v = $("view");
     v.addEventListener("click", onClick);
     v.addEventListener("change", onChange);
