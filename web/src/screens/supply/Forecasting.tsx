@@ -2,8 +2,9 @@
 // Louis 2026-12-27: this is the ONLY table on #/forecast. Forecast follows the rule (same as forecast-run / MRP); declared category
 // is editable per row (saved to Part Master); "Xuất Excel" exports this layout; clicking a Part opens its analysis; "Duyệt cho MRP" sits in the table header.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarRange, Info, ChevronDown, ChevronRight, CheckCircle2, FileDown, PackageSearch, Search, TrendingUp, TriangleAlert } from "lucide-react";
+import { Ban, CalendarRange, Info, ChevronDown, ChevronRight, CheckCircle2, FileDown, PackageSearch, Search, TrendingUp, TriangleAlert } from "lucide-react";
 import type { SalesRow } from "../../lib/sales";
+import { RetireConfirm, type RetireAsk } from "./RetireConfirm";
 import { savePart, LIFECYCLE_VI, type PartRow } from "../../lib/partMaster";
 import { forecastWorkbook } from "../../lib/forecastExcel";
 import { approvedForecast, publishForecast } from "../plan/planModule";
@@ -111,51 +112,64 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     r.method === "no_recent_sales" ? (en ? "Engine: model with no sales in 3 months, forecast 0" : "Engine: model không bán 3 tháng, forecast 0")
     : r.sizeStopped ? (en ? `Engine: size not sold in 6 months, still forecast ${r.fc12.toLocaleString("en-US")}` : `Engine: size 6 tháng không bán, vẫn forecast ${r.fc12.toLocaleString("vi-VN")}`)
     : r.fc12 > 0 ? (en ? `Still forecast ${r.fc12.toLocaleString("en-US")} (model still sells)` : `Vẫn forecast ${r.fc12.toLocaleString("vi-VN")} (model vẫn bán)`) : (en ? "Forecast 0" : "Forecast 0");
-  const retirePart = async (r: { key: string; partNumber: string }) => {
-    if (!window.confirm(en ? `Mark ${r.partNumber} as Discontinued and turn Forecast off?` : `Chuyển ${r.partNumber} sang Khai tử và tắt Forecast?`)) return;
-    await setMissed(r.key, r.partNumber, { lifecycleStatus: "death", forecastEnabled: false });
+  // Louis 2026-12-27: every Khai tử goes through RetireConfirm (tick box first) and can be undone from the toast
+  const [retireAsk, setRetireAsk] = useState<RetireAsk | null>(null);
+  const [undo, setUndo] = useState<{ label: string; prev: PartRow[] } | null>(null);
+  useEffect(() => { if (!undo) return; const t = setTimeout(() => setUndo(null), 60000); return () => clearTimeout(t); }, [undo]);
+  const findPart = (key: string, pn: string) => parts.find((x) => `${x.partNumber}|||${x.uom || "—"}` === key) || parts.find((x) => x.partNumber === pn);
+  const runRetire = async (name: string, ps: PartRow[], tag: string) => {
+    if (!partsImport) return;
+    const prev: PartRow[] = [];
+    setErr(""); setMsg(""); setUndo(null);
+    for (const p of ps) {
+      setSaving(tag);
+      try { const n = await savePart(partsImport, { ...p, lifecycleStatus: "death", forecastEnabled: false }); onPartSaved?.(n); prev.push(p); }
+      catch (e) { setErr(e instanceof Error ? e.message : String(e)); break; }
+    }
+    setSaving("");
+    if (prev.length) setUndo({ label: en ? `Discontinued ${prev.length}/${ps.length} parts of ${name}.` : `Đã khai tử ${prev.length}/${ps.length} mã của ${name}.`, prev });
+  };
+  const undoRetire = async () => {
+    if (!undo || !partsImport) return;
+    const { prev } = undo; let done = 0;
+    setUndo(null); setErr("");
+    for (const p of prev) {
+      setSaving("undo");
+      try { const n = await savePart(partsImport, p); onPartSaved?.(n); done++; }
+      catch (e) { setErr(e instanceof Error ? e.message : String(e)); break; }
+    }
+    setSaving(""); setMsg(en ? `Undone: ${done}/${prev.length} parts restored.` : `Đã hoàn tác: khôi phục ${done}/${prev.length} mã.`);
+  };
+  const soldKeys = useMemo(() => new Set(plan.missed.map((m) => m.key)), [plan.missed]);
+  const retirePart = (r: { key: string; partNumber: string }) => {
+    const p = findPart(r.key, r.partNumber); if (!p || !partsImport) return;
+    setRetireAsk({ title: en ? `Discontinue ${r.partNumber}?` : `Khai tử ${r.partNumber}?`, items: [{ key: r.key, partNumber: r.partNumber, selling: soldKeys.has(r.key) }], run: () => runRetire(r.partNumber, [p], r.key) });
   };
   // U59: parts that never sold (maybe not launched yet) are kept apart, never in a whole-collection action
   const NEVER = "\u0000never";
   const retireGroups = useMemo(() => { const g = new Map<string, typeof plan.retire>(); for (const r of plan.retire) { const k = r.neverSold ? NEVER : r.collection; g.set(k, [...(g.get(k) || []), r]); } return [...g]; }, [plan.retire]);
   const neverCount = plan.retire.filter((r) => r.neverSold).length;
-  const retireCollection = async (colName: string, rs: { key: string; partNumber: string }[]) => {
+  const retireCollection = (colName: string, rs: { key: string; partNumber: string }[]) => {
     const never = plan.retire.filter((r) => r.neverSold && r.collection === colName).length;
     const selling = plan.lines.filter((l) => l.productName === colName).length - rs.length - never;
-    const list = rs.map((r) => r.partNumber).join("\n");
-    const ask = en
-      ? `Discontinue ${rs.length} parts of ${colName} (only those with no sales in the last 3 months) and turn Forecast off?` + (selling > 0 ? `\n${selling} other parts of this collection still sell and stay as they are.` : "") + (never > 0 ? `\n${never} parts that never sold are not included.` : "") + `\n\n${list}`
-      : `Khai tử ${rs.length} mã của collection ${colName} (chỉ các mã không bán 3 tháng gần nhất) và tắt Forecast?` + (selling > 0 ? `\n${selling} mã khác của collection vẫn đang bán, giữ nguyên.` : "") + (never > 0 ? `\n${never} mã chưa từng bán không tính vào.` : "") + `\n\n${list}`;
-    if (!window.confirm(ask)) return;
-    let done = 0;
-    setErr(""); setMsg("");
-    for (const r of rs) {
-      const p = parts.find((x) => `${x.partNumber}|||${x.uom || "—"}` === r.key) || parts.find((x) => x.partNumber === r.partNumber); if (!p || !partsImport) continue;
-      setSaving(r.key);
-      try { const n = await savePart(partsImport, { ...p, lifecycleStatus: "death", forecastEnabled: false }); onPartSaved?.(n); done++; }
-      catch (e) { setErr(e instanceof Error ? e.message : String(e)); break; }
-    }
-    setSaving(""); setMsg(en ? `Discontinued ${done}/${rs.length} parts of ${colName}.` : `Đã khai tử ${done}/${rs.length} mã của ${colName}.`);
+    const ps = rs.map((r) => findPart(r.key, r.partNumber)).filter((p): p is PartRow => !!p);
+    if (!ps.length || !partsImport) return;
+    const note = en
+      ? `Only parts with no sales in the last 3 months.` + (selling > 0 ? ` ${selling} other parts of this collection still sell and stay as they are.` : "") + (never > 0 ? ` ${never} parts that never sold are not included.` : "")
+      : `Chỉ các mã không bán 3 tháng gần nhất.` + (selling > 0 ? ` ${selling} mã khác của collection vẫn đang bán, giữ nguyên.` : "") + (never > 0 ? ` ${never} mã chưa từng bán không tính vào.` : "");
+    setRetireAsk({ title: en ? `Discontinue collection ${colName}?` : `Khai tử collection ${colName}?`, note, items: rs.map((r) => ({ key: r.key, partNumber: r.partNumber })), run: () => runRetire(colName, ps, `col:${colName}`) });
   };
   // Louis 2026-12-27: Khai tử a whole product group from its header row in the Forecast table
-  const retireGroup = async (name: string, ls: ForecastLine[]) => {
+  const retireGroup = (name: string, cat: string, ls: ForecastLine[]) => {
     if (!partsImport || !ls.length) return;
-    const sold = new Set(plan.missedMonths);
-    const selling = ls.filter((l) => l.cells.some((c) => sold.has(c.month) && c.kind === "actual" && c.qty > 0));
-    const list = ls.map((l) => `• ${l.partNumber}`).join("\n");
-    const ask = en
-      ? `Discontinue all ${ls.length} parts of ${name} and turn Forecast off? They leave the Forecast table.\n${list}` + (selling.length ? `\n\nWarning: ${selling.length} of them still sold in the last 3 months.` : "")
-      : `Khai tử toàn bộ ${ls.length} mã của ${name} và tắt Forecast? Các mã sẽ rời khỏi bảng Forecast.\n${list}` + (selling.length ? `\n\nLưu ý: ${selling.length} mã trong số này vẫn có bán trong 3 tháng gần nhất.` : "");
-    if (!window.confirm(ask)) return;
-    let done = 0;
-    setErr(""); setMsg("");
-    for (const l of ls) {
-      const p = partOf(l); if (!p) continue;
-      setSaving(`grp:${name}`);
-      try { const n = await savePart(partsImport, { ...p, lifecycleStatus: "death", forecastEnabled: false }); onPartSaved?.(n); done++; }
-      catch (e) { setErr(e instanceof Error ? e.message : String(e)); break; }
-    }
-    setSaving(""); setMsg(en ? `Discontinued ${done}/${ls.length} parts of ${name}.` : `Đã khai tử ${done}/${ls.length} mã của ${name}.`);
+    /* U72: "still selling" = not in the no-sales list, so the running month counts too (same rule as Đề xuất khai tử, U58) */
+    const quiet = new Set(plan.retire.map((r) => r.key));
+    const items = ls.map((l) => { const key = `${l.partNumber}|||${l.uom}`; return { key, partNumber: l.partNumber, selling: !quiet.has(key) }; });
+    const ps = ls.map(partOf).filter((p): p is PartRow => !!p);
+    /* U73: act on the parts shown; say how many of this product the filter hides */
+    const hidden = plan.lines.filter((l) => l.productName === name && catOf(l) === cat).length - ls.length;
+    const note = hidden > 0 ? (en ? `${hidden} other parts of this product are hidden by the filter and stay as they are.` : `${hidden} mã khác của sản phẩm đang bị ẩn bởi bộ lọc, giữ nguyên.`) : undefined;
+    setRetireAsk({ title: en ? `Discontinue the group ${name}?` : `Khai tử cả nhóm ${name}?`, note, items, run: () => runRetire(name, ps, `grp:${name}`) });
   };
   const [openCols, setOpenCols] = useState<Set<string>>(new Set());
   const toggleCol = (k: string) => setOpenCols((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -229,7 +243,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         <button type="button" role="tab" aria-selected={alertTab === "missed"} className={alertTab === "missed" ? "active" : ""} onClick={() => setAlertTab("missed")}>{en ? "Sold, no forecast" : "Có bán nhưng không forecast"} <b>{plan.missed.length}</b></button>
         <button type="button" role="tab" aria-selected={alertTab === "retire"} className={alertTab === "retire" ? "active" : ""} onClick={() => setAlertTab("retire")}>{en ? "Proposed to discontinue" : "Đề xuất khai tử"} <b>{plan.retire.length}</b></button>
       </nav>
-      {err ? <div className="forecast-msg error">{err}</div> : null}{approveNotes.length ? <details className="forecast-notes"><summary>{en ? `Engine notes for the approved version: ${approveNotes.length}` : `Lưu ý của engine cho bản vừa duyệt: ${approveNotes.length}`}<button type="button" onClick={(e) => { e.preventDefault(); setApproveNotes([]); }} aria-label={en ? "Close" : "Đóng"}>×</button></summary><ul>{approveNotes.map((n, i) => <li key={i}>{n}</li>)}</ul></details> : null}{msg ? <div className="forecast-toast" role="status">{msg}</div> : null}
+      {err ? <div className="forecast-msg error">{err}</div> : null}{retireAsk ? <RetireConfirm ask={retireAsk} en={en} onClose={() => setRetireAsk(null)} /> : null}{undo ? <div className="forecast-toast retire-undo" role="status"><span>{undo.label}</span><button type="button" onClick={() => void undoRetire()}>{en ? "Undo" : "Hoàn tác"}</button><button type="button" className="x" aria-label={en ? "Close" : "Đóng"} onClick={() => setUndo(null)}>×</button></div> : null}{approveNotes.length ? <details className="forecast-notes"><summary>{en ? `Engine notes for the approved version: ${approveNotes.length}` : `Lưu ý của engine cho bản vừa duyệt: ${approveNotes.length}`}<button type="button" onClick={(e) => { e.preventDefault(); setApproveNotes([]); }} aria-label={en ? "Close" : "Đóng"}>×</button></summary><ul>{approveNotes.map((n, i) => <li key={i}>{n}</li>)}</ul></details> : null}{msg ? <div className="forecast-toast" role="status">{msg}</div> : null}
       {alertTab === "missed" ? <div id="fa-missed">
       {plan.missed.length ? (
           <div className="forecast-missed forecasting-panel" role="region" aria-label={en ? "Parts with sales but no forecast" : "Mã có bán nhưng không forecast"}>
@@ -247,7 +261,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
                 {m.qty.map((v, i) => <td key={i} className="num">{v ? v.toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>)}
                 <td className="num"><b>{m.qty.reduce((s, v) => s + v, 0).toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 })}</b></td><td>{fmtDay(m.lastSale)}</td>
                 {partsImport && m.notInPartMaster ? <td>—</td> : null}
-                {partsImport && !m.notInPartMaster ? <td className="missed-actions"><select className="forecast-cat-select" value={m.lifecycleStatus || ""} disabled={saving === m.key} aria-label={`${en ? "Lifecycle" : "Vòng đời"} ${m.partNumber}`} onChange={(e) => void setMissed(m.key, m.partNumber, e.target.value === "death" ? { lifecycleStatus: "death", forecastEnabled: false } : { lifecycleStatus: e.target.value })}>
+                {partsImport && !m.notInPartMaster ? <td className="missed-actions"><select className="forecast-cat-select" value={m.lifecycleStatus || ""} disabled={saving === m.key} aria-label={`${en ? "Lifecycle" : "Vòng đời"} ${m.partNumber}`} onChange={(e) => { if (e.target.value === "death") retirePart(m); else void setMissed(m.key, m.partNumber, { lifecycleStatus: e.target.value }); }}>
                   <option value="">{en ? "Not set" : "Chưa chọn"}</option>{Object.entries(LIFECYCLE_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
                 <label className="missed-toggle"><input type="checkbox" checked={m.forecastEnabled} disabled={saving === m.key} onChange={(e) => { if (e.target.checked && m.lifecycleStatus === "death") { if (window.confirm(en ? `${m.partNumber} is Discontinued. Turning Forecast on also removes Discontinued. Continue?` : `${m.partNumber} đang Khai tử. Bật Forecast sẽ bỏ trạng thái Khai tử. Tiếp tục?`)) void setMissed(m.key, m.partNumber, { forecastEnabled: true, lifecycleStatus: "" }); return; } void setMissed(m.key, m.partNumber, { forecastEnabled: e.target.checked }); }} />{m.forecastEnabled ? (en ? "Yes" : "Có") : (en ? "No" : "Không")}</label></td> : null}
               </tr>)}</tbody>
@@ -317,7 +331,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
       </section>
       <section className="forecast-table-card compact">
         {settingsError ? <div className="forecast-msg error">{en ? `Forecast settings did not load (${settingsError}). The table uses default seasonality factors and cannot be approved. Reload the page.` : `Không tải được Cài đặt Forecast (${settingsError}). Bảng đang dùng hệ số mùa vụ mặc định và không duyệt được. Hãy tải lại trang.`}</div> : null}
-        {err ? <div className="forecast-msg error">{err}</div> : null}{approveNotes.length ? <details className="forecast-notes"><summary>{en ? `Engine notes for the approved version: ${approveNotes.length}` : `Lưu ý của engine cho bản vừa duyệt: ${approveNotes.length}`}<button type="button" onClick={(e) => { e.preventDefault(); setApproveNotes([]); }} aria-label={en ? "Close" : "Đóng"}>×</button></summary><ul>{approveNotes.map((n, i) => <li key={i}>{n}</li>)}</ul></details> : null}{msg ? <div className="forecast-toast" role="status">{msg}</div> : null}
+        {err ? <div className="forecast-msg error">{err}</div> : null}{retireAsk ? <RetireConfirm ask={retireAsk} en={en} onClose={() => setRetireAsk(null)} /> : null}{undo ? <div className="forecast-toast retire-undo" role="status"><span>{undo.label}</span><button type="button" onClick={() => void undoRetire()}>{en ? "Undo" : "Hoàn tác"}</button><button type="button" className="x" aria-label={en ? "Close" : "Đóng"} onClick={() => setUndo(null)}>×</button></div> : null}{approveNotes.length ? <details className="forecast-notes"><summary>{en ? `Engine notes for the approved version: ${approveNotes.length}` : `Lưu ý của engine cho bản vừa duyệt: ${approveNotes.length}`}<button type="button" onClick={(e) => { e.preventDefault(); setApproveNotes([]); }} aria-label={en ? "Close" : "Đóng"}>×</button></summary><ul>{approveNotes.map((n, i) => <li key={i}>{n}</li>)}</ul></details> : null}{msg ? <div className="forecast-toast" role="status">{msg}</div> : null}
         <div className="forecast-table-scroll">
           <table>
             <thead>
@@ -347,7 +361,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
                 const t = monthTotals(g.lines, plan.targetMonths);
                 return [
                   <tr key={`${g.key}-subtotal`} className="forecast-product-subtotal">
-                    <td colSpan={3}><div className="fc-group-head"><div><strong>{g.productName}</strong><span>{g.category} · {g.lines.length} Part</span></div>{partsImport ? <button type="button" className="retire-btn fc-group-retire" disabled={!!saving} title={en ? "Discontinue every part of this product and turn Forecast off" : "Khai tử toàn bộ mã của sản phẩm này và tắt Forecast"} onClick={(e) => { e.stopPropagation(); void retireGroup(g.productName, g.lines); }}>{saving === `grp:${g.productName}` ? "…" : en ? "Discontinue" : "Khai tử"}</button> : null}</div></td>
+                    <td colSpan={3}><div className="fc-group-head">{partsImport ? <button type="button" className="fc-group-retire" disabled={!!saving} title={en ? "Discontinue whole group" : "Khai tử cả nhóm"} aria-label={en ? "Discontinue whole group" : "Khai tử cả nhóm"} onClick={(e) => { e.stopPropagation(); retireGroup(g.productName, g.category, g.lines); }}>{saving === `grp:${g.productName}` ? "…" : <Ban size={12} strokeWidth={2.4} />}</button> : null}<div><strong>{g.productName}</strong><span>{g.category} · {g.lines.length} Part</span></div></div></td>
                     {years.map((y) => [...ym(y).map((m) => <td key={m}><Value total cell={t[m]} /></td>), <td key={`t${y}`}>{yearTotal(g.lines, y)}</td>])}
                     <td>{grand(g.lines)}</td>
                   </tr>,

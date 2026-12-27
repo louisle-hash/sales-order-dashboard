@@ -11825,10 +11825,35 @@ button svg {
   .forecast-mrp-name { max-width: 120px; }
 }
 
-/* Louis 2026-12-27: Khai tử button on product group header rows */
-.forecast-product-subtotal .fc-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* Louis 2026-12-27: small Khai tử icon button before the product name on group header rows */
+.forecast-product-subtotal .fc-group-head { display: flex; align-items: center; gap: 7px; }
 .forecast-product-subtotal .fc-group-head > div { min-width: 0; }
-.forecast-product-subtotal .fc-group-retire { flex: none; font-size: 11px; padding: 3px 9px; }
-.forecast-product-subtotal .fc-group-retire { border: 1px solid #b45309; border-radius: 6px; background: #fff; color: #b45309; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.forecast-product-subtotal .fc-group-retire:hover:not(:disabled) { background: #fff7ed; }
-.forecast-product-subtotal .fc-group-retire:disabled { opacity: .5; cursor: default; }
+.forecast-product-subtotal .fc-group-retire { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px solid #d6a46a; border-radius: 5px; background: #fff; color: #b45309; font-size: 11px; line-height: 1; cursor: pointer; }
+.forecast-product-subtotal .fc-group-retire:hover:not(:disabled), .forecast-product-subtotal .fc-group-retire:focus-visible { background: #b45309; color: #fff; border-color: #b45309; }
+.forecast-product-subtotal .fc-group-retire:disabled { opacity: .45; cursor: default; }
+/* Louis 2026-12-27: Khai tử confirm (tick box before the red button) + undo toast */
+.retire-dialog-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(16, 42, 67, .45); }
+.retire-dialog { width: min(480px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 10px; background: #fff; box-shadow: 0 18px 48px rgba(0,0,0,.25); color: #102a43; font-size: 13px; }
+.retire-dialog h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; color: #9a3412; }
+.retire-dialog h3 svg { width: 18px; height: 18px; flex: none; }
+.retire-dialog p { margin: 0; color: #334e68; line-height: 1.45; }
+.retire-dialog .retire-dialog-note { color: #627d98; }
+.retire-dialog .retire-dialog-warn { padding: 6px 10px; border-radius: 6px; background: #fff7ed; color: #9a3412; font-weight: 600; }
+.retire-dialog-list { margin: 0; padding: 6px 10px 6px 26px; max-height: 220px; overflow: auto; border: 1px solid #d8e0e8; border-radius: 6px; background: #f8fafc; }
+.retire-dialog-list li { padding: 2px 0; }
+.retire-dialog-list li.selling { color: #9a3412; }
+.retire-dialog-list li em { margin-left: 8px; font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 9px; background: #ffedd5; }
+.retire-dialog-check { display: flex; align-items: flex-start; gap: 8px; font-weight: 600; cursor: pointer; }
+.retire-dialog-check input { margin-top: 2px; width: 16px; height: 16px; flex: none; }
+.retire-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.retire-dialog-actions button { padding: 7px 14px; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
+.retire-dialog-cancel { border: 1px solid #bcccdc; background: #fff; color: #102a43; }
+.retire-dialog-go { border: 1px solid #b91c1c; background: #b91c1c; color: #fff; }
+.retire-dialog-go:disabled { border-color: #e5b4b4; background: #f3d1d1; color: #fff; cursor: not-allowed; }
+.forecast-toast.retire-undo { display: flex; align-items: center; gap: 10px; background: #102a43; }
+.forecast-toast.retire-undo button { padding: 3px 10px; border: 1px solid #fff; border-radius: 5px; background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.forecast-toast.retire-undo button.x { border: 0; padding: 0 4px; font-size: 16px; opacity: .7; }
+/* keep the small group button away from the name and the row click area */
+.forecast-product-subtotal .fc-group-head { gap: 10px; }
+.forecast-product-subtotal .fc-group-retire { opacity: .55; border-color: #cbd5e1; color: #9a3412; }
+tr.forecast-product-subtotal:hover .fc-group-retire, .forecast-product-subtotal .fc-group-retire:hover, .forecast-product-subtotal .fc-group-retire:focus-visible { opacity: 1; }

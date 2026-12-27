@@ -141,7 +141,7 @@ export default function MasterData({ canEdit, onChanged }: { canEdit: boolean; o
         {list.length > 1000 && <p className="part-master-limit">Đang hiển thị 1.000/{num1.format(list.length)} dòng. Dùng bộ lọc để thu hẹp danh sách.</p>}
       </section>
       {edit && (
-        <div className="master-edit-shell">
+        <div className="master-edit-shell">{/* U74: hide the Hỏi AI launcher while the drawer is open (it covered Save) */}<style>{".ai-launcher{display:none!important}"}</style>
           <aside className="master-edit-drawer" aria-label="Chỉnh sửa Part Master">
             <header>
               <div>
