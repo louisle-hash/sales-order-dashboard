@@ -493,7 +493,15 @@ U31 còn lỗi vì `loadForecastSettings` (`web/src/lib/supplyCommon.ts:52`) t�
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U54 | P1 | LỖI | Cài đặt Forecast: gõ 0.85 bằng bàn phím vào ô hệ số thì ra 0.0185, do ô chặn dưới 0,01 ngay ở từng phím gõ. Có từ `1dee242` |
+| U54 | P1 | ĐÃ SỬA (commit `4109bfc`) | Cài đặt Forecast: gõ 0.85 bằng bàn phím vào ô hệ số thì ra 0.0185, do ô chặn dưới 0,01 ngay ở từng phím gõ. Có từ `1dee242` |
+
+### Lần 25: ô nhập hệ số ở Cài đặt Forecast (bản `4109bfc`)
+
+Trình duyệt tiếng Anh: gõ 0.85, 1.05, 2.345 và lưu đều đúng, 0 thành 1 khi rời ô và khi lưu. Còn lỗi với dấu thập phân kia:
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U55 | P1 | LỖI | Trình duyệt tiếng Anh gõ "0,85" ra 5, gõ ".9" ra 1.059 (nối vào số cũ). Trình duyệt tiếng Việt gõ "0.85" hoặc "1.05" ra 5, gõ "0,85" thì đúng. Số trên 5 tự thành 5 mà không báo |
 
 ## 8. Chưa kiểm tra được
 
