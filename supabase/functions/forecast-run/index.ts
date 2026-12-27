@@ -87,9 +87,17 @@ Deno.serve(async (req) => {
     const { data: imp } = await sb.from("dashboard_imports").select("row_count").eq("id", salesImport).maybeSingle();
     if (imp?.row_count && sales.length < Number(imp.row_count))
       return json({ error: `Chỉ đọc được ${sales.length}/${imp.row_count} dòng bán (bị giới hạn quyền). Không tạo forecast từ dữ liệu thiếu.` }, 403);
-    const seasonality = (cfg.data?.forecast_settings as { monthlyFactors?: number[] } | null)?.monthlyFactors;
+    const fs = (cfg.data?.forecast_settings ?? {}) as { monthlyFactors?: number[]; historyMappings?: Record<string, unknown>[] };
+    const seasonality = fs.monthlyFactors;
+    // Same clean-up as the Forecast screen (loadForecastSettings): trim, skip target == source, last one wins per target.
+    const tidy = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
+    const maps = new Map<string, { targetProduct: string; sourceProduct: string }>();
+    for (const m of Array.isArray(fs.historyMappings) ? fs.historyMappings : []) {
+      const t = tidy(m?.targetProduct ?? m?.target_product), src = tidy(m?.sourceProduct ?? m?.source_product);
+      if (t && src && t.localeCompare(src, undefined, { sensitivity: "base" }) !== 0) maps.set(t.toLocaleUpperCase(), { targetProduct: t, sourceProduct: src });
+    }
 
-    const version = runForecastFromSales(sales, parts, { runDate, horizonMonths, seasonality });
+    const version = runForecastFromSales(sales, parts, { runDate, horizonMonths, seasonality, historyMappings: [...maps.values()] });
     const payload = { ...version, source: { sales_import_id: salesImport, part_master_import_id: partImport }, engine_version: ENGINE_VERSION };
     const summary = {
       version_name: version.version_name,

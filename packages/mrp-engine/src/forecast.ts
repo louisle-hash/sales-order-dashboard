@@ -91,6 +91,10 @@ export function buildForecast(
   return forecastFrom(buildSeries(history), items, settings, settings.cutoffMonth);
 }
 
+/** Accent-free upper-case model key (screen's fold / legacy op). */
+export const foldModel = (s: string) =>
+  s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]+/gi, " ").trim().replace(/\s+/g, " ").toUpperCase();
+
 function forecastFrom(
   series: Map<string, Series>,
   items: ForecastItem[],
@@ -98,38 +102,71 @@ function forecastFrom(
   cutoff: Month,
 ): ForecastLine[] {
   const enabled = items.filter((i) => i.forecastEnabled !== false);
-  const byModel = new Map<string, string[]>();
+  const byModel = new Map<string, ForecastItem[]>();
   for (const it of enabled) {
     const k = it.modelKey ?? it.itemCode;
-    byModel.set(k, [...(byModel.get(k) ?? []), it.itemCode]);
+    byModel.set(k, [...(byModel.get(k) ?? []), it]);
   }
-  // all items (enabled or not) of a model, used for borrowed history
-  const allByModel = new Map<string, string[]>();
+  // all items (enabled or not) of a model, keyed by folded model name, used for borrowed history
+  const allByModel = new Map<string, ForecastItem[]>();
   for (const it of items) {
-    const k = it.modelKey ?? it.itemCode;
-    allByModel.set(k, [...(allByModel.get(k) ?? []), it.itemCode]);
+    const k = foldModel(it.modelKey ?? it.itemCode);
+    allByModel.set(k, [...(allByModel.get(k) ?? []), it]);
   }
+  const upTo = (code: string) => {
+    let t = 0;
+    for (const [m, v] of series.get(code) ?? []) if (m <= cutoff) t += v;
+    return t;
+  };
+  const ytd = monthRange(`${cutoff.slice(0, 4)}-01`, cutoff);
+  const t12 = monthRange(addMonths(cutoff, -11), cutoff);
 
   const out: ForecastLine[] = [];
   const months = monthRange(addMonths(cutoff, 1), addMonths(cutoff, settings.horizonMonths));
-  for (const it of enabled) {
-    const modelKey = it.modelKey ?? it.itemCode;
-    const codes = byModel.get(modelKey)!;
-    const borrowed = !!it.historyModelKey && allByModel.has(it.historyModelKey);
-    const baseCodes = borrowed ? allByModel.get(it.historyModelKey!)! : codes;
+  for (const [modelKey, group] of byModel) {
+    const codes = group.map((i) => i.itemCode);
+    const hist = group[0].historyModelKey;
+    const src = hist ? allByModel.get(foldModel(hist)) : undefined;
+    // Same rule as the Forecast screen: borrow only when the source model has sales up to the cutoff.
+    const borrowed = !!src?.length && sum(src.map((s) => upTo(s.itemCode))) > 0;
+    const baseCodes = borrowed ? src!.map((s) => s.itemCode) : codes;
     const base = baseRunRate(series, baseCodes, cutoff, settings, borrowed);
-    const mix = borrowed ? 1 / codes.length : mixOf(series, it.itemCode, codes, cutoff);
-    for (const m of months) {
-      const f = seasonOf(settings, m);
-      const raw = Math.max(base * mix * f, 0);
-      out.push({
-        itemCode: it.itemCode,
-        month: m,
-        statisticalQty: raw > 0 ? Math.ceil(raw - 1e-9) : 0,
-        baseRunRate: base,
-        mix,
-        seasonFactor: f,
-      });
+    let mixFor: (it: ForecastItem) => number;
+    if (borrowed) {
+      // Split by size: source qty of the same size rank (YTD → trailing 12), shared by target items of that rank.
+      const srcQty = (ms: Month[]) => sum(ms.map((m) => modelQty(series, baseCodes, m)));
+      const window = srcQty(ytd) > 0 ? ytd : srcQty(t12) > 0 ? t12 : null;
+      const count = new Map<number, number>();
+      for (const it of group) count.set(it.sizeRank ?? 90, (count.get(it.sizeRank ?? 90) ?? 0) + 1);
+      const L = new Map<string, number>();
+      if (window) {
+        const byRank = new Map<number, number>();
+        for (const s of src!) {
+          const r = s.sizeRank ?? 90;
+          byRank.set(r, (byRank.get(r) ?? 0) + sum(window.map((m) => series.get(s.itemCode)?.get(m) ?? 0)));
+        }
+        for (const it of group) L.set(it.itemCode, (byRank.get(it.sizeRank ?? 90) ?? 0) / Math.max(count.get(it.sizeRank ?? 90) ?? 1, 1));
+      }
+      const se = sum([...L.values()]);
+      mixFor = (it) => (se > 0 ? (L.get(it.itemCode) ?? 0) / se : 1 / Math.max(group.length, 1));
+    } else {
+      mixFor = (it) => mixOf(series, it.itemCode, codes, cutoff);
+    }
+    void modelKey;
+    for (const it of group) {
+      const mix = mixFor(it);
+      for (const m of months) {
+        const f = seasonOf(settings, m);
+        const raw = Math.max(base * mix * f, 0);
+        out.push({
+          itemCode: it.itemCode,
+          month: m,
+          statisticalQty: raw > 0 ? Math.ceil(raw - 1e-9) : 0,
+          baseRunRate: base,
+          mix,
+          seasonFactor: f,
+        });
+      }
     }
   }
   return out;

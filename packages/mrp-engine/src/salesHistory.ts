@@ -7,6 +7,7 @@
 //   - product model = product_model_name, else the part number with size words removed
 
 import { addMonths, daysInMonth } from "./dates.ts";
+import { foldModel } from "./forecast.ts";
 import type { ForecastItem, Month, SalesHistoryRow } from "./types.ts";
 
 export interface SalesPayload {
@@ -78,7 +79,21 @@ export interface PreparedHistory {
   unmatchedProducts: { product: string; qty: number }[];
 }
 
-export function prepareSalesHistory(sales: SalesPayload[], parts: PartMasterRow[]): PreparedHistory {
+export interface HistoryMapping { targetProduct: string; sourceProduct: string }
+
+/** Mattress size from a part number/description (legacy zd, same as the screen). */
+export function sizeOf(text: string): { rank: number; label: string } {
+  const t = text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[_/]+/g, " ").replace(/[^A-Z0-9]+/gi, " ").trim().toUpperCase();
+  if (/\b(TWIN\s*XL|TXL)\b/.test(t)) return { rank: 20, label: "Twin XL / TXL" };
+  if (/\bTWIN\b/.test(t)) return { rank: 10, label: "Twin" };
+  if (/\b(FULL\s*XL|FXL)\b/.test(t)) return { rank: 40, label: "Full XL / FXL" };
+  if (/\bFULL\b/.test(t)) return { rank: 30, label: "Full" };
+  if (/\bQUEEN\b/.test(t)) return { rank: 50, label: "Queen" };
+  if (/\bKING\b/.test(t)) return { rank: 60, label: "King" };
+  return { rank: 90, label: "Khác" };
+}
+
+export function prepareSalesHistory(sales: SalesPayload[], parts: PartMasterRow[], historyMappings?: HistoryMapping[]): PreparedHistory {
   const byPart = new Map<string, PartMasterRow>();
   const byNorm = new Map<string, PartMasterRow | null>();
   const byDesc = new Map<string, PartMasterRow | null>();
@@ -124,18 +139,20 @@ export function prepareSalesHistory(sales: SalesPayload[], parts: PartMasterRow[
     return { itemCode: k.slice(0, i), month: k.slice(i + 1), qty: q };
   });
 
-  const items: ForecastItem[] = parts
-    .filter((p) => p.is_active !== false && p.forecast_enabled === true && (p.lifecycle_status ?? "").toLowerCase() !== "death")
-    .map((p) => ({
+  // Every part goes in (non-forecast parts with forecastEnabled false) so a new model can borrow the
+  // history of any source model, as the Forecast screen does.
+  const maps = new Map((historyMappings ?? []).map((m) => [foldModel(m.targetProduct), m.sourceProduct]));
+  const items: ForecastItem[] = parts.map((p) => {
+    const modelKey = p.product_model_name || modelFromName(p.part_number) || modelFromName(p.description) || p.consolidated_product_name || p.part_number;
+    const eligible = p.is_active !== false && p.forecast_enabled === true && (p.lifecycle_status ?? "").toLowerCase() !== "death";
+    return {
       itemCode: p.part_number,
-      modelKey:
-        p.product_model_name ||
-        modelFromName(p.part_number) ||
-        modelFromName(p.description) ||
-        p.consolidated_product_name ||
-        p.part_number,
-      forecastEnabled: true,
-    }));
+      modelKey,
+      historyModelKey: eligible ? maps.get(foldModel(modelKey)) ?? null : null,
+      forecastEnabled: eligible,
+      sizeRank: sizeOf(`${p.part_number} ${p.description ?? ""}`).rank,
+    };
+  });
 
   let lastCompleteMonth: Month | null = null;
   if (maxDay) {
