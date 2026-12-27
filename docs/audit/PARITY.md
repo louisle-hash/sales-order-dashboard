@@ -316,9 +316,20 @@ Nhập 5 loại file, so nội dung ghi với bản CSV chuẩn (dữ liệu m�
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U13 | P1 | LỖI | Part Master dạng CSV luôn được đọc theo bảng mã Macintosh. File lưu UTF-8 bị hỏng chữ tiếng Việt mà không báo: ví dụ trạng thái "Mới" bị mất. App cũ cũng vậy. Nên đọc UTF-8 trước, không hợp lệ mới dùng Macintosh |
-| U14 | P2 | LỖI | Ô chọn file cho phép `.xls` nhưng cả 5 loại đều không đọc được; thông báo là "invalid zip data" hoặc "Thiếu các cột bắt buộc" |
-| U15 | P2 | THIẾU | CSV phân cách bằng dấu chấm phẩy (Excel cài vùng Việt Nam thường lưu kiểu này) không nhập được. Không có dữ liệu nào bị ghi sai |
+| U13 | P1 | ĐẠT (lần 11) | Part Master dạng CSV luôn được đọc theo bảng mã Macintosh. File lưu UTF-8 bị hỏng chữ tiếng Việt mà không báo: ví dụ trạng thái "Mới" bị mất. App cũ cũng vậy. Nên đọc UTF-8 trước, không hợp lệ mới dùng Macintosh |
+| U14 | P2 | ĐỌC ĐƯỢC, xem U17 (lần 11) | Ô chọn file cho phép `.xls` nhưng cả 5 loại đều không đọc được; thông báo là "invalid zip data" hoặc "Thiếu các cột bắt buộc" |
+| U15 | P2 | ĐỌC ĐƯỢC, xem U16 (lần 11) | CSV phân cách bằng dấu chấm phẩy (Excel cài vùng Việt Nam thường lưu kiểu này) không nhập được. Không có dữ liệu nào bị ghi sai |
+
+### Lần 11: nhập file sau khi sửa (commit `42fc2dc`)
+
+- **Đã đạt**: U6 (6 màn hoạch định không còn chữ tiếng Việt khi xem tiếng Anh) và U13. File Part.csv lưu kiểu Macintosh vẫn đọc giống app cũ.
+- Cả 5 loại file: CSV dấu phẩy, dấu chấm phẩy và tab, khi số và ngày vẫn theo kiểu Mỹ, đều ghi đúng dữ liệu như CSV chuẩn.
+- 6 màn hoạch định không phát sinh lệch và gửi đi cùng nội dung như trước.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U16 | P0 | LỖI | CSV do Excel cài vùng Việt Nam lưu ra (dấu chấm phẩy, số `5,1`, ngày `15/02/2025`) được nhận nhưng ghi sai mà không báo. Dấu phẩy thập phân bị bỏ: giá trị tồn kho 7.384,8 thành 73.848, định mức BOM 1,00 thành 100. Ngày và tháng bị đảo trong file bán hàng; ngày trong file mua hàng bị đảo hoặc mất. Trước bản này, loại file đó bị từ chối nên không ghi sai. Với bán hàng, ngày sai còn làm thay nhầm tháng khi ghép lịch sử |
+| U17 | P1 | LỖI | File mua hàng `.xls` có ô kiểu ngày bị lùi một ngày khi trình duyệt ở giờ Việt Nam (1/1/2025 thành 31/12/2024). File `.xlsx` và bán hàng `.xls` đúng |
 
 ## 8. Chưa kiểm tra được
 
