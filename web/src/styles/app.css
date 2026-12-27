@@ -11901,3 +11901,11 @@ tr.forecast-product-subtotal:hover .fc-group-retire, .forecast-product-subtotal 
 .mz-pos .late, .mz-pos .late small { color: #b42318; }
 .mz-empty { padding: 24px; text-align: center; color: #627d98; }
 .mz-table td.num, .mz-table th.num { text-align: right; white-space: nowrap; }
+/* U125: expanded material list scrolls inside its own box instead of widening the page */
+.mz-table .po-table-scroll { overflow-x: auto; }
+.mz-table > .po-table-scroll > table { width: 100%; }
+.mz-detail > td { max-width: 0; }
+.mz-detail-wrap { overflow-x: auto; max-width: 100%; }
+.mz-detail-wrap table { min-width: 860px; }
+.mz-tag + * { margin-left: 0; }
+.mz-table td small .mz-tag { margin: 0 4px 0 0; }

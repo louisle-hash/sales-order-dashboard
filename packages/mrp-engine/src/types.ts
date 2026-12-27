@@ -126,6 +126,8 @@ export interface BundleDef {
   components: BundleComponent[];
   moqQty?: number | null; // MOQ in sets, declared per finished product
   pcsPerBale?: number | null; // sets (Cover/Qpad pieces) per bale
+  /** route Havas BTP chosen but no BTP BOM: ordered per mattress, parts unknown (cost/CBM unknown) */
+  withoutBom?: boolean;
 }
 
 /** Packing of a bundle line, for the container estimate. */
@@ -235,7 +237,9 @@ export interface MrpInput {
 
 export interface BomIssue {
   itemCode: string;
-  status: "missing" | "needs_selection";
+  status: "missing" | "needs_selection" | "missing_route_bom";
+  /** production route set for the item's collection, when the status is missing_route_bom */
+  route?: "as_make" | "havas_btp";
   firstMonth: Month | null;
   qty: number; // total independent demand that could not be exploded
   versions?: number;

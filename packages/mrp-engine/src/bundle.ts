@@ -33,7 +33,7 @@ export const BUNDLE_PART_SUPPLY = "Linh kiện tồn/đang về quy đổi ra b�
 export function applyBundles(input: MrpInput): MrpInput {
   const bundleSup = new Set(input.suppliers.filter((s) => s.orderMode === "bundle").map((s) => s.supplierCode));
   const defs = (input.bundles ?? [])
-    .filter((b) => bundleSup.has(b.supplierCode) && b.components.length > 0)
+    .filter((b) => bundleSup.has(b.supplierCode) && (b.components.length > 0 || b.withoutBom))
     .sort((a, b) => (a.rootCode < b.rootCode ? -1 : a.rootCode > b.rootCode ? 1 : 0));
   if (!defs.length) return input;
 
@@ -120,7 +120,7 @@ export function applyBundles(input: MrpInput): MrpInput {
       n[mi] += n[mi - 1]; // unmet earlier demand is a backlog that later supply covers first
       n[mi - 1] = 0;
     }
-    const wanting = defs.filter((d) => need.get(d.rootCode)![mi] > EPS && keysOf(d).every((c) => (pool.get(c.itemCode) ?? 0) > EPS));
+    const wanting = defs.filter((d) => d.components.length > 0 && need.get(d.rootCode)![mi] > EPS && keysOf(d).every((c) => (pool.get(c.itemCode) ?? 0) > EPS));
     if (!wanting.length) continue;
     // proportional share: scale each part's demand down to what the pool holds
     const req = new Map<string, number>();
@@ -196,6 +196,7 @@ export function balesPerContainer(widthMm: number | null, sup: SupplierDefaults)
 
 function bundlePolicy(d: BundleDef, partPol: Map<string, SupplierItemPolicy>, sup: SupplierDefaults): SupplierItemPolicy {
   const sum = (f: (p: SupplierItemPolicy) => number | null | undefined) => {
+    if (!d.components.length) return null;
     let t = 0;
     for (const c of d.components) {
       const v = partPol.get(c.itemCode);
