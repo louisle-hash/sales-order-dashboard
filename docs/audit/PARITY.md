@@ -754,7 +754,7 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 | U106 | P1 | ĐÃ SỬA (migration `20261227101500`), một lần chạy thật đã lưu xong | Lưu kết quả MRP quá 8 giây nên lần chạy bị hủy. Giới hạn của riêng hàm lưu đã nâng lên 60 giây; cách lâu dài là lưu theo từng phần |
 | U107 | P2 | ĐÃ SỬA (`7895190`, kiểm lần 52) | Nhập được ngày tồn kho ở tương lai; file có Month/Year của tháng đang chạy bị ghi là ngày cuối tháng. MRP lấy ngày lớn nhất nên các lần nạp sau bị bỏ qua |
 | U108 | P2 | ĐÃ SỬA (`7895190`, kiểm lần 52) | Chọn file khác khi đang chờ chọn ngày thì ô chọn ngày của file cũ vẫn còn, bấm "Ghi" sẽ ghi file cũ |
-| U109 | P2 | ĐÃ SỬA PHẦN CHÍNH (`7895190`, kiểm lần 52), còn chữ "rows được tính" và "rows vật tư" | Bản tiếng Anh của ô chọn ngày còn lẫn tiếng Việt |
+| U109 | P2 | ĐÃ SỬA (`7895190`, `1367aea`, kiểm lần 53) | Bản tiếng Anh của ô chọn ngày còn lẫn tiếng Việt |
 | U110 | P2 | ĐÃ SỬA (`7895190`, kiểm lần 52) | Màn hình lấy lần nạp gần nhất, MRP lấy ngày tồn kho lớn nhất, nên có thể dùng hai bản khác nhau. Màn Tồn kho chỉ ghi tháng/năm |
 
 ### Lần 52: mẫu file PO mới, sửa ngày tồn kho, lần chạy MRP thật đầu tiên trên bản 0.7.1 (`7895190`)
@@ -764,10 +764,12 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U111 | P2 | MỞ (giao diện) | Cảnh báo khi đọc file PO (dòng Partial không có số đã nhận, trạng thái lạ) không hiện trên màn hình |
-| U112 | P1 | MỞ (dữ liệu, máy tính MRP) | Mã có từ 2 NCC trở lên và chưa chọn NCC ưu tiên: MRP lấy NCC theo thứ tự mã nội bộ, tức là ngẫu nhiên, và không cảnh báo. 53 mã có nhu cầu bị ảnh hưởng, 24 mã khác với NCC của PO gần nhất. Trong đó 28 mã có Havas là một NCC: các mã này không nằm trong bộ nệm, nên bộ thiếu linh kiện và giá bộ thấp hơn thật. App cũ lấy NCC của PO gần nhất |
-| U113 | P2 | MỞ (dữ liệu) | Nạp PO mới không cập nhật giá mua đã lưu của cặp NCC và mã hàng, nên kế hoạch dùng giá cũ ở một số mã |
-| U114 | P2 | MỞ (dữ liệu) | Dòng PO đang mở có mã không nằm trong Part Master bị bỏ qua mà không báo (3 dòng) |
+| U111 | P2 | ĐÃ SỬA (`1367aea`, kiểm lần 53) | Cảnh báo khi đọc file PO (dòng Partial không có số đã nhận, trạng thái lạ) không hiện trên màn hình |
+| U112 | P1 | ĐÃ SỬA TRONG MÃ NGUỒN (`590689e`, `d71375c`), chưa áp dụng lên hệ thống thật, chờ chọn quy tắc | Mã có từ 2 NCC trở lên và chưa chọn NCC ưu tiên: MRP lấy NCC theo thứ tự mã nội bộ, tức là ngẫu nhiên, và không cảnh báo. 53 mã có nhu cầu bị ảnh hưởng, 24 mã khác với NCC của PO gần nhất. Trong đó 28 mã có Havas là một NCC: các mã này không nằm trong bộ nệm, nên bộ thiếu linh kiện và giá bộ thấp hơn thật. App cũ lấy NCC của PO gần nhất |
+| U113 | P2 | ĐÃ SỬA TRONG MÃ NGUỒN (`d71375c`), chưa áp dụng | Nạp PO mới không cập nhật giá mua đã lưu của cặp NCC và mã hàng, nên kế hoạch dùng giá cũ ở một số mã |
+| U114 | P2 | ĐÃ SỬA TRONG MÃ NGUỒN (`d71375c`), chưa áp dụng | Dòng PO đang mở có mã không nằm trong Part Master bị bỏ qua mà không báo (3 dòng) |
+| U115 | P2 | ĐÃ SỬA TRONG MÃ NGUỒN (`d71375c`), chưa áp dụng | Bản sửa U112 chỉ chọn NCC một lần: mã đã có NCC do hệ thống tự gán thì PO mới của NCC khác không đổi được nữa (hiện có 3 mã) |
+| U116 | P1 | ĐÃ SỬA (dữ liệu thật; `d71375c` để không chép lại), cần chạy lại MRP | Lead time khai theo mã ở app cũ bị chép cho mọi NCC của mã đó, nên 18 mã có nhu cầu dùng 90 ngày thay vì 30 ngày của NCC |
 
 ## 8. Chưa kiểm tra được
 
