@@ -1,9 +1,10 @@
 -- QA U112/U113/U114 (2026-12-27). NOT applied until Louis picks the supplier rule.
--- Latest-PO rules for supplier_item_policy (QA U112/U113, rule chosen by Louis):
---  * unit_cost = price on the latest PO line (by due date) for that supplier+item, price > 0,
---    only on rows nobody edited by hand (updated_by is null).
---  * Item with 2+ active suppliers and none preferred -> the supplier of its latest PO line
---    becomes preferred. An item that already has a preferred supplier is never touched.
+-- Latest-PO rules for supplier_item_policy (QA U112/U113/U115, rule chosen by Louis):
+--  * unit_cost = price (> 0) on the latest PO line (by due date, all loaded PO files, void
+--    excluded) for that supplier+item, only on rows nobody edited by hand (updated_by is null).
+--  * Item with 2+ suppliers and no row edited by a person: the supplier of its latest PO line
+--    becomes the only preferred one. Re-evaluated on every sync, so a newer PO from another
+--    supplier moves the choice; a person's choice (updated_by set) is never changed.
 create or replace function app_private.apply_po_supplier_rules()
 returns jsonb
 language plpgsql
@@ -13,49 +14,44 @@ declare
   v_prices integer := 0;
   v_preferred integer := 0;
 begin
-  with latest as (
-    select sup.id supplier_id, i.id item_id, nullif(r.payload->>'unitPrice', '')::numeric unit_price,
-           coalesce(public.try_parse_date(r.payload->>'itemScheduledDate'), r.scheduled_date) due,
-           imp.imported_at, r.source_row
-    from public.purchase_order_rows r
-    join public.purchase_order_imports imp on imp.id = r.import_id and imp.import_status = 'complete'
-    join public.item_master i on i.normalized_part_number = public.normalize_part_number(r.payload->>'partNumber')
-    join public.suppliers sup
-      on public.normalize_part_number(sup.source_vendor_name) = public.normalize_part_number(r.payload->>'vendorName')
-    where r.source_status_id <> 80
-  )
+  create temporary table if not exists po_rule_latest (
+    supplier_id uuid, item_id uuid, unit_price numeric, due date, imported_at timestamptz, source_row integer
+  ) on commit drop;
+  truncate po_rule_latest;
+  insert into po_rule_latest
+  select sup.id, i.id, nullif(r.payload->>'unitPrice', '')::numeric,
+         coalesce(public.try_parse_date(r.payload->>'itemScheduledDate'), r.scheduled_date),
+         imp.imported_at, r.source_row
+  from public.purchase_order_rows r
+  join public.purchase_order_imports imp on imp.id = r.import_id and imp.import_status = 'complete'
+  join public.item_master i on i.normalized_part_number = public.normalize_part_number(r.payload->>'partNumber')
+  join public.suppliers sup
+    on public.normalize_part_number(sup.source_vendor_name) = public.normalize_part_number(r.payload->>'vendorName')
+  where r.source_status_id <> 80;
+
   update public.supplier_item_policy p
   set unit_cost = x.unit_price
   from (select distinct on (supplier_id, item_id) supplier_id, item_id, unit_price
-        from latest where unit_price > 0
+        from po_rule_latest where unit_price > 0
         order by supplier_id, item_id, due desc nulls last, imported_at desc, source_row desc) x
   where p.supplier_id = x.supplier_id and p.item_id = x.item_id
     and p.updated_by is null
     and p.unit_cost is distinct from x.unit_price;
   get diagnostics v_prices = row_count;
 
-  with latest as (
-    select sup.id supplier_id, i.id item_id, nullif(r.payload->>'unitPrice', '')::numeric unit_price,
-           coalesce(public.try_parse_date(r.payload->>'itemScheduledDate'), r.scheduled_date) due,
-           imp.imported_at, r.source_row
-    from public.purchase_order_rows r
-    join public.purchase_order_imports imp on imp.id = r.import_id and imp.import_status = 'complete'
-    join public.item_master i on i.normalized_part_number = public.normalize_part_number(r.payload->>'partNumber')
-    join public.suppliers sup
-      on public.normalize_part_number(sup.source_vendor_name) = public.normalize_part_number(r.payload->>'vendorName')
-    where r.source_status_id <> 80
-  )
   update public.supplier_item_policy p
-  set is_preferred = true
-  from (select distinct on (item_id) item_id, supplier_id from latest
+  set is_preferred = (p.supplier_id = t.supplier_id)
+  from (select distinct on (item_id) item_id, supplier_id from po_rule_latest
         order by item_id, due desc nulls last, imported_at desc, source_row desc) t
-  where p.item_id = t.item_id and p.supplier_id = t.supplier_id
-    and not p.is_preferred
-    and (select count(*) from public.supplier_item_policy p2 where p2.item_id = p.item_id) > 1
-    and not exists (select 1 from public.supplier_item_policy p3 where p3.item_id = p.item_id and p3.is_preferred);
+  where p.item_id = t.item_id
+    and p.is_preferred is distinct from (p.supplier_id = t.supplier_id)
+    and exists (select 1 from public.supplier_item_policy q where q.item_id = t.item_id and q.supplier_id = t.supplier_id)
+    and (select count(*) from public.supplier_item_policy q where q.item_id = p.item_id) > 1
+    and not exists (select 1 from public.supplier_item_policy q where q.item_id = p.item_id and q.updated_by is not null);
   get diagnostics v_preferred = row_count;
 
-  return jsonb_build_object('prices_updated', v_prices, 'preferred_set', v_preferred);
+  truncate po_rule_latest;
+  return jsonb_build_object('prices_updated', v_prices, 'preferred_rows_changed', v_preferred);
 end;
 $$;
 revoke all on function app_private.apply_po_supplier_rules() from public, anon;
@@ -80,6 +76,7 @@ declare
   v_inbound integer := 0;
   v_policies integer := 0;
 begin
+  perform set_config('app.planning_sync', 'on', true);
   perform app_private.assert_planner();
 
   select id into v_part from public.part_master_imports
@@ -279,7 +276,7 @@ begin
       sup.id, i.id,
       nullif(r.payload->>'unitPrice', '')::numeric,
       coalesce(mp.moq_qty, 0),
-      coalesce(mp.lead_time_days, 0),
+      0, -- supplier lead time applies (Louis rule 2026-12-27); never copy item-level LT
       false
     from public.purchase_order_rows r
     join public.item_master i
@@ -302,6 +299,7 @@ begin
     v_rules := app_private.apply_po_supplier_rules();
   end if;
 
+  perform set_config('app.planning_sync', '', true);
   return jsonb_build_object(
     'part_import_id', v_part, 'bom_import_id', v_bom, 'po_import_id', v_po,
     'items_upserted', v_items, 'items_added_from_bom', v_items_from_bom,
@@ -392,3 +390,27 @@ alter table public.mrp_alert drop constraint if exists mrp_alert_type_check;
 alter table public.mrp_alert add constraint mrp_alert_type_check
   check (type in ('expedite', 'excess', 'missing_policy', 'missing_lead_time', 'missing_bom',
                   'bom_needs_selection', 'supplier_needs_selection'));
+
+-- Person edits (app screens, template import) are stamped with updated_by so the
+-- automatic PO rules never overwrite them. Writes made by the sync are not stamped.
+create or replace function app_private.stamp_policy_editor()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public
+as $$
+begin
+  if coalesce(current_setting('app.planning_sync', true), '') <> 'on' and auth.uid() is not null then
+    new.updated_by := auth.uid();
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists supplier_item_policy_stamp_editor on public.supplier_item_policy;
+create trigger supplier_item_policy_stamp_editor
+before insert or update on public.supplier_item_policy
+for each row execute function app_private.stamp_policy_editor();
+
+-- U116 (Louis rule 13:09 UTC): item-level lead times copied by the sync are cleared so the
+-- supplier's lead time applies; values a person set (updated_by) are kept.
+update public.supplier_item_policy set lead_time_days = 0
+where updated_by is null and coalesce(lead_time_days, 0) > 0;
