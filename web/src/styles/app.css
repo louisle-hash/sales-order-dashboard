@@ -11824,3 +11824,11 @@ button svg {
   .fch-chip { white-space: normal; flex-wrap: wrap; max-width: 100%; }
   .forecast-mrp-name { max-width: 120px; }
 }
+
+/* Louis 2026-12-27: Khai tử button on product group header rows */
+.forecast-product-subtotal .fc-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.forecast-product-subtotal .fc-group-head > div { min-width: 0; }
+.forecast-product-subtotal .fc-group-retire { flex: none; font-size: 11px; padding: 3px 9px; }
+.forecast-product-subtotal .fc-group-retire { border: 1px solid #b45309; border-radius: 6px; background: #fff; color: #b45309; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.forecast-product-subtotal .fc-group-retire:hover:not(:disabled) { background: #fff7ed; }
+.forecast-product-subtotal .fc-group-retire:disabled { opacity: .5; cursor: default; }

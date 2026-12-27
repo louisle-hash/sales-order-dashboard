@@ -137,6 +137,26 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     }
     setSaving(""); setMsg(en ? `Discontinued ${done}/${rs.length} parts of ${colName}.` : `Đã khai tử ${done}/${rs.length} mã của ${colName}.`);
   };
+  // Louis 2026-12-27: Khai tử a whole product group from its header row in the Forecast table
+  const retireGroup = async (name: string, ls: ForecastLine[]) => {
+    if (!partsImport || !ls.length) return;
+    const sold = new Set(plan.missedMonths);
+    const selling = ls.filter((l) => l.cells.some((c) => sold.has(c.month) && c.kind === "actual" && c.qty > 0));
+    const list = ls.map((l) => `• ${l.partNumber}`).join("\n");
+    const ask = en
+      ? `Discontinue all ${ls.length} parts of ${name} and turn Forecast off? They leave the Forecast table.\n${list}` + (selling.length ? `\n\nWarning: ${selling.length} of them still sold in the last 3 months.` : "")
+      : `Khai tử toàn bộ ${ls.length} mã của ${name} và tắt Forecast? Các mã sẽ rời khỏi bảng Forecast.\n${list}` + (selling.length ? `\n\nLưu ý: ${selling.length} mã trong số này vẫn có bán trong 3 tháng gần nhất.` : "");
+    if (!window.confirm(ask)) return;
+    let done = 0;
+    setErr(""); setMsg("");
+    for (const l of ls) {
+      const p = partOf(l); if (!p) continue;
+      setSaving(`grp:${name}`);
+      try { const n = await savePart(partsImport, { ...p, lifecycleStatus: "death", forecastEnabled: false }); onPartSaved?.(n); done++; }
+      catch (e) { setErr(e instanceof Error ? e.message : String(e)); break; }
+    }
+    setSaving(""); setMsg(en ? `Discontinued ${done}/${ls.length} parts of ${name}.` : `Đã khai tử ${done}/${ls.length} mã của ${name}.`);
+  };
   const [openCols, setOpenCols] = useState<Set<string>>(new Set());
   const toggleCol = (k: string) => setOpenCols((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   // U61: distinct parts (a part can be in several lists)
@@ -327,7 +347,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
                 const t = monthTotals(g.lines, plan.targetMonths);
                 return [
                   <tr key={`${g.key}-subtotal`} className="forecast-product-subtotal">
-                    <td colSpan={3}><strong>{g.productName}</strong><span>{g.category} · {g.lines.length} Part</span></td>
+                    <td colSpan={3}><div className="fc-group-head"><div><strong>{g.productName}</strong><span>{g.category} · {g.lines.length} Part</span></div>{partsImport ? <button type="button" className="retire-btn fc-group-retire" disabled={!!saving} title={en ? "Discontinue every part of this product and turn Forecast off" : "Khai tử toàn bộ mã của sản phẩm này và tắt Forecast"} onClick={(e) => { e.stopPropagation(); void retireGroup(g.productName, g.lines); }}>{saving === `grp:${g.productName}` ? "…" : en ? "Discontinue" : "Khai tử"}</button> : null}</div></td>
                     {years.map((y) => [...ym(y).map((m) => <td key={m}><Value total cell={t[m]} /></td>), <td key={`t${y}`}>{yearTotal(g.lines, y)}</td>])}
                     <td>{grand(g.lines)}</td>
                   </tr>,
