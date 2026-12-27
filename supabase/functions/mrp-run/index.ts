@@ -7,7 +7,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { runMrp } from "../../../packages/mrp-engine/src/index.ts";
 import { openPurchasesWithoutEta, toMrpInput } from "../../../packages/mrp-engine/src/loader.ts";
 
-const ENGINE_VERSION = "mrp-engine@0.5.5";
+const ENGINE_VERSION = "mrp-engine@0.5.6";
 const PAGE = 1000; // PostgREST max rows per request
 
 const cors = {
@@ -20,25 +20,25 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 }
 
-async function fetchAll(sb: SupabaseClient, from: string, select = "*"): Promise<Record<string, unknown>[]> {
+// U87: every paged read has a total order, otherwise rows can be skipped or repeated between pages.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function paged(label: string, order: string[], query: () => any): Promise<Record<string, unknown>[]> {
   const out: Record<string, unknown>[] = [];
   for (let start = 0; ; start += PAGE) {
-    const { data, error } = await sb.from(from).select(select).range(start, start + PAGE - 1);
-    if (error) throw new Error(`${from}: ${error.message}`);
-    out.push(...((data ?? []) as unknown as Record<string, unknown>[]));
-    if (!data || data.length < PAGE) return out;
-  }
-}
-
-async function rpcAll(sb: SupabaseClient, fn: string, args: Record<string, unknown>) {
-  const out: Record<string, unknown>[] = [];
-  for (let start = 0; ; start += PAGE) {
-    const { data, error } = await sb.rpc(fn, args).range(start, start + PAGE - 1);
-    if (error) throw new Error(`${fn}: ${error.message}`);
+    let q = query();
+    for (const col of order) q = q.order(col, { ascending: true, nullsFirst: true });
+    const { data, error } = await q.range(start, start + PAGE - 1);
+    if (error) throw new Error(`${label}: ${error.message}`);
     out.push(...((data ?? []) as Record<string, unknown>[]));
     if (!data || data.length < PAGE) return out;
   }
 }
+
+const fetchAll = (sb: SupabaseClient, from: string, order: string[], select = "*") =>
+  paged(from, order, () => sb.from(from).select(select));
+
+const rpcAll = (sb: SupabaseClient, fn: string, args: Record<string, unknown>, order: string[]) =>
+  paged(fn, order, () => sb.rpc(fn, args));
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -66,22 +66,19 @@ Deno.serve(async (req) => {
     if (runErr) throw new Error(runErr.message);
 
     const [supplierDefaults, supplierItemPolicy, forecastDemand, accuracy, inventory, openPurchases, previousPlan, openSales] = await Promise.all([
-      fetchAll(sb, "v_mrp_supplier_defaults"),
-      fetchAll(sb, "v_mrp_supplier_item_policy"),
-      rpcAll(sb, "mrp_forecast_demand", { p_forecast_version_id: run.forecast_version_id }),
-      sb
-        .from("forecast_item_accuracy")
-        .select("wmape, error_std_dev, bias, months_tested, item_master(item_code)")
-        .eq("version_id", run.forecast_version_id)
-        .range(0, 9999)
-        .then(({ data, error }) => {
-          if (error) throw new Error(`forecast_item_accuracy: ${error.message}`);
-          return (data ?? []).map((r: Record<string, unknown>) => ({ ...r, item_code: (r.item_master as { item_code?: string } | null)?.item_code }));
-        }),
-      fetchAll(sb, "v_mrp_inventory_position"),
-      fetchAll(sb, "v_mrp_open_purchases"),
-      fetchAll(sb, "v_mrp_previous_plan"),
-      fetchAll(sb, "v_mrp_open_sales"),
+      fetchAll(sb, "v_mrp_supplier_defaults", ["supplier_id"]),
+      fetchAll(sb, "v_mrp_supplier_item_policy", ["policy_id"]),
+      rpcAll(sb, "mrp_forecast_demand", { p_forecast_version_id: run.forecast_version_id }, ["item_id", "month", "demand_type", "qty", "bom_status"]),
+      paged("forecast_item_accuracy", ["item_id"], () =>
+        sb
+          .from("forecast_item_accuracy")
+          .select("item_id, wmape, error_std_dev, bias, months_tested, item_master(item_code)")
+          .eq("version_id", run.forecast_version_id),
+      ).then((rows) => rows.map((r) => ({ ...r, item_code: (r.item_master as { item_code?: string } | null)?.item_code }))),
+      fetchAll(sb, "v_mrp_inventory_position", ["item_id", "source", "on_hand_qty", "allocated_qty", "quality_hold_qty"]),
+      fetchAll(sb, "v_mrp_open_purchases", ["po_number", "item_code", "supplier_code", "eta_date", "open_qty", "source"]),
+      fetchAll(sb, "v_mrp_previous_plan", ["plan_id", "item_code", "month", "supplier_code", "zone", "qty"]),
+      fetchAll(sb, "v_mrp_open_sales", ["item_code", "month", "qty"]),
     ]);
 
     const input = toMrpInput({
