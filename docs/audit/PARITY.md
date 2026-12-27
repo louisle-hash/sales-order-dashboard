@@ -647,7 +647,15 @@ Dữ liệu mô phỏng 24 BOM có đủ các trường hợp: 1 và nhiều phi
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U87 | P2 | MỞ (cơ sở dữ liệu, bộ tính MRP) | `mrp-run` đọc nhu cầu theo từng trang 1.000 dòng (khoảng 10 trang) nhưng `mrp_forecast_demand` và các bảng đọc kèm không có thứ tự cố định, nên có nguy cơ sót hoặc lặp dòng giữa các trang mà không báo lỗi. Chưa thấy xảy ra; nên thêm thứ tự sắp xếp trước lần chạy MRP đầu tiên |
+| U87 | P2 | ĐÃ SỬA (`a554f05`, `mrp-run` phiên bản 4, kiểm lần 42) | `mrp-run` đọc nhu cầu theo từng trang 1.000 dòng (khoảng 10 trang) nhưng `mrp_forecast_demand` và các bảng đọc kèm không có thứ tự cố định, nên có nguy cơ sót hoặc lặp dòng giữa các trang mà không báo lỗi. Chưa thấy xảy ra; nên thêm thứ tự sắp xếp trước lần chạy MRP đầu tiên |
+
+### Lần 42: lần chạy MRP thật đầu tiên (chỉ đọc)
+
+- U87: mã đang chạy của `mrp-run` phiên bản 4 có thứ tự cố định cho mọi bảng đọc theo trang; các cột dùng để sắp xếp đều tồn tại.
+- Forecast đã được duyệt và MRP đã chạy trên hệ thống thật, bằng phiên bản 3 (trước khi sửa U87). Đối chiếu độc lập: nhu cầu của 10.751 dòng mã-tháng khớp hết, nên lần chạy này không bị sót hay lặp dòng nhu cầu; hàng đang về cũng khớp; cân đối tồn, MOQ, vùng khóa: 0 lỗi.
+- 5 cặp dòng PO giống hệt nhau là các dòng khác nhau trong file nguồn (khác số dòng), không phải lặp do phép nối.
+- Dữ liệu đầu vào còn thiếu nên kế hoạch chưa dùng để đặt hàng được: chưa có tồn kho; cả 246 dòng PO đã quá ngày về nên đều được tính là về ngay trong tháng chạy; mới một NCC có lead time.
+- 6 mã chưa có BOM đều có forecast bằng 0, nên MRP không hiện cảnh báo cho chúng. Chúng vẫn nằm trong danh sách ở màn hình BOM.
 
 ## 8. Chưa kiểm tra được
 
