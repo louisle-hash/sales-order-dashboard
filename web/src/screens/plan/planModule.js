@@ -137,6 +137,7 @@ const V = (vi, en) => (isEn() ? en : vi); // whole phrases that mix text and num
 const days = (n) => V(`${n} ngày`, `${n} days`);
 /* MRP engine alert messages are Vietnamese (packages/mrp-engine); English view rewrites the known shapes. */
 const ALERT_EN = [
+  [/^(.+?): collection chọn đặt BTP từ Havas nhưng BOM BTP thiếu Cover hoặc Foam Box; MRP vẫn đặt Havas theo BOM này \(forecast (.+?)\)\. Cần kiểm tra\/bổ sung BOM đặt BTP từ HV\.$/, "$1: the collection is set to Havas semi-finished (BTP) but its BTP BOM lacks a Cover or Foam Box; MRP still orders from Havas with this BOM (forecast $2). Check / complete the Havas BTP BOM."], /* U135 */
   [/^(.+?): collection chọn đặt BTP từ Havas nhưng chưa có BOM đặt BTP từ HV, nên vật tư của mã này \(forecast (.+?)\) chưa được tính\. Cần bổ sung BOM đặt BTP từ HV\.$/, "$1: the collection is set to Havas semi-finished (BTP) but has no Havas BTP BOM, so its materials (forecast $2) are not counted. A Havas BTP BOM is needed."],
   [/^(.+?): collection chọn tự sản xuất tại AS nhưng chưa có BOM sản xuất tại AS, nên vật tư của mã này \(forecast (.+?)\) chưa được tính\. Cần bổ sung BOM sản xuất tại AS\.$/, "$1: the collection is set to be made at AS but has no AS production BOM, so its materials (forecast $2) are not counted. An AS production BOM is needed."],
   [/^(.+?): có (.+?) NCC \((.+?)\) nhưng chưa chọn NCC chính; đang tạm tính theo (.+?)\. Cần chọn NCC chính\.$/, "$1: has $2 suppliers ($3) but no main supplier is chosen; temporarily planned with $4. A main supplier must be chosen."],
