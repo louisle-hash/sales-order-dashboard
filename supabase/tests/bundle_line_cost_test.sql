@@ -185,7 +185,7 @@ do $$ begin
 end $$;
 select public.save_mrp_result(:'run1', (select jsonb_build_object('supplierPlans', jsonb_build_array(
   jsonb_build_object('supplierCode','HAVAS','cycle','2026-12','lines', jsonb_build_array(
-    jsonb_build_object('itemCode','MATT-KING','uom','bộ','components', jsonb_build_array(jsonb_build_object('itemCode','FOAM-A','qtyPer',2)),
+    jsonb_build_object('itemCode','MATT-KING','uom','bộ','packing',jsonb_build_object('pcsPerBale',90,'moqDefaulted',true),'components', jsonb_build_array(jsonb_build_object('itemCode','FOAM-A','qtyPer',2)),
       'cells', jsonb_build_array(jsonb_build_object('month','2027-05','zone','reference','qty',10))),
     jsonb_build_object('itemCode','HAVAS-FG','unitCost',99,'unitCbm',1.5,
       'cells', jsonb_build_array(jsonb_build_object('month','2027-05','zone','reference','qty',1)))))))));
@@ -194,6 +194,8 @@ do $$ begin
   assert (select unit_cbm from public.supplier_order_plan_line l join public.item_master i on i.id=l.item_id where i.item_code='MATT-KING') = 0.1, 'bundle cbm = 2 x 0.05';
   assert (select components->0->>'itemCode' from public.supplier_order_plan_line l join public.item_master i on i.id=l.item_id where i.item_code='MATT-KING') = 'FOAM-A', 'components stored';
   assert (select unit_cost from public.supplier_order_plan_line l join public.item_master i on i.id=l.item_id where i.item_code='HAVAS-FG') = 99, 'engine unitCost wins';
+  assert (select packing->>'pcsPerBale' from public.supplier_order_plan_line l join public.item_master i on i.id=l.item_id where i.item_code='MATT-KING') = '90', 'packing stored';
+  assert (select packing from public.supplier_order_plan_line l join public.item_master i on i.id=l.item_id where i.item_code='HAVAS-FG') is null, 'no packing on normal line';
   raise notice 'OK bundle_line_cost';
 end $$;
 rollback;
