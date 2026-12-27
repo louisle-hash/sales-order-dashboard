@@ -62,6 +62,9 @@ Deno.serve(async (req) => {
   if (startErr) return json({ error: startErr.message }, startErr.code === "42501" ? 403 : 400);
 
   try {
+    // Route per collection / BOM picks reach bom_header only when the BOM choice is re-applied (Agent 2, 102100).
+    const { error: bomErr } = await sb.rpc("apply_bom_choices");
+    if (bomErr) throw new Error(`apply_bom_choices: ${bomErr.message}`);
     const { data: run, error: runErr } = await sb.from("mrp_run").select("parameters, forecast_version_id").eq("id", runId).single();
     if (runErr) throw new Error(runErr.message);
 

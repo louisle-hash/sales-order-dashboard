@@ -10,7 +10,7 @@
 // Every mattress lists its whole BOM: set parts plus the other materials (U121).
 import { rest, restAll } from "./supabase";
 
-export type Status = "short" | "excess" | "ok" | "none";
+export type Status = "short" | "excess" | "ok" | "none" | "nobom";
 export interface Po { poNumber: string; qty: number; eta: string | null; overdue: boolean }
 export interface Cover {
   itemId: string; code: string; name: string; supplier: string; avgDemand: number; onTheWay: number; stock: number;
@@ -60,9 +60,12 @@ export async function loadMattressSupply(): Promise<MattressData | null> {
 
   // Forecast per mattress per month, net of finished-goods stock (used first).
   const fcRaw = new Map<string, number[]>();
+  // U127: like the engine (bundle.ts firstFrac), the run month counts only the days left from the run date.
+  const rd = new Date(`${runDate}T00:00:00Z`), dim = new Date(Date.UTC(rd.getUTCFullYear(), rd.getUTCMonth() + 1, 0)).getUTCDate();
+  const firstFrac = H[0] === runMonth ? (dim - rd.getUTCDate() + 1) / dim : 1;
   for (const f of fc) { const i = idx.get(ym(f.demand_month)); if (i == null || !f.item_id) continue; const a = fcRaw.get(f.item_id) || H.map(() => 0); a[i] += n(f.final_qty); fcRaw.set(f.item_id, a); }
   const fcNet = new Map<string, number[]>();
-  for (const [id, a] of fcRaw) { let s = stockOf.get(id) || 0; fcNet.set(id, a.map((q) => { const u = Math.min(s, q); s -= u; return q - u; })); }
+  for (const [id, a] of fcRaw) { let s = stockOf.get(id) || 0; fcNet.set(id, a.map((q0, i) => { const q = i === 0 ? q0 * firstFrac : q0; const u = Math.min(s, q); s -= u; return q - u; })); }
 
   // Components per mattress: whole BOM (explosion) + set parts from the bundle list.
   const comps = new Map<string, Map<string, { qty: number; inSet: boolean }>>();
@@ -137,7 +140,7 @@ export async function loadMattressSupply(): Promise<MattressData | null> {
       itemId: id, code: it.item_code, name: it.item_name || "", bundle: !!bs,
       source: bs ? bs.supplier_name : it.is_make ? "make" : ownSup || (it.is_buy ? "buy" : ""), // U123
       avgForecast: a.reduce((x, y) => x + y, 0) / (H.length || 1), stock: stockOf.get(id) || 0,
-      status: !live.length ? "none" : compShort ? "short" : compExcess === live.length ? "excess" : "ok",
+      status: !components.length ? "nobom" : !live.length ? "none" : compShort ? "short" : compExcess === live.length ? "excess" : "ok",
       firstShort: worst?.firstShort || null, coverTo: worst ? (worst.firstShort ? worst.coverTo : live.map((x) => x.coverTo || "").sort()[0] || null) : null,
       components, compShort, compExcess,
     });
@@ -147,4 +150,4 @@ export async function loadMattressSupply(): Promise<MattressData | null> {
   cache = { key, at: Date.now(), data };
   return data;
 }
-export const rank = (s: Status) => (s === "short" ? 0 : s === "excess" ? 1 : s === "ok" ? 2 : 3);
+export const rank = (s: Status) => (s === "short" ? 0 : s === "nobom" ? 1 : s === "excess" ? 2 : s === "ok" ? 3 : 4);

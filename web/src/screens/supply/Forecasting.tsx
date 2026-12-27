@@ -9,6 +9,7 @@ import { savePart, LIFECYCLE_VI, type PartRow } from "../../lib/partMaster";
 import { forecastWorkbook } from "../../lib/forecastExcel";
 import { approvedForecast, publishForecast } from "../plan/planModule";
 import PartDrill from "./PartDrill";
+import { loadRoutes, saveCollectionRoute, ROUTE_LABEL, type Route, type RouteData } from "../../lib/productionRoute";
 import { buildForecast, monthTotals, type Cell, type ForecastLine } from "../../lib/forecastPlan";
 import { isEn, monShort } from "../../lib/i18n";
 import { moneyShort, qtyFmt, sum, type ForecastSettingsData } from "../../lib/supplyCommon";
@@ -61,6 +62,32 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
   const categories = useMemo(() => [...new Set(parts.map((p) => p.declaredCategory).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })), [parts]);
   const partOf = (l: ForecastLine) => parts.find((p) => p.partNumber === l.partNumber && (p.uom || "—") === l.uom) || parts.find((p) => p.partNumber === l.partNumber);
   const [saving, setSaving] = useState(""), [msg, setMsg] = useState(""), [err, setErr] = useState("");
+  /* Louis 2026-12-27 15:37 UTC: production route per collection (AS makes it / semi-finished BTP from Havas). */
+  const [routes, setRoutes] = useState<RouteData | null>(null);
+  useEffect(() => { loadRoutes().then(setRoutes).catch(() => setRoutes(null)); }, []);
+  const groupCollection = (ls: ForecastLine[], name: string) => { for (const l of ls) { const c = routes?.byPart.get(l.partNumber.toUpperCase())?.collection; if (c) return c; } return name && !/^chưa/i.test(name) ? name : ""; };
+  const setRoute = async (collection: string, v: string) => {
+    setSaving(`route:${collection}`); setErr(""); setMsg("");
+    try {
+      await saveCollectionRoute(collection, (v || null) as Route | null);
+      setRoutes(await loadRoutes());
+      window.dispatchEvent(new Event("planning-data-changed"));
+      setMsg(v ? (en ? `${collection}: ${ROUTE_LABEL[v as Route][1]}. The BOM screen now only allows BOMs of this route.` : `${collection}: ${ROUTE_LABEL[v as Route][0]}. Màn BOM chỉ cho chọn BOM đúng phương thức này.`) : (en ? `${collection}: route cleared (follows the chosen BOM).` : `${collection}: bỏ chọn phương thức (theo BOM đang chọn).`));
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setSaving(""); }
+  };
+  const routeSelect = (ls: ForecastLine[], name: string) => {
+    const col = groupCollection(ls, name); if (!col || !routes) return null;
+    const cur = routes.byCollection.get(col.toUpperCase()) || "";
+    const overrides = ls.filter((l) => routes.byPart.get(l.partNumber.toUpperCase())?.source === "part").length;
+    return (
+      <select className={`fc-route ${cur}`} value={cur} disabled={!partsImport || !!saving} title={en ? "Production route of this collection" : "Phương thức sản xuất của collection"} onClick={(e) => e.stopPropagation()} onChange={(e) => void setRoute(col, e.target.value)}>
+        <option value="">{en ? "Route: follow BOM" : "PT: theo BOM"}</option>
+        <option value="as_make">{en ? ROUTE_LABEL.as_make[1] : ROUTE_LABEL.as_make[0]}</option>
+        <option value="havas_btp">{en ? ROUTE_LABEL.havas_btp[1] : ROUTE_LABEL.havas_btp[0]}</option>
+        {overrides ? <option disabled value="x">{en ? `${overrides} part(s) set separately` : `${overrides} mã đặt riêng`}</option> : null}
+      </select>
+    );
+  };
   const [approveNotes, setApproveNotes] = useState<string[]>([]);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(""), 5000); return () => clearTimeout(t); }, [msg]);
   const setCategory = async (l: ForecastLine, v: string) => {
@@ -361,7 +388,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
                 const t = monthTotals(g.lines, plan.targetMonths);
                 return [
                   <tr key={`${g.key}-subtotal`} className="forecast-product-subtotal">
-                    <td colSpan={3}><div className="fc-group-head">{partsImport ? <button type="button" className="fc-group-retire" disabled={!!saving} title={en ? "Discontinue whole group" : "Khai tử cả nhóm"} aria-label={en ? "Discontinue whole group" : "Khai tử cả nhóm"} onClick={(e) => { e.stopPropagation(); retireGroup(g.productName, g.category, g.lines); }}>{saving === `grp:${g.productName}` ? "…" : <Ban size={12} strokeWidth={2.4} />}</button> : null}<div><strong>{g.productName}</strong><span>{g.category} · {g.lines.length} Part</span></div></div></td>
+                    <td colSpan={3}><div className="fc-group-head">{partsImport ? <button type="button" className="fc-group-retire" disabled={!!saving} title={en ? "Discontinue whole group" : "Khai tử cả nhóm"} aria-label={en ? "Discontinue whole group" : "Khai tử cả nhóm"} onClick={(e) => { e.stopPropagation(); retireGroup(g.productName, g.category, g.lines); }}>{saving === `grp:${g.productName}` ? "…" : <Ban size={12} strokeWidth={2.4} />}</button> : null}<div><strong>{g.productName}</strong><span>{g.category} · {g.lines.length} Part</span></div>{routeSelect(g.lines, g.productName)}</div></td>
                     {years.map((y) => [...ym(y).map((m) => <td key={m}><Value total cell={t[m]} /></td>), <td key={`t${y}`}>{yearTotal(g.lines, y)}</td>])}
                     <td>{grand(g.lines)}</td>
                   </tr>,
