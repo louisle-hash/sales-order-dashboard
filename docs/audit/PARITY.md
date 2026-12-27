@@ -831,7 +831,7 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U135 | P2 | MỞ (giao diện) | Cảnh báo MRP mới "BOM BTP thiếu Cover hoặc Foam Box" chưa có bản tiếng Anh |
+| U135 | P2 | ĐÃ SỬA (`3daaaac`, kiểm lần 59) | Cảnh báo MRP mới "BOM BTP thiếu Cover hoặc Foam Box" chưa có bản tiếng Anh |
 
 ## 8. Chưa kiểm tra được
 
