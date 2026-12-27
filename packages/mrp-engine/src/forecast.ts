@@ -159,6 +159,35 @@ function forecastFrom(
       mixFor = (it) => mixOf(series, it.itemCode, codes, cutoff);
     }
     void modelKey;
+    if (settings.baseMethod === "chain_prev_month") {
+      // Louis's Excel: share over the 3 months ending at the cutoff; model qty of the cutoff month;
+      // first month × its factor, then each month = previous month × its factor (chained). No rounding.
+      const last3 = monthRange(addMonths(cutoff, -2), cutoff);
+      const shareCodes = borrowed ? src! : group;
+      const modelNow = modelQty(series, baseCodes, cutoff);
+      const model3 = sum(last3.map((m) => modelQty(series, baseCodes, m)));
+      const share = new Map<string, number>();
+      if (borrowed) {
+        // borrowed history: share by size rank of the source model, spread over target items of that rank
+        const count = new Map<number, number>();
+        for (const it of group) count.set(it.sizeRank ?? 90, (count.get(it.sizeRank ?? 90) ?? 0) + 1);
+        const byRank = new Map<number, number>();
+        for (const s of shareCodes) byRank.set(s.sizeRank ?? 90, (byRank.get(s.sizeRank ?? 90) ?? 0) + sum(last3.map((m) => series.get(s.itemCode)?.get(m) ?? 0)));
+        for (const it of group) share.set(it.itemCode, model3 > 0 ? (byRank.get(it.sizeRank ?? 90) ?? 0) / Math.max(count.get(it.sizeRank ?? 90) ?? 1, 1) / model3 : 0);
+      } else {
+        for (const it of group) share.set(it.itemCode, model3 > 0 ? sum(last3.map((m) => series.get(it.itemCode)?.get(m) ?? 0)) / model3 : 0);
+      }
+      for (const it of group) {
+        const mix = share.get(it.itemCode) ?? 0;
+        let v = modelNow * mix;
+        for (const m of months) {
+          const f = seasonOf(settings, m);
+          v = Math.max(v * f, 0);
+          out.push({ itemCode: it.itemCode, month: m, statisticalQty: Math.round(v * 1e4) / 1e4, baseRunRate: modelNow, mix, seasonFactor: f });
+        }
+      }
+      continue;
+    }
     for (const it of group) {
       const mix = mixFor(it);
       for (const m of months) {

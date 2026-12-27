@@ -42,7 +42,13 @@ export interface ForecastSettings {
    *  - "avg3": average of the last 3 months (zeros included), de-seasonalised.
    *  - "avg6": average of the last 6 months, de-seasonalised.
    */
-  baseMethod: "cutoff_month" | "avg3" | "avg6";
+  /**
+   * chain_prev_month (Louis's Excel, 2026-12-27): first forecast month = model qty of the cutoff month
+   * × the item's share of the model over the last 3 months × factor of that month; each later month =
+   * previous forecast × its factor (factors = growth vs the previous month). No rounding.
+   * cutoff_month / avg3 / avg6: base × mix × factor relative to the average month, rounded up.
+   */
+  baseMethod: "chain_prev_month" | "cutoff_month" | "avg3" | "avg6";
   /** Divide each history month by its own seasonal factor before computing the base (default true). false = old dashboard rule. */
   deseasonalise?: boolean;
   /** Months used by the backtest that measures forecast error (feeds safety stock). */

@@ -56,6 +56,7 @@ test("runForecastFromSales returns a version covering the run month onward", () 
     runDate: "2026-12-26",
     horizonMonths: 13,
     seasonality: [1, 1, 1.6, 0.81, 0.99, 1, 1.08, 1.06, 0.91, 0.85, 1.2, 1],
+    baseMethod: "cutoff_month",
   });
   assert.equal(v.cutoff_month, "2026-07");
   assert.equal(v.start_month, "2026-12");
@@ -107,4 +108,19 @@ test("a target factor of 0 gives no forecast; a 0 factor on the cutoff month div
   const r = buildForecast([{ itemCode: "A", month: "2026-07", qty: 50 }], [{ itemCode: "A", forecastEnabled: true }],
     { cutoffMonth: "2026-07", horizonMonths: 2, seasonality, baseMethod: "cutoff_month" });
   assert.deepEqual(r.map((l) => l.statisticalQty), [0, 50]);
+});
+
+test("chain_prev_month (Louis's Excel): cutoff qty × 3-month share, then × factor month by month, no rounding", () => {
+  const sales = [];
+  // model: Q sells 6,6,6 and K 2,2,2 in Sep–Nov 2026 → share Q 75%, K 25%; Nov model qty 8
+  for (const mm of ["09", "10", "11"]) sales.push(sale("EF11-Q", `2026-${mm}-10`, 6), sale("EF11-K", `2026-${mm}-12`, 2));
+  sales.push({ product: "EF11-K", shippedQty: 0, revenue: 1, itemFulfilled: "2026-11-30" });
+  const f = [1, 1.1, 1.35, 0.8, 1.15, 0.9, 1.05, 1.1, 1.2, 0.8, 1.05, 0.8];
+  const v = runForecastFromSales(sales, parts, { runDate: "2026-12-27", horizonMonths: 4, seasonality: f });
+  assert.equal(v.cutoff_month, "2026-11");
+  const q = v.lines.filter((l) => l.item_code === "EF11-Q").map((l) => [l.month, l.statistical_qty]);
+  // 8 × 0.75 = 6 → Dec ×0.8 = 4.8 → Jan ×1 = 4.8 → Feb ×1.1 = 5.28 → Mar ×1.35 = 7.128
+  assert.deepEqual(q, [["2026-12", 4.8], ["2027-01", 4.8], ["2027-02", 5.28], ["2027-03", 7.128]]);
+  const k = v.lines.find((l) => l.item_code === "EF11-K" && l.month === "2026-12");
+  assert.equal(k?.statistical_qty, 1.6);
 });

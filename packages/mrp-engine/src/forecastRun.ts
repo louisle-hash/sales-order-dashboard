@@ -69,7 +69,7 @@ export function runForecastFromSales(
     cutoffMonth: cutoff,
     horizonMonths: horizonFromCutoff,
     seasonality,
-    baseMethod: opts.baseMethod ?? "cutoff_month",
+    baseMethod: opts.baseMethod ?? "chain_prev_month",
     backtestMonths: 6,
   };
   const forecast = buildForecast(prep.history, prep.items, settings).filter((l) => l.month >= runMonth);
@@ -80,8 +80,8 @@ export function runForecastFromSales(
     cutoff_month: cutoff,
     start_month: runMonth,
     end_month: endMonth,
-    algorithm_key: `old_dashboard_${settings.baseMethod}`,
-    algorithm_parameters: { seasonality, historyMappings: opts.historyMappings ?? [], baseMethod: settings.baseMethod, deseasonalise: true, cutoffMonth: cutoff, backtestMonths: 6 },
+    algorithm_key: settings.baseMethod === "chain_prev_month" ? "excel_chain_prev_month" : `old_dashboard_${settings.baseMethod}`,
+    algorithm_parameters: { seasonality, historyMappings: opts.historyMappings ?? [], baseMethod: settings.baseMethod, deseasonalise: settings.baseMethod !== "chain_prev_month", factorMeaning: settings.baseMethod === "chain_prev_month" ? "growth_vs_previous_month" : "relative_to_average_month", cutoffMonth: cutoff, backtestMonths: 6 },
     data_through_date: prep.dataThroughDate,
     lines: forecast.map((l) => ({
       item_code: l.itemCode,
