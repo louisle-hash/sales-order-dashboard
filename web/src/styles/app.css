@@ -11803,10 +11803,24 @@ button svg {
 .forecast-tabs { margin-bottom: 8px; }
 .forecast-tabs a { padding: 7px 14px; }
 .forecast-toolbar .forecast-search { max-width: 300px; } .forecast-toolbar > select { max-width: 190px; }
-@media (min-width: 1200px) {
+@media (min-width: 1500px) {
   .forecasting-page .forecast-toolbar { flex-wrap: nowrap; }
   .forecasting-page .forecast-toolbar .forecast-search { flex: 1 1 160px; min-width: 140px; width: auto; }
   .forecasting-page .forecast-toolbar .forecast-table-actions { flex-wrap: nowrap; flex: none; }
-  .forecasting-page .forecast-toolbar .forecast-legend small { display: none; }
 }
 .forecasting-page .forecast-compact-head { row-gap: 6px; }
+
+/* U68-U71 */
+.forecast-mrp-name { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.forecast-notes { margin: 8px 12px; padding: 8px 12px; border: 1px solid #f3c58b; border-radius: 8px; background: #fffaf2; color: #7c2d12; font-size: 12px; }
+.forecast-notes summary { cursor: pointer; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+.forecast-notes summary button { border: 0; background: none; color: #7c2d12; font-size: 16px; line-height: 1; cursor: pointer; }
+.forecast-notes ul { margin: 6px 0 0; padding-left: 18px; max-height: 240px; overflow: auto; }
+.forecast-compact-head { position: relative; }
+.forecast-compact-head .fch-info { position: static; }
+.forecast-compact-head .fch-tip { top: 100%; left: 0; width: min(460px, 100%); max-width: none; margin-top: 4px; }
+.fch-tip .fch-tip-legend { display: block; margin-top: 4px; color: #486581; }
+@media (max-width: 600px) {
+  .fch-chip { white-space: normal; flex-wrap: wrap; max-width: 100%; }
+  .forecast-mrp-name { max-width: 120px; }
+}
