@@ -125,7 +125,9 @@ export function runMrp(input: MrpInput): MrpResult {
       supplierCode: null,
       month: b.firstMonth,
       qty,
-      message: b.status === "missing_route_bom"
+      message: b.status === "btp_incomplete"
+        ? `${b.itemCode}: collection chọn đặt BTP từ Havas nhưng BOM BTP thiếu Cover hoặc Foam Box; MRP vẫn đặt Havas theo BOM này (forecast ${qty}). Cần kiểm tra/bổ sung BOM đặt BTP từ HV.`
+        : b.status === "missing_route_bom"
         ? b.route === "havas_btp"
           ? `${b.itemCode}: collection chọn đặt BTP từ Havas nhưng chưa có BOM đặt BTP từ HV, nên vật tư của mã này (forecast ${qty}) chưa được tính. Cần bổ sung BOM đặt BTP từ HV.`
           : `${b.itemCode}: collection chọn tự sản xuất tại AS nhưng chưa có BOM sản xuất tại AS, nên vật tư của mã này (forecast ${qty}) chưa được tính. Cần bổ sung BOM sản xuất tại AS.`

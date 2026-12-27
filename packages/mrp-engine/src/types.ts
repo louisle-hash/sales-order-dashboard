@@ -237,7 +237,7 @@ export interface MrpInput {
 
 export interface BomIssue {
   itemCode: string;
-  status: "missing" | "needs_selection" | "missing_route_bom";
+  status: "missing" | "needs_selection" | "missing_route_bom" | "btp_incomplete"; // btp_incomplete: planned, only flagged
   /** production route set for the item's collection, when the status is missing_route_bom */
   route?: "as_make" | "havas_btp";
   firstMonth: Month | null;
