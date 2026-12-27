@@ -110,6 +110,7 @@ export function SyncTab({ rows, fileName, onSynced }: { rows: SalesRow[]; fileNa
     try {
       const res = await uploadSales(fileName, rows, (done, total) => setSync({ status: "uploading", done, total, message: "" }));
       setSync({ status: "success", done: rows.length, total: rows.length, message: res.kept ? (isEn() ? `Upload to Supabase complete. Kept ${num1.format(res.kept)} rows from earlier months not in this file (${num1.format(res.total)} rows in total).` : `Tải dữ liệu lên Supabase hoàn tất. Giữ lại ${num1.format(res.kept)} dòng của các tháng không có trong file (tổng ${num1.format(res.total)} dòng).`) : "" });
+      window.dispatchEvent(new Event("planning-data-changed"));
       onSynced?.();
     } catch (e) { setSync({ status: "error", done: 0, total: 0, message: e instanceof Error ? e.message : String(e) }); }
   };

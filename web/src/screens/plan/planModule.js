@@ -122,13 +122,25 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const n0 = (v) => new Intl.NumberFormat(loc()).format(Math.round(Number(v) || 0));
 const usd = (v) => "$" + new Intl.NumberFormat(loc()).format(Math.round(Number(v) || 0));
 const num = (v) => (v == null || v === "" ? null : Number(v));
+const V = (vi, en) => (isEn() ? en : vi); // whole phrases that mix text and numbers inside markup
+const days = (n) => V(`${n} ngày`, `${n} days`);
+/* MRP engine alert messages are Vietnamese (packages/mrp-engine); English view rewrites the known shapes. */
+const ALERT_EN = [
+  [/^PO (.+?) quá ngày về dự kiến \((.+?)\), còn (.+?) chưa nhận\. Cần NCC xác nhận ETA mới\.$/, "PO $1 is past its expected arrival ($2), $3 still not received. The supplier must confirm a new ETA."],
+  [/^Mã (.+?) có nhu cầu nhưng chưa gán NCC \(chính sách mua: MOQ, bội số\.\.\.\)\.$/, "Item $1 has demand but no supplier assigned (purchasing policy: MOQ, multiple...)."],
+  [/^Mã (.+?): NCC (.+?) chưa khai báo leadtime\.$/, "Item $1: supplier $2 has no lead time."],
+  [/^(.+?) tháng (.+?): tồn dự kiến (.+?) vượt mức tối đa (.+?) \(tồn an toàn \+ (.+?) tháng\)\. Cân nhắc dời PO đang về\.$/, "$1 month $2: projected stock $3 exceeds the maximum $4 (safety stock + $5 months). Consider moving open POs."],
+  [/^(.+?): hết hàng từ tháng (.+?) \(thiếu tối đa (.+?)\); đặt mới phải mất (.+?) ngày\. Cần expedite PO đang về hoặc điều chuyển hàng\.$/, "$1: out of stock from $2 (short up to $3); a new order takes $4 days. Expedite open POs or transfer stock."],
+  [/^(.+?): tồn dự kiến xuống (.+?) \(dưới tồn an toàn (.+?)\) từ tháng (.+?), (.+?) tháng chưa kịp đặt mới\. Chưa hết hàng; theo dõi hoặc kéo sớm PO đang về\.$/, "$1: projected stock falls to $2 (below safety stock $3) from $4, $5 months before a new order can arrive. Not out of stock yet; monitor or pull open POs forward."],
+];
+const alertText = (m) => { const t = String(m ?? "").replace(/(\d{4})-(\d{2})(?!-)/g, (x, y, mm) => mlabL(`${y}-${mm}`)); if (!isEn()) return t; for (const [re, en] of ALERT_EN) if (re.test(t)) return t.replace(re, en); return t; };
 const iso = (d) => (d ? String(d).slice(0, 10) : null);
 const ym = (d) => (d ? String(d).slice(0, 7) : null);
 const dmy = (d) => { if (!d) return "—"; const [y, m, dd] = iso(d).split("-"); return isEn() ? `${m}/${dd}/${y}` : `${dd}/${m}/${y}`; };
 const dm = (d) => { if (!d) return "—"; const [, m, dd] = iso(d).split("-"); return isEn() ? `${m}/${dd}` : `${dd}/${m}`; };
 const mlab = (m) => { const [y, mm] = ym(m).split("-"); return isEn() ? `${monShort(+mm)} ${y.slice(2)}` : `T${+mm}/${y.slice(2)}`; };
 const mlabL = (m) => { const [y, mm] = ym(m).split("-"); return isEn() ? `${monShort(+mm)} ${y}` : `Tháng ${+mm}/${y}`; };
-const dnum = (d) => { const [y, m, dd] = iso(d).split("-").map(Number); return Date.UTC(y, m - 1, dd) / 864e5; };
+const dnum = (d) => { if (!d) return NaN; const [y, m, dd] = iso(d).split("-").map(Number); return Date.UTC(y, m - 1, dd) / 864e5; };
 const addDays = (d, k) => new Date((dnum(d) + k) * 864e5).toISOString().slice(0, 10);
 const todayLocal = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
 const ageDays = (d) => (d ? dnum(todayLocal()) - dnum(iso(d)) : null);
@@ -244,7 +256,7 @@ function planMonths(p) {
   const needDay = D().cycle?.need_day || D().settings?.need_day || 7;
   const lt = Number(p.supplier?.lead_time_days) || 0;
   const fromJson = Array.isArray(p.months) ? p.months.map((m) => ({
-    month: ym(m.month), zone: m.zone, needDate: iso(m.needDate || m.need_date), arrivalDate: iso(m.arrivalDate || m.arrival_date), orderByDate: iso(m.orderByDate || m.order_by_date),
+    month: ym(m.month), zone: m.zone, needDate: iso(m.needDate || m.need_date), arrivalDate: iso(m.arrivalDate || m.arrival_date || m.needDate || m.need_date), orderByDate: iso(m.orderByDate || m.order_by_date),
   })).filter((m) => m.month) : [];
   if (fromJson.length) return fromJson.filter((m) => m.zone !== "locked");
   const seen = new Map();
@@ -269,10 +281,10 @@ function deadline(p) {
   if (p.status === "sent") return { k: "sent", txt: `Đã gửi ${dm(p.sent_at)}`, cls: "green", ico: "check" };
   if (!f) return { k: "none", txt: "Không có PO kỳ này", cls: "gray", ico: "clock" };
   const left = dnum(f.orderByDate) - dnum(todayLocal());
-  if (left < 0) return { k: "over", left, txt: `Quá hạn ${-left} ngày`, cls: "red", ico: "alert" };
+  if (left < 0) return { k: "over", left, txt: V(`Quá hạn ${-left} ngày`, `${-left} days overdue`), cls: "red", ico: "alert" };
   if (left === 0) return { k: "soon", left, txt: "Hạn hôm nay", cls: "amber", ico: "clock" };
-  if (left <= 2) return { k: "soon", left, txt: `Còn ${left} ngày`, cls: "amber", ico: "clock" };
-  return { k: "ok", left, txt: `Còn ${left} ngày`, cls: "", ico: "clock" };
+  if (left <= 2) return { k: "soon", left, txt: V(`Còn ${left} ngày`, `${left} days left`), cls: "amber", ico: "clock" };
+  return { k: "ok", left, txt: V(`Còn ${left} ngày`, `${left} days left`), cls: "", ico: "clock" };
 }
 const stLabel = (s) => ({ draft: "Nháp", locked: "Đã chốt", sent: "Đã gửi NCC" }[s] || s);
 const D = () => S.data.plan;
@@ -289,8 +301,8 @@ function renderRail() {
   const over = D().plans.filter((p) => deadline(p).k === "over"), soon = D().plans.filter((p) => deadline(p).k === "soon");
   r.style.display = "flex";
   const set = (bg, bd, fg, html) => { r.style.background = bg; r.style.borderColor = bd; r.style.color = fg; r.innerHTML = html; };
-  if (over.length) set("#fdecec", "#f0caca", "#8a1c1c", `${ic("alert")}<span><b>Quá hạn đặt PO:</b> ${over.map((p) => `${esc(p.supplier?.supplier_name)} (hạn ${dm(firmOf(p).orderByDate)})`).join(", ")}. Hàng có thể về trễ ngày cần.</span>`);
-  else if (soon.length) set("#fff3de", "#ead3ae", "#7a4a00", `${ic("clock")}<span><b>Sắp đến hạn PO:</b> ${soon.map((p) => `${esc(p.supplier?.supplier_name)} ${deadline(p).txt.toLowerCase()} (hạn ${dm(firmOf(p).orderByDate)})`).join(" · ")}</span>`);
+  if (over.length) set("#fdecec", "#f0caca", "#8a1c1c", `${ic("alert")}<span><b>Quá hạn đặt PO:</b> ${over.map((p) => `${esc(p.supplier?.supplier_name)} (${V("hạn", "due")} ${dm(firmOf(p).orderByDate)})`).join(", ")}. Hàng có thể về trễ ngày cần.</span>`);
+  else if (soon.length) set("#fff3de", "#ead3ae", "#7a4a00", `${ic("clock")}<span><b>Sắp đến hạn PO:</b> ${soon.map((p) => `${esc(p.supplier?.supplier_name)} ${deadline(p).txt.toLowerCase()} (${V("hạn", "due")} ${dm(firmOf(p).orderByDate)})`).join(" · ")}</span>`);
   else if (D().plans.every((p) => p.status === "sent")) set("#e8f4ec", "#c1dfca", "#1f5a35", `${ic("check")}<span>Đã gửi PO kỳ này cho tất cả nhà cung cấp.</span>`);
   else r.style.display = "none";
 }
@@ -321,7 +333,7 @@ function emptyInstall() {
 function emptyRun() {
   const L = D().lastRun;
   return `<section class="empty-state"><h3>Chưa có kết quả MRP</h3>
-    <p>${L && L.status === "failed" ? `Lần chạy gần nhất (${dmy(L.created_at)}) bị lỗi: ${esc(L.error_message || "không rõ")}.` : "Chưa có lần chạy MRP nào hoàn tất."} Vào màn <a href="#chay-mrp">Chạy MRP</a> để chạy kỳ đầu tiên.</p>
+    <p>${L && L.status === "failed" ? V(`Lần chạy gần nhất (${dmy(L.created_at)}) bị lỗi: ${esc(L.error_message || "không rõ")}.`, `The last run (${dmy(L.created_at)}) failed: ${esc(L.error_message || "unknown")}.`) : V("Chưa có lần chạy MRP nào hoàn tất.", "No MRP run has finished yet.")} ${V(`Vào màn <a href="#chay-mrp">Chạy MRP</a> để chạy kỳ đầu tiên.`, `Go to <a href="#chay-mrp">Run MRP</a> to run the first cycle.`)}</p>
     ${issuesList()}</section>`;
 }
 function issuesList() {
@@ -360,17 +372,17 @@ function vOverview() {
   <div class="grid-2"><section class="panel"><div class="panel-head"><div><h2>Hạn đặt PO theo nhà cung cấp</h2><p>Thanh: từ ngày đặt PO tới ngày hàng về kho. Vạch đỏ là hôm nay.</p></div><div class="legend"><span><i style="background:#f6c77d"></i>Lead time của PO kỳ này</span><span><i style="background:#c73737;width:3px"></i>Hôm nay</span></div></div>
     <div class="deadlines">${ps.length ? ps.map(dlRow).join("") : `<p class="note">Chưa có kế hoạch NCC cho kỳ này.</p>`}</div></section>
   <section class="panel rule"><div class="panel-head"><div><h2>Cách app chọn tháng đặt PO</h2><p>Áp dụng như nhau cho mọi nhà cung cấp</p></div></div><ol><li>Hạn đặt của tháng M = <b>ngày ${c?.need_day || 7} tháng M − lead time</b>.</li><li>Tháng có hạn đặt <b>đã qua</b> → khoá, chỉ theo dõi PO đang về.</li><li>Tháng đầu tiên có hạn đặt <b>trước kỳ sau</b> (${c?.cycle_days || 30} ngày) → <b>PO</b>.</li><li>Các tháng sau → <b>forecast</b> gửi kèm để NCC chuẩn bị.</li></ol>
-    <div class="ex"><span>Kỳ này</span><br>${ps.map((p) => { const f = firmOf(p); return `${esc(p.supplier?.supplier_name)} (LT ${p.supplier?.lead_time_days} ngày): ${f ? `PO <b>${mlabL(f.month)}</b>, hạn ${dmy(f.orderByDate)}` : "không có PO"}`; }).join("<br>") || "—"}</div></section></div>
+    <div class="ex"><span>Kỳ này</span><br>${ps.map((p) => { const f = firmOf(p); return `${esc(p.supplier?.supplier_name)} (LT ${days(p.supplier?.lead_time_days)}): ${f ? `PO <b>${mlabL(f.month)}</b>, ${V("hạn", "due")} ${dmy(f.orderByDate)}` : V("không có PO", "no PO")}`; }).join("<br>") || "—"}</div></section></div>
   <div class="grid-2"><section class="panel"><div class="panel-head"><div><h2>Hàng dự kiến về kho theo tháng</h2><p>Số lượng. Đặc: PO kỳ này. Gạch chéo: forecast gửi NCC. Xám: PO đã đặt đang về.</p></div><div class="legend" id="lg1"></div></div><svg class="chart" id="ch1" role="img" aria-label="Biểu đồ cột chồng số lượng hàng về theo tháng và nhà cung cấp"></svg></section>
-  <section class="panel"><div class="panel-head"><div><h2>Cảnh báo từ MRP</h2><p>${P.alerts.length} cảnh báo chưa xử lý</p></div></div><div class="alerts">${P.alerts.length ? [...P.alerts].sort((a, b) => (a.severity === "high" ? 0 : 1) - (b.severity === "high" ? 0 : 1)).map((a) => `<div class="alert ${esc(a.severity)}">${ic("alert")}<div><b>${a.type === "expedite" ? (a.severity === "high" ? "Sắp hết hàng" : "Dưới tồn an toàn") : a.type === "excess" ? "Tồn dư" : a.type === "missing_lead_time" ? "Thiếu lead time" : "Thiếu chính sách NCC"} · ${esc(a.supplier?.supplier_name || "")}</b>${esc(String(a.message).replace(/(\d{4})-(\d{2})(?!-)/g, (x, y, m) => `T${+m}/${y}`))}</div></div>`).join("") : `<p class="note">Không có cảnh báo.</p>`}</div></section></div>`;
+  <section class="panel"><div class="panel-head"><div><h2>Cảnh báo từ MRP</h2><p>${P.alerts.length} cảnh báo chưa xử lý</p></div></div><div class="alerts">${P.alerts.length ? [...P.alerts].sort((a, b) => (a.severity === "high" ? 0 : 1) - (b.severity === "high" ? 0 : 1)).map((a) => `<div class="alert ${esc(a.severity)}">${ic("alert")}<div><b>${a.type === "expedite" ? (a.severity === "high" ? "Sắp hết hàng" : "Dưới tồn an toàn") : a.type === "excess" ? "Tồn dư" : a.type === "missing_lead_time" ? "Thiếu lead time" : "Thiếu chính sách NCC"} · ${esc(a.supplier?.supplier_name || "")}</b>${esc(alertText(a.message))}</div></div>`).join("") : `<p class="note">Không có cảnh báo.</p>`}</div></section></div>`;
 }
 function hero(eyebrow, title, desc) { return `<section class="hero"><div><span>${eyebrow}</span><h2>${esc(title)}</h2><p>${esc(desc)}</p></div></section>`; }
 function dlRow(p) {
   const f = firmOf(p), st = deadline(p);
-  if (!f) return `<div class="dl"><div><h3>${esc(p.supplier?.supplier_name)}</h3><small>Lead time ${p.supplier?.lead_time_days} ngày · không có PO kỳ này</small></div><div></div><div class="dl-act"><a class="secondary" style="text-decoration:none" href="#ke-hoach-ncc" data-sup="${esc(p.supplier_id)}">Mở kế hoạch</a></div></div>`;
-  const t0 = dnum(todayLocal()) - 15, t1 = Math.max(dnum(f.arrivalDate) + 10, t0 + 60), pct = (d) => Math.max(0, Math.min(100, ((dnum(d) - t0) / (t1 - t0)) * 100));
+  if (!f) return `<div class="dl"><div><h3>${esc(p.supplier?.supplier_name)}</h3><small>Lead time ${days(p.supplier?.lead_time_days)} · ${V("không có PO kỳ này", "no PO this cycle")}</small></div><div></div><div class="dl-act"><a class="secondary" style="text-decoration:none" href="#ke-hoach-ncc" data-sup="${esc(p.supplier_id)}">Mở kế hoạch</a></div></div>`;
+  const t0 = dnum(todayLocal()) - 15, t1 = Math.max(dnum(f.arrivalDate) + 10, t0 + 60), pct = (d) => Math.max(0, Math.min(100, ((dnum(d) - t0) / (t1 - t0)) * 100)) || 0;
   const a = pct(f.orderByDate), b = pct(f.arrivalDate), td = pct(todayLocal());
-  return `<div class="dl ${st.k}"><div><h3>${esc(p.supplier?.supplier_name)}</h3><small>Lead time ${esc(p.supplier?.lead_time_days)} ngày · PO ${mlabL(f.month)}</small><small>${(p.lines || []).filter((l) => ym(l.month) === f.month && qtyOf(l) > 0).length} mã · ${stLabel(p.status)}</small></div>
+  return `<div class="dl ${st.k}"><div><h3>${esc(p.supplier?.supplier_name)}</h3><small>Lead time ${days(esc(p.supplier?.lead_time_days))} · PO ${mlabL(f.month)}</small><small>${(p.lines || []).filter((l) => ym(l.month) === f.month && qtyOf(l) > 0).length} mã · ${stLabel(p.status)}</small></div>
     <div class="track"><div class="bar" style="left:0;right:0"></div><div class="bar firm" style="left:${a}%;width:${Math.max(1, b - a)}%"></div><div class="tick" style="left:${a}%"></div><span class="lbl" style="left:${Math.max(a, 8)}%">Hạn đặt ${dm(f.orderByDate)}</span><span class="lbl b" style="left:${Math.min(b, 90)}%">Về kho ${dm(f.arrivalDate)}</span><div class="tick today" style="left:${td}%"></div></div>
     <div class="dl-act"><span class="pill ${st.cls}">${ic(st.ico)}${st.txt}</span><a class="secondary" style="text-decoration:none" href="#ke-hoach-ncc" data-sup="${esc(p.supplier_id)}">Mở kế hoạch</a></div></div>`;
 }
@@ -393,7 +405,7 @@ function drawOverviewChart() {
     for (let v = 0; v <= max; v += step) { const y = pt + ih - (v / max) * ih; g += `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" stroke="#edf1f4"/><text x="${pl - 6}" y="${y + 3}" text-anchor="end">${n0(v)}</text>`; }
     rows.forEach((r, i) => {
       const cx = pl + (iw * (i + 0.5)) / months.length, x = cx - bw / 2; let y = pt + ih;
-      const parts = [{ c: OPENCOL, v: r.open, l: "PO đang về" }].concat(r.segs.map((s) => ({ c: s.zone === "firm" ? supColor(s.id) : `url(#h-${esc(s.id)})`, v: s.val, l: `${esc(s.name)} · ${s.zone === "firm" ? "PO kỳ này" : "forecast"}` })));
+      const parts = [{ c: OPENCOL, v: r.open, l: V("PO đang về", "Open POs") }].concat(r.segs.map((s) => ({ c: s.zone === "firm" ? supColor(s.id) : `url(#h-${esc(s.id)})`, v: s.val, l: `${s.name || ""} · ${s.zone === "firm" ? V("PO kỳ này", "PO this cycle") : "forecast"}` })));
       parts.forEach((p, k) => { if (p.v <= 0) return; const h = (p.v / max) * ih; y -= h; const top = parts.slice(k + 1).every((q) => q.v <= 0);
         g += `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(0, h - 2)}" rx="${top ? 3 : 0}" fill="${p.c}" data-t="${esc(mlabL(r.m))}|${esc(p.l)}|${n0(p.v)}|${n0(r.total)}"/>`; });
       if (i % (W < 520 ? 2 : 1) === 0) g += `<text x="${cx}" y="${H - 8}" text-anchor="middle">${mlab(r.m)}</text>`;
@@ -435,7 +447,7 @@ function vMrp() {
   ${fresh}${runPanel}
   <section class="panel"><div class="panel-head"><div><h2>Lượng cần nhận theo tháng</h2><p>Số trong ô = lượng đề xuất nhận về kho tháng đó. Bấm một dòng để xem chi tiết.</p></div><div class="legend"><span><i class="z-locked"></i>Đã khoá</span><span><i class="z-firm"></i>PO kỳ này</span><span><i class="z-reference"></i>Forecast</span><span style="color:#a32020;font-weight:700">Đỏ = thiếu hàng</span></div></div>
   <div class="table-wrap" style="max-height:560px"><table><thead><tr><th>Mã hàng</th><th class="num">LT</th><th class="num">Tồn AT</th>${months.map((m) => `<th class="num">${mlab(m)}</th>`).join("")}</tr></thead><tbody>
-  ${[...groups.values()].map((g) => `<tr class="grp"><td colspan="${3 + months.length}">${esc(g.sup?.supplier_name || "Chưa gán NCC")}${g.sup ? ` · LT ${esc(g.sup.lead_time_days)} ngày` : ""}</td></tr>` + g.items.map((it) => {
+  ${[...groups.values()].map((g) => `<tr class="grp"><td colspan="${3 + months.length}">${esc(g.sup?.supplier_name || "Chưa gán NCC")}${g.sup ? ` · LT ${days(esc(g.sup.lead_time_days))}` : ""}</td></tr>` + g.items.map((it) => {
     const byM = Object.fromEntries(it.months.map((r) => [ym(r.month), r]));
     return `<tr class="click${it.itemId === S.item ? " sel" : ""}" data-item="${esc(it.itemId)}" tabindex="0"><td>${esc(it.itemCode)}</td><td class="num">${esc(it.supplier?.lead_time_days ?? "")}</td><td class="num">${n0(it.months[0]?.safety_stock)}</td>${months.map((m) => { const r = byM[m]; if (!r) return "<td></td>"; const sh = Number(r.shortage) > 0; return `<td class="num c-${esc(r.zone)}${sh ? " c-short" : ""}">${sh ? "−" + n0(r.shortage) : Number(r.planned_receipt) ? n0(r.planned_receipt) : '<span class="muted">·</span>'}</td>`; }).join("")}</tr>`;
   }).join("")).join("")}</tbody></table></div></section>
@@ -444,7 +456,7 @@ function vMrp() {
 function renderDetail() {
   const it = D().items.find((i) => i.itemId === S.item), el = $("detail"); if (!it || !el) return;
   const ms = it.months;
-  el.innerHTML = `<div class="panel-head"><div><h2>${esc(it.itemCode)}</h2><p>${esc(it.name)} · ${esc(it.supplier?.supplier_name || "chưa gán NCC")} · LT ${esc(it.supplier?.lead_time_days ?? "?")} ngày · tồn an toàn ${n0(ms[0]?.safety_stock)}</p></div><div class="legend"><span><i style="background:#163e6c;height:3px"></i>Tồn cuối tháng</span><span><i style="background:#d97706;height:3px"></i>Tồn an toàn</span><span><i style="background:${OPENCOL}"></i>PO đang về</span><span><i style="background:#2f6da1"></i>Đề xuất nhận</span></div></div>
+  el.innerHTML = `<div class="panel-head"><div><h2>${esc(it.itemCode)}</h2><p>${esc(it.name)} · ${esc(it.supplier?.supplier_name || "chưa gán NCC")} · LT ${days(esc(it.supplier?.lead_time_days ?? "?"))} · tồn an toàn ${n0(ms[0]?.safety_stock)}</p></div><div class="legend"><span><i style="background:#163e6c;height:3px"></i>Tồn cuối tháng</span><span><i style="background:#d97706;height:3px"></i>Tồn an toàn</span><span><i style="background:${OPENCOL}"></i>PO đang về</span><span><i style="background:#2f6da1"></i>Đề xuất nhận</span></div></div>
   <svg class="chart" id="ch2" role="img" aria-label="Biểu đồ tồn dự kiến theo tháng"></svg>
   <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Tháng</th><th>Vùng</th><th>Hạn đặt</th><th class="num">Forecast</th><th class="num">Đơn hàng</th><th class="num">Nhu cầu</th><th class="num">PO đang về</th><th class="num">Cần thêm</th><th class="num">Đề xuất nhận</th><th class="num">Tồn cuối</th><th class="num">Kỳ trước gửi</th></tr></thead><tbody>
   ${ms.map((m) => `<tr><td>${mlabL(m.month)}</td><td><span class="zone z-${esc(m.zone)}"></span>${{ locked: "Khoá", firm: "PO kỳ này", reference: "Forecast" }[m.zone] || esc(m.zone)}</td><td>${dmy(m.order_by_date)}</td><td class="num">${n0(m.forecast_qty)}</td><td class="num">${n0(m.open_sales_qty)}</td><td class="num">${n0(m.gross_demand)}</td><td class="num">${n0(m.scheduled_receipts)}</td><td class="num">${n0(m.net_requirement)}</td><td class="num"><b>${n0(m.planned_receipt)}</b></td><td class="num${Number(m.projected_end) < 0 ? " c-short" : ""}">${n0(m.projected_end)}</td><td class="num">${m.previous_qty == null ? "—" : n0(m.previous_qty)}</td></tr>`).join("")}</tbody></table></div>`;
@@ -484,13 +496,13 @@ function vPlan() {
   for (const l of p.lines || []) { if (!items.has(l.item_id)) items.set(l.item_id, { l, cells: {} }); items.get(l.item_id).cells[ym(l.month)] = l; }
   const opens = Array.isArray(p.open_purchases) ? p.open_purchases : [];
   return `<div class="tabs" role="tablist">${P.plans.map((q) => { const s = deadline(q); return `<button class="tab${q.supplier_id === p.supplier_id ? " on" : ""}" data-tab="${esc(q.supplier_id)}" role="tab"><span class="dot" style="background:${s.k === "over" ? "#c73737" : s.k === "sent" ? "#1f7a45" : s.k === "soon" ? "#d97706" : "#9fb3c8"}"></span>${esc(q.supplier?.supplier_name)}</button>`; }).join("")}</div>
-  <section class="hero"><div><span>KẾ HOẠCH ĐẶT HÀNG CUỐN CHIẾU · ${esc((p.supplier?.supplier_name || "").toUpperCase())} · ${esc(p.doc_no)} · LẦN ${esc(p.revision)}</span><h2>${f ? `PO ${mlabL(f.month)}: ${n0(ft.qty)} sản phẩm, đặt trước ${dmy(f.orderByDate)}` : "Kỳ này không có PO"}</h2><p>Một file gửi ${esc(p.supplier?.supplier_name)} gồm PO${f ? ` cho ${mlabL(f.month)}` : ""} và forecast ${Math.max(0, months.length - 1)} tháng tiếp theo. ${editable ? "Số trong cột PO sửa được khi kế hoạch còn ở trạng thái nháp." : p.status === "draft" ? "Tài khoản này chỉ được xem." : "Kế hoạch đã chốt, chỉ xem."}</p></div>
+  <section class="hero"><div><span>KẾ HOẠCH ĐẶT HÀNG CUỐN CHIẾU · ${esc((p.supplier?.supplier_name || "").toUpperCase())} · ${esc(p.doc_no)} · LẦN ${esc(p.revision)}</span><h2>${f ? `PO ${mlabL(f.month)}: ${n0(ft.qty)} sản phẩm, đặt trước ${dmy(f.orderByDate)}` : "Kỳ này không có PO"}</h2><p>${V(`Một file gửi ${esc(p.supplier?.supplier_name)} gồm PO${f ? ` cho ${mlabL(f.month)}` : ""} và forecast ${Math.max(0, months.length - 1)} tháng tiếp theo.`, `One file for ${esc(p.supplier?.supplier_name)} with the PO${f ? ` for ${mlabL(f.month)}` : ""} and the forecast for the next ${Math.max(0, months.length - 1)} months.`)} ${editable ? "Số trong cột PO sửa được khi kế hoạch còn ở trạng thái nháp." : p.status === "draft" ? "Tài khoản này chỉ được xem." : "Kế hoạch đã chốt, chỉ xem."}</p></div>
     <div class="dl-act"><span class="pill ${st.cls}">${ic(st.ico)}${st.txt}</span><span class="pill gray">${stLabel(p.status)}</span><button class="secondary" id="xl">${ic("down")}Xuất Excel</button>
     ${can.approve() && p.status === "draft" ? `<button class="secondary" id="lock">${ic("lock")}Chốt kế hoạch</button>` : ""}
     ${can.approve() && p.status === "locked" ? `<button class="secondary" id="unlock">Mở lại</button><button class="primary" id="sent">${ic("send")}Đánh dấu đã gửi NCC</button>` : ""}</div></section>
-  <div class="doc-head"><div><small>Lead time</small><b>${esc(p.supplier?.lead_time_days)} ngày</b></div><div><small>Hạn đặt PO</small><b>${f ? dmy(f.orderByDate) : "—"}</b></div><div><small>Hàng về kho</small><b>${f ? dmy(f.arrivalDate) : "—"}</b></div><div><small>Giá trị PO</small><b>${ft.val ? usd(ft.val) : "Chưa có giá"}</b></div><div><small>Thể tích PO</small><b>${ft.cbm ? `${ft.cbm.toFixed(1)} m³ · ${ft.cont.toFixed(2)} cont` : "Chưa có m³"}</b></div></div>
+  <div class="doc-head"><div><small>Lead time</small><b>${days(esc(p.supplier?.lead_time_days))}</b></div><div><small>Hạn đặt PO</small><b>${f ? dmy(f.orderByDate) : "—"}</b></div><div><small>Hàng về kho</small><b>${f ? dmy(f.arrivalDate) : "—"}</b></div><div><small>Giá trị PO</small><b>${ft.val ? usd(ft.val) : "Chưa có giá"}</b></div><div><small>Thể tích PO</small><b>${ft.cbm ? `${ft.cbm.toFixed(1)} m³ · ${ft.cont.toFixed(2)} cont` : "Chưa có m³"}</b></div></div>
   <section class="panel"><div class="panel-head"><div><h2>Bảng gửi nhà cung cấp</h2><p>Dòng nhỏ dưới số: chênh lệch so với kế hoạch đã gửi kỳ trước.</p></div><div class="legend"><span><i class="z-firm"></i>PO (cam kết đặt)</span><span><i class="z-reference"></i>Forecast (tham khảo)</span></div></div>
-  <div class="table-wrap"><table><thead><tr><th>Mã hàng</th><th>Mã NCC</th><th class="num">MOQ / bội số</th>${months.map((m) => `<th class="num" style="${m.zone === "firm" ? "background:#fde7c2;color:#7a4a00" : ""}">${m.zone === "firm" ? "PO " : ""}${mlab(m.month)}<br><span style="font-weight:400;text-transform:none;letter-spacing:0">hạn ${dm(m.orderByDate)}</span></th>`).join("")}</tr></thead><tbody>
+  <div class="table-wrap"><table><thead><tr><th>Mã hàng</th><th>Mã NCC</th><th class="num">MOQ / bội số</th>${months.map((m) => `<th class="num" style="${m.zone === "firm" ? "background:#fde7c2;color:#7a4a00" : ""}">${m.zone === "firm" ? "PO " : ""}${mlab(m.month)}<br><span style="font-weight:400;text-transform:none;letter-spacing:0">${V("hạn", "due")} ${dm(m.orderByDate)}</span></th>`).join("")}</tr></thead><tbody>
   ${[...items.values()].map(({ l, cells }) => `<tr><td>${esc(l.item?.item_code)}</td><td class="muted">${esc(l.supplier_item_code || "")}</td><td class="num">${n0(l.moq_qty)} / ${n0(l.order_multiple)}</td>${months.map((m) => {
     const c = cells[m.month]; if (!c) return "<td></td>";
     const v = qtyOf(c), d = c.previous_qty == null ? null : v - Number(c.previous_qty);
@@ -715,7 +727,9 @@ async function onChange(e) {
     if (el.id === "impFile") { await importCheck(); return; }
     if (el.id === "impCreate") { if (S.imp) S.imp.createMissing = el.checked; if (S.imp?.parsed) { const f = S.imp; f.busy = "Đang kiểm tra lại…"; route(); try { f.result = await rpc("import_planning_template", { p: f.parsed.payload, p_dry_run: true, p_create_missing_items: !!f.createMissing }); } finally { f.busy = null; route(); } } return; }
     if (["ss-method", "ss-z", "ss-err", "ss-sigma"].includes(el.id)) {
-    const body = el.id === "ss-method" ? { default_safety_stock_method: el.value || null } : el.id === "ss-z" ? { default_service_z: Number(el.value) } : el.id === "ss-err" ? { default_forecast_error_pct: Math.max(0, Number(el.value) || 0) } : { default_lead_time_sigma_days: Math.max(0, Number(el.value) || 0) };
+    const lim = { "ss-err": [0, 100], "ss-sigma": [0, 90] }[el.id];
+    if (lim && (el.value.trim() === "" || !Number.isFinite(Number(el.value)) || Number(el.value) < lim[0] || Number(el.value) > lim[1])) { toast(V(`Nhập số từ ${lim[0]} đến ${lim[1]}.`, `Enter a number from ${lim[0]} to ${lim[1]}.`)); route(); return; }
+    const body = el.id === "ss-method" ? { default_safety_stock_method: el.value || null } : el.id === "ss-z" ? { default_service_z: Number(el.value) } : el.id === "ss-err" ? { default_forecast_error_pct: Number(el.value) } : { default_lead_time_sigma_days: Number(el.value) };
     try {
       await rest("planning_settings?id=eq.true", { method: "PATCH", body, headers: { Prefer: "return=minimal" } });
       Object.assign(D().settings, body); toast("Đã lưu cài đặt tồn an toàn. Chạy lại MRP để áp dụng.");
@@ -771,7 +785,7 @@ document.addEventListener("mousemove", (e) => {
   // Built from text nodes: names in data-t never become HTML.
   const B = document.createElement("b"); B.textContent = a;
   tip.replaceChildren(B, document.createTextNode(`${b || ""}${c ? ": " + c : ""}`));
-  if (d) { const s = document.createElement("span"); s.className = "muted"; s.textContent = `Tổng tháng: ${d}`; tip.append(document.createElement("br"), s); }
+  if (d) { const s = document.createElement("span"); s.className = "muted"; s.textContent = `${V("Tổng tháng", "Month total")}: ${d}`; tip.append(document.createElement("br"), s); }
   tip.style.display = "block"; tip.style.left = Math.min(e.clientX + 14, innerWidth - 290) + "px"; tip.style.top = e.clientY + 14 + "px";
 });
 
@@ -784,10 +798,22 @@ function route() {
   if (!v) return;
   if (S.err) { v.innerHTML = `<div class="inline-error empty-state"><h3>Không tải được dữ liệu</h3><p>${esc(S.err)}</p><button class="secondary" id="retry">Thử lại</button></div>`; $("retry").onclick = () => loadAll(); return; }
   if (!S.data) { v.innerHTML = `<div class="loading"><div class="spin"></div>Đang tải dữ liệu từ Supabase…</div>`; return; }
-  renderRail();
-  v.innerHTML = { "tong-quan": vOverview, "chay-mrp": vMrp, "ke-hoach-ncc": vPlan, "lead-time": vLt, forecast: vForecast, "nap-du-lieu": vImport }[r]();
-  if (r === "tong-quan" && D().installed) drawOverviewChart();
-  if (r === "chay-mrp" && D().installed && D().run) renderDetail();
+  try {
+    renderRail();
+    v.innerHTML = { "tong-quan": vOverview, "chay-mrp": vMrp, "ke-hoach-ncc": vPlan, "lead-time": vLt, forecast: vForecast, "nap-du-lieu": vImport }[r]();
+    if (r === "tong-quan" && D().installed) drawOverviewChart();
+    if (r === "chay-mrp" && D().installed && D().run) renderDetail();
+  } catch (e) {
+    console.error(e); // one bad row must not blank the whole app
+    v.innerHTML = `<div class="inline-error empty-state"><h3>Không hiển thị được màn hình này</h3><p>${esc(e instanceof Error ? e.message : String(e))}</p><button class="secondary" id="retry">Tải lại</button></div>`;
+    $("retry").onclick = () => loadAll();
+  }
+}
+function srcNote() {
+  const src = $("srcNote"), plan = S.data?.plan;
+  if (!src || !plan) return;
+  const t = new Date(S.loadedAt || Date.now()).toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" });
+  src.textContent = `Tải lúc ${t}. ${plan.installed ? (plan.run ? `MRP chạy ${dmy(plan.run.run_date || plan.run.created_at)}.` : "Chưa chạy MRP.") : "Chưa cài dữ liệu hoạch định."}`;
 }
 async function loadAll() {
   S.err = null; S.data = null; route();
@@ -795,8 +821,7 @@ async function loadAll() {
     if (!S.profile) await loadProfile();
     const [fresh, plan] = await Promise.all([loadFreshness(), loadPlanning()]);
     S.data = { fresh, plan }; S.loadedAt = Date.now();
-    const src = $("srcNote");
-    if (src) src.textContent = `Tải lúc ${new Date().toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" })}. ${plan.installed ? (plan.run ? `MRP chạy ${dmy(plan.run.run_date || plan.run.created_at)}.` : "Chưa chạy MRP.") : "Chưa cài dữ liệu hoạch định."}`;
+    srcNote();
   } catch (e) { S.err = friendly(e); }
   route();
   window.dispatchEvent(new CustomEvent("plan-data-loaded"));
@@ -817,7 +842,7 @@ export function mountPlan(host, id) {
   }
   const sess = readSession();
   if (!S.session || !sess || S.session.user.id !== sess.user.id) { S.session = sess; S.profile = null; S.data = null; }
-  if (!S.data && !S.loading) { S.loading = true; loadAll().finally(() => { S.loading = false; }); } else route();
+  if (!S.data && !S.loading) { S.loading = true; loadAll().finally(() => { S.loading = false; }); } else { srcNote(); route(); }
   window.dispatchEvent(new CustomEvent("plan-data-loaded"));
 }
 /** Loads plan data in the background (menu badge) without a screen. */
@@ -827,6 +852,8 @@ export function preloadPlan() {
   S.loading = true; loadAll().finally(() => { S.loading = false; });
 }
 addEventListener("american-star-locale-changed", () => route());
-export function reloadPlan() { S.data = null; if (HOST) loadAll(); }
+export function reloadPlan() { S.data = null; S.loadedAt = 0; if (HOST && HOST.isConnected) loadAll(); }
+/* Imports and BOM selection elsewhere in the app change planning data: drop the cache so the next plan screen reads fresh data. */
+addEventListener("planning-data-changed", () => reloadPlan());
 /** Overdue supplier PO deadlines, for the menu badge. */
 export const planOverdue = () => (S.data?.plan?.installed ? D().plans.filter((p) => deadline(p).k === "over").length : 0);

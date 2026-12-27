@@ -70,6 +70,7 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
       }
       // Keeps the supply-planning master tables (items, BOM, suppliers, open POs) in step with the new file.
       if (kind === "part" || kind === "purchasing" || kind === "bom") await syncPlanningMaster().catch(() => undefined);
+      window.dispatchEvent(new Event("planning-data-changed")); // plan screens read fresh data next time
       await load();
       setMsg(`Đã cập nhật ${f.name} lên Supabase thành công.`);
       if (kind === "sales") onSalesImported();

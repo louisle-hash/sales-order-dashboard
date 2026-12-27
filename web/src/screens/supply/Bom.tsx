@@ -79,6 +79,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
       const s = { outputPartNumber: pn, bomNumber: d.bomNumber, revision: d.revision };
       await saveSelection(s);
       await syncPlanningMaster().catch(() => undefined); // the MRP engine reads BOMs from the planning master
+      window.dispatchEvent(new Event("planning-data-changed"));
       setSelections((cur) => [...cur.filter((x) => x.outputPartNumber !== pn), s]);
       setPreview((p) => ({ ...p, [pn]: d.key }));
       setOk(`Đã chọn “${d.bomNumber}” cho MRP của ${pn}.`);
