@@ -691,8 +691,21 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U94 | P1 | MỞ (bộ tính MRP) | Linh kiện có định mức nhỏ hơn 1 không được kiểm khi tính bộ có sẵn. Có áo nệm mà thiếu foam khối thì bộ vẫn coi là đủ: foam không được đặt và không có cảnh báo. Dữ liệu thật: 101 nệm có nhu cầu rơi vào trường hợp này, 16 linh kiện |
-| U95 | P1 | MỞ (bộ tính MRP) | PO linh kiện thật bị thay bằng dòng quy đổi. Trang "Open POs" trong file gửi NCC sẽ có số PO không có thật, và cảnh báo PO quá ngày về bị mất |
+| U94 | P1 | ĐÃ SỬA trong mã (`20b298f`, kiểm lần 46), chờ triển khai | Linh kiện có định mức nhỏ hơn 1 không được kiểm khi tính bộ có sẵn. Có áo nệm mà thiếu foam khối thì bộ vẫn coi là đủ: foam không được đặt và không có cảnh báo. Dữ liệu thật: 101 nệm có nhu cầu rơi vào trường hợp này, 16 linh kiện |
+| U95 | P1 | ĐÃ SỬA trong mã (`20b298f`, kiểm lần 46), chờ triển khai | PO linh kiện thật bị thay bằng dòng quy đổi. Trang "Open POs" trong file gửi NCC sẽ có số PO không có thật, và cảnh báo PO quá ngày về bị mất |
+
+### Lần 46: MOQ theo nệm và quy đổi container (`20b298f`, chưa triển khai)
+
+- U94, U95: chạy lại mẫu kiểm. Foam thiếu được đặt thành dòng linh kiện và có cảnh báo; PO thật còn nguyên trên kế hoạch và vẫn cảnh báo quá ngày về.
+- MOQ: nệm có khai báo dùng số khai báo, nệm chưa có dùng 50. Bảng MOQ chép từ ảnh (100 dòng) đã so từng dòng với ảnh, không sai dòng nào.
+- Kiện mỗi container 40HC: Twin/Twin XL 21, Full 14, Queen 12, King 10, đúng công thức (cạnh 12 m, 2 lớp, 90%).
+- Đọc mã SQL `20261227101300`: chưa có trên hệ thống thật lúc kiểm. Màn hình và Excel chưa hiện số kiện, chưa kiểm được.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U96 | P2 | MỞ (bộ tính MRP) | Nệm dòng "SPLIT HEAD" có size Twin, Full, Queen, King bình thường nhưng bị coi là không có bề rộng kiện vì tên có chữ SPLIT: 25 nệm bị bỏ khỏi ước tính container |
+| U97 | P1 | MỞ (bộ tính MRP) | Khi chưa khai báo số bộ mỗi kiện, tháng có hàng vẫn ghi 0 kiện, 0 container thay vì để trống. Khai báo thiếu một phần thì tổng thấp hơn thực tế mà chỉ có số đếm dòng thiếu đi kèm |
+| U98 | P2 | MỞ (bộ tính MRP, cơ sở dữ liệu) | Lỗi đọc bảng MOQ bị bỏ qua, MRP lặng lẽ dùng MOQ 50 cho mọi nệm. Nệm CKING (5 mã) chưa có bề rộng kiện nhưng không có trong "Dữ liệu cần bổ sung" |
 
 ## 8. Chưa kiểm tra được
 
