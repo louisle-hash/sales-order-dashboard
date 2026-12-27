@@ -7,7 +7,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { runMrp } from "../../../packages/mrp-engine/src/index.ts";
 import { openPurchasesWithoutEta, toMrpInput } from "../../../packages/mrp-engine/src/loader.ts";
 
-const ENGINE_VERSION = "mrp-engine@0.6.0";
+const ENGINE_VERSION = "mrp-engine@0.7.1";
 const PAGE = 1000; // PostgREST max rows per request
 
 const cors = {
@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
     const { data: run, error: runErr } = await sb.from("mrp_run").select("parameters, forecast_version_id").eq("id", runId).single();
     if (runErr) throw new Error(runErr.message);
 
-    const [supplierDefaults, supplierItemPolicy, forecastDemand, accuracy, inventory, openPurchases, previousPlan, openSales, bundleComponents] = await Promise.all([
+    const [supplierDefaults, supplierItemPolicy, forecastDemand, accuracy, inventory, openPurchases, previousPlan, openSales, bundleComponents, bundlePolicy] = await Promise.all([
       fetchAll(sb, "v_mrp_supplier_defaults", ["supplier_id"]),
       fetchAll(sb, "v_mrp_supplier_item_policy", ["policy_id"]),
       rpcAll(sb, "mrp_forecast_demand", { p_forecast_version_id: run.forecast_version_id }, ["item_id", "month", "demand_type", "qty", "bom_status"]),
@@ -81,6 +81,8 @@ Deno.serve(async (req) => {
       fetchAll(sb, "v_mrp_open_sales", ["item_code", "month", "qty"]),
       // bundle ordering (Havas): parts per finished product for suppliers with order_mode bundle
       fetchAll(sb, "v_mrp_bundle_components", ["supplier_code", "root_item_code", "component_item_code"]),
+      // MOQ / sets per bale per finished product (bundle_item_policy)
+      fetchAll(sb, "v_mrp_bundle_policy", ["supplier_code", "root_item_code"]),
     ]);
 
     const input = toMrpInput({
@@ -94,6 +96,7 @@ Deno.serve(async (req) => {
       previousPlan,
       openSales,
       bundleComponents,
+      bundlePolicy,
     });
     const result = runMrp(input);
 
