@@ -40,5 +40,11 @@ for m in re.finditer(r'\?\s*`((?:[^`\\]|\\.)*)`\s*:\s*`((?:[^`\\]|\\.)*)`', s):
 h = json.loads((root / "web/scripts/i18n-harvest.json").read_text())
 exact.update(h["exact"])
 patterns += [p for p in h["patterns"] if p not in patterns]
+# English for the supply-planning screens (web/src/screens/plan, written for this app; translated by hand). Old-app wording wins.
+pl = json.loads((root / "web/scripts/i18n-plan.json").read_text())
+for k, v in pl["exact"].items(): exact.setdefault(k, v)
+lit = lambda rx: len(re.sub(r"\(\.\+\?\)|[\\^$]", "", rx))
+spec = [p for p in pl["patterns"] if lit(p[0]) >= 12]  # long plan sentences go first; short generic ones ("{} dòng") last
+patterns = spec + [p for p in patterns if p not in spec] + [p for p in pl["patterns"] if p not in spec and p not in patterns]
 (root / "web/src/lib/i18n-en.json").write_text(json.dumps({"exact": exact, "patterns": patterns}, ensure_ascii=False, indent=0))
 print(len(exact), "strings,", len(patterns), "patterns")

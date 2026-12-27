@@ -18,6 +18,7 @@ import ForecastSettings from "./screens/ForecastSettings";
 import DataManagement from "./screens/DataManagement";
 import SupplyArea, { SUPPLY_READY } from "./screens/supply/SupplyArea";
 import PlanPage from "./screens/plan/PlanPage";
+import { planOverdue, preloadPlan } from "./screens/plan/planModule.js";
 import { supplyParts } from "./lib/supplyCommon";
 import { num1 } from "./lib/format";
 import { consumeAuthRedirect, loadAccess, passwordSetupRequired, signOut, validSession, type Access } from "./lib/supabase";
@@ -90,6 +91,8 @@ export default function App() {
   const [progress, setProgress] = useState<[number, number]>([0, 0]);
   const [err, setErr] = useState("");
   const [reload, setReload] = useState(0);
+  const [planOver, setPlanOver] = useState(0);
+  useEffect(() => { const f = () => setPlanOver(planOverdue()); addEventListener("plan-data-loaded", f); return () => removeEventListener("plan-data-loaded", f); }, []);
 
   const [locale, setLoc] = useState<Locale>(getLocale);
   const [aiFilters, setAiFilters] = useState<Filters>(EMPTY_FILTERS);
@@ -161,6 +164,7 @@ export default function App() {
   const allowed = (id: string) => access.profile.role_key === "admin" || access.pages.includes(ALL.find((p) => p.id === id)?.acc || id);
   const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((p) => allowed(p.id)) })).filter((s) => s.items.length);
   const firstAllowed = sections[0]?.items[0];
+  if (sections.some((x) => x.items.some((p) => p.id === "tong-quan"))) setTimeout(preloadPlan, 0);
   const current = ALL.find((p) => p.id === page) || ALL[0];
   if (!allowed(current.id) && firstAllowed && firstAllowed.id !== current.id) {
     if (firstAllowed.href) location.href = firstAllowed.href; else location.hash = `#/${firstAllowed.id}`;
@@ -195,6 +199,7 @@ export default function App() {
                     <p.icon />
                     <span>{p.vi}</span>
                     {p.id === "dataManagement" && criticalFlags > 0 ? <b>{criticalFlags}</b> : null}
+                    {p.id === "tong-quan" && planOver > 0 ? <b title="NCC quá hạn đặt PO">{planOver}</b> : null}
                   </button>
                 ),
               )}

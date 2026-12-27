@@ -1,5 +1,6 @@
 // @ts-nocheck
 /* eslint-disable */
+import { isEn, loc, monShort } from "../../lib/i18n";
 /* Hoạch định cung ứng – supply planning module.
  * Plain script, no build step. Reads Supabase (project qkomdvikqfptfdhbedny) over REST with the
  * signed-in user's session, the same session the main dashboard stores in localStorage, so a user
@@ -118,16 +119,15 @@ const rpc = (fn, args) => rest(`rpc/${fn}`, { method: "POST", body: args || {} }
 /* ------------------------------------------------------------------ helpers */
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const nf = new Intl.NumberFormat("vi-VN");
-const n0 = (v) => nf.format(Math.round(Number(v) || 0));
-const usd = (v) => "$" + nf.format(Math.round(Number(v) || 0));
+const n0 = (v) => new Intl.NumberFormat(loc()).format(Math.round(Number(v) || 0));
+const usd = (v) => "$" + new Intl.NumberFormat(loc()).format(Math.round(Number(v) || 0));
 const num = (v) => (v == null || v === "" ? null : Number(v));
 const iso = (d) => (d ? String(d).slice(0, 10) : null);
 const ym = (d) => (d ? String(d).slice(0, 7) : null);
-const dmy = (d) => { if (!d) return "—"; const [y, m, dd] = iso(d).split("-"); return `${dd}/${m}/${y}`; };
-const dm = (d) => { if (!d) return "—"; const [, m, dd] = iso(d).split("-"); return `${dd}/${m}`; };
-const mlab = (m) => { const [y, mm] = ym(m).split("-"); return `T${+mm}/${y.slice(2)}`; };
-const mlabL = (m) => { const [y, mm] = ym(m).split("-"); return `Tháng ${+mm}/${y}`; };
+const dmy = (d) => { if (!d) return "—"; const [y, m, dd] = iso(d).split("-"); return isEn() ? `${m}/${dd}/${y}` : `${dd}/${m}/${y}`; };
+const dm = (d) => { if (!d) return "—"; const [, m, dd] = iso(d).split("-"); return isEn() ? `${m}/${dd}` : `${dd}/${m}`; };
+const mlab = (m) => { const [y, mm] = ym(m).split("-"); return isEn() ? `${monShort(+mm)} ${y.slice(2)}` : `T${+mm}/${y.slice(2)}`; };
+const mlabL = (m) => { const [y, mm] = ym(m).split("-"); return isEn() ? `${monShort(+mm)} ${y}` : `Tháng ${+mm}/${y}`; };
 const dnum = (d) => { const [y, m, dd] = iso(d).split("-").map(Number); return Date.UTC(y, m - 1, dd) / 864e5; };
 const addDays = (d, k) => new Date((dnum(d) + k) * 864e5).toISOString().slice(0, 10);
 const todayLocal = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
@@ -149,7 +149,7 @@ const ICON = {
 const ic = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 const SUPCOL = ["#163e6c", "#d97706", "#139c8c", "#2f6da1", "#7c5aa6", "#5f7f9b", "#8da4b8", "#b1c0cc"];
 const OPENCOL = "#b1c0cc";
-function toast(t) { const e = $("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => (e.style.display = "none"), 4500); }
+function toast(t) { const e = $("toast"); if (!e) return; e.textContent = t; e.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => (e.style.display = "none"), 4500); }
 function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x || 1))); const f = x / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
 
 /* ------------------------------------------------------------------ state */
@@ -395,7 +395,7 @@ function drawOverviewChart() {
       const cx = pl + (iw * (i + 0.5)) / months.length, x = cx - bw / 2; let y = pt + ih;
       const parts = [{ c: OPENCOL, v: r.open, l: "PO đang về" }].concat(r.segs.map((s) => ({ c: s.zone === "firm" ? supColor(s.id) : `url(#h-${esc(s.id)})`, v: s.val, l: `${esc(s.name)} · ${s.zone === "firm" ? "PO kỳ này" : "forecast"}` })));
       parts.forEach((p, k) => { if (p.v <= 0) return; const h = (p.v / max) * ih; y -= h; const top = parts.slice(k + 1).every((q) => q.v <= 0);
-        g += `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(0, h - 2)}" rx="${top ? 3 : 0}" fill="${p.c}" data-t="${esc(mlabL(r.m))}|${p.l}|${n0(p.v)}|${n0(r.total)}"/>`; });
+        g += `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(0, h - 2)}" rx="${top ? 3 : 0}" fill="${p.c}" data-t="${esc(mlabL(r.m))}|${esc(p.l)}|${n0(p.v)}|${n0(r.total)}"/>`; });
       if (i % (W < 520 ? 2 : 1) === 0) g += `<text x="${cx}" y="${H - 8}" text-anchor="middle">${mlab(r.m)}</text>`;
     });
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
@@ -407,7 +407,7 @@ function vMrp() {
   const P = D(), fresh = freshStrip();
   const runPanel = `<section class="panel"><div class="panel-head"><div><h2>Chạy MRP</h2><p>Sales thực tế chốt ngày 4 → đề xuất chạy ngày 5 hằng tháng. Lần chạy gần nhất: ${P.lastRun ? `${dmy(P.lastRun.created_at)} · ${esc(P.lastRun.status)}` : "chưa có"}.</p></div>
     ${can.edit() ? `<button class="primary" id="runBtn">${ic("play")}Chạy MRP</button>` : ""}</div>
-    <div class="form-grid"><label>Ngày chạy<input type="date" id="f-run" value="${todayLocal()}"${can.edit() ? "" : " disabled"}></label><label>Ngày hàng cần về kho<input value="Ngày ${P.settings?.need_day || 7}" readonly></label><label>Tầm nhìn<input value="${P.settings?.horizon_months || 13} tháng" readonly></label><label>Chu kỳ đặt hàng<input value="${P.settings?.order_cycle_days || 30} ngày" readonly></label><label>Nhu cầu<input value="${P.settings?.demand_rule === "sum" ? "forecast + đơn hàng" : "max(forecast, đơn hàng)"}" readonly></label><label>Nhà cung cấp<input value="${P.suppliers.length} NCC" readonly></label></div>
+    <div class="form-grid"><label>Ngày chạy<input type="date" id="f-run" value="${todayLocal()}"${can.edit() ? "" : " disabled"}></label><label>Ngày hàng cần về kho<input value="${isEn() ? "Day" : "Ngày"} ${P.settings?.need_day || 7}" readonly></label><label>Tầm nhìn<input value="${P.settings?.horizon_months || 13} ${isEn() ? "months" : "tháng"}" readonly></label><label>Chu kỳ đặt hàng<input value="${P.settings?.order_cycle_days || 30} ${isEn() ? "days" : "ngày"}" readonly></label><label>Nhu cầu<input value="${P.settings?.demand_rule === "sum" ? (isEn() ? "forecast + orders" : "forecast + đơn hàng") : isEn() ? "max(forecast, orders)" : "max(forecast, đơn hàng)"}" readonly></label><label>Nhà cung cấp<input value="${P.suppliers.length} NCC" readonly></label></div>
     ${issuesList() ? `<div class="note">${issuesList()}</div>` : ""}</section>`;
   if (!P.installed) return hero("CHẠY MRP", "Chưa thể chạy MRP", "Cần cài phần cơ sở dữ liệu hoạch định cung ứng trước.") + fresh + emptyInstall();
   if (!P.run) return hero("CHẠY MRP", "Chưa có kết quả MRP", "Chạy MRP để tính lượng cần nhận theo từng mã và tháng.") + fresh + runPanel;
@@ -716,13 +716,8 @@ async function onChange(e) {
 }
 
 /* Excel via SheetJS, loaded only when needed */
-let xlsxLib = null;
-function loadXlsx() {
-  if (window.XLSX) return Promise.resolve(window.XLSX);
-  const load = (src) => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = () => (window.XLSX ? res(window.XLSX) : rej(new Error("x"))); s.onerror = () => rej(new Error("x")); document.head.appendChild(s); });
-  // SheetJS from its official CDN; fallback to the copy bundled with the new app build (vendor/).
-  return (xlsxLib ||= load("https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js").catch(() => load("vendor/xlsx.full.min.js")).catch(() => { xlsxLib = null; throw new Error("Không tải được thư viện Excel."); }));
-}
+// SheetJS from the app bundle (npm "xlsx"), loaded only when needed.
+function loadXlsx() { return import("xlsx"); }
 async function exportXlsx(p) {
   const X = await loadXlsx();
   const months = planMonths(p), f = firmOf(p);
@@ -749,7 +744,10 @@ document.addEventListener("mousemove", (e) => {
   const tip = $("tip"); if (!tip) return; const t = e.target.closest && e.target.closest("[data-t]");
   if (!t) { tip.style.display = "none"; return; }
   const [a, b, c, d] = t.dataset.t.split("|");
-  tip.innerHTML = `<b>${a}</b>${b}${c ? ": " + c : ""}${d ? `<br><span class="muted">Tổng tháng: ${d}</span>` : ""}`;
+  // Built from text nodes: names in data-t never become HTML.
+  const B = document.createElement("b"); B.textContent = a;
+  tip.replaceChildren(B, document.createTextNode(`${b || ""}${c ? ": " + c : ""}`));
+  if (d) { const s = document.createElement("span"); s.className = "muted"; s.textContent = `Tổng tháng: ${d}`; tip.append(document.createElement("br"), s); }
   tip.style.display = "block"; tip.style.left = Math.min(e.clientX + 14, innerWidth - 290) + "px"; tip.style.top = e.clientY + 14 + "px";
 });
 
@@ -772,9 +770,12 @@ async function loadAll() {
   try {
     if (!S.profile) await loadProfile();
     const [fresh, plan] = await Promise.all([loadFreshness(), loadPlanning()]);
-    S.data = { fresh, plan };
+    S.data = { fresh, plan }; S.loadedAt = Date.now();
+    const src = $("srcNote");
+    if (src) src.textContent = `Tải lúc ${new Date().toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" })}. ${plan.installed ? (plan.run ? `MRP chạy ${dmy(plan.run.run_date || plan.run.created_at)}.` : "Chưa chạy MRP.") : "Chưa cài dữ liệu hoạch định."}`;
   } catch (e) { S.err = friendly(e); }
   route();
+  window.dispatchEvent(new CustomEvent("plan-data-loaded"));
 }
 export const PLAN_TITLES = TITLES;
 /** Renders one plan screen into host; data is loaded once and kept until reloadPlan(). */
@@ -782,7 +783,9 @@ export function mountPlan(host, id) {
   ROUTE = id;
   if (HOST !== host) {
     HOST = host;
-    host.innerHTML = `<div class="rail" id="rail" style="display:none"></div><div id="view"></div><div class="toast" id="toast"></div><div class="tip" id="tip"></div>`;
+    host.innerHTML = `<div class="plan-toolbar"><small id="srcNote"></small><button class="secondary" type="button" id="planReload">Tải lại</button></div><div class="rail" id="rail" style="display:none"></div><div id="view"></div><div class="toast" id="toast"></div><div class="tip" id="tip"></div>`;
+    $("planReload").onclick = () => loadAll();
+    if (Date.now() - (S.loadedAt || 0) > 60000) S.data = null; // coming back to the plan screens: read fresh data
     const v = $("view");
     v.addEventListener("click", onClick);
     v.addEventListener("change", onChange);
@@ -791,7 +794,15 @@ export function mountPlan(host, id) {
   const sess = readSession();
   if (!S.session || !sess || S.session.user.id !== sess.user.id) { S.session = sess; S.profile = null; S.data = null; }
   if (!S.data && !S.loading) { S.loading = true; loadAll().finally(() => { S.loading = false; }); } else route();
+  window.dispatchEvent(new CustomEvent("plan-data-loaded"));
 }
+/** Loads plan data in the background (menu badge) without a screen. */
+export function preloadPlan() {
+  if (S.data || S.loading) return;
+  S.session = readSession(); if (!S.session) return;
+  S.loading = true; loadAll().finally(() => { S.loading = false; });
+}
+addEventListener("american-star-locale-changed", () => route());
 export function reloadPlan() { S.data = null; if (HOST) loadAll(); }
 /** Overdue supplier PO deadlines, for the menu badge. */
 export const planOverdue = () => (S.data?.plan?.installed ? D().plans.filter((p) => deadline(p).k === "over").length : 0);

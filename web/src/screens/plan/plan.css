@@ -154,3 +154,4 @@
 .plan-module .note ul{ margin: 6px 0 0 18px; padding: 0; font-size: 12px; color: #334e68; }
 .plan-module .panel-head > div:last-child button + button{ margin-left: 0; }
 .plan-module a.btn-link svg{ width: 16px; height: 16px; }.plan-module a{color:var(--blue2)}
+.plan-module .plan-toolbar{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-bottom:12px}.plan-module .plan-toolbar small{color:var(--muted);font-size:12px}

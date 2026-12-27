@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, CircleCheck, GitBranch, Layers, PackageCheck, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import type { PartRow } from "../../lib/partMaster";
 import { normPn } from "../../lib/supplyCommon";
+import { syncPlanningMaster } from "../../lib/sourceImports";
 import { bomKey, buildDefinitions, byOutput, fmtUsage, loadBomMeta, loadBomRows, loadSelections, mergedComponents, multilevel, saveSelection, type BomDef, type BomMeta, type BomSelection } from "../../lib/bom";
 import { loc } from "../../lib/i18n";
 
@@ -77,6 +78,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
     try {
       const s = { outputPartNumber: pn, bomNumber: d.bomNumber, revision: d.revision };
       await saveSelection(s);
+      await syncPlanningMaster().catch(() => undefined); // the MRP engine reads BOMs from the planning master
       setSelections((cur) => [...cur.filter((x) => x.outputPartNumber !== pn), s]);
       setPreview((p) => ({ ...p, [pn]: d.key }));
       setOk(`Đã chọn “${d.bomNumber}” cho MRP của ${pn}.`);
