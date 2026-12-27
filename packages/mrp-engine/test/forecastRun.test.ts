@@ -100,3 +100,11 @@ test("historyMappings: a new model borrows the source model's history, split by 
   // base = avg(100,100,100) = 100; mix by size from source YTD: Queen 75%, King 25%
   assert.deepEqual(aug, { "NEW-Q": 75, "NEW-K": 25 });
 });
+
+test("a target factor of 0 gives no forecast; a 0 factor on the cutoff month divides by 1", async () => {
+  const { buildForecast } = await import("../src/forecast.ts");
+  const seasonality = [1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1];
+  const r = buildForecast([{ itemCode: "A", month: "2026-07", qty: 50 }], [{ itemCode: "A", forecastEnabled: true }],
+    { cutoffMonth: "2026-07", horizonMonths: 2, seasonality, baseMethod: "cutoff_month" });
+  assert.deepEqual(r.map((l) => l.statisticalQty), [0, 50]);
+});

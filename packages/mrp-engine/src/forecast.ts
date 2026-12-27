@@ -35,7 +35,13 @@ function modelQty(series: Map<string, Series>, codes: string[], m: Month): numbe
   return sum(codes.map((c) => series.get(c)?.get(m) ?? 0));
 }
 
+/** Factor applied to a forecast month: 0 means no forecast that month; missing / not finite / negative counts as 1. */
 function seasonOf(settings: ForecastSettings, m: Month): number {
+  const f = Number(settings.seasonality[calMonth(m) - 1]);
+  return Number.isFinite(f) && f >= 0 ? f : 1;
+}
+/** Divisor used to de-seasonalise history: anything not above 0 counts as 1. */
+function seasonDivisor(settings: ForecastSettings, m: Month): number {
   const f = Number(settings.seasonality[calMonth(m) - 1]);
   return Number.isFinite(f) && f > 0 ? f : 1;
 }
@@ -53,7 +59,7 @@ function baseRunRate(
   const deseason = settings.deseasonalise !== false;
   const q = (m: Month) => {
     const v = modelQty(series, codes, m);
-    return deseason ? v / seasonOf(settings, m) : v;
+    return deseason ? v / seasonDivisor(settings, m) : v;
   };
   if (borrowed) {
     const last3 = monthRange(addMonths(cutoff, -2), cutoff).map(q);
