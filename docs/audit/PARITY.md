@@ -715,7 +715,7 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U99 | P1 | ĐÃ SỬA trong mã (đọc mã lần 48), chờ áp dụng migration `20261227101300` | `save_mrp_result` không lưu `packing` của dòng kế hoạch và bảng dòng kế hoạch không có cột này. Trên hệ thống thật sẽ không hiện "MOQ tạm 50", số bộ/kiện và số kiện từng dòng |
+| U99 | P1 | ĐÃ SỬA (`20d02da`, kiểm trên hệ thống thật lần 49) | `save_mrp_result` không lưu `packing` của dòng kế hoạch và bảng dòng kế hoạch không có cột này. Trên hệ thống thật sẽ không hiện "MOQ tạm 50", số bộ/kiện và số kiện từng dòng |
 | U100 | P1 | ĐÃ SỬA (`46cb533`, kiểm lần 48) | Sửa số ở cột PO thì dòng Kiện / Container và Excel vẫn giữ số cũ của bộ tính. Mẫu kiểm: tăng 120 lên 900 bộ, vẫn 5 kiện / 0,47 container (đúng là 13 / 1,13) |
 | U101 | P1 | ĐÃ SỬA (`46cb533`, kiểm lần 48) | Nhập file chỉ có cột MOQ sẽ xóa số bộ/kiện đã khai báo của các SKU trong file; ô để trống cũng xóa giá trị cũ |
 | U102 | P2 | ĐÃ SỬA (`46cb533`, kiểm lần 48) | File có số bộ/kiện bằng 0 bị cơ sở dữ liệu từ chối cả lô. Ô ghi chữ bị đổi thành trống mà không báo |
@@ -727,6 +727,17 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 - U101, U102: file chỉ có MOQ giữ nguyên số bộ/kiện đã khai; dòng có số 0 hoặc chữ bị bỏ qua và liệt kê; file không có cột SKU thì báo lỗi, không ghi gì.
 - U103: tháng chưa có số bộ/kiện ghi "chưa tính được" trên màn hình, "n/a" trong Excel.
 - U99: đọc mã SQL, `packing` đã được lưu theo dòng kế hoạch. Lúc kiểm, migration và bộ tính 0.7.1 chưa có trên hệ thống thật.
+
+### Lần 49: MOQ trên hệ thống thật (chỉ đọc, migration `20261227101300`)
+
+- 97 dòng MOQ đã nạp khớp với ảnh, 62 dòng là nệm đang đặt theo bộ; 3 SKU không có mã hàng tương ứng. Nệm chưa có MOQ dùng 50. Cài đặt container 12 m, 2 lớp, 90%.
+- Bảng mới chỉ người đăng nhập đọc được. Cột `packing` và hàm lưu kết quả đã có (U99).
+- Bộ tính 0.7.1 chưa triển khai lúc kiểm (đang chạy bản 6), nên chưa có kế hoạch thật để đối chiếu.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U104 | P1 | MỞ (giao diện) | 385 nệm thiếu số bộ/kiện và 5 nệm thiếu bề rộng kiện không hiện ở "Dữ liệu cần bổ sung": khung này không đọc `v_mrp_data_issues`. Danh sách trên màn hình chưa có kết quả MRP chỉ tải 200 dòng đầu, cả 200 đều là mã chưa có chính sách NCC |
+| U105 | P2 | MỞ (giao diện) | Bảng khai báo số bộ/kiện chỉ liệt kê nệm đã có dòng khai báo hoặc có trong kế hoạch theo bộ. Trước lần chạy MRP tới chỉ thấy 97 SKU, trong đó 35 không phải nệm đang đặt, và thiếu 323 nệm |
 
 ## 8. Chưa kiểm tra được
 
