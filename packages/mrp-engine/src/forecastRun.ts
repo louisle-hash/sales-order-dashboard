@@ -3,7 +3,7 @@
 // forecast_version + forecast_line + forecast_item_accuracy.
 
 import { addMonths, monthOf } from "./dates.ts";
-import { backtestForecast, buildForecast, buildSeries, computeSeasonalIndex } from "./forecast.ts";
+import { backtestForecast, buildForecast, buildSeries, computeSeasonalIndex, momFactorsToIndex } from "./forecast.ts";
 import { prepareSalesHistory, type HistoryMapping, type PartMasterRow, type SalesPayload } from "./salesHistory.ts";
 import type { ForecastAccuracy, ForecastSettings, Month } from "./types.ts";
 
@@ -59,6 +59,12 @@ export function runForecastFromSales(
   const baseMethod = opts.baseMethod ?? "seasonal_index";
   const seasonality = opts.seasonality?.length === 12 ? opts.seasonality.map(Number) : Array(12).fill(1);
   if (baseMethod !== "seasonal_index" && opts.seasonality?.length !== 12) warnings.push("Chưa có hệ số mùa vụ, dùng 1 cho mọi tháng.");
+  // Louis 2026-12-27: the seasonal index comes from his configured factors (growth vs previous month, given by
+  // Sales), chained into a 12-month profile; the index computed from sales is kept only as a reference.
+  const mom = baseMethod === "seasonal_index" && opts.seasonality?.length === 12 ? momFactorsToIndex(seasonality, "spread") : null;
+  const seasonalOverrides = opts.seasonalOverrides ?? mom?.index;
+  if (baseMethod === "seasonal_index" && !seasonalOverrides)
+    warnings.push("Chưa cài hệ số mùa vụ, dùng chỉ số tự tính từ bán hàng.");
 
   const gap = monthsBetween(cutoff, runMonth);
   if (gap > 2) warnings.push(`Dữ liệu bán chỉ đến tháng ${cutoff}, cũ hơn ${gap} tháng so với ngày chạy. Nên nạp dữ liệu bán mới.`);
@@ -73,7 +79,7 @@ export function runForecastFromSales(
     horizonMonths: horizonFromCutoff,
     seasonality,
     baseMethod,
-    seasonalOverrides: opts.seasonalOverrides,
+    seasonalOverrides,
     backtestMonths: 6,
   };
   const all = buildForecast(prep.history, prep.items, settings);
@@ -81,8 +87,8 @@ export function runForecastFromSales(
   let seasonalIndex: ReturnType<typeof computeSeasonalIndex> | null = null;
   if (baseMethod === "seasonal_index") {
     const enabledCodes = prep.items.filter((i) => i.forecastEnabled).map((i) => i.itemCode);
-    seasonalIndex = computeSeasonalIndex(buildSeries(prep.history), enabledCodes, cutoff, opts.seasonalOverrides);
-    if (!seasonalIndex.years.some((y) => y.months === 12))
+    seasonalIndex = computeSeasonalIndex(buildSeries(prep.history), enabledCodes, cutoff, seasonalOverrides);
+    if (!seasonalOverrides && !seasonalIndex.years.some((y) => y.months === 12))
       warnings.push("Chưa có đủ 12 tháng bán hàng, chỉ số mùa vụ tự tính còn thô; nên nhập chỉ số tay trong Cài đặt Forecast.");
     const modelOf = new Map(prep.items.map((i) => [i.itemCode, i.modelKey ?? i.itemCode]));
     const pick = (f: (l: (typeof all)[number]) => boolean, key: (c: string) => string) =>
@@ -115,8 +121,12 @@ export function runForecastFromSales(
             auto: seasonalIndex.auto.map((x) => (x === null ? null : Math.round(x * 10000) / 10000)),
             used: seasonalIndex.used.map((x) => Math.round(x * 10000) / 10000),
             overridden: seasonalIndex.overridden,
-            years: seasonalIndex.years,
+              years: seasonalIndex.years,
           },
+          indexSource: opts.seasonalOverrides ? "seasonal_overrides" : mom ? "planner_factors_growth_vs_previous_month" : "computed_from_sales",
+          plannerFactors: mom ? seasonality : null,
+          plannerFactorsProduct: mom ? Math.round(mom.product * 10000) / 10000 : null,
+          chainClose: mom ? "12-month gap spread evenly: each step × product^(-1/12), then scaled to average 1" : null,
           historyMappings: opts.historyMappings ?? [],
           cutoffMonth: cutoff,
           backtestMonths: 6,

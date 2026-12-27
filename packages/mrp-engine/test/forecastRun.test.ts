@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isoDay, modelFromName, normalizeKey, prepareSalesHistory } from "../src/salesHistory.ts";
 import { runForecastFromSales } from "../src/forecastRun.ts";
+import { momFactorsToIndex } from "../src/forecast.ts";
 
 test("normalizeKey and modelFromName follow the old app", () => {
   assert.equal(normalizeKey("  ecoflex  11 \u201d  a & b "), normalizeKey("ECOFLEX 11 \u201d A&B"));
@@ -165,4 +166,25 @@ test("seasonal_index edge rules: no sales in 3 months → 0 + warning, sporadic 
   assert.equal(at("SP-Q"), 2); // SBA ≈ 0.95 × 6 / 3 = 1.9 → 2
   assert.ok(v.warnings.some((w) => w.startsWith("3 tháng không bán") && w.includes("DEAD")));
   assert.ok(v.warnings.some((w) => w.includes("Croston") && w.includes("SP")));
+});
+
+test("seasonal_index uses the planner's growth-vs-previous-month factors, chained into a 12-month index", () => {
+  const f = [1, 1.1, 1.35, 0.8, 1.15, 0.9, 1.05, 1.1, 1.2, 0.8, 1.05, 0.8];
+  const { index, product } = momFactorsToIndex(f);
+  assert.equal(Math.round(product * 10000) / 10000, 1.1452);
+  assert.ok(Math.abs(index.reduce((a, b) => a + b, 0) - 12) < 1e-9);
+  // shape kept: Feb/Jan = 1.1 / product^(1/12); a closed chain returns to January (Jan/Dec = 1 / product^(1/12))
+  const k = Math.pow(product, -1 / 12);
+  assert.ok(Math.abs(index[1] / index[0] - 1.1 * k) < 1e-9);
+  assert.ok(Math.abs(index[0] / index[11] - 1 * k) < 1e-9);
+  const sales = [];
+  for (const mm of ["09", "10", "11"]) sales.push(sale("EF11-Q", `2026-${mm}-10`, 6), sale("EF11-K", `2026-${mm}-12`, 2));
+  sales.push({ product: "EF11-K", shippedQty: 0, revenue: 1, itemFulfilled: "2026-11-30" });
+  const v = runForecastFromSales(sales, parts, { runDate: "2026-12-27", horizonMonths: 2, seasonality: f });
+  const p = v.algorithm_parameters as { indexSource: string; seasonalIndex: { used: number[] } };
+  assert.equal(p.indexSource, "planner_factors_growth_vs_previous_month");
+  assert.deepEqual(p.seasonalIndex.used, index.map((x) => Math.round(x * 10000) / 10000));
+  // level = mean(8/I9, 8/I10, 8/I11); Dec Q = level × I12 × 0.75
+  const lvl = (8 / index[8] + 8 / index[9] + 8 / index[10]) / 3;
+  assert.equal(v.lines.find((l) => l.item_code === "EF11-Q" && l.month === "2026-12")?.statistical_qty, Math.ceil(lvl * index[11] * 0.75 - 1e-9));
 });

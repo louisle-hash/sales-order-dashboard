@@ -287,6 +287,22 @@ export function computeSeasonalIndex(
 }
 
 /**
+ * Turns the planner's "growth vs previous month" factors (Jan..Dec) into a seasonal index averaging 1:
+ * level Jan = 1, level m = level m-1 × f(m). The 12 factors multiply to `product`; when it is not 1 the
+ * chain would not return to January (it carries a yearly trend). "spread" removes that gap evenly
+ * (each step × product^(-1/12)) so the profile is pure seasonality and trend comes from the recent level.
+ */
+export function momFactorsToIndex(f: number[], close: "spread" | "none" = "spread"): { index: number[]; product: number } {
+  const g = f.map((x) => (Number.isFinite(Number(x)) && Number(x) >= 0 ? Number(x) : 1));
+  const product = g.reduce((a, b) => a * b, 1);
+  const step = close === "spread" && product > 0 ? Math.pow(product, -1 / 12) : 1;
+  const lv: number[] = [1];
+  for (let m = 1; m < 12; m++) lv.push(lv[m - 1] * g[m] * step);
+  const avg = sum(lv) / 12;
+  return { index: lv.map((x) => (avg > 0 ? x / avg : 1)), product };
+}
+
+/**
  * Syntetos–Boylan approximation of Croston: demand size / interval, both smoothed (α = 0.1).
  * Starts from the window's average size and average interval, so the first sale does not bias the interval.
  */
