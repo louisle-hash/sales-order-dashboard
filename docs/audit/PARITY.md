@@ -451,10 +451,22 @@ U31 còn lỗi vì `loadForecastSettings` (`web/src/lib/supplyCommon.ts:52`) t�
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U44 | P1 | LỖI | File Xuất Excel tính đúng nhưng dòng 2 vẫn ghi công thức cũ "(tháng làm nền ÷ hệ số mùa vụ của tháng đó) × tỷ trọng × hệ số" |
-| U45 | P2 | LỖI | Màn Nhu cầu vật tư: tháng đang chạy giờ là forecast nhưng tiêu đề vẫn ghi "* · tới nay" |
-| U46 | P2 | LỖI | Tiếng Anh: thẻ công thức ở Cài đặt Forecast và dòng phương pháp ở màn Forecast còn tiếng Việt, có chỗ lẫn hai thứ tiếng ("Nhân dồn hệ số months") |
-| U47 | P2 | LỖI | Thẻ công thức ghi tên riêng của người dùng, nên thay bằng "file Excel gốc" |
+| U44 | P1 | ĐÃ SỬA (commit `64e54bd`) | File Xuất Excel tính đúng nhưng dòng 2 vẫn ghi công thức cũ "(tháng làm nền ÷ hệ số mùa vụ của tháng đó) × tỷ trọng × hệ số" |
+| U45 | P2 | ĐÃ SỬA (commit `64e54bd`) | Màn Nhu cầu vật tư: tháng đang chạy giờ là forecast nhưng tiêu đề vẫn ghi "* · tới nay" |
+| U46 | P2 | ĐÃ SỬA (commit `64e54bd`) | Tiếng Anh: thẻ công thức ở Cài đặt Forecast và dòng phương pháp ở màn Forecast còn tiếng Việt, có chỗ lẫn hai thứ tiếng ("Nhân dồn hệ số months") |
+| U47 | P2 | ĐÃ SỬA (commit `64e54bd`) | Thẻ công thức ghi tên riêng của người dùng, nên thay bằng "file Excel gốc" |
+
+### Lần 22: làm tròn lên từng tháng, file Xuất Excel giữ công thức (commit `d9bbca9`, `64e54bd`, bản `2596a8d`)
+
+- Mỗi tháng làm tròn lên số nguyên, phần nhân dồn giữ số lẻ. Bảng, `forecast-run` và phép tính viết riêng lệch 0 trên 4.160 ô mỗi trường hợp (trường hợp lịch sử thay thế chỉ so bảng với `forecast-run`). Tổng dòng, tổng nhóm và tổng cuối bảng đúng.
+- Màn phụ của Part: số trước khi làm tròn, hệ số và số sau khi làm tròn đúng ở 4 mã đã xem.
+- File Xuất Excel, 6 file (VI, EN, có bộ lọc, lịch sử thay thế, hệ số 0, ba năm): mọi ô forecast đều là công thức. Xóa số lưu sẵn rồi tính lại bằng LibreOffice, lệch 0.
+- Đổi hệ số T1 và T10 ngay trong 4 file (VI, EN, có bộ lọc, ba năm) rồi tính lại: số lượng của mọi tháng forecast khớp phép tính riêng, 0 ô lệch.
+- Chưa mở file bằng Microsoft Excel thật.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U48 | P2 | LỖI | File Xuất Excel, 3 cột số lượng đầu vào dùng định dạng `#,##0.##`: Excel hiện số nguyên có dấu chấm thừa, ví dụ "26." |
 
 ## 8. Chưa kiểm tra được
 
