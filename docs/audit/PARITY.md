@@ -602,6 +602,17 @@ Mục "Cảnh báo forecast" đã rời menu, thành tab trong "Forecast & phê 
 
 Đã đóng cả 3 mục. Hoàn tác bị lỗi giữa chừng thì nút vẫn còn với đúng các mã chưa khôi phục, bấm lại là khôi phục đủ. Dấu "đang bán" đúng ở mọi nhóm sản phẩm trong dữ liệu mô phỏng. Hai thông báo xếp chồng, không che nhau. Không còn mục P1 hay P2 cần sửa; U49 là giới hạn đã biết.
 
+### Lần 38: màn hình BOM chỉ tính mã có forecast (bản `34a19dc`)
+
+Dữ liệu mô phỏng 24 BOM có đủ các trường hợp: 1 và nhiều phiên bản, đã chọn, lựa chọn cũ không còn trong file, chưa có BOM, BOM 2 đầu ra, Khai tử, tắt Forecast, ngừng hoạt động, bán thành phẩm nhiều tầng và BOM vòng. Đúng: số trên mọi nút lọc và danh sách; bán thành phẩm chỉ lấy theo BOM đã chọn; chọn phiên bản thì lưu đúng và số đếm đổi ngay; bật lại Forecast cho mã Khai tử nhiều phiên bản thì mã hiện ở "Cần chọn"; tài khoản chỉ xem không đổi được; điện thoại không tràn ngang. Tính lại độc lập trên dữ liệu thật (chỉ đọc): 395 mã forecast, 389 có BOM, 6 chưa có BOM.
+
+| Mã | Mức | Trạng thái | Nội dung |
+| --- | --- | --- | --- |
+| U78 | P1 | MỞ (cơ sở dữ liệu) | Nạp file BOM mới xong, BOM cũ không còn trong file vẫn ở trạng thái "approved" nên MRP sẽ âm thầm dùng BOM cũ. Dữ liệu thật: 4 mã forecast (3 mã màn hình báo chưa có BOM; 1 mã màn hình báo "Tự động" theo BOM mới nhưng lựa chọn cũ giữ BOM cũ). Mã chỉ còn 1 phiên bản mà lựa chọn cũ đã hết hiệu lực thì `sync_bom_choice` không tự lấy BOM mới |
+| U79 | P2 | MỞ | Bản tiếng Anh: các chữ mới của màn hình BOM (nút lọc, 2 ô chỉ số, "Chưa có BOM", "BOM đã chọn không còn trong file") vẫn là tiếng Việt |
+| U80 | P2 | MỞ | Màn hình 1280 px: nhãn "BOM đã chọn không còn trong file" bị cắt ở mép bảng |
+| U81 | P2 | MỞ | Dưới cột Số phương thức vẫn ghi "cần chọn" cho mã đã chọn xong và mã Không forecast |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
