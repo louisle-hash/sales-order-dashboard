@@ -138,7 +138,7 @@ export async function loadMattressSupply(): Promise<MattressData | null> {
     const ownSup = sup.get((byItem.get(id) || []).find((m) => m.supplier_id)?.supplier_id)?.supplier_name;
     rows.push({
       itemId: id, code: it.item_code, name: it.item_name || "", bundle: !!bs,
-      source: bs ? bs.supplier_name : it.is_make ? "make" : ownSup || (it.is_buy ? "buy" : ""), // U123
+      source: bs ? bs.supplier_name : ownSup || (it.is_make ? "make" : it.is_buy ? "buy" : ""), // U123, U133: the run's supplier wins
       avgForecast: a.reduce((x, y) => x + y, 0) / (H.length || 1), stock: stockOf.get(id) || 0,
       status: !components.length ? "nobom" : !live.length ? "none" : compShort ? "short" : compExcess === live.length ? "excess" : "ok",
       firstShort: worst?.firstShort || null, coverTo: worst ? (worst.firstShort ? worst.coverTo : live.map((x) => x.coverTo || "").sort()[0] || null) : null,
