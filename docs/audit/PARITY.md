@@ -538,10 +538,18 @@ Trang Forecast chỉ còn bảng forecast và nút "Cảnh báo". Trang mới, d
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
 | U63 | P1 | ĐÃ SỬA (bản `a4e33d7`), kiểm lại: 119 mã trong Part Master phải hiện, trong đó 56 mã trống Ngành, hiện đủ và đúng số lượng | Mã mới vào Part Master từ file Fishbowl chưa có Ngành và Forecast đang tắt. Bảng "có bán nhưng không forecast" chỉ nhận mã có Ngành giống các mã đang forecast, nên 58 mã nệm và foundation có bán trong 3 tháng bị bỏ khỏi bảng và bị đếm vào "nguyên vật liệu, dịch vụ". Khi Ngành trống cần xét theo tên như với mã ngoài Part Master. Đối chiếu SQL với điều kiện lọc trong `forecastPlan.ts`, chưa mở màn hình thật |
-| U64 | P2 | CHƯA SỬA | Mã mới nạp có Product Model tự tách từ tên nên khác tên đã khai cho các size cũ (còn đuôi độ dày, chữ "M", "-CKING", "-SPLIT"). Khoảng 12 mã thành một model riêng, không chung mức nền và tỷ lệ size với model gốc khi bật Forecast. Cần hiểu size CKing, Split và lấy tên model của các size đã khai |
-| U65 | P2 | CHƯA SỬA | Nút mới "Bật Forecast cả Product Model" tính cả mã đang Khai tử hoặc ngừng hoạt động: báo "Đã bật Forecast" nhưng mã đó vẫn không được forecast và vẫn nằm trong bảng. Cần bỏ qua hoặc ghi rõ trong hộp xác nhận |
+| U64 | P2 | SỬA MỘT PHẦN (commit `e0a456c`): màn hình đã hiểu CKing, Cal King, Split Queen/King, SPLIT HEAD giữ nguyên; chờ sửa tên model của các dòng đã nạp và quy tắc khi nạp file | Mã mới nạp có Product Model tự tách từ tên nên khác tên đã khai cho các size cũ (còn đuôi độ dày, chữ "M", "-CKING", "-SPLIT"). Khoảng 12 mã thành một model riêng, không chung mức nền và tỷ lệ size với model gốc khi bật Forecast. Cần hiểu size CKing, Split và lấy tên model của các size đã khai |
+| U65 | P2 | ĐÃ SỬA (bản `e0a456c`), kiểm lại: 74 mã trong ô chọn, không còn mã Khai tử hay ngừng hoạt động | Nút mới "Bật Forecast cả Product Model" tính cả mã đang Khai tử hoặc ngừng hoạt động: báo "Đã bật Forecast" nhưng mã đó vẫn không được forecast và vẫn nằm trong bảng. Cần bỏ qua hoặc ghi rõ trong hộp xác nhận |
 
 Nút "Bật Forecast cả Product Model": số mã theo model khớp, bấm Hủy không ghi gì, xác nhận liệt kê đủ mã và chỉ ghi các mã đó, viewer không thấy nút.
+
+### Lần 30: tab Forecast / Cảnh báo (bản `e0a456c`)
+
+Mục "Cảnh báo forecast" đã rời menu, thành tab trong "Forecast & phê duyệt"; mục menu vẫn sáng khi ở tab Cảnh báo. Mở thẳng link, tải lại trang, đổi tab, nút Back của trình duyệt đều đúng. Số trên tab bằng số mã khác nhau. Tiếng Anh, viewer, điện thoại đạt; các bảng vẫn khớp phép tính riêng.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U66 | P2 | CHƯA SỬA | Engine (`packages/mrp-engine/src/salesHistory.ts`, hàm `sizeOf` và `modelFromName`) chưa có quy tắc size CKing, Split như màn hình. Khi model mới mượn lịch sử model khác mà có các size này, bản forecast lưu cho MRP sẽ chia size khác với màn hình. Hiện mọi dòng Part Master đều có Product Model nên phần tách tên chưa gây lệch |
 
 ## 8. Chưa kiểm tra được
 
