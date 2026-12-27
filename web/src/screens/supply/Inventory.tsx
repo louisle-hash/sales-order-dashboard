@@ -11,17 +11,21 @@ import { isEn } from "../../lib/i18n";
 
 interface InvLoc { location: string; quantity: number; value: number }
 export interface InvItem { partNumber: string; normalizedPartNumber: string; description: string; uom: string; quantity: number; value: number; locations: InvLoc[] }
-export interface InvSnap { fileName: string; year: number; month: number; includedRowCount: number; excludedRowCount: number; totalValue: number; locations: { location: string; value: number; partCount: number }[]; items: InvItem[] }
+export interface InvSnap { fileName: string; year: number; month: number; snapshotDate?: string; includedRowCount: number; excludedRowCount: number; totalValue: number; locations: { location: string; value: number; partCount: number }[]; items: InvItem[] }
 
 export async function loadInventory(): Promise<InvSnap | null> {
-  const r = await api<any[]>("/rest/v1/inventory_imports?select=id,file_name,snapshot_year,snapshot_month,included_row_count,excluded_row_count,item_count,total_value,summary,imported_at&import_status=eq.complete&order=imported_at.desc&limit=25", { headers: { Prefer: "count=exact", Range: "0-24" } });
-  for (const a of r.data || []) {
+  /* U110: the same stock as MRP — v_latest_inventory_import (latest snapshot_date), then the older ones as fallback */
+  const SEL = "id,file_name,snapshot_year,snapshot_month,snapshot_date,included_row_count,excluded_row_count,item_count,total_value,summary,imported_at";
+  const top = await api<any[]>("/rest/v1/v_latest_inventory_import?select=id").then((x) => x.data?.[0]?.id as string | undefined).catch(() => undefined);
+  const r = await api<any[]>(`/rest/v1/inventory_imports?select=${SEL}&import_status=eq.complete&order=snapshot_date.desc.nullslast,imported_at.desc&limit=25`, { headers: { Prefer: "count=exact", Range: "0-24" } });
+  const list = (r.data || []).slice().sort((a, b) => (a.id === top ? -1 : b.id === top ? 1 : 0));
+  for (const a of list) {
     const n = Number(a.item_count) || 0;
     if (!a.id || n <= 0) continue;
     const rows = await restAll<{ payload: InvItem }>(`inventory_import_rows?select=source_row,payload&import_id=eq.${encodeURIComponent(a.id)}&order=source_row.asc`, n);
     const items = rows.map((x) => x.payload).filter((x) => x?.partNumber);
     if (items.length !== n) continue;
-    return { fileName: a.file_name, year: Number(a.snapshot_year), month: Number(a.snapshot_month), includedRowCount: Number(a.included_row_count) || 0, excludedRowCount: Number(a.excluded_row_count) || 0, totalValue: Number(a.total_value) || 0, locations: Array.isArray(a.summary?.locations) ? a.summary.locations : [], items };
+    return { fileName: a.file_name, year: Number(a.snapshot_year), month: Number(a.snapshot_month), snapshotDate: a.snapshot_date ? String(a.snapshot_date).slice(0, 10) : undefined, includedRowCount: Number(a.included_row_count) || 0, excludedRowCount: Number(a.excluded_row_count) || 0, totalValue: Number(a.total_value) || 0, locations: Array.isArray(a.summary?.locations) ? a.summary.locations : [], items };
   }
   return null;
 }
@@ -63,7 +67,7 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
     <div className="inventory-page">
       <section className="inventory-hero">
         <div><span>KIỂM SOÁT TỒN KHO</span><h2>Tồn kho phục vụ MRP</h2><p>Tự động lấy kỳ mới nhất và chỉ cộng tồn trong sáu location đã được phê duyệt.</p></div>
-        <div className="inventory-period"><Database /><div><small>KỲ TỒN ĐANG DÙNG</small><strong>{snap ? `${String(snap.month).padStart(2, "0")}/${snap.year}` : "—"}</strong><span>{snap?.fileName || (loading ? "Đang đọc dữ liệu" : "Chưa có snapshot trên Supabase")}</span></div></div>
+        <div className="inventory-period"><Database /><div><small>KỲ TỒN ĐANG DÙNG</small><strong>{snap ? (snap.snapshotDate ? snap.snapshotDate.split("-").reverse().join("/") : `${String(snap.month).padStart(2, "0")}/${snap.year}`) : "—"}</strong><span>{snap?.fileName || (loading ? "Đang đọc dữ liệu" : "Chưa có snapshot trên Supabase")}</span></div></div>
       </section>
       <section className="inventory-source-bar">
         <FileSpreadsheet />

@@ -129,6 +129,7 @@ export async function uploadPart(fileName: string, parsed: { rows: PartParsed[];
 export const INVENTORY_LOCATIONS = ["WC-Stock", "WC-Receiving", "WC-Production", "WC-Shipping", "WC-Material", "MNX-Production"];
 const LOC = new Map(INVENTORY_LOCATIONS.map((l) => [l.toLowerCase(), l]));
 const numOrNull = (v: Cell) => { const t = Number(typeof v === "string" ? v.replace(/[$,\s]/g, "") : v); return Number.isFinite(t) ? t : null; };
+export const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export async function parseInventoryFile(file: File) {
   const aoa = await table(file, "Inventory Data");
   if (aoa.length < 2) throw new Error("File tồn kho không có dòng dữ liệu.");
@@ -175,13 +176,14 @@ export async function parseInventoryFile(file: File) {
   const ex = new Map<string, { location: string; rowCount: number; value: number }>();
   period.forEach((l) => { if (LOC.has(l.location.toLowerCase())) return; const e = ex.get(l.location) || { location: l.location || "(Blank)", rowCount: 0, value: 0 }; e.rowCount++; e.value += l.quantity * l.cost; ex.set(l.location, e); });
   return {
-    year, month, needsDate: !hasPeriod, dateHint, snapshotDate: hasPeriod ? new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10) : "", rawPeriodRowCount: period.length, includedRowCount: used.length, excludedRowCount: period.length - used.length,
+    year, month, needsDate: !hasPeriod, dateHint, snapshotDate: hasPeriod ? [new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10), localToday()].sort()[0] : "", /* U107: month-end, never after today */ rawPeriodRowCount: period.length, includedRowCount: used.length, excludedRowCount: period.length - used.length,
     totalValue: list.reduce((a, i) => a + i.value, 0), items: list, locations,
     excludedLocations: [...ex.values()].sort((a, b) => b.rowCount - a.rowCount || a.location.localeCompare(b.location)),
   };
 }
 export async function uploadInventory(fileName: string, inv: Awaited<ReturnType<typeof parseInventoryFile>>, onProgress?: (d: number, t: number) => void) {
   if (!inv.snapshotDate || !/^\d{4}-\d{2}-\d{2}$/.test(inv.snapshotDate)) throw new Error("Chưa chọn ngày tồn kho.");
+  if (inv.snapshotDate > localToday()) throw new Error("Ngày tồn kho không được sau hôm nay."); /* U107 */
   const [sy, sm] = inv.snapshotDate.split("-").map(Number); inv = { ...inv, year: sy, month: sm };
   return upload("inventory_imports", "inventory_import_rows", {
     file_name: fileName, snapshot_year: inv.year, snapshot_month: inv.month, snapshot_date: inv.snapshotDate || null, raw_period_row_count: inv.rawPeriodRowCount, included_row_count: inv.includedRowCount,

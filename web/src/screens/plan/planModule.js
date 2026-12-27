@@ -197,7 +197,7 @@ async function loadFreshness() {
     one("part_master_imports?select=imported_at,row_count,active_row_count&import_status=eq.complete&order=imported_at.desc&limit=1"),
     one("bom_imports?select=imported_at,bom_count&import_status=eq.complete&order=imported_at.desc&limit=1"),
     one("purchase_order_imports?select=data_through_date,imported_at,po_count&import_status=eq.complete&order=imported_at.desc&limit=1"),
-    one("inventory_imports?select=*&order=imported_at.desc&limit=1"),
+    one("v_latest_inventory_import?select=id").then((v) => (v && v.id ? one(`inventory_imports?select=*&id=eq.${v.id}&import_status=eq.complete`) : one("inventory_imports?select=*&import_status=eq.complete&order=snapshot_date.desc.nullslast,imported_at.desc&limit=1"))).catch(() => one("inventory_imports?select=*&import_status=eq.complete&order=snapshot_date.desc.nullslast,imported_at.desc&limit=1")), /* U110 */
   ]);
   let suppliers = 0;
   try { suppliers = await restCount("suppliers", "&is_active=eq.true"); } catch (e) { suppliers = 0; }
