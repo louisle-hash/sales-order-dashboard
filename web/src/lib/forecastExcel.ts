@@ -124,7 +124,7 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
       if (c.kind === "input") {
         if (inp) {
           if (c.input === "mix") { q.value = { formula: `IF(${colOf("model3")}${a}=0,0,${colOf("part3")}${a}/${colOf("model3")}${a})`, result: inp.model3 ? inp.part3 / inp.model3 : 0 }; q.numFmt = "0.0%"; }
-          else { q.value = inp[c.input!]; q.numFmt = c.input === "asp" ? "$#,##0.00" : "#,##0.##"; }
+          else { q.value = inp[c.input!]; q.numFmt = c.input === "asp" ? "$#,##0.00" : Number.isInteger(inp[c.input!]) ? "#,##0" : "#,##0.0#"; // U48 }
         }
         q.font = font({ size: 9, color: { argb: "FF334E68" } }); q.alignment = { horizontal: "center", vertical: "middle" };
         if (kind === "part") { q.fill = d.fill = fill("FFF7F9FB"); }
