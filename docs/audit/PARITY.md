@@ -438,7 +438,23 @@ U31 còn lỗi vì `loadForecastSettings` (`web/src/lib/supplyCommon.ts:52`) t�
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
 | U42 | P2 | ĐẠT (commit `9c2c42f`) | Khi không tải được Cài đặt Forecast, màn Nhu cầu vật tư vẫn dùng hệ số mặc định mà không báo. Chỉ màn Forecast có thông báo |
-| U43 | P2 | LỖI | Bản tiếng Anh: thông báo lỗi này ở màn Nhu cầu vật tư vẫn là tiếng Việt (màn Forecast đã có tiếng Anh) |
+| U43 | P2 | ĐÃ SỬA (commit `71f0391`, đọc mã) | Bản tiếng Anh: thông báo lỗi này ở màn Nhu cầu vật tư vẫn là tiếng Việt (màn Forecast đã có tiếng Anh) |
+
+### Lần 21: forecast tính theo file Excel (commit `18362b7`, `176199f`)
+
+Đã quyết định ngày 27/12/2026: hệ số là mức tăng/giảm so với tháng trước, nhân dồn từ tháng đủ gần nhất; tỷ trọng Part lấy 3 tháng gần nhất; không làm tròn; tháng đang chạy cũng có forecast. Quy tắc này thay cho cách bỏ mùa vụ ở Lần 15 và 16.
+
+- So phần tính với chính file Excel gốc: đưa số bán trong file vào, lấy cùng tháng nền, 206 dòng dùng công thức chuẩn, 2.884 ô, lệch 0. 193 dòng còn lại dùng công thức khác (chỉ nhân dồn, cộng hoặc chép từ dòng khác) không nằm trong phép so này.
+- Dữ liệu mẫu 320 mã, 4.160 ô mỗi trường hợp: bảng, `forecast-run` và phép tính viết riêng lệch 0, gồm cả hệ số 0, tháng đang chạy và chạy trong 01/2027. Trường hợp có lịch sử thay thế chỉ so bảng với `forecast-run`.
+- Màn phụ của Part và file Xuất Excel khớp. Tính lại toàn bộ công thức của 4 file, lệch 0.
+- Bảng mùa vụ thực tế đã là số bán tháng chia tháng trước.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U44 | P1 | LỖI | File Xuất Excel tính đúng nhưng dòng 2 vẫn ghi công thức cũ "(tháng làm nền ÷ hệ số mùa vụ của tháng đó) × tỷ trọng × hệ số" |
+| U45 | P2 | LỖI | Màn Nhu cầu vật tư: tháng đang chạy giờ là forecast nhưng tiêu đề vẫn ghi "* · tới nay" |
+| U46 | P2 | LỖI | Tiếng Anh: thẻ công thức ở Cài đặt Forecast và dòng phương pháp ở màn Forecast còn tiếng Việt, có chỗ lẫn hai thứ tiếng ("Nhân dồn hệ số months") |
+| U47 | P2 | LỖI | Thẻ công thức ghi tên riêng của người dùng, nên thay bằng "file Excel gốc" |
 
 ## 8. Chưa kiểm tra được
 
