@@ -608,10 +608,25 @@ Dữ liệu mô phỏng 24 BOM có đủ các trường hợp: 1 và nhiều phi
 
 | Mã | Mức | Trạng thái | Nội dung |
 | --- | --- | --- | --- |
-| U78 | P1 | MỞ (cơ sở dữ liệu) | Nạp file BOM mới xong, BOM cũ không còn trong file vẫn ở trạng thái "approved" nên MRP sẽ âm thầm dùng BOM cũ. Dữ liệu thật: 4 mã forecast (3 mã màn hình báo chưa có BOM; 1 mã màn hình báo "Tự động" theo BOM mới nhưng lựa chọn cũ giữ BOM cũ). Mã chỉ còn 1 phiên bản mà lựa chọn cũ đã hết hiệu lực thì `sync_bom_choice` không tự lấy BOM mới |
-| U79 | P2 | MỞ | Bản tiếng Anh: các chữ mới của màn hình BOM (nút lọc, 2 ô chỉ số, "Chưa có BOM", "BOM đã chọn không còn trong file") vẫn là tiếng Việt |
-| U80 | P2 | MỞ | Màn hình 1280 px: nhãn "BOM đã chọn không còn trong file" bị cắt ở mép bảng |
-| U81 | P2 | MỞ | Dưới cột Số phương thức vẫn ghi "cần chọn" cho mã đã chọn xong và mã Không forecast |
+| U78 | P1 | ĐÃ SỬA (`dde2894`, kiểm lần 39) | Nạp file BOM mới xong, BOM cũ không còn trong file vẫn ở trạng thái "approved" nên MRP sẽ âm thầm dùng BOM cũ. Dữ liệu thật: 4 mã forecast (3 mã màn hình báo chưa có BOM; 1 mã màn hình báo "Tự động" theo BOM mới nhưng lựa chọn cũ giữ BOM cũ). Mã chỉ còn 1 phiên bản mà lựa chọn cũ đã hết hiệu lực thì `sync_bom_choice` không tự lấy BOM mới |
+| U79 | P2 | ĐÃ SỬA (`c7de823`, kiểm lần 39) | Bản tiếng Anh: các chữ mới của màn hình BOM (nút lọc, 2 ô chỉ số, "Chưa có BOM", "BOM đã chọn không còn trong file") vẫn là tiếng Việt |
+| U80 | P2 | ĐÃ SỬA (`c7de823`, kiểm lần 39) | Màn hình 1280 px: nhãn "BOM đã chọn không còn trong file" bị cắt ở mép bảng |
+| U81 | P2 | ĐÃ SỬA (`c7de823`, kiểm lần 39) | Dưới cột Số phương thức vẫn ghi "cần chọn" cho mã đã chọn xong và mã Không forecast |
+
+### Lần 39: kiểm lại màn hình BOM và BOM trong cơ sở dữ liệu (bản `c7de823`)
+
+- U78: đọc migration `bom_choice_rules` và đối chiếu chỉ đọc trên dữ liệu thật. Tính độc lập từ file BOM mới nhất: 389 BOM được dùng (352 tự động, 37 đã chọn). BOM "approved" trong cơ sở dữ liệu khớp cả 389 về mã, phiên bản, số lượng đầu ra; 7.107 dòng vật tư khớp hết, lệch 0. Không còn BOM nào ngoài file mới.
+- U79: chế độ tiếng Anh không còn chữ tiếng Việt ở cả 6 nút lọc và các chú thích.
+- U80: nhãn rút gọn thành "BOM cũ đã mất", có chú thích khi rê chuột. Ở 1280 px và điện thoại, bảng rộng 1120 px nên cột Trạng thái nằm ngoài khung và phải cuộn ngang; cuộn hết thì thấy đủ nhãn.
+- U81: "cần chọn" chỉ hiện ở mã thật sự còn phải chọn.
+- Số đếm, lưu lựa chọn, mã Khai tử bật lại forecast và quyền chỉ xem: đúng như lần 38.
+- Cảnh báo MRP `missing_bom` và `bom_needs_selection` (`3aae891`): đọc mã nguồn, định nghĩa trong migration và trạng thái dữ liệu thật; chưa chạy MRP trên dữ liệu thật. Phát hiện 3 điểm:
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U82 | P1 | MỞ (cơ sở dữ liệu) | Cảnh báo "có forecast nhưng chưa có BOM" không bao giờ hiện khi mã không có trong file BOM: `is_make` lấy từ file BOM nên mã thiếu BOM thành hàng mua, `item_bom_status` trả về trống. Dữ liệu thật: cả 6 mã forecast chưa có BOM đều bị như vậy |
+| U83 | P1 | MỞ (bộ tính MRP) | Hàm `mrp-run` đang chạy vẫn là phiên bản 1, triển khai trước khi có 2 cảnh báo này. Cần triển khai lại trước lần chạy MRP đầu tiên |
+| U84 | P2 | MỞ (giao diện) | Danh sách "Cảnh báo từ MRP" chưa có tên cho 2 loại mới nên hiện tiêu đề "Thiếu chính sách NCC" |
 
 ## 8. Chưa kiểm tra được
 
