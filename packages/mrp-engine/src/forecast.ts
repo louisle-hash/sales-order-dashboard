@@ -47,7 +47,14 @@ function baseRunRate(
   settings: ForecastSettings,
   borrowed: boolean,
 ): number {
-  const q = (m: Month) => modelQty(series, codes, m);
+  // Louis 2026-12-27: factors are relative to the average month, so each history month is
+  // de-seasonalised (qty ÷ its own factor) before it becomes the base; the target month's factor
+  // is applied later. deseasonalise: false restores the old dashboard rule (raw cutoff qty).
+  const deseason = settings.deseasonalise !== false;
+  const q = (m: Month) => {
+    const v = modelQty(series, codes, m);
+    return deseason ? v / seasonOf(settings, m) : v;
+  };
   if (borrowed) {
     const last3 = monthRange(addMonths(cutoff, -2), cutoff).map(q);
     return sum(last3) / 3;
@@ -60,7 +67,7 @@ function baseRunRate(
   }
   const n = settings.baseMethod === "avg3" ? 3 : 6;
   const months = monthRange(addMonths(cutoff, -(n - 1)), cutoff);
-  const vals = months.map((m) => (settings.deseasonalise ? q(m) / seasonOf(settings, m) : q(m)));
+  const vals = months.map(q);
   return sum(vals) / n;
 }
 

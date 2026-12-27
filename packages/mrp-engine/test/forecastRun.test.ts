@@ -63,9 +63,21 @@ test("runForecastFromSales returns a version covering the run month onward", () 
   const months = [...new Set(v.lines.map((l) => l.month))];
   assert.equal(months[0], "2026-12");
   assert.equal(months.length, 13);
-  // Model base 100 in July, Q mix 60%: March 2027 = ceil(100*0.6*1.6) = 96
+  // Model July qty 100, July factor 1.08 → base 100/1.08; Q mix 60%: March 2027 = ceil(100/1.08*0.6*1.6) = 89
   const q = v.lines.find((l) => l.item_code === "EF11-Q" && l.month === "2027-03");
-  assert.equal(q?.statistical_qty, 96);
+  assert.equal(q?.statistical_qty, 89);
   assert.ok(v.warnings.some((w) => w.includes("cũ hơn")));
   assert.equal(v.accuracy.length, 2);
+});
+
+test("cutoff month is de-seasonalised by default; deseasonalise:false keeps the old rule", async () => {
+  const { buildForecast } = await import("../src/forecast.ts");
+  const history = [{ itemCode: "A", month: "2026-07", qty: 80 }];
+  const items = [{ itemCode: "A", forecastEnabled: true }];
+  const seasonality = [1, 1, 1, 1, 1, 1, 0.8, 1.2, 1, 1, 1, 1];
+  const base = { cutoffMonth: "2026-07", horizonMonths: 2, seasonality, baseMethod: "cutoff_month" as const };
+  const nw = buildForecast(history, items, base);
+  assert.deepEqual(nw.map((l) => l.statisticalQty), [120, 100]); // 80/0.8 = 100 → Aug ×1.2, Sep ×1
+  const old = buildForecast(history, items, { ...base, deseasonalise: false });
+  assert.deepEqual(old.map((l) => l.statisticalQty), [96, 80]);
 });
