@@ -10,7 +10,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { runForecastFromSales, type PartMasterRow, type SalesPayload } from "../../../packages/mrp-engine/src/index.ts";
 
-const ENGINE_VERSION = "mrp-engine@0.5.2";
+const ENGINE_VERSION = "mrp-engine@0.5.3";
 const PAGE = 1000;
 
 const cors = {
@@ -44,7 +44,7 @@ const SALES_SELECT = [
   "revenue:payload->>revenue", "itemFulfilled:payload->>itemFulfilled", "orderFulfilled:payload->>orderFulfilled",
   "orderIssued:payload->>orderIssued",
 ].join(",");
-const PART_SELECT = "part_number, normalized_part_number, is_active, forecast_enabled, lifecycle_status, product_model_name, consolidated_product_name, description:payload->>description";
+const PART_SELECT = "part_number, normalized_part_number, is_active, forecast_enabled, lifecycle_status, product_model_name, consolidated_product_name, description:payload->>PartDescription";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
