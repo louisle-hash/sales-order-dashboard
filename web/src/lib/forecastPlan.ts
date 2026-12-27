@@ -49,8 +49,12 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
     const srcQty = src ? sum(src.flatMap(([, a]) => Object.values(a.monthly).map((v) => v.qty))) : 0;
     const applied = !!(src?.length && srcQty > 0), F = applied ? src! : T;
     const R = (m: string) => sum(F.map(([, a]) => a.monthly[m]?.qty || 0));
-    const U = R(cutoff), last3 = monthRange(addMonths(cutoff, -2), cutoff), pos = last3.map(R).filter((v) => v > 0);
-    const base = applied ? sum(last3.map(R)) / last3.length : U > 0 ? U : pos.length ? sum(pos) / pos.length : 0;
+    // Louis 2026-12-27 (U21): the base is de-seasonalised, each month by its own factor (0 or missing = 1), so
+    // Forecast = (base month qty ÷ its factor) × target month factor.
+    const fac = (m: string) => { const f = Number(factors[Number(m.slice(5, 7)) - 1]); return Number.isFinite(f) && f > 0 ? f : 1; };
+    const D = (m: string) => R(m) / fac(m);
+    const U = R(cutoff), last3 = monthRange(addMonths(cutoff, -2), cutoff), pos = last3.filter((m) => R(m) > 0);
+    const base = applied ? sum(last3.map(D)) / last3.length : U > 0 ? D(cutoff) : pos.length ? sum(pos.map(D)) / pos.length : 0;
     const K = sum(ytd.map(R)), V = sum(t12.map(R));
     const count = T.reduce((mp, [, a]) => mp.set(rank(a), (mp.get(rank(a)) || 0) + 1), new Map<number, number>());
     const bySize = (ms: string[]) => F.reduce((mp, [, a]) => mp.set(rank(a), (mp.get(rank(a)) || 0) + sum(ms.map((m) => a.monthly[m]?.qty || 0))), new Map<number, number>());

@@ -1368,7 +1368,15 @@
 "Sai số forecast %": "Forecast error %",
 "Độ lệch lead time (ngày)": "Lead-time deviation (days)",
 "Chỉ quản trị hoặc quản trị cung ứng sửa được.": "Only administrators or supply administrators can change this.",
-"Đã lưu cài đặt tồn an toàn. Chạy lại MRP để áp dụng.": "Safety-stock settings saved. Rerun MRP to apply them."
+"Đã lưu cài đặt tồn an toàn. Chạy lại MRP để áp dụng.": "Safety-stock settings saved. Rerun MRP to apply them.",
+"Bình thường dùng tháng chốt của chính Product Model, chia cho hệ số mùa vụ của tháng đó để bỏ yếu tố mùa vụ. Nếu có mapping thay thế, dùng bình quân 3 tháng gần nhất của Product Model lịch sử, mỗi tháng chia cho hệ số của nó.": "Normally use the Product Model's cutoff month, divided by that month's seasonality factor to remove seasonality. When a replacement mapping exists, use the history Product Model's latest 3-month average, each month divided by its own factor.",
+"Mức bán nền đã bỏ mùa vụ nhân với hệ số của tháng cần dự báo (cao điểm hoặc thấp điểm).": "The de-seasonalised base is multiplied by the factor of the forecast month (peak or low).",
+"Forecast Part = (Actual tháng chốt Product Model ÷ Hệ số tháng chốt) × Tỷ trọng Part YTD × Hệ số tháng dự báo": "Part forecast = (Latest Product Model actual ÷ Cutoff month factor) × Part YTD mix × Forecast month factor",
+"Hệ số tháng chốt": "Cutoff month factor",
+"Hệ số tháng dự báo": "Forecast month factor",
+"3.68 → làm tròn lên": "3.68 → rounded up",
+"Sản phẩm không mapping: nếu tháng chốt không có bán, hệ thống dùng bình quân tối đa 3 tháng có bán gần nhất (mỗi tháng đã chia hệ số của nó). Hệ số bằng 0 hoặc trống được tính là 1. Sản phẩm có mapping: baseline lấy bình quân 3 tháng gần nhất của sản phẩm lịch sử; tỷ trọng và ASP được ghép theo đúng size. Nếu YTD chưa có dữ liệu, tỷ trọng chuyển sang 12 tháng gần nhất; nếu vẫn chưa có, chia đều cho các Part trong Product Model.": "Without a mapping, a zero cutoff month falls back to the average of up to three latest positive months (each divided by its own factor). A factor of 0 or blank counts as 1. With a mapping, baseline uses the history product's latest 3-month average while mix and ASP are matched by size. If YTD has no history, mix falls back to trailing 12 months; if still unavailable, it is split equally across Product Model parts.",
+"(Actual tháng chốt của Product Model ÷ hệ số mùa vụ tháng chốt) × tỷ trọng Part/size lũy kế × hệ số mùa vụ tháng dự báo. Sản phẩm mới có thể dùng lịch sử của Product Model thay thế đã cài đặt.": "(Latest Product Model actual ÷ cutoff month seasonality factor) × cumulative Part/size mix × forecast month seasonality factor. New products may use a configured replacement Product Model as history."
 },
 "patterns": [
 [

@@ -53,7 +53,7 @@ export default function Forecasting({ salesRows, parts, settings }: { salesRows:
         <TrendingUp />
         <div>
           <strong>Phương pháp forecast cơ sở</strong>
-          <span>Actual tháng chốt của Product Model × tỷ trọng Part/size lũy kế × hệ số mùa vụ tháng. Sản phẩm mới có thể dùng lịch sử của Product Model thay thế đã cài đặt.</span>
+          <span>(Actual tháng chốt của Product Model ÷ hệ số mùa vụ tháng chốt) × tỷ trọng Part/size lũy kế × hệ số mùa vụ tháng dự báo. Sản phẩm mới có thể dùng lịch sử của Product Model thay thế đã cài đặt.</span>
         </div>
         <em>Chỉ Forecast = Yes · Không gồm Khai tử</em>
       </section>

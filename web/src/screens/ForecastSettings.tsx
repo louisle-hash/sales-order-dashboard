@@ -234,26 +234,27 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
       <section className="forecast-formula-card">
         <header><Calculator /><div><span>CÁCH TÍNH DỄ HIỂU</span><h3>Từ Product Model xuống từng Part/size</h3></div></header>
         <div className="forecast-formula-flow">
-          <article><b>01</b><strong>Lấy mức bán nền</strong><p>Bình thường dùng tháng chốt của chính Product Model. Nếu có mapping thay thế, dùng bình quân 3 tháng gần nhất của Product Model lịch sử.</p></article>
+          <article><b>01</b><strong>Lấy mức bán nền</strong><p>Bình thường dùng tháng chốt của chính Product Model, chia cho hệ số mùa vụ của tháng đó để bỏ yếu tố mùa vụ. Nếu có mapping thay thế, dùng bình quân 3 tháng gần nhất của Product Model lịch sử, mỗi tháng chia cho hệ số của nó.</p></article>
           <article><b>02</b><strong>Tính tỷ trọng Part/size</strong><p>Actual lũy kế của Part từ đầu năm ÷ Actual lũy kế của Product Model.</p></article>
-          <article><b>03</b><strong>Nhân hệ số tháng</strong><p>Hệ số trên bảng cài đặt phản ánh tháng cao điểm hoặc thấp điểm.</p></article>
+          <article><b>03</b><strong>Nhân hệ số tháng</strong><p>Mức bán nền đã bỏ mùa vụ nhân với hệ số của tháng cần dự báo (cao điểm hoặc thấp điểm).</p></article>
           <article><b>04</b><strong>Ra Forecast Part</strong><p>Qty được làm tròn lên thành số nguyên, sau đó nhân ASP gần nhất để ra doanh thu dự kiến.</p></article>
         </div>
         <div className="forecast-equation">
           <span>CÔNG THỨC</span>
-          <strong>Forecast Part = Actual tháng chốt Product Model × Tỷ trọng Part YTD × Hệ số mùa vụ</strong>
+          <strong>Forecast Part = (Actual tháng chốt Product Model ÷ Hệ số tháng chốt) × Tỷ trọng Part YTD × Hệ số tháng dự báo</strong>
           <small>Kết quả Qty luôn làm tròn lên</small>
         </div>
         <div className="forecast-example">
           <div><span>VÍ DỤ THEO FILE EXCEL</span><strong>ECOFLEX 10 · TWIN</strong></div>
           <div className="forecast-example-numbers">
-            <span><small>Actual Product Model tháng chốt</small><b>21</b></span><i>×</i>
+            <span><small>Actual Product Model tháng chốt</small><b>21</b></span><i>÷</i>
+            <span><small>Hệ số tháng chốt</small><b>1.05</b></span><i>×</i>
             <span><small>Tỷ trọng Part YTD</small><b>20 ÷ 88</b></span><i>×</i>
-            <span><small>Hệ số tháng</small><b>0.81</b></span><i>=</i>
-            <span className="result"><small>3.87 → làm tròn lên</small><b>4</b></span>
+            <span><small>Hệ số tháng dự báo</small><b>0.81</b></span><i>=</i>
+            <span className="result"><small>3.68 → làm tròn lên</small><b>4</b></span>
           </div>
         </div>
-        <footer>Sản phẩm không mapping: nếu tháng chốt không có bán, hệ thống dùng bình quân tối đa 3 tháng có bán gần nhất. Sản phẩm có mapping: baseline lấy bình quân 3 tháng gần nhất của sản phẩm lịch sử; tỷ trọng và ASP được ghép theo đúng size. Nếu YTD chưa có dữ liệu, tỷ trọng chuyển sang 12 tháng gần nhất; nếu vẫn chưa có, chia đều cho các Part trong Product Model.</footer>
+        <footer>Sản phẩm không mapping: nếu tháng chốt không có bán, hệ thống dùng bình quân tối đa 3 tháng có bán gần nhất (mỗi tháng đã chia hệ số của nó). Hệ số bằng 0 hoặc trống được tính là 1. Sản phẩm có mapping: baseline lấy bình quân 3 tháng gần nhất của sản phẩm lịch sử; tỷ trọng và ASP được ghép theo đúng size. Nếu YTD chưa có dữ liệu, tỷ trọng chuyển sang 12 tháng gần nhất; nếu vẫn chưa có, chia đều cho các Part trong Product Model.</footer>
       </section>
     </div>
   );
