@@ -511,8 +511,17 @@ Dữ liệu mẫu: 106 mã phải hiện, hiện đủ 106; số lượng 3 thá
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U56 | P1 | CHƯA SỬA | Mã có bán nhưng không có trong Part Master thì không được forecast và cũng không hiện trong bảng cảnh báo, vì bảng chỉ duyệt các dòng của Part Master. Dữ liệu thật có 63 mã nệm và foundation như vậy (60 nệm, 3 foundation), chiếm khoảng 25% số nệm bán trong 3 tháng. Cần thêm các mã này vào bảng và sheet Excel, trạng thái "Chưa có trong Part Master", không có ô sửa, kèm lời nhắc nạp Part Master mới |
-| U57 | P2 | CHƯA SỬA | Bảng bỏ qua mã không thuộc nhóm thành phẩm (foam, vỏ, thùng) nhưng màn hình không ghi điều đó. Cần một dòng ghi chú kèm số mã đã bỏ qua |
+| U56 | P1 | ĐÃ SỬA (commit `1bc8850`), kiểm lại ở lần 27 | Mã có bán nhưng không có trong Part Master thì không được forecast và cũng không hiện trong bảng cảnh báo, vì bảng chỉ duyệt các dòng của Part Master. Dữ liệu thật có 63 mã nệm và foundation như vậy (60 nệm, 3 foundation), chiếm khoảng 25% số nệm bán trong 3 tháng. Cần thêm các mã này vào bảng và sheet Excel, trạng thái "Chưa có trong Part Master", không có ô sửa, kèm lời nhắc nạp Part Master mới |
+| U57 | P2 | ĐÃ SỬA (commit `1bc8850`), kiểm lại ở lần 27 | Bảng bỏ qua mã không thuộc nhóm thành phẩm (foam, vỏ, thùng) nhưng màn hình không ghi điều đó. Cần một dòng ghi chú kèm số mã đã bỏ qua |
+
+### Lần 27: mã chưa có trong Part Master và bảng "Đề xuất khai tử" (bản `43b4f2e`)
+
+Dữ liệu mẫu, so với phép tính riêng. Mã ngoài Part Master: phải có 12, hiện đủ 12, số lượng và ngày bán đúng, không có ô sửa, có trong sheet Excel. Bảng khai tử: đủ 122 mã, 107 mã đúng mọi cột, 15 mã sai cột ngày bán (U58). Bấm Hủy thì không ghi gì. Khai tử một mã chỉ ghi đúng dòng đó. Khai tử cả collection chỉ ghi các mã không bán, mã còn bán giữ nguyên, hộp xác nhận liệt kê đủ mã. Viewer không có nút. Tiếng Anh, điện thoại, sheet Excel đạt.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U58 | P1 | CHƯA SỬA | Mã không bán 3 tháng chốt nhưng đã bán lại trong tháng đang chạy vẫn bị đề xuất khai tử. Cột "Bán gần nhất" lại hiện ngày 01 của tháng bán cũ (ngày không có thật), nên người xem không biết mã vừa bán. Dữ liệu mẫu 15 mã, dữ liệu thật 6 mã. Cần bỏ các mã này khỏi đề xuất và luôn hiện ngày bán thật |
+| U59 | P2 | CHƯA SỬA | Mã chưa từng bán nằm chung với mã ngừng bán. Dữ liệu thật có khoảng 125 mã đề xuất, trong đó khoảng 70 mã chưa từng bán, và không mã nào được khai "Mới", nên câu "Không tính sản phẩm mới" không có tác dụng. Khai tử cả collection có thể tắt nhầm mã sắp bán. Cần tách nhóm hoặc bộ lọc "Chưa từng bán" và ghi số lượng trong hộp xác nhận |
 
 ## 8. Chưa kiểm tra được
 
