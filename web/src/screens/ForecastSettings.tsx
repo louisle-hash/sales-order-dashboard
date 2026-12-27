@@ -32,8 +32,10 @@ function normalise(s: any): Settings {
   };
 }
 
-interface MonthRef { month: number; priorQty: number; currentQty: number; priorOrders: number; currentOrders: number; priorQtyRatio: number | null; currentQtyRatio: number | null; priorOrderRatio: number | null; currentOrderRatio: number | null }
-/** Legacy z0e + L0e: actual qty and SO count per month for forecast-enabled parts, and month-over-month ratios. */
+interface MonthRef { month: number; priorQty: number; currentQty: number; priorIndex: number | null; currentIndex: number | null; partial: boolean }
+/** Actual qty per month for forecast-enabled parts (legacy z0e filter) and its seasonal index on the same basis as the
+ *  configured factor: Forecast = base × factor, so index = month qty ÷ average month of that year (complete months only).
+ *  Louis 2026-12-27: replaces the old month-over-month ratios and SO-count rows. A partial last month is scaled to a full month and marked. */
 function seasonality(rows: SalesRow[], parts: PartRow[], now = new Date()) {
   const thisMonth = ym(now);
   const cutoff = rows.reduce((best, r) => { const d = rowDate(r); if (!d || (r.shippedQty === 0 && r.revenue === 0)) return best; const m = ym(d); return m <= thisMonth && m > best ? m : best; }, "") || thisMonth;
@@ -46,7 +48,8 @@ function seasonality(rows: SalesRow[], parts: PartRow[], now = new Date()) {
   }
   const resolve = (product: string, desc: string) => byPart.get(product) || byNorm.get(normPn(product)) || byDesc.get(normPn(product)) || byDesc.get(normPn(desc)) || null;
   const enabled = new Set(parts.filter((p) => p.isActive && p.forecastEnabled && p.lifecycleStatus !== "death").map((p) => normPn(p.partNumber)));
-  const qty = new Map<string, number>(), sos = new Map<string, Set<string>>();
+  const qty = new Map<string, number>();
+  let lastDay = 0;
   for (const r of rows) {
     const d = rowDate(r);
     if (!d || (r.shippedQty === 0 && r.revenue === 0)) continue;
@@ -55,16 +58,20 @@ function seasonality(rows: SalesRow[], parts: PartRow[], now = new Date()) {
     const p = resolve(r.product, r.description);
     if (!p || !enabled.has(normPn(p.partNumber))) continue;
     qty.set(m, (qty.get(m) || 0) + r.shippedQty);
-    const s = sos.get(m) || new Set<string>(); s.add(r.so || `ROW-${r.sourceRow}`); sos.set(m, s);
+    if (m === cutoff) lastDay = Math.max(lastDay, d.getDate());
   }
   const key = (y: number, m: number) => `${y}-${String(m).padStart(2, "0")}`;
-  const q = (y: number, m: number) => qty.get(key(y, m)) || 0, o = (y: number, m: number) => sos.get(key(y, m))?.size || 0;
-  const ratio = (y: number, m: number, fn: (y: number, m: number) => number) => { const a = fn(m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1), b = fn(y, m); return a > 0 && b > 0 ? b / a : null; };
+  const q = (y: number, m: number) => qty.get(key(y, m)) || 0;
+  const cm = Number(cutoff.slice(5, 7)), dim = new Date(cur, cm, 0).getDate(), partial = lastDay > 0 && lastDay < dim;
+  const full = (y: number) => Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => (y < cur || m < cm || (m === cm && !partial)) && q(y, m) > 0);
+  const avg = (y: number) => { const ms = full(y); return ms.length ? ms.reduce((a, m) => a + q(y, m), 0) / ms.length : 0; };
+  const ap = avg(prev), ac = avg(cur);
   const months: MonthRef[] = Array.from({ length: 12 }, (_, i) => {
-    const m = i + 1;
-    return { month: m, priorQty: q(prev, m), currentQty: q(cur, m), priorOrders: o(prev, m), currentOrders: o(cur, m), priorQtyRatio: ratio(prev, m, q), currentQtyRatio: ratio(cur, m, q), priorOrderRatio: ratio(prev, m, o), currentOrderRatio: ratio(cur, m, o) };
+    const m = i + 1, isPartial = partial && m === cm, cq = isPartial ? (q(cur, m) * dim) / lastDay : q(cur, m);
+    return { month: m, priorQty: q(prev, m), currentQty: q(cur, m), priorIndex: ap > 0 && q(prev, m) > 0 ? q(prev, m) / ap : null,
+      currentIndex: ac > 0 && m <= cm && cq > 0 ? cq / ac : null, partial: isPartial };
   });
-  return { cutoffMonth: cutoff, currentYear: cur, priorYear: prev, months };
+  return { cutoffMonth: cutoff, lastDate: lastDay ? `${String(lastDay).padStart(2, "0")}/${String(cm).padStart(2, "0")}/${cur}` : "", partialMonth: partial ? cm : 0, priorAvg: ap, currentAvg: ac, currentYear: cur, priorYear: prev, months };
 }
 
 export default function ForecastSettings({ canEdit, salesRows }: { canEdit: boolean; products?: string[]; salesRows: SalesRow[] }) {
@@ -101,7 +108,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
     setMsg("");
   };
   const copyYear = (which: "prior" | "current") => {
-    setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, i) => { const v = which === "prior" ? ref.months[i].priorOrderRatio : ref.months[i].currentOrderRatio; return v == null ? x : Number(v.toFixed(2)); }) }));
+    setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, i) => { const v = which === "prior" ? ref.months[i].priorIndex : ref.months[i].currentIndex; return v == null ? x : Number(v.toFixed(2)); }) }));
     setMsg("Đã sao chép hệ số có dữ liệu vào bản nháp. Nhấn Lưu để áp dụng.");
   };
   const setMap = (i: number, patch: Partial<Mapping>) => { setDraft((d) => ({ ...d, historyMappings: d.historyMappings.map((m, k) => (k === i ? { ...m, ...patch } : m)) })); setMsg(""); };
@@ -158,17 +165,23 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
                 <th><SlidersHorizontal /><span>Hệ số đang cài đặt</span></th>
                 {draft.monthlyFactors.map((v, i) => <td key={i}><input aria-label={`${monShort(i + 1)} factor`} type="number" min={0} max={5} step={0.01} value={v} disabled={!canEdit} onChange={(e) => setFactor(i, e.target.value)} /></td>)}
               </tr>
-              <tr><th><span>{`Mùa vụ theo SO ${ref.priorYear}`}</span><small>Số SO tháng này ÷ tháng trước</small></th>{ref.months.map((m) => <td key={m.month}><strong>{r2(m.priorOrderRatio)}</strong></td>)}</tr>
-              <tr className="seasonality-qty-row"><th>{isEn() ? `${ref.priorYear} actual SO` : `Actual SO ${ref.priorYear}`}</th>{ref.months.map((m) => <td key={m.month}>{f1.format(m.priorOrders)}</td>)}</tr>
-              <tr><th><span>{`Mùa vụ theo Qty ${ref.priorYear}`}</span><small>Qty tháng này ÷ tháng trước</small></th>{ref.months.map((m) => <td key={m.month}><strong>{r2(m.priorQtyRatio)}</strong></td>)}</tr>
-              <tr className="seasonality-qty-row"><th>{isEn() ? `${ref.priorYear} actual qty` : `Actual Qty ${ref.priorYear}`}</th>{ref.months.map((m) => <td key={m.month}>{f1.format(m.priorQty)}</td>)}</tr>
-              <tr><th><span>{`Mùa vụ theo SO ${ref.currentYear}`}</span><small>{`Dữ liệu đến ${ref.cutoffMonth}`}</small></th>{ref.months.map((m) => <td key={m.month} className={m.currentOrderRatio == null ? "future" : ""}><strong>{r2(m.currentOrderRatio)}</strong></td>)}</tr>
-              <tr className="seasonality-qty-row"><th>{isEn() ? `${ref.currentYear} actual SO` : `Actual SO ${ref.currentYear}`}</th>{ref.months.map((m) => <td key={m.month} className={m.currentOrders ? "" : "future"}>{m.currentOrders ? f1.format(m.currentOrders) : "—"}</td>)}</tr>
-              <tr><th><span>{`Mùa vụ theo Qty ${ref.currentYear}`}</span><small>{`Dữ liệu đến ${ref.cutoffMonth}`}</small></th>{ref.months.map((m) => <td key={m.month} className={m.currentQtyRatio == null ? "future" : ""}><strong>{r2(m.currentQtyRatio)}</strong></td>)}</tr>
-              <tr className="seasonality-qty-row"><th>{isEn() ? `${ref.currentYear} actual qty` : `Actual Qty ${ref.currentYear}`}</th>{ref.months.map((m) => <td key={m.month} className={m.currentQty ? "" : "future"}>{m.currentQty ? f1.format(m.currentQty) : "—"}</td>)}</tr>
+              {([["prior", ref.priorYear, ref.priorAvg], ["current", ref.currentYear, ref.currentAvg]] as const).map(([w, y, av]) => (
+                <tr key={w}>
+                  <th><span>{isEn() ? `${y} actual seasonality` : `Mùa vụ thực tế ${y}`}</span><small>{w === "current" && ref.lastDate ? (isEn() ? `Qty ÷ average month · data to ${ref.lastDate}` : `Qty ÷ TB tháng · dữ liệu đến ${ref.lastDate}`) : (isEn() ? "Qty ÷ average month of the year" : "Qty tháng ÷ TB tháng của năm")}</small></th>
+                  {ref.months.map((m, i) => {
+                    const v = w === "prior" ? m.priorIndex : m.currentIndex, q = w === "prior" ? m.priorQty : m.currentQty, part = w === "current" && m.partial;
+                    const off = v != null && Math.abs(v - (draft.monthlyFactors[i] ?? 1)) >= 0.2;
+                    const tip = v == null ? "" : `${isEn() ? "Qty" : "Qty"} ${f1.format(q)} · ${isEn() ? "average month" : "TB tháng"} ${f1.format(Math.round(av))}${part ? (isEn() ? ` · partial month, scaled to a full month` : ` · tháng chưa đủ, đã quy đổi đủ tháng`) : ""}`;
+                    return <td key={m.month} className={v == null ? "future" : off ? "season-off" : ""} title={tip}><strong>{v == null ? "—" : `${r2(v)}${part ? "*" : ""}`}</strong></td>;
+                  })}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
+        <p className="seasonality-note">{isEn()
+          ? `Orange: actual differs from the configured factor by 0.2 or more.${ref.partialMonth ? ` * ${monShort(ref.partialMonth)} ${ref.currentYear} is a partial month (data to ${ref.lastDate}), scaled to a full month.` : ""} Hover a cell for the actual quantity.`
+          : `Ô màu cam: thực tế lệch từ 0,2 trở lên so với hệ số đang cài.${ref.partialMonth ? ` * T${ref.partialMonth}/${ref.currentYear} chưa đủ tháng (dữ liệu đến ${ref.lastDate}), đã quy đổi đủ tháng.` : ""} Rê chuột vào ô để xem số lượng thực tế.`}</p>
         {(msg || err) && <div className={`seasonality-message${err ? " error" : ""}`}>{err ? <RefreshCw /> : <CircleCheck />}{err || msg}</div>}
         {!canEdit && <p className="seasonality-readonly">Bạn đang có quyền xem. Admin, Supply Admin hoặc Planner mới được thay đổi cấu hình.</p>}
       </section>

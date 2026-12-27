@@ -11632,3 +11632,8 @@ button svg {
     flex: 1;
   }
 }
+
+/* Seasonality check (Louis 2026-12-27): actual index far from the configured factor */
+.seasonality-scroll td.season-off strong { color: #b45309; }
+.seasonality-scroll td.season-off { background: #fff6e8; }
+.seasonality-note { margin: 10px 18px 0; color: #627d98; font-size: 12px; }
