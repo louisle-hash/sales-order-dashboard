@@ -104,6 +104,12 @@ export interface SupplierDefaults {
   /** "bundle": the supplier is ordered per finished product (one line per mattress, qty in mattresses),
    *  not per component. Default "component". */
   orderMode?: "component" | "bundle";
+  /** Bundle mode: MOQ (sets) for a finished product with none declared (Louis: 50 for now). */
+  bundleDefaultMoq?: number | null;
+  /** Bundle mode container estimate (Louis 2026-12-27): 40HC usable length, bales stacked, fill %. */
+  containerLengthMm?: number | null;
+  baleLayers?: number | null;
+  containerFillPct?: number | null;
 }
 
 /** One component of a bundle: qty of the component per 1 finished product. */
@@ -118,6 +124,16 @@ export interface BundleDef {
   rootCode: string; // finished product (e.g. mattress) item code
   description?: string | null;
   components: BundleComponent[];
+  moqQty?: number | null; // MOQ in sets, declared per finished product
+  pcsPerBale?: number | null; // sets (Cover/Qpad pieces) per bale
+}
+
+/** Packing of a bundle line, for the container estimate. */
+export interface BundlePacking {
+  pcsPerBale: number | null;
+  baleWidthMm: number | null; // along the container length, by mattress size
+  balesPerContainer: number | null; // floor(floor(length / width) × layers × fill)
+  moqDefaulted: boolean; // MOQ came from the supplier default, not declared for this product
 }
 
 /** Per supplier × item. Any null field falls back to the supplier default. */
@@ -137,6 +153,7 @@ export interface SupplierItemPolicy {
   isPreferred?: boolean;
   /** Set on bundle lines: the supplier's components per 1 finished product. */
   components?: BundleComponent[];
+  packing?: BundlePacking;
 }
 
 export type SafetyStockPolicy =
@@ -159,6 +176,10 @@ export interface OpenPurchaseLine {
   openQty: number; // ordered - received
   /** Expected arrival at OUR warehouse. If only ETD/port date is known, the loader adds bufferDays. */
   etaDate: IsoDate;
+  /** Bundle mode: part supply converted into sets — used for netting only, not shown, no overdue alert. */
+  nettingOnly?: boolean;
+  /** Bundle mode: the real part PO line — shown and checked for overdue, its qty is netted via the sets. */
+  displayOnly?: boolean;
 }
 
 /** Confirmed customer orders not yet shipped, by requested ship month. */
@@ -282,6 +303,7 @@ export interface ItemPlan {
   months: ItemMonthPlan[];
   /** Bundle line: the supplier's components per 1 finished product. */
   bundleComponents?: BundleComponent[];
+  packing?: BundlePacking;
 }
 
 export interface ResolvedPolicy {
@@ -316,7 +338,17 @@ export interface SupplierPlan {
   lines: SupplierPlanLine[];
   /** Open POs still to arrive (for ETA confirmation sheet). */
   openPurchases: OpenPurchaseLine[];
-  totals: { month: Month; zone: Zone; qty: number; cbm: number | null; containers: number | null; value: number | null }[];
+  totals: {
+    month: Month;
+    zone: Zone;
+    qty: number;
+    cbm: number | null;
+    containers: number | null;
+    value: number | null;
+    /** Bundle suppliers: bales and the share of 40HC containers they fill; lines without packing data are counted apart. */
+    bales?: number;
+    linesWithoutPacking?: number;
+  }[];
 }
 
 export interface SupplierPlanLine {
@@ -330,6 +362,7 @@ export interface SupplierPlanLine {
   unitCbm?: number | null;
   /** Bundle line: components per 1 finished product (component qty = cell qty × qtyPer). */
   components?: BundleComponent[];
+  packing?: BundlePacking;
   cells: {
     month: Month;
     zone: Zone;

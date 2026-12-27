@@ -26,6 +26,7 @@ export function buildSupplierPlans(result: MrpResult, suppliers: SupplierDefault
       uom: it.uom,
       moqQty: it.policy.moqQty,
       ...(it.bundleComponents ? { components: it.bundleComponents } : {}),
+      ...(it.packing ? { packing: it.packing } : {}),
       orderMultiple: it.policy.orderMultiple,
       unitCost: it.policy.unitCost,
       unitCbm: it.policy.unitCbm,
@@ -60,7 +61,7 @@ export function buildSupplierPlans(result: MrpResult, suppliers: SupplierDefault
           hasValue = true;
         }
       }
-      return {
+      const base = {
         month: h.month,
         zone: h.zone,
         qty,
@@ -68,6 +69,26 @@ export function buildSupplierPlans(result: MrpResult, suppliers: SupplierDefault
         containers: hasCbm && sup.containerCbm ? Math.round((cbm / sup.containerCbm) * 100) / 100 : null,
         value: hasValue ? Math.round(value * 100) / 100 : null,
       };
+      if (sup.orderMode !== "bundle") return base;
+      // Bundle supplier (Louis): containers from Cover/Qpad bales — bales = ceil(sets ÷ sets per bale),
+      // each bale takes 1 / balesPerContainer of a 40HC (per size); lines without packing data are counted apart.
+      let bales = 0;
+      let share = 0;
+      let missing = 0;
+      for (const it of items) {
+        if (!it.packing) continue;
+        const q = it.months.find((x) => x.month === h.month)?.plannedReceipt ?? 0;
+        if (q <= 0) continue;
+        const { pcsPerBale, balesPerContainer } = it.packing;
+        if (!pcsPerBale || !balesPerContainer) {
+          missing++;
+          continue;
+        }
+        const b = Math.ceil(q / pcsPerBale - 1e-9);
+        bales += b;
+        share += b / balesPerContainer;
+      }
+      return { ...base, containers: Math.round(share * 100) / 100, bales, linesWithoutPacking: missing };
     });
 
     plans.push({

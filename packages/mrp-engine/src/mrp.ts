@@ -154,8 +154,8 @@ export function runMrp(input: MrpInput): MrpResult {
   for (const po of input.openPurchases) {
     if (po.openQty <= 0) continue;
     const m = po.etaDate < s.runDate ? runMonth : monthOf(po.etaDate); // overdue → expected now
-    receipts.set(key(po.itemCode, m), (receipts.get(key(po.itemCode, m)) ?? 0) + po.openQty);
-    if (po.etaDate < s.runDate) {
+    if (!po.displayOnly) receipts.set(key(po.itemCode, m), (receipts.get(key(po.itemCode, m)) ?? 0) + po.openQty);
+    if (po.etaDate < s.runDate && !po.nettingOnly) {
       alerts.push({
         type: "expedite",
         severity: "medium",
@@ -322,10 +322,11 @@ export function runMrp(input: MrpInput): MrpResult {
       avgMonthlyDemand: round(avgMonthlyDemand, 2),
       months: rows,
       ...(pol.components ? { bundleComponents: pol.components } : {}),
+      ...(pol.packing ? { packing: pol.packing } : {}),
     });
   }
 
-  const result: MrpResult = { settings: s, nextCycleDate, months, items, alerts, supplierPlans: [], openPurchases: input.openPurchases };
+  const result: MrpResult = { settings: s, nextCycleDate, months, items, alerts, supplierPlans: [], openPurchases: input.openPurchases.filter((p) => !p.nettingOnly) };
   result.supplierPlans = buildSupplierPlans(result, input.suppliers);
   return result;
 }
