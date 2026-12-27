@@ -354,7 +354,17 @@ CSV kiểu Việt Nam của cả 5 loại file mẫu vẫn ghi đúng như CSV c
 - **U20 đã đạt**: file mua hàng kiểu Việt Nam có đủ thông tin liên hệ và một dòng hàng mỗi PO ghi đúng giá và số lượng.
 - Cả 5 loại file, mỗi loại 5 kiểu (CSV thường, dấu chấm phẩy, tab, CSV kiểu Việt Nam, `.xls`), ghi đúng dữ liệu. Khác biệt duy nhất: `.xls` bán hàng lưu ngày ở 7 giờ sáng thay vì 0 giờ Việt Nam (cùng ngày), và `.xls` Part Master lưu chữ `true` thay cho `TRUE` trong bản ghi gốc, cột trạng thái không đổi.
 - File chỉ có số dạng `1.250` hoặc `1,234` và không có dấu hiệu nào khác bị từ chối kèm thông báo.
-- Không còn lỗi U nào mở. Phần cài tồn an toàn chưa bật trên hệ thống thật.
+- Các lỗi U1-U20 đã đóng. Phần cài tồn an toàn chưa bật trên hệ thống thật.
+
+### Lần 15: bảng hệ số mùa vụ mới ở Cài đặt Forecast (commit `bc84798`)
+
+Bảng cũ (tỷ lệ so với tháng trước, số SO) được thay theo yêu cầu, nên không còn so với app cũ. Trên dữ liệu mẫu: 3 dòng, số thực tế 2025 và 2026, quy đổi tháng chưa đủ, chú thích khi rê chuột, sao chép và lưu đều đúng công thức đã nêu. Tiếng Anh đủ, màn hình điện thoại không bị tràn ngang.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U21 | P1 | CẦN QUYẾT ĐỊNH | Hệ số thực tế tính so với tháng trung bình của năm, nhưng công thức forecast (có từ app cũ) nhân hệ số với doanh số **tháng chốt**, không phải tháng trung bình. Nếu tháng chốt có hệ số 0,80 thì mọi tháng dự báo thấp khoảng 20%; hệ số 1,05 thì cao khoảng 5%. Cách sửa: chia doanh số tháng chốt cho hệ số của chính tháng đó trước khi nhân |
+| U22 | P2 | LỖI | "Sao chép 2026" lấy cả tháng chưa đủ dữ liệu, là số quy đổi nên có thể lệch lớn (dữ liệu mẫu: 2,95). Nên bỏ qua tháng có dấu * |
+| U23 | P2 | LỖI | Ngưỡng tô cam bỏ sót trường hợp lệch đúng 0,2 (1,20 so với 1,00) do sai số làm tròn; tháng đã hết nhưng không bán vào ngày cuối vẫn bị coi là chưa đủ tháng |
 
 ## 8. Chưa kiểm tra được
 
