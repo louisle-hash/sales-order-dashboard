@@ -88,11 +88,12 @@ export function toMrpInput(rows: DbRows): MrpInput {
   }));
 
   // Make items are produced in-house: their components come through the BOM explosion.
-  // mrp_forecast_demand may flag independent make lines whose BOM is unusable (bom_status 'missing' | 'needs_selection').
+  // mrp_forecast_demand flags lines (independent or dependent) whose BOM is unusable (bom_status 'missing' | 'needs_selection').
   const issues = new Map<string, BomIssue>();
   for (const r of rows.forecastDemand) {
     const st = r.bom_status;
-    if (r.is_make !== true || (st !== "missing" && st !== "needs_selection") || r.demand_type === "dependent") continue;
+    // independent and dependent (semi-finished) rows; 'missing' only matters for make items
+    if (!(st === "needs_selection" || (st === "missing" && r.is_make === true))) continue;
     const code = str(r.item_code), month = str(r.month).slice(0, 7);
     const cur = issues.get(code) ?? { itemCode: code, status: st, firstMonth: null, qty: 0, versions: numOrNull(r.bom_versions) ?? undefined };
     if (num(r.qty) > 0) {
