@@ -347,7 +347,14 @@ CSV kiểu Việt Nam của cả 5 loại file mẫu vẫn ghi đúng như CSV c
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U20 | P0 | LỖI | File mua hàng CSV kiểu Việt Nam ghi sai đơn giá mà vẫn báo thành công: `2,00` thành 200. Số chỉ được đổi ở cột có từ một nửa ô là số, nhưng file mua hàng xen dòng PO và dòng hàng trong cùng một cột. Khi dòng PO có đủ thông tin liên hệ, địa chỉ và mỗi PO ít dòng hàng, cột giá và số lượng không đạt một nửa nên bị bỏ qua. File phẩy từ Fishbowl, `.xlsx` và `.xls` không bị ảnh hưởng |
+| U20 | P0 | ĐẠT (lần 14) | File mua hàng CSV kiểu Việt Nam ghi sai đơn giá mà vẫn báo thành công: `2,00` thành 200. Số chỉ được đổi ở cột có từ một nửa ô là số, nhưng file mua hàng xen dòng PO và dòng hàng trong cùng một cột. Khi dòng PO có đủ thông tin liên hệ, địa chỉ và mỗi PO ít dòng hàng, cột giá và số lượng không đạt một nửa nên bị bỏ qua. File phẩy từ Fishbowl, `.xlsx` và `.xls` không bị ảnh hưởng |
+
+### Lần 14: kiểm tra lại nhập file (commit `8ec3ce2`)
+
+- **U20 đã đạt**: file mua hàng kiểu Việt Nam có đủ thông tin liên hệ và một dòng hàng mỗi PO ghi đúng giá và số lượng.
+- Cả 5 loại file, mỗi loại 5 kiểu (CSV thường, dấu chấm phẩy, tab, CSV kiểu Việt Nam, `.xls`), ghi đúng dữ liệu. Khác biệt duy nhất: `.xls` bán hàng lưu ngày ở 7 giờ sáng thay vì 0 giờ Việt Nam (cùng ngày), và `.xls` Part Master lưu chữ `true` thay cho `TRUE` trong bản ghi gốc, cột trạng thái không đổi.
+- File chỉ có số dạng `1.250` hoặc `1,234` và không có dấu hiệu nào khác bị từ chối kèm thông báo.
+- Không còn lỗi U nào mở. Phần cài tồn an toàn chưa bật trên hệ thống thật.
 
 ## 8. Chưa kiểm tra được
 
