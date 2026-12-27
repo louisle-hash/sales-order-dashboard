@@ -126,6 +126,10 @@ const V = (vi, en) => (isEn() ? en : vi); // whole phrases that mix text and num
 const days = (n) => V(`${n} ngày`, `${n} days`);
 /* MRP engine alert messages are Vietnamese (packages/mrp-engine); English view rewrites the known shapes. */
 const ALERT_EN = [
+  /* U86: BOM alerts (engine mrp.ts) */
+  [/^(.+?): có forecast \((.+?)\) nhưng chưa có BOM, nên vật tư của mã này chưa được tính\. Cần khai báo BOM\.$/, "$1: has forecast ($2) but no BOM, so its materials are not counted. A BOM is needed."],
+  [/^(.+?): có nhiều phiên bản BOM nhưng chưa chọn bản dùng cho MRP, nên vật tư của mã này \(forecast (.+?)\) chưa được tính\. Cần chọn BOM\.$/, "$1: has several BOM versions but none is chosen for MRP, so its materials (forecast $2) are not counted. Choose a BOM."],
+  [/^(.+?): có (.+?) phiên bản BOM nhưng chưa chọn bản dùng cho MRP, nên vật tư của mã này \(forecast (.+?)\) chưa được tính\. Cần chọn BOM\.$/, "$1: has $2 BOM versions but none is chosen for MRP, so its materials (forecast $3) are not counted. Choose a BOM."],
   [/^PO (.+?) quá ngày về dự kiến \((.+?)\), còn (.+?) chưa nhận\. Cần NCC xác nhận ETA mới\.$/, "PO $1 is past its expected arrival ($2), $3 still not received. The supplier must confirm a new ETA."],
   [/^Mã (.+?) có nhu cầu nhưng chưa gán NCC \(chính sách mua: MOQ, bội số\.\.\.\)\.$/, "Item $1 has demand but no supplier assigned (purchasing policy: MOQ, multiple...)."],
   [/^Mã (.+?): NCC (.+?) chưa khai báo leadtime\.$/, "Item $1: supplier $2 has no lead time."],
