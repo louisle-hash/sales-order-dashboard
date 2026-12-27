@@ -119,4 +119,11 @@ from (select distinct supplier_code, root_item_code from public.v_mrp_bundle_com
 join public.item_master i on i.item_code = bc.root_item_code
 join public.suppliers s on s.supplier_code = bc.supplier_code
 where not exists (select 1 from public.bundle_item_policy bp
-                  where bp.supplier_id = s.id and bp.item_id = i.id and bp.pcs_per_bale > 0);
+                  where bp.supplier_id = s.id and bp.item_id = i.id and bp.pcs_per_bale > 0)
+union all
+select 'bundle_without_bale_width', i.id, bc.supplier_code || ' / ' || bc.root_item_code,
+       'Nệm đặt theo bundle chưa có quy tắc chiều rộng kiện cho size này'
+from (select distinct supplier_code, root_item_code from public.v_mrp_bundle_components) bc
+join public.item_master i on i.item_code = bc.root_item_code
+where upper(btrim(regexp_replace(bc.root_item_code, '^.*-', '')))
+      not in ('TWIN', 'TWIN XL', 'TXL', 'FULL', 'FULL XL', 'FXL', 'QUEEN', 'KING');
