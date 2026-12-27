@@ -11875,3 +11875,29 @@ tr.forecast-product-subtotal:hover .fc-group-retire, .forecast-product-subtotal 
 .inv-date-pick input { padding: 4px 8px; border: 1px solid #bcccdc; border-radius: 6px; font: inherit; }
 .inv-date-pick small { color: #627d98; }
 .inv-date-pick div { display: flex; gap: 8px; justify-content: flex-end; }
+/* Ongoing — Theo nệm (Louis 2026-12-27) */
+.mz-note { margin: 0 0 10px; color: #486581; font-size: 13px; line-height: 1.5; }
+.mz-chip { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.mz-chip.short { background: #fde8e8; color: #b42318; }
+.mz-chip.excess { background: #fef3c7; color: #92400e; }
+.mz-chip.ok { background: #e3f4ec; color: #0f766e; }
+.mz-chip.none { background: #eef2f6; color: #627d98; }
+.mz-red { color: #b42318; } .mz-amber { color: #b45309; }
+.mz-table td small { display: block; color: #627d98; font-size: 11.5px; }
+.mz-table td > b + small, .mz-table td b { font-weight: 600; }
+.mz-row { cursor: pointer; }
+.mz-row.open td { background: #f0f5fb; }
+.mz-name { display: inline-flex; gap: 6px; align-items: flex-start; }
+.mz-name svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: #627d98; }
+.mz-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 6px; background: #e6eef7; color: #163e6c; font-size: 11px; }
+.mz-sum { display: inline-flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.mz-sum small { display: inline !important; }
+.mz-detail > td { padding: 6px 10px 14px 34px !important; background: #f8fafc; }
+.mz-detail table { width: 100%; border: 1px solid #d8e0e8; border-radius: 8px; background: #fff; }
+.mz-detail th { position: static !important; font-size: 11.5px; }
+.mz-pos { display: flex; flex-direction: column; gap: 2px; }
+.mz-pos > span { white-space: nowrap; }
+.mz-pos small { display: inline !important; }
+.mz-pos .late, .mz-pos .late small { color: #b42318; }
+.mz-empty { padding: 24px; text-align: center; color: #627d98; }
+.mz-table td.num, .mz-table th.num { text-align: right; white-space: nowrap; }

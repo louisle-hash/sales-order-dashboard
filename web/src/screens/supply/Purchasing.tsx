@@ -4,6 +4,8 @@ import { Cloud, FileSpreadsheet, TriangleAlert } from "lucide-react";
 import type { PartRow } from "../../lib/partMaster";
 import { cachedPo, dayVi, loadPurchasing, type PoDataset } from "../../lib/purchasing";
 import Ongoing from "./Ongoing";
+import OngoingByMattress from "./OngoingByMattress";
+import { isEn } from "../../lib/i18n";
 import Suppliers from "./Suppliers";
 
 export function Kpi({ label, value, note, tone = "", icon: Icon }: { label: string; value: string; note: string; tone?: string; icon: ComponentType }) {
@@ -18,6 +20,8 @@ export default function Purchasing({ page, parts }: { page: "ongoing" | "supplie
     return () => { alive = false; };
   }, []);
   const ongoing = page === "ongoing";
+  const [view, setView] = useState<"po" | "mattress">(() => (sessionStorage.getItem("ongoing-view") === "mattress" ? "mattress" : "po"));
+  const pick = (v: "po" | "mattress") => { setView(v); sessionStorage.setItem("ongoing-view", v); };
   return (
     <div className="purchase-order-workspace">
       <section className="supply-hero po-hero">
@@ -41,7 +45,14 @@ export default function Purchasing({ page, parts }: { page: "ongoing" | "supplie
       {err ? <div className="po-error"><TriangleAlert />{err}</div> : null}
       {loading && !data ? <div className="po-loading">Đang tải dữ liệu Purchase Order từ Supabase…</div> : null}
       {!data && !loading ? <section className="po-empty"><FileSpreadsheet /><strong>Chưa có dữ liệu Purchase Order</strong><span>Nhập PurchaseOrder.csv tại nút phía trên để tạo báo cáo.</span></section> : null}
-      {data && ongoing ? <Ongoing rows={data.rows} parts={parts} /> : null}
+      {ongoing ? (
+        <nav className="forecast-subtabs" role="tablist">
+          <button type="button" className={view === "po" ? "active" : ""} onClick={() => pick("po")}>{isEn() ? "By PO" : "Theo PO"}</button>
+          <button type="button" className={view === "mattress" ? "active" : ""} onClick={() => pick("mattress")}>{isEn() ? "By mattress: materials short / excess" : "Theo nệm: NVL thiếu / dư"}</button>
+        </nav>
+      ) : null}
+      {ongoing && view === "mattress" ? <OngoingByMattress /> : null}
+      {data && ongoing && view === "po" ? <Ongoing rows={data.rows} parts={parts} /> : null}
       {data && !ongoing ? <Suppliers rows={data.rows} parts={parts} /> : null}
     </div>
   );
