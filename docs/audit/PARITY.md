@@ -625,7 +625,7 @@ Dữ liệu mô phỏng 24 BOM có đủ các trường hợp: 1 và nhiều phi
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
 | U82 | P1 | ĐÃ SỬA (`68408e7`, `6366771`, kiểm lần 40) | Cảnh báo "có forecast nhưng chưa có BOM" không bao giờ hiện khi mã không có trong file BOM: `is_make` lấy từ file BOM nên mã thiếu BOM thành hàng mua, `item_bom_status` trả về trống. Dữ liệu thật: cả 6 mã forecast chưa có BOM đều bị như vậy |
-| U83 | P1 | MỞ (bộ tính MRP) | Hàm `mrp-run` đang chạy vẫn là phiên bản 1, triển khai trước khi có 2 cảnh báo này. Cần triển khai lại trước lần chạy MRP đầu tiên |
+| U83 | P1 | ĐÃ SỬA (`mrp-run` phiên bản 3, kiểm lần 41) | Hàm `mrp-run` đang chạy vẫn là phiên bản 1, triển khai trước khi có 2 cảnh báo này. Cần triển khai lại trước lần chạy MRP đầu tiên |
 | U84 | P2 | ĐÃ SỬA (`3239d4b`, đọc mã lần 40) | Danh sách "Cảnh báo từ MRP" chưa có tên cho 2 loại mới nên hiện tiêu đề "Thiếu chính sách NCC" |
 
 ### Lần 40: kiểm lại cảnh báo BOM của MRP (bản `1985822`)
@@ -636,8 +636,33 @@ Dữ liệu mô phỏng 24 BOM có đủ các trường hợp: 1 và nhiều phi
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U85 | P2 | MỞ (bộ tính MRP) | Mã chưa có BOM bị báo hai lần: "Chưa có BOM" và thêm "Thiếu chính sách NCC", vì vẫn được tính như hàng mua. Chỉ nên giữ cảnh báo đầu |
-| U86 | P2 | MỞ (giao diện) | Bản tiếng Anh: tiêu đề đã dịch nhưng nội dung hai cảnh báo BOM vẫn là tiếng Việt vì danh sách `ALERT_EN` chưa có mẫu câu của chúng |
+| U85 | P2 | ĐÃ SỬA (`e9c45f7`, kiểm lần 41) | Mã chưa có BOM bị báo hai lần: "Chưa có BOM" và thêm "Thiếu chính sách NCC", vì vẫn được tính như hàng mua. Chỉ nên giữ cảnh báo đầu |
+| U86 | P2 | ĐÃ SỬA (`c54ba43`, kiểm lần 41) | Bản tiếng Anh: tiêu đề đã dịch nhưng nội dung hai cảnh báo BOM vẫn là tiếng Việt vì danh sách `ALERT_EN` chưa có mẫu câu của chúng |
+
+### Lần 41: `mrp-run` phiên bản 3 và lưu forecast nhanh hơn (bản `9933e0d`)
+
+- U83, U85: đọc mã đang chạy của `mrp-run` phiên bản 3 (bộ tính 0.5.5): có đủ hai cảnh báo BOM, và mã chưa có BOM chỉ còn một cảnh báo. Chạy lại mẫu kiểm: đúng.
+- U86: ba mẫu câu tiếng Anh khớp nguyên văn thông báo của bộ tính.
+- Lỗi quá thời gian khi lưu forecast (`20261227100900`): đọc mã và đo chỉ đọc trên dữ liệu thật. Bước tra mã cho 395 mã mất 0,17 giây; phần bung BOM cho 13 tháng (9.451 dòng) mất 0,32 giây; giới hạn là 8 giây. Hai số đo này chạy bằng quyền quản trị, chưa đo bước ghi và chưa đo bằng tài khoản người dùng. Lúc kiểm chưa có phiên bản forecast nào được lưu.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U87 | P2 | ĐÃ SỬA (`a554f05`, `mrp-run` phiên bản 4, kiểm lần 42) | `mrp-run` đọc nhu cầu theo từng trang 1.000 dòng (khoảng 10 trang) nhưng `mrp_forecast_demand` và các bảng đọc kèm không có thứ tự cố định, nên có nguy cơ sót hoặc lặp dòng giữa các trang mà không báo lỗi. Chưa thấy xảy ra; nên thêm thứ tự sắp xếp trước lần chạy MRP đầu tiên |
+
+### Lần 42: lần chạy MRP thật đầu tiên (chỉ đọc)
+
+- U87: mã đang chạy của `mrp-run` phiên bản 4 có thứ tự cố định cho mọi bảng đọc theo trang; các cột dùng để sắp xếp đều tồn tại.
+- Forecast đã được duyệt và MRP đã chạy trên hệ thống thật, bằng phiên bản 3 (trước khi sửa U87). Đối chiếu độc lập: nhu cầu của 10.751 dòng mã-tháng khớp hết, nên lần chạy này không bị sót hay lặp dòng nhu cầu; hàng đang về cũng khớp; cân đối tồn, MOQ, vùng khóa: 0 lỗi.
+- 5 cặp dòng PO giống hệt nhau là các dòng khác nhau trong file nguồn (khác số dòng), không phải lặp do phép nối.
+- Dữ liệu đầu vào còn thiếu nên kế hoạch chưa dùng để đặt hàng được: chưa có tồn kho; cả 246 dòng PO đã quá ngày về nên đều được tính là về ngay trong tháng chạy; mới một NCC có lead time.
+- 6 mã chưa có BOM đều có forecast bằng 0, nên MRP không hiện cảnh báo cho chúng. Chúng vẫn nằm trong danh sách ở màn hình BOM.
+
+### Lần 42b: màn hình đọc kết quả MRP
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U88 | P1 | MỞ (giao diện) | `restAll` trong `planModule.js` đọc từng trang 1.000 dòng nhưng chỉ sắp theo tháng, nên dòng bị sót và lặp. Mô phỏng cùng cách đọc bằng SQL trên lần chạy thật: bảng theo mã-tháng 10.751 dòng chỉ còn 10.205 dòng khác nhau; kế hoạch đặt hàng 7.443 dòng còn 6.970, sót 62 trên 1.234 dòng có số lượng đặt, tổng một tháng lệch tới 60%. Ảnh hưởng màn hình và file gửi NCC; số lưu trong cơ sở dữ liệu vẫn đúng. Cần thêm `id` vào cuối `order` của mọi lệnh `restAll` |
+| U89 | P1 | MỞ (giao diện) | Tổng quan cung ứng: ô "Mã sắp hết hàng" đếm mọi cảnh báo mức cao, gồm cả thiếu chính sách và thiếu lead time (265 thay vì 111); ô "Mã dưới tồn an toàn" đếm cả PO quá ngày về (246 thay vì 0). Danh sách cảnh báo cũng ghi PO quá ngày về là "Dưới tồn an toàn" |
 
 ## 8. Chưa kiểm tra được
 
