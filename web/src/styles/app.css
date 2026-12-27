@@ -11637,3 +11637,15 @@ button svg {
 .seasonality-scroll td.season-off strong { color: #b45309; }
 .seasonality-scroll td.season-off { background: #fff6e8; }
 .seasonality-note { margin: 10px 18px 0; color: #627d98; font-size: 12px; }
+
+/* Saved history substitutions (Louis 2026-12-27) */
+.forecast-history-active { margin: 14px 24px; padding: 14px 16px; border: 1px solid #d8e0e8; border-radius: 10px; background: #f8fafc; }
+.forecast-history-active h4 { margin: 0 0 4px; font-size: 14px; color: #102a43; }
+.forecast-history-active > p { margin: 0 0 10px; font-size: 12px; color: #627d98; }
+.forecast-history-active table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.forecast-history-active th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #627d98; padding: 6px 8px; border-bottom: 1px solid #d8e0e8; }
+.forecast-history-active td { padding: 8px; border-bottom: 1px solid #edf1f4; vertical-align: top; }
+.forecast-history-active td small { display: block; color: #829ab1; font-size: 11px; }
+.forecast-history-active td.ok { color: #127a5b; font-weight: 600; }
+.forecast-history-active td.warn { color: #b45309; font-weight: 600; }
+.forecast-history-active .empty { margin: 0; font-size: 13px; color: #334e68; }

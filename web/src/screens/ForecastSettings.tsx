@@ -200,6 +200,21 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
           <strong>Ví dụ:</strong><span>PRESIDENTIAL 2.0 LUX 14"</span><ArrowRight /><span>PRESIDENTIAL LUX 14"</span>
           <small>Forecast vẫn được xuất cho Part Number của sản phẩm mới.</small>
         </div>
+        {/* Louis 2026-12-27: what is saved now (not the draft), so he can see which products use a substitute's history. */}
+        <div className="forecast-history-active">
+          <h4>{isEn() ? `Saved substitutions (${settings.historyMappings.length})` : `Đang cài đặt (${settings.historyMappings.length} sản phẩm)`}</h4>
+          <p>{isEn() ? "Only the products listed here use a substitute's history; every other product uses its own sales history. No ratio or start date: the whole history of the substitute is used, matched by size." : "Chỉ sản phẩm trong danh sách này dùng lịch sử thay thế; mọi sản phẩm khác dùng lịch sử bán của chính nó. Không có tỷ lệ hay ngày bắt đầu: dùng toàn bộ lịch sử của sản phẩm thay thế, ghép theo size."}</p>
+          {settings.historyMappings.length ? (
+            <table>
+              <thead><tr><th>#</th><th>{isEn() ? "New product (gets the forecast)" : "Sản phẩm mới (nhận forecast)"}</th><th>{isEn() ? "Uses history of" : "Dùng lịch sử của"}</th><th>{isEn() ? "Status" : "Trạng thái"}</th></tr></thead>
+              <tbody>{settings.historyMappings.map((m, i) => {
+                const t = products.find((p) => p.name === m.targetProduct), src = products.find((p) => p.name === m.sourceProduct);
+                const st = !t ? (isEn() ? "New product not in Part Master" : "Sản phẩm mới không còn trong Part Master") : !t.target ? (isEn() ? "Forecast off for the new product" : "Sản phẩm mới đang tắt Forecast") : !src ? (isEn() ? "Substitute not in Part Master" : "Sản phẩm thay thế không có trong Part Master") : (isEn() ? "In use" : "Đang áp dụng");
+                return <tr key={i}><td>{i + 1}</td><td><b>{m.targetProduct}</b>{t ? <small>{t.collection}</small> : null}</td><td><b>{m.sourceProduct}</b>{src ? <small>{src.collection}</small> : null}</td><td className={t?.target && src ? "ok" : "warn"}>{st}</td></tr>;
+              })}</tbody>
+            </table>
+          ) : <p className="empty">{isEn() ? "No product uses a substitute's history. All products use their own sales history." : "Chưa có sản phẩm nào dùng lịch sử thay thế. Mọi sản phẩm đang dùng lịch sử bán của chính nó."}</p>}
+        </div>
         {draft.historyMappings.length ? (
           <div className="forecast-history-list">
             {draft.historyMappings.map((m, i) => (
