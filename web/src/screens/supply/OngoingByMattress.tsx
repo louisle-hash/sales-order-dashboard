@@ -11,11 +11,11 @@ const q4 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 }); /* U124
 const srcText = (r: Mattress) => (r.bundle ? null : r.source === "make" ? V("Tự sản xuất", "In-house") : r.source === "buy" ? V("Mua ngoài", "Bought") : r.source || "—");
 const mon = (m: string | null) => (m ? `${m.slice(5, 7)}/${m.slice(0, 4)}` : "");
 const dmy = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
-const LABEL: Record<Status, [string, string]> = { short: ["Thiếu", "Short"], excess: ["Dư", "Excess"], ok: ["Đủ", "Covered"], none: ["Không cần", "No demand"] };
+const LABEL: Record<Status, [string, string]> = { short: ["Thiếu", "Short"], excess: ["Dư", "Excess"], ok: ["Đủ", "Covered"], none: ["Không cần", "No demand"], nobom: ["Chưa có BOM", "No BOM"] };
 
 function Chip({ s }: { s: Status }) { return <span className={`mz-chip ${s}`}>{V(...LABEL[s])}</span>; }
 function CoverText({ c }: { c: Pick<Cover, "status" | "firstShort" | "coverTo"> }) {
-  if (c.status === "none") return <>—</>;
+  if (c.status === "none" || c.status === "nobom") return <>—</>;
   if (!c.firstShort) return <>{V("Hết kỳ", "Whole horizon")} ({mon(c.coverTo)})</>;
   if (!c.coverTo) return <b className="mz-red">{V(`Thiếu ngay ${mon(c.firstShort)}`, `Short from ${mon(c.firstShort)}`)}</b>;
   return <>{mon(c.coverTo)} <small>{V(`· thiếu từ ${mon(c.firstShort)}`, `· short from ${mon(c.firstShort)}`)}</small></>;
@@ -34,7 +34,7 @@ export default function OngoingByMattress() {
     return () => { alive = false; };
   }, []);
   const rows = data?.rows || [];
-  const count = useMemo(() => ({ short: rows.filter((r) => r.status === "short").length, excess: rows.filter((r) => r.status === "excess").length, ok: rows.filter((r) => r.status === "ok").length }), [rows]);
+  const count = useMemo(() => ({ nobom: rows.filter((r) => r.status === "nobom").length, short: rows.filter((r) => r.status === "short").length, excess: rows.filter((r) => r.status === "excess").length, ok: rows.filter((r) => r.status === "ok").length }), [rows]);
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
     return rows.filter((r) => (st === "all" || r.status === st) && (!t || `${r.code} ${r.name} ${r.source}`.toLowerCase().includes(t) || r.components.some((c) => `${c.code} ${c.name}`.toLowerCase().includes(t) || c.pos.some((p) => p.poNumber.toLowerCase().includes(t)))));
@@ -54,7 +54,7 @@ export default function OngoingByMattress() {
         <label><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={V("Tìm nệm, NVL, PO…", "Search mattress, material, PO…")} /></label>
       </div>
       <nav className="forecast-subtabs" role="tablist">
-        {(["all", "short", "excess", "ok"] as const).map((k) => (
+        {(["all", "short", "excess", "ok", ...(count.nobom ? ["nobom" as const] : [])] as const).map((k) => (
           <button key={k} type="button" className={st === k ? "active" : ""} onClick={() => setSt(k)}>
             {k === "all" ? V("Tất cả", "All") : V(...LABEL[k])} <b>{k === "all" ? rows.length : count[k]}</b>
           </button>

@@ -11909,3 +11909,7 @@ tr.forecast-product-subtotal:hover .fc-group-retire, .forecast-product-subtotal 
 .mz-detail-wrap table { min-width: 860px; }
 .mz-tag + * { margin-left: 0; }
 .mz-table td small .mz-tag { margin: 0 4px 0 0; }
+.mz-chip.nobom { background: #ede9fe; color: #5b21b6; }
+/* U125: let the Ongoing grid shrink so the table box scrolls instead of the page */
+.purchase-order-workspace, .mz-page { grid-template-columns: minmax(0, 1fr); }
+.purchase-order-workspace > *, .mz-page > * { min-width: 0; }
