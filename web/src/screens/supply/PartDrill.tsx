@@ -74,11 +74,11 @@ export default function PartDrill({ line, salesRows, parts, settings, plan, onCl
                 <YAxis tickFormatter={(t) => num1.format(Number(t || 0))} tick={{ fontSize: 10 }} />
                 <Tooltip contentStyle={tooltipStyle} labelFormatter={(m) => (m === plan.runningMonth ? `${m} * (${en ? "month to date" : "tháng đang chạy"})` : String(m))} formatter={(val, k, item) => (k === "forecast" && (item?.payload as { actual?: number | null })?.actual != null ? [null, null] : [num1.format(Number(val ?? 0)), k === "actual" ? (en ? "Actual" : "Thực tế") : "Forecast"]) as [string, string]} />
                 {plan.runningMonth ? <ReferenceLine x={plan.runningMonth} stroke="#d97706" strokeDasharray="5 5" /> : null}
-                <Line isAnimationActive={false} type="linear" dataKey="actual" stroke="#1b4d7a" strokeWidth={2.5} connectNulls={false}
+                <Line isAnimationActive={false} type="monotoneX" dataKey="actual" stroke="#1b4d7a" strokeWidth={2.5} connectNulls={false}
                   dot={(d: { cx?: number; cy?: number; payload?: { month: string }; index?: number }) => d.cx == null || d.cy == null || d.payload == null ? <g key={d.index} /> : d.payload.month === plan.runningMonth
                     ? <circle key={d.index} cx={d.cx} cy={d.cy} r={4.5} fill="#fff" stroke="#d97706" strokeWidth={2} />
                     : <circle key={d.index} cx={d.cx} cy={d.cy} r={3} fill="#1b4d7a" />} />
-                <Line isAnimationActive={false} type="linear" dataKey="forecast" stroke="#d97706" strokeWidth={2.4} strokeDasharray="7 5" dot={{ r: 3, fill: "#d97706" }} connectNulls />
+                <Line isAnimationActive={false} type="monotoneX" dataKey="forecast" stroke="#d97706" strokeWidth={2.4} strokeDasharray="7 5" dot={{ r: 3, fill: "#d97706" }} connectNulls />
               </ComposedChart>
             </ResponsiveContainer>
           </section>
