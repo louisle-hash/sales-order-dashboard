@@ -25,6 +25,7 @@ export function buildSupplierPlans(result: MrpResult, suppliers: SupplierDefault
       description: it.description,
       uom: it.uom,
       moqQty: it.policy.moqQty,
+      ...(it.bundleComponents ? { components: it.bundleComponents } : {}),
       orderMultiple: it.policy.orderMultiple,
       cells: it.months
         .filter((r) => months.has(r.month))

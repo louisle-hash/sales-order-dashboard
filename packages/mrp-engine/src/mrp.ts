@@ -9,6 +9,7 @@
 //   otherwise            → reference (forecast sent to the supplier for the following months)
 // Material buying is the supplier's own risk (contract term), so it is not modelled.
 
+import { applyBundles } from "./bundle.ts";
 import { addDays, addMonths, daysInMonth, monthDate, monthOf, monthRange } from "./dates.ts";
 import type {
   ItemMonthPlan,
@@ -108,6 +109,7 @@ function key(...parts: string[]) {
 }
 
 export function runMrp(input: MrpInput): MrpResult {
+  input = applyBundles(input);
   const s: MrpSettings = { ...DEFAULT_SETTINGS, ...input.settings };
   const runMonth = monthOf(s.runDate);
   const months = monthRange(runMonth, addMonths(runMonth, s.horizonMonths - 1));
@@ -319,6 +321,7 @@ export function runMrp(input: MrpInput): MrpResult {
       openingAvailable: opening,
       avgMonthlyDemand: round(avgMonthlyDemand, 2),
       months: rows,
+      ...(pol.components ? { bundleComponents: pol.components } : {}),
     });
   }
 
