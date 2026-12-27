@@ -33,9 +33,11 @@ export default function SupplyArea({ page, access, salesRows, onPartsChanged }: 
     canApprove={["admin", "supply_admin"].includes(access.profile.role_key)} partsImport={SUPPLY_MANAGE_ROLES.has(access.profile.role_key) ? partsImport : ""}
     onPartSaved={(n) => { setParts((ps) => (ps || []).map((p) => (p.sourceRow === n.sourceRow ? n : p))); void supplyParts(true); onPartsChanged?.(); }} />;
   const canManage = SUPPLY_MANAGE_ROLES.has(access.profile.role_key);
-  if (page === "demand") return <Demand salesRows={salesRows} parts={parts} settings={settings} />;
+  // U42: screens that use the seasonality factors say so when the settings failed to load
+  const settingsNote = settingsErr ? <div className="forecast-msg error">Không tải được Cài đặt Forecast ({settingsErr}). Màn hình đang dùng hệ số mùa vụ mặc định. Hãy tải lại trang.</div> : null;
+  if (page === "demand") return <>{settingsNote}<Demand salesRows={salesRows} parts={parts} settings={settings} /></>;
   if (page === "inventory") return <Inventory parts={parts} />;
-  if (page === "mrp") return <Mrp salesRows={salesRows} parts={parts} settings={settings} canManage={canManage} />;
+  if (page === "mrp") return <>{settingsNote}<Mrp salesRows={salesRows} parts={parts} settings={settings} canManage={canManage} /></>;
   if (page === "bom") return <Bom parts={parts} canManage={canManage} />;
   return null;
 }
