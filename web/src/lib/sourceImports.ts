@@ -1,7 +1,7 @@
 // Fishbowl source files: Part Master, Inventory, Purchasing (PO) and BOM.
 // Parsing and upload ported from the old app (legacy X_/zde, Rpe/f3, Fpe, Gpe/og/Kpe; nfe, efe, Jde, afe)
 // so the files are read and stored exactly as before. After upload the planning master is re-synced for MRP.
-import readXlsxFile from "read-excel-file";
+import { isSpreadsheet, readSheet } from "./sheetFile";
 import { api, readSession, rest } from "./supabase";
 import { clean, modelFromPart, normCategory, normParent } from "./partMaster";
 
@@ -9,15 +9,21 @@ type Cell = unknown;
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").replace(/_/g, "").replace(/[^a-z0-9]+/gi, " ").trim().toUpperCase();
 export const normPart = (s: string) => s.normalize("NFKC").trim().replace(/\s+/g, " ").replace(/\s*&\s*/g, "&").toUpperCase();
 
+/** Separator from the header row: Excel with Vietnamese/European regional settings saves ";" instead of ",". */
+export function sepOf(text: string) {
+  const head = text.slice(0, text.search(/\r?\n/) < 0 ? undefined : text.search(/\r?\n/)).replace(/"[^"]*"/g, "");
+  const n = (c: string) => head.split(c).length - 1;
+  return n(";") > n(",") && n(";") >= n("\t") ? ";" : n("\t") > n(",") ? "\t" : ",";
+}
 function csv(text: string, skipBlank = true) {
-  const rows: string[][] = [];
+  const rows: string[][] = [], sep = sepOf(text);
   let row: string[] = [], cell = "", q = false;
   const push = () => { row.push(cell); cell = ""; if (!skipBlank || row.some((c) => c !== "")) rows.push(row); row = []; };
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
     else if (c === '"') q = true;
-    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === sep) { row.push(cell); cell = ""; }
     else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; push(); }
     else cell += c;
   }
@@ -25,20 +31,17 @@ function csv(text: string, skipBlank = true) {
   return rows;
 }
 const decodeUtf8 = (b: ArrayBuffer) => new TextDecoder("utf-8").decode(b).replace(/^\uFEFF/, "");
+/** Part.csv: UTF-8 when valid (keeps Vietnamese text), otherwise Mac Roman like the old app. */
+const decodeText = (b: ArrayBuffer) => { try { return new TextDecoder("utf-8", { fatal: true }).decode(b).replace(/^\uFEFF/, ""); } catch { return decodeMac(b); } };
 const decodeMac = (b: ArrayBuffer) => { try { return new TextDecoder("macintosh").decode(b); } catch { return new TextDecoder("windows-1252").decode(b); } };
 async function sha256(b: ArrayBuffer) { const h = await crypto.subtle.digest("SHA-256", b); return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, "0")).join(""); }
-async function sheet(file: File, name?: string): Promise<Cell[][]> {
-  if (name) { try { return (await readXlsxFile(file, { sheet: name })) as Cell[][]; } catch { /* fall back to first sheet */ } }
-  return (await readXlsxFile(file, { sheet: 1 })) as Cell[][];
-}
+const sheet = (file: File, name?: string): Promise<Cell[][]> => readSheet(file, name || 1);
 
 /** Fishbowl exports CSV; Excel copies of the same export are also accepted. Returns text cells like a CSV read. */
-const isXlsx = (file: File, b: ArrayBuffer) => /\.xlsx?$/i.test(file.name) || (new Uint8Array(b.slice(0, 2))[0] === 0x50 && new Uint8Array(b.slice(0, 2))[1] === 0x4b);
 const cellText = (v: Cell) => v instanceof Date ? `${v.getUTCMonth() + 1}/${v.getUTCDate()}/${v.getUTCFullYear()}` : typeof v === "boolean" ? (v ? "TRUE" : "FALSE") : v == null ? "" : String(v);
 async function table(file: File, sheetName?: string): Promise<string[][]> {
-  const b = await file.arrayBuffer();
-  if (isXlsx(file, b)) return (await sheet(file, sheetName)).map((r) => r.map(cellText));
-  return csv(decodeUtf8(b));
+  if (await isSpreadsheet(file)) return (await sheet(file, sheetName)).map((r) => r.map(cellText));
+  return csv(decodeUtf8(await file.arrayBuffer()));
 }
 
 // ---------- shared upload: header row "uploading" -> chunks -> count verify -> "complete" (or "failed") ----------
@@ -107,7 +110,7 @@ function parsePartRows(aoa: Cell[][]): PartParsed[] {
 }
 export async function parsePartFile(file: File) {
   const buf = await file.arrayBuffer();
-  const rows = /\.xlsx?$/i.test(file.name) ? parsePartRows(await sheet(file)) : parsePartRows(csv(decodeMac(buf), false));
+  const rows = (await isSpreadsheet(file)) ? parsePartRows(await sheet(file)) : parsePartRows(csv(decodeText(buf), false));
   return { rows, hash: await sha256(buf) };
 }
 export async function uploadPart(fileName: string, parsed: { rows: PartParsed[]; hash: string }, onProgress?: (d: number, t: number) => void) {

@@ -1,6 +1,7 @@
+import { sepOf } from "./sourceImports";
 // Sales file import (Fishbowl "Sales Order Summary"): parse CSV/XLSX and upload to dashboard_imports + sales_order_rows.
 // Ported from legacy B_ / vde / Zde so files are read and stored exactly like the old app.
-import readXlsxFile from "read-excel-file";
+import { isSpreadsheet, readSheet } from "./sheetFile";
 import { api, readSession, rest } from "./supabase";
 import type { SalesRow } from "./sales";
 
@@ -16,13 +17,13 @@ const date = (v: unknown): Date | null => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 function parseCsv(text: string) {
-  const rows: string[][] = [];
+  const rows: string[][] = [], sep = sepOf(text.replace(/^\uFEFF/, ""));
   let row: string[] = [], cell = "", q = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
     else if (c === '"') q = true;
-    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === sep) { row.push(cell); cell = ""; }
     else if (c === "\n") { row.push(cell.replace(/\r$/, "")); rows.push(row); row = []; cell = ""; }
     else cell += c;
   }
@@ -32,12 +33,11 @@ function parseCsv(text: string) {
 }
 export async function parseSalesFile(file: File): Promise<SalesRow[]> {
   const buf = new Uint8Array(await file.arrayBuffer());
-  const csv = file.name.toLowerCase().endsWith(".csv") || !(buf[0] === 80 && buf[1] === 75);
+  const csv = !(await isSpreadsheet(file));
   let aoa: unknown[][];
   if (csv) aoa = parseCsv(new TextDecoder().decode(buf));
   else {
-    try { aoa = (await readXlsxFile(file, { sheet: "Sales Order Summary 2026" })) as unknown[][]; }
-    catch { aoa = (await readXlsxFile(file, { sheet: 1 })) as unknown[][]; }
+    aoa = await readSheet(file, "Sales Order Summary 2026");
   }
   if (!aoa.length) throw new Error("File dữ liệu không có dòng dữ liệu nào.");
   const head = aoa[0].map(str);
