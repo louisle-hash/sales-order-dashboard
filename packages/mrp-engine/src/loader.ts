@@ -92,8 +92,8 @@ export function toMrpInput(rows: DbRows): MrpInput {
   const issues = new Map<string, BomIssue>();
   for (const r of rows.forecastDemand) {
     const st = r.bom_status;
-    // independent and dependent (semi-finished) rows; 'missing' only matters for make items
-    if (!(st === "needs_selection" || (st === "missing" && r.is_make === true))) continue;
+    // independent and dependent (semi-finished) rows; the DB decides when 'missing' applies (U82: not tied to is_make)
+    if (st !== "missing" && st !== "needs_selection") continue;
     const code = str(r.item_code), month = str(r.month).slice(0, 7);
     const cur = issues.get(code) ?? { itemCode: code, status: st, firstMonth: null, qty: 0, versions: numOrNull(r.bom_versions) ?? undefined };
     if (num(r.qty) > 0) {
