@@ -1,3 +1,4 @@
+import { isEn } from "../../lib/i18n";
 // Supply-planning screens (legacy A2e): loads Part Master and Forecast settings once, then routes to each screen.
 import { useEffect, useState } from "react";
 import type { SalesRow } from "../../lib/sales";
@@ -34,7 +35,7 @@ export default function SupplyArea({ page, access, salesRows, onPartsChanged }: 
     onPartSaved={(n) => { setParts((ps) => (ps || []).map((p) => (p.sourceRow === n.sourceRow ? n : p))); void supplyParts(true); onPartsChanged?.(); }} />;
   const canManage = SUPPLY_MANAGE_ROLES.has(access.profile.role_key);
   // U42: screens that use the seasonality factors say so when the settings failed to load
-  const settingsNote = settingsErr ? <div className="forecast-msg error">Không tải được Cài đặt Forecast ({settingsErr}). Màn hình đang dùng hệ số mùa vụ mặc định. Hãy tải lại trang.</div> : null;
+  const settingsNote = settingsErr ? <div className="forecast-msg error">{isEn() ? `Forecast settings did not load (${settingsErr}). This screen uses the default seasonality factors. Reload the page.` : `Không tải được Cài đặt Forecast (${settingsErr}). Màn hình đang dùng hệ số mùa vụ mặc định. Hãy tải lại trang.`}</div> : null;
   if (page === "demand") return <>{settingsNote}<Demand salesRows={salesRows} parts={parts} settings={settings} /></>;
   if (page === "inventory") return <Inventory parts={parts} />;
   if (page === "mrp") return <>{settingsNote}<Mrp salesRows={salesRows} parts={parts} settings={settings} canManage={canManage} /></>;
