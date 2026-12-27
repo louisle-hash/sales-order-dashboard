@@ -533,6 +533,12 @@ Trang Forecast chỉ còn bảng forecast và nút "Cảnh báo". Trang mới, d
 | U61 | P2 | ĐÃ SỬA (commit `43df736`), kiểm lại: 294 mã khác nhau, khớp | Số trên nút "Cảnh báo" cộng trùng: một mã có thể nằm ở cả đề xuất khai tử và hai nhóm cảnh báo engine nên bị đếm 3 lần. Cần đếm mã khác nhau |
 | U62 | P2 | SỬA MỘT PHẦN (commit `43df736`): nút Khai tử và ô Forecast đã thấy ngay; ô Vòng đời còn bị cột Forecast ghim che một nửa ở 1440, tên mã xuống 4 dòng, trên điện thoại nút che tên collection | Màn hình rộng 1440: cột Vòng đời, Forecast ở bảng 1 và nút Khai tử ở bảng 2 (khi xổ ra) nằm ngoài khung, phải cuộn ngang mới thấy. Cần thu hẹp cột tên, mô tả hoặc ghim cột thao tác bên phải |
 
+### Lần 29: bảng cảnh báo sau khi nạp Part Master mới (dữ liệu thật, chỉ đọc)
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U63 | P1 | CHƯA SỬA | Mã mới vào Part Master từ file Fishbowl chưa có Ngành và Forecast đang tắt. Bảng "có bán nhưng không forecast" chỉ nhận mã có Ngành giống các mã đang forecast, nên 58 mã nệm và foundation có bán trong 3 tháng bị bỏ khỏi bảng và bị đếm vào "nguyên vật liệu, dịch vụ". Khi Ngành trống cần xét theo tên như với mã ngoài Part Master. Đối chiếu SQL với điều kiện lọc trong `forecastPlan.ts`, chưa mở màn hình thật |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
