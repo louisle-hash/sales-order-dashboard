@@ -212,4 +212,5 @@ test("BOM rule: a forecast make item without a usable BOM raises a high alert in
   const r = runMrp(input);
   const a = r.alerts.filter((x) => x.type === "missing_bom" || x.type === "bom_needs_selection");
   assert.deepEqual(a.map((x) => [x.type, x.itemCode, x.month, x.qty]), [["missing_bom", "FG-A", "2027-02", 15], ["bom_needs_selection", "FG-B", "2027-02", 7], ["missing_bom", "SEMI-D", "2027-01", 4], ["missing_bom", "FG-F", "2027-04", 3]]);
+  assert.ok(!r.alerts.some((x) => x.itemCode === "FG-F" && x.type === "missing_policy")); // U85: only the BOM alert
 });

@@ -103,8 +103,9 @@ export function toMrpInput(rows: DbRows): MrpInput {
     issues.set(code, cur);
   }
   const bomIssues = [...issues.values()].filter((b) => b.qty > 0);
+  // U85: lines whose BOM is unusable raise only the BOM alert, they are not planned as purchases
   const forecast = rows.forecastDemand
-    .filter((r) => r.is_make !== true)
+    .filter((r) => r.is_make !== true && r.bom_status !== "missing" && r.bom_status !== "needs_selection")
     .map((r) => ({ itemCode: str(r.item_code), month: str(r.month).slice(0, 7), qty: num(r.qty) }));
 
   const forecastAccuracy: ForecastAccuracy[] = (rows.forecastAccuracy ?? []).map((r) => ({
