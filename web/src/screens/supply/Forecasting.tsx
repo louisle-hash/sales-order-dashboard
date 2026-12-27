@@ -9,7 +9,7 @@ import { savePart, LIFECYCLE_VI, type PartRow } from "../../lib/partMaster";
 import { forecastWorkbook } from "../../lib/forecastExcel";
 import { approvedForecast, publishForecast } from "../plan/planModule";
 import PartDrill from "./PartDrill";
-import { loadRoutes, saveCollectionRoute, ROUTE_LABEL, type Route, type RouteData } from "../../lib/productionRoute";
+import { loadRoutes, saveCollectionRoute, savePartRoutes, ROUTE_LABEL, type Route, type RouteData } from "../../lib/productionRoute";
 import { buildForecast, monthTotals, type Cell, type ForecastLine } from "../../lib/forecastPlan";
 import { isEn, monShort } from "../../lib/i18n";
 import { moneyShort, qtyFmt, sum, type ForecastSettingsData } from "../../lib/supplyCommon";
@@ -65,22 +65,29 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
   /* Louis 2026-12-27 15:37 UTC: production route per collection (AS makes it / semi-finished BTP from Havas). */
   const [routes, setRoutes] = useState<RouteData | null>(null);
   useEffect(() => { loadRoutes().then(setRoutes).catch(() => setRoutes(null)); }, []);
-  const groupCollection = (ls: ForecastLine[], name: string) => { for (const l of ls) { const c = routes?.byPart.get(l.partNumber.toUpperCase())?.collection; if (c) return c; } return name && !/^chưa/i.test(name) ? name : ""; };
-  const setRoute = async (collection: string, v: string) => {
+  /* U129: the collection comes only from Part Master; a group whose parts have no Collection is set part by part. */
+  const groupCollection = (ls: ForecastLine[]) => { for (const l of ls) { const c = routes?.byPart.get(l.partNumber.toUpperCase())?.collection; if (c) return c; } return ""; };
+  const setRoute = async (collection: string, v: string, ls: ForecastLine[]) => {
     setSaving(`route:${collection}`); setErr(""); setMsg("");
     try {
-      await saveCollectionRoute(collection, (v || null) as Route | null);
+      const norm = ls.map((l) => routes?.byPart.get(l.partNumber.toUpperCase())?.normalized).filter((x): x is string => !!x);
+      const applied = groupCollection(ls) ? await saveCollectionRoute(collection, (v || null) as Route | null) : await savePartRoutes(norm, (v || null) as Route | null);
+      if (!applied) setErr(en ? "Saved, but the BOM choice could not be re-applied now; the next MRP run applies it." : "Đã lưu, nhưng chưa áp lại được lựa chọn BOM ngay; lần chạy MRP tới sẽ tự áp dụng.");
       setRoutes(await loadRoutes());
       window.dispatchEvent(new Event("planning-data-changed"));
       setMsg(v ? (en ? `${collection}: ${ROUTE_LABEL[v as Route][1]}. The BOM screen now only allows BOMs of this route.` : `${collection}: ${ROUTE_LABEL[v as Route][0]}. Màn BOM chỉ cho chọn BOM đúng phương thức này.`) : (en ? `${collection}: route cleared (follows the chosen BOM).` : `${collection}: bỏ chọn phương thức (theo BOM đang chọn).`));
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setSaving(""); }
   };
   const routeSelect = (ls: ForecastLine[], name: string) => {
-    const col = groupCollection(ls, name); if (!col || !routes) return null;
-    const cur = routes.byCollection.get(col.toUpperCase()) || "";
-    const overrides = ls.filter((l) => routes.byPart.get(l.partNumber.toUpperCase())?.source === "part").length;
+    if (!routes) return null;
+    const col = groupCollection(ls), info = ls.map((l) => routes.byPart.get(l.partNumber.toUpperCase()));
+    if (!col && !info.some((p) => p?.normalized)) return null;
+    const own = info.map((p) => p?.route || ""), same = own.every((r) => r === own[0]);
+    const cur = col ? routes.byCollection.get(col.toUpperCase()) || "" : same ? own[0] : "";
+    const overrides = col ? info.filter((p) => p?.source === "part").length : 0;
+    const key = col || name;
     return (
-      <select className={`fc-route ${cur}`} value={cur} disabled={!partsImport || !!saving} title={en ? "Production route of this collection" : "Phương thức sản xuất của collection"} onClick={(e) => e.stopPropagation()} onChange={(e) => void setRoute(col, e.target.value)}>
+      <select className={`fc-route ${cur}`} value={cur} disabled={!partsImport || !!saving} title={en ? "Production route of this collection" : "Phương thức sản xuất của collection"} onClick={(e) => e.stopPropagation()} onChange={(e) => void setRoute(key, e.target.value, ls)} data-scope={col ? "collection" : "parts"}>
         <option value="">{en ? "Route: follow BOM" : "PT: theo BOM"}</option>
         <option value="as_make">{en ? ROUTE_LABEL.as_make[1] : ROUTE_LABEL.as_make[0]}</option>
         <option value="havas_btp">{en ? ROUTE_LABEL.havas_btp[1] : ROUTE_LABEL.havas_btp[0]}</option>

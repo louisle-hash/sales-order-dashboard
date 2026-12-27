@@ -442,3 +442,28 @@ test("route Havas BTP without BTP BOM: still ordered from Havas per mattress (MO
   assert.ok(!r.items.some((i) => i.itemCode === "SPRING" && i.months.some((m) => m.grossDemand > 0)));
   assert.ok(r.alerts.some((a) => a.type === "missing_bom" && a.itemCode === "MIDNIGHT-Q" && /BTP từ HV/.test(a.message)));
 });
+
+test("route Havas BTP: incomplete BTP BOM flagged but planned (U130); no BOM at all still gets the Havas line (U132)", async () => {
+  const { toMrpInput } = await import("../src/loader.ts");
+  const { runMrp } = await import("../src/mrp.ts");
+  const months = ["2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06"];
+  const input = toMrpInput({
+    parameters: { runDate: "2027-01-05", horizonMonths: 6 },
+    supplierDefaults: [{ supplier_code: "HAVAS", supplier_name: "Havas", lead_time_days: 90, order_mode: "bundle", bundle_default_moq: 50 }],
+    supplierItemPolicy: [{ supplier_code: "HAVAS", item_code: "FOAMBOX-P", is_preferred: true }],
+    inventory: [], openPurchases: [], previousPlan: [],
+    forecastDemand: months.flatMap((m) => [
+      { item_code: "PRES-Q", month: m, qty: 10, demand_type: "independent", is_make: true, bom_status: "ok", production_route: "havas_btp", bom_note: "btp_incomplete" },
+      { item_code: "CAP-CK", month: m, qty: 5, demand_type: "independent", is_make: false, bom_status: "missing_route_bom", production_route: "havas_btp" },
+    ]),
+    bundleComponents: [{ supplier_code: "HAVAS", root_item_code: "PRES-Q", component_item_code: "FOAMBOX-P", qty_per_root: 1 }],
+  });
+  const r = runMrp(input);
+  const plan = r.supplierPlans.find((p) => p.supplierCode === "HAVAS")!;
+  assert.ok(plan.lines.some((l) => l.itemCode === "PRES-Q" && l.uom === "bộ"));
+  assert.ok(plan.lines.some((l) => l.itemCode === "CAP-CK" && l.uom === "bộ"));
+  const a = r.alerts.find((x) => x.itemCode === "PRES-Q")!;
+  assert.equal(a.severity, "high");
+  assert.match(a.message, /thiếu Cover hoặc Foam Box/);
+  assert.ok(r.alerts.some((x) => x.itemCode === "CAP-CK" && /BOM đặt BTP từ HV/.test(x.message)));
+});
