@@ -11687,3 +11687,6 @@ button svg {
 .fct tfoot td, .fct tfoot th { position: sticky; bottom: 0; background: #e8eef5; font-weight: 800; color: #102a43; border-top: 2px solid #b9c7d4; }
 .fct td.empty { text-align: center; color: #627d98; padding: 24px; }
 @media (max-width: 700px) { .fct-head { flex-direction: column; } .fct-mrp { justify-items: start; text-align: left; } .fct-search input { width: 160px; } }
+.fct .cat { text-align: left; min-width: 210px; }
+.fct td.cat select { width: 100%; max-width: 230px; border: 1px solid #d8e0e8; border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; background: #fff; color: #102a43; }
+.fct td.cat select:disabled { opacity: .6; }

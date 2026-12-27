@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Search } from "lucide-react";
 import type { SalesRow } from "../../lib/sales";
-import type { PartRow } from "../../lib/partMaster";
+import { savePart, type PartRow } from "../../lib/partMaster";
 import { buildForecast, type ForecastLine } from "../../lib/forecastPlan";
 import { isEn, monShort } from "../../lib/i18n";
 import { qtyFmt, sum, type ForecastSettingsData } from "../../lib/supplyCommon";
@@ -13,7 +13,7 @@ import { approvedForecast, publishForecast } from "../plan/planModule";
 const mLabel = (m: string) => (isEn() ? `${monShort(Number(m.slice(5, 7)))} ${m.slice(2, 4)}` : `T${Number(m.slice(5, 7))}/${m.slice(2, 4)}`);
 const dmy = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 
-export default function ForecastTable({ salesRows, parts, settings, canApprove }: { salesRows: SalesRow[]; parts: PartRow[]; settings: ForecastSettingsData; canApprove: boolean }) {
+export default function ForecastTable({ salesRows, parts, settings, canApprove, partsImport, onPartSaved }: { salesRows: SalesRow[]; parts: PartRow[]; settings: ForecastSettingsData; canApprove: boolean; partsImport: string; onPartSaved: (p: PartRow) => void }) {
   const plan = useMemo(() => buildForecast(salesRows, parts, settings), [salesRows, parts, settings]);
   const [q, setQ] = useState(""), [col, setCol] = useState("all");
   const [approved, setApproved] = useState<Awaited<ReturnType<typeof approvedForecast>>>(null);
@@ -26,6 +26,17 @@ export default function ForecastTable({ salesRows, parts, settings, canApprove }
     return plan.lines.filter((l) => (col === "all" || l.productName === col) && (!t || [l.partNumber, l.description, l.modelName, l.productName].some((v) => (v || "").toLowerCase().includes(t))));
   }, [plan.lines, col, q]);
   const years = [...new Set(plan.targetMonths.map((m) => m.slice(0, 4)))];
+  // Declared category, editable here (Louis 2026-12-27): saved to the same Part Master row as Quản trị Master Data.
+  const categories = useMemo(() => [...new Set(parts.map((p) => p.declaredCategory).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })), [parts]);
+  const partOf = (l: ForecastLine) => parts.find((p) => p.partNumber === l.partNumber && (p.uom || "—") === l.uom) || parts.find((p) => p.partNumber === l.partNumber);
+  const [saving, setSaving] = useState("");
+  const setCategory = async (l: ForecastLine, v: string) => {
+    const p = partOf(l); if (!p || !partsImport) return;
+    setSaving(l.key); setErr(""); setMsg("");
+    try { const n = await savePart(partsImport, { ...p, declaredCategory: v }); onPartSaved(n); setMsg(isEn() ? `Saved category of ${n.partNumber}: ${n.declaredCategory || "not declared"}.` : `Đã lưu danh mục của ${n.partNumber}: ${n.declaredCategory || "chưa khai báo"}.`); }
+    catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    setSaving("");
+  };
   const qtyOf = (l: ForecastLine, m: string) => l.cells.find((c) => c.month === m)?.qty || 0;
   const yearQty = (l: ForecastLine, y: string) => sum(l.cells.filter((c) => c.month.startsWith(y)).map((c) => c.qty));
   const kind = (m: string) => (m === plan.runningMonth ? "running" : m <= plan.cutoffMonth ? "actual" : "forecast");
@@ -73,6 +84,7 @@ export default function ForecastTable({ salesRows, parts, settings, canApprove }
           <thead>
             <tr>
               <th className="sticky">Part Number</th>
+              <th className="cat">{isEn() ? "Declared category" : "Danh mục khai báo"}</th>
               {years.map((y) => [
                 ...plan.targetMonths.filter((m) => m.startsWith(y)).map((m) => <th key={m} className={kind(m)} title={m === plan.runningMonth ? (isEn() ? "Month still running: actual to date" : "Tháng chưa hết: Actual tới nay") : undefined}>{mLabel(m)}{m === plan.runningMonth ? "*" : ""}</th>),
                 <th key={`t${y}`} className="total">{isEn() ? `Total ${y}` : `Tổng ${y}`}</th>,
@@ -83,16 +95,24 @@ export default function ForecastTable({ salesRows, parts, settings, canApprove }
             {lines.map((l) => (
               <tr key={l.key}>
                 <th className="sticky"><b>{l.partNumber}</b><small>{l.description}</small></th>
+                <td className="cat">{(() => {
+                  const p = partOf(l), cur = p?.declaredCategory || "";
+                  if (!partsImport || !p) return <span>{cur || "—"}</span>;
+                  return <select value={cur} disabled={saving === l.key} aria-label={`${isEn() ? "Declared category" : "Danh mục khai báo"} ${l.partNumber}`} onChange={(e) => void setCategory(l, e.target.value)}>
+                    <option value="">{isEn() ? "Not declared" : "Chưa khai báo"}</option>
+                    {(cur && !categories.includes(cur) ? [cur, ...categories] : categories).map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>;
+                })()}</td>
                 {years.map((y) => [
                   ...plan.targetMonths.filter((m) => m.startsWith(y)).map((m) => { const v = qtyOf(l, m); return <td key={m} className={kind(m)}>{v ? qtyFmt.format(v) : ""}</td>; }),
                   <td key={`t${y}`} className="total">{qtyFmt.format(yearQty(l, y))}</td>,
                 ])}
               </tr>
             ))}
-            {!lines.length && <tr><td className="empty" colSpan={plan.targetMonths.length + years.length + 1}>{isEn() ? "No Part Number matches." : "Không có Part Number nào khớp."}</td></tr>}
+            {!lines.length && <tr><td className="empty" colSpan={plan.targetMonths.length + years.length + 2}>{isEn() ? "No Part Number matches." : "Không có Part Number nào khớp."}</td></tr>}
           </tbody>
           {lines.length > 0 && <tfoot><tr>
-            <th className="sticky">{isEn() ? "Total" : "Tổng"}</th>
+            <th className="sticky">{isEn() ? "Total" : "Tổng"}</th><td className="cat" />
             {years.map((y) => [
               ...plan.targetMonths.filter((m) => m.startsWith(y)).map((m) => <td key={m} className={kind(m)}>{qtyFmt.format(sum(lines.map((l) => qtyOf(l, m))))}</td>),
               <td key={`t${y}`} className="total">{qtyFmt.format(sum(lines.map((l) => yearQty(l, y))))}</td>,
