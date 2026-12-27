@@ -1,6 +1,6 @@
 {
   "name": "mrp-engine",
-  "version": "1.0.0",
+  "version": "0.8.0",
   "description": "Forecast & MRP engine for the supply-planning module (pure TypeScript).",
   "main": "index.js",
   "directories": {
