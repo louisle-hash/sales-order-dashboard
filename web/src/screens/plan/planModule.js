@@ -85,7 +85,14 @@ async function signOut() {
 class ApiError extends Error { constructor(msg, status, code) { super(msg); this.status = status; this.code = code; } }
 const isMissing = (e) => e instanceof ApiError && (e.code === "PGRST205" || e.code === "42P01" || e.code === "PGRST202" || e.code === "42883" || e.code === "42703" || e.code === "PGRST200");
 
+/* U117/U118: every write bumps S.rev before and after, so a background read that overlapped it is dropped. */
+const isWrite = (opt) => !!opt.method && !/^(GET|HEAD)$/i.test(opt.method);
 async function api(path, opt = {}) {
+  if (!isWrite(opt)) return apiRaw(path, opt);
+  S.rev++;
+  try { return await apiRaw(path, opt); } finally { S.rev++; }
+}
+async function apiRaw(path, opt = {}) {
   const s = await validSession();
   if (!s) throw new ApiError("Phiên đăng nhập đã hết hạn.", 401, "auth");
   const headers = { apikey: CFG.anonKey, Authorization: `Bearer ${s.access_token}`, ...(opt.headers || {}) };
@@ -177,7 +184,7 @@ function toast(t) { const e = $("toast"); if (!e) return; e.textContent = t; e.s
 function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x || 1))); const f = x / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
 
 /* ------------------------------------------------------------------ state */
-const S = { session: null, profile: null, allowed: [], data: null, loading: false, err: null, sup: null, item: null, bundles: new Set() };
+const S = { rev: 0, loadSeq: 0, session: null, profile: null, allowed: [], data: null, loading: false, err: null, sup: null, item: null, bundles: new Set() };
 const can = {
   edit: () => ["admin", "supply_admin", "planner"].includes(S.profile?.role_key),
   approve: () => ["admin", "supply_admin"].includes(S.profile?.role_key),
@@ -954,15 +961,17 @@ function srcNote() {
   src.textContent = `Tải lúc ${t}. ${plan.installed ? (plan.run ? `MRP chạy ${dmy(plan.run.run_date || plan.run.created_at)}.` : "Chưa chạy MRP.") : "Chưa cài dữ liệu hoạch định."}`;
 }
 /* refresh planning data in place (keeps the current screen) */
-async function reloadPlanData() { const plan = await loadPlanning(); if (S.data) S.data.plan = plan; route(); }
+async function reloadPlanData() { const r0 = ++S.rev; const plan = await loadPlanning(); if (S.rev !== r0) return; if (S.data) S.data.plan = plan; route(); }
 async function loadAll() {
+  const my = ++S.loadSeq; S.rev++;
   S.err = null; S.data = null; route();
   try {
     if (!S.profile) await loadProfile();
     const [fresh, plan] = await Promise.all([loadFreshness(), loadPlanning()]);
+    if (my !== S.loadSeq) return; /* a newer load started: keep its result */
     S.data = { fresh, plan }; S.loadedAt = Date.now();
     srcNote();
-  } catch (e) { S.err = friendly(e); }
+  } catch (e) { if (my !== S.loadSeq) return; S.err = friendly(e); }
   route();
   window.dispatchEvent(new CustomEvent("plan-data-loaded"));
 }
@@ -971,9 +980,10 @@ async function loadAll() {
 async function refreshQuiet() {
   if (S.loading || !S.data) return;
   S.loading = true;
+  const r0 = S.rev, seq = S.loadSeq;
   try {
     const [fresh, plan] = await Promise.all([loadFreshness(), loadPlanning()]);
-    if (!S.data) return;
+    if (!S.data || S.rev !== r0 || S.loadSeq !== seq) return; /* U117/U118: something was saved or reloaded meanwhile: drop this older read */
     S.data = { ...S.data, fresh, plan }; S.loadedAt = Date.now();
     srcNote();
     const a = document.activeElement, v = $("view");
