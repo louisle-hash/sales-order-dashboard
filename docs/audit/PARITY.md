@@ -678,8 +678,8 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U90 | P1 | ĐÃ SỬA trong mã (`4e526b0`, kiểm lần 45), chờ triển khai | Tồn kho linh kiện của NCC đặt theo bộ bị bỏ qua. Mẫu kiểm: có sẵn 500 áo nệm và 500 foam, chế độ linh kiện không đặt gì, chế độ theo bộ vẫn đặt đủ như khi tồn bằng 0. Nạp tồn kho xong sẽ đặt dư |
-| U91 | P1 | ĐÃ SỬA trong mã (`4e526b0`, kiểm lần 45), chờ triển khai | PO linh kiện được quy đổi cho nệm theo thứ tự tên, không theo nhu cầu. Linh kiện dùng chung bị dồn hết cho nệm đứng đầu bảng chữ cái: mẫu kiểm cho A 180, B 0 dù cần A 60, B 120. Dữ liệu thật: 336 trên 385 nệm chỉ dùng linh kiện dùng chung; 362 trên 2.164 bộ quy đổi vượt cả nhu cầu 13 tháng của nệm được gán |
+| U90 | P1 | ĐÃ SỬA (`4e526b0`, kiểm lần 45), đã triển khai (`mrp-run` bản 7) | Tồn kho linh kiện của NCC đặt theo bộ bị bỏ qua. Mẫu kiểm: có sẵn 500 áo nệm và 500 foam, chế độ linh kiện không đặt gì, chế độ theo bộ vẫn đặt đủ như khi tồn bằng 0. Nạp tồn kho xong sẽ đặt dư |
+| U91 | P1 | ĐÃ SỬA (`4e526b0`, kiểm lần 45), đã triển khai (`mrp-run` bản 7) | PO linh kiện được quy đổi cho nệm theo thứ tự tên, không theo nhu cầu. Linh kiện dùng chung bị dồn hết cho nệm đứng đầu bảng chữ cái: mẫu kiểm cho A 180, B 0 dù cần A 60, B 120. Dữ liệu thật: 336 trên 385 nệm chỉ dùng linh kiện dùng chung; 362 trên 2.164 bộ quy đổi vượt cả nhu cầu 13 tháng của nệm được gán |
 | U92 | P1 | ĐÃ SỬA (`2f16973`, kiểm lần 45) | `save_mrp_result` lấy đơn giá và CBM từ chính sách mua của mã trên dòng; dòng theo bộ là mã nệm nên không có, giá trị PO của NCC này sẽ mất. Cần lưu giá và CBM một bộ do bộ tính đã tính |
 | U93 | P2 | ĐÃ SỬA (`b21e7fd`, kiểm lần 45) | Định mức linh kiện được làm tròn khi hiện: 945 trên 1.604 định mức nhỏ hơn 0,5 sẽ thành "× 0 / bộ". Số linh kiện làm tròn lên theo từng nệm từng tháng nên tổng bị đội lên: tháng 4/2027 có 19 trên 145 linh kiện cao hơn nhu cầu trên 10%, có mã từ 6,68 thành 110. Nên hiện số lẻ và chỉ làm tròn ở tổng theo linh kiện |
 
@@ -691,8 +691,8 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U94 | P1 | ĐÃ SỬA trong mã (`20b298f`, kiểm lần 46), chờ triển khai | Linh kiện có định mức nhỏ hơn 1 không được kiểm khi tính bộ có sẵn. Có áo nệm mà thiếu foam khối thì bộ vẫn coi là đủ: foam không được đặt và không có cảnh báo. Dữ liệu thật: 101 nệm có nhu cầu rơi vào trường hợp này, 16 linh kiện |
-| U95 | P1 | ĐÃ SỬA trong mã (`20b298f`, kiểm lần 46), chờ triển khai | PO linh kiện thật bị thay bằng dòng quy đổi. Trang "Open POs" trong file gửi NCC sẽ có số PO không có thật, và cảnh báo PO quá ngày về bị mất |
+| U94 | P1 | ĐÃ SỬA (`20b298f`, kiểm lần 46), đã triển khai (`mrp-run` bản 7) | Linh kiện có định mức nhỏ hơn 1 không được kiểm khi tính bộ có sẵn. Có áo nệm mà thiếu foam khối thì bộ vẫn coi là đủ: foam không được đặt và không có cảnh báo. Dữ liệu thật: 101 nệm có nhu cầu rơi vào trường hợp này, 16 linh kiện |
+| U95 | P1 | ĐÃ SỬA (`20b298f`, kiểm lần 46), đã triển khai (`mrp-run` bản 7) | PO linh kiện thật bị thay bằng dòng quy đổi. Trang "Open POs" trong file gửi NCC sẽ có số PO không có thật, và cảnh báo PO quá ngày về bị mất |
 
 ### Lần 46: MOQ theo nệm và quy đổi container (`20b298f`, chưa triển khai)
 
@@ -703,9 +703,9 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U96 | P2 | ĐÃ SỬA trong mã (`6715ec7`, `ae7b731`, kiểm lần 47), chờ triển khai | Nệm dòng "SPLIT HEAD" có size Twin, Full, Queen, King bình thường nhưng bị coi là không có bề rộng kiện vì tên có chữ SPLIT: 25 nệm bị bỏ khỏi ước tính container |
-| U97 | P1 | ĐÃ SỬA trong mã (`6715ec7`, `ae7b731`, kiểm lần 47), chờ triển khai | Khi chưa khai báo số bộ mỗi kiện, tháng có hàng vẫn ghi 0 kiện, 0 container thay vì để trống. Khai báo thiếu một phần thì tổng thấp hơn thực tế mà chỉ có số đếm dòng thiếu đi kèm |
-| U98 | P2 | ĐÃ SỬA trong mã (`6715ec7`, `ae7b731`, kiểm lần 47), chờ triển khai | Lỗi đọc bảng MOQ bị bỏ qua, MRP lặng lẽ dùng MOQ 50 cho mọi nệm. Nệm CKING (5 mã) chưa có bề rộng kiện nhưng không có trong "Dữ liệu cần bổ sung" |
+| U96 | P2 | ĐÃ SỬA (`6715ec7`, `ae7b731`, kiểm lần 47), đã triển khai (`mrp-run` bản 7) | Nệm dòng "SPLIT HEAD" có size Twin, Full, Queen, King bình thường nhưng bị coi là không có bề rộng kiện vì tên có chữ SPLIT: 25 nệm bị bỏ khỏi ước tính container |
+| U97 | P1 | ĐÃ SỬA (`6715ec7`, `ae7b731`, kiểm lần 47), đã triển khai (`mrp-run` bản 7) | Khi chưa khai báo số bộ mỗi kiện, tháng có hàng vẫn ghi 0 kiện, 0 container thay vì để trống. Khai báo thiếu một phần thì tổng thấp hơn thực tế mà chỉ có số đếm dòng thiếu đi kèm |
+| U98 | P2 | ĐÃ SỬA (`6715ec7`, `ae7b731`, kiểm lần 47), đã triển khai (`mrp-run` bản 7) | Lỗi đọc bảng MOQ bị bỏ qua, MRP lặng lẽ dùng MOQ 50 cho mọi nệm. Nệm CKING (5 mã) chưa có bề rộng kiện nhưng không có trong "Dữ liệu cần bổ sung" |
 
 ### Lần 47: màn hình MOQ, kiện và container (`d9a2620`, bộ tính 0.7.1 trong mã)
 
@@ -736,8 +736,14 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U104 | P1 | MỞ (giao diện) | 385 nệm thiếu số bộ/kiện và 5 nệm thiếu bề rộng kiện không hiện ở "Dữ liệu cần bổ sung": khung này không đọc `v_mrp_data_issues`. Danh sách trên màn hình chưa có kết quả MRP chỉ tải 200 dòng đầu, cả 200 đều là mã chưa có chính sách NCC |
-| U105 | P2 | MỞ (giao diện) | Bảng khai báo số bộ/kiện chỉ liệt kê nệm đã có dòng khai báo hoặc có trong kế hoạch theo bộ. Trước lần chạy MRP tới chỉ thấy 97 SKU, trong đó 35 không phải nệm đang đặt, và thiếu 323 nệm |
+| U104 | P1 | ĐÃ SỬA (`9de2a04`, kiểm lần 50) | 385 nệm thiếu số bộ/kiện và 5 nệm thiếu bề rộng kiện không hiện ở "Dữ liệu cần bổ sung": khung này không đọc `v_mrp_data_issues`. Danh sách trên màn hình chưa có kết quả MRP chỉ tải 200 dòng đầu, cả 200 đều là mã chưa có chính sách NCC |
+| U105 | P2 | ĐÃ SỬA (`9de2a04`, kiểm lần 50) | Bảng khai báo số bộ/kiện chỉ liệt kê nệm đã có dòng khai báo hoặc có trong kế hoạch theo bộ. Trước lần chạy MRP tới chỉ thấy 97 SKU, trong đó 35 không phải nệm đang đặt, và thiếu 323 nệm |
+
+### Lần 50: bộ tính 0.7.1 trên hệ thống thật và danh sách cần khai báo (`66fa1e0`)
+
+- Đã đọc mã `mrp-run` bản 7 đang chạy: phần đặt theo bộ, MOQ, kiện, container và phần đọc dữ liệu giống mã nguồn. U90, U91, U94 đến U98 đã lên hệ thống thật.
+- U104, U105 với 420 nệm mô phỏng: "Dữ liệu cần bổ sung" đếm đủ, bấm liên kết thì tới đúng bảng, dòng cũ xếp cuối. Xuất danh sách, điền số bộ/kiện rồi nhập lại: 420/420 dòng đúng, MOQ giữ nguyên.
+- Chưa có lần chạy MRP nào bằng bản 7, nên chưa đối chiếu được kế hoạch thật.
 
 ## 8. Chưa kiểm tra được
 
