@@ -549,7 +549,19 @@ Mục "Cảnh báo forecast" đã rời menu, thành tab trong "Forecast & phê 
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U66 | P2 | CHƯA SỬA | Engine (`packages/mrp-engine/src/salesHistory.ts`, hàm `sizeOf` và `modelFromName`) chưa có quy tắc size CKing, Split như màn hình. Khi model mới mượn lịch sử model khác mà có các size này, bản forecast lưu cho MRP sẽ chia size khác với màn hình. Hiện mọi dòng Part Master đều có Product Model nên phần tách tên chưa gây lệch |
+| U66 | P2 | ĐÃ SỬA (commit `07187a9`, forecast-run v8), màn hình và engine dùng chung một quy tắc; kiểm lại với phép tính riêng, gồm cả trường hợp mượn lịch sử có CKing và Split Queen | Engine (`packages/mrp-engine/src/salesHistory.ts`, hàm `sizeOf` và `modelFromName`) chưa có quy tắc size CKing, Split như màn hình. Khi model mới mượn lịch sử model khác mà có các size này, bản forecast lưu cho MRP sẽ chia size khác với màn hình. Hiện mọi dòng Part Master đều có Product Model nên phần tách tên chưa gây lệch |
+| U67 | P2 | ĐÃ SỬA (`757a1e6`, `forecast-run` v9 đang chạy; kiểm lần 32) | `forecast-run` đọc mô tả Part Master ở khóa `description`, trong khi dữ liệu lưu ở `PartDescription`, nên máy chủ không khớp được mã bán theo mô tả như màn hình. Dữ liệu thật có 5 mã khớp theo mô tả (chủ yếu Platform Base) và đều đang tắt Forecast nên chưa lệch số; bật Forecast cho các mã này thì bản lưu sẽ khác màn hình |
+
+### Lần 31: tab Cảnh báo có 2 tab con (bản `4109e2f`)
+
+Đã bỏ phần cảnh báo engine. Dữ liệu mẫu: 131 mã có bán không forecast và 84 mã đề xuất khai tử, khớp phép tính riêng; số trên tab là 215 mã khác nhau, khớp. Mỗi lúc chỉ hiện một tab con. Thứ tự theo Product Model rồi size từ nhỏ đến lớn đúng ở cả hai danh sách và hai sheet Excel; nhóm chưa từng bán ở cuối. Bật Forecast cả model và khai tử cả collection lưu đúng mã, số đếm cập nhật, vẫn ở đúng tab con. Tiếng Anh, viewer, điện thoại đạt. Không có lỗi mới.
+
+### Lần 32: máy chủ khớp mã theo mô tả (`757a1e6`, `forecast-run` v9)
+
+- Đọc mã của bản v9 đang chạy trên máy chủ: mô tả Part Master lấy từ `PartDescription`, mô tả dữ liệu bán lấy từ `description`, đúng với cách dữ liệu được lưu. U67 đóng.
+- Chạy bộ tính trên dữ liệu mô phỏng: có đủ hai mô tả thì ra forecast; thiếu một trong hai thì bằng 0. 9 trường hợp so với cách tính độc lập và 49.920 ô mượn lịch sử đều không lệch.
+- Chưa gọi trực tiếp hàm trên máy chủ, vì cần đăng nhập.
+- Không còn mục P1 hay P2 cần sửa; U49 là giới hạn đã biết.
 
 ## 8. Chưa kiểm tra được
 
