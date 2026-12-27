@@ -198,8 +198,43 @@ const usDate = (v: unknown) => {
   const [m, d, y0] = p, y = y0 < 100 ? 2000 + y0 : y0, dt = new Date(Date.UTC(y, m - 1, d));
   return dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d ? null : `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 };
+/* Louis 2026-12-27: Fishbowl report "Purchase Order Summary" (Purchasing_Order.csv). Same payload as PurchaseOrder.csv so sync is unchanged.
+   Rows: location group (col0 only) · PO head (col0 PO, col2 vendor, col9 "Status: …") · line (col0 part, col1 desc, col3 qty, col4 UOM,
+   col5 unit cost, col6 line status, col7 due m/d/yy) · Sub Total / LG Total / Grand Total / print date rows are skipped. */
+const PO_STATUS: Record<string, number> = { "bid request": 10, issued: 20, partial: 40, fulfilled: 60, "closed short": 70, void: 80 };
+const signedMoney = (v: unknown) => { const t = String(v ?? "").trim(); const neg = /^\(.*\)$/.test(t); const n = money(t.replace(/[()]/g, "")); return neg ? -n : n; };
+function parsePoSummary(n: string[][]) {
+  const hi = n.findIndex((r) => (r[0] || "").trim() === "Part" && (r[1] || "").trim() === "Description" && (r[3] || "").trim() === "Ordered");
+  if (hi < 0) throw new Error("Không thấy dòng tiêu đề Part, Description, Ordered của báo cáo Purchase Order Summary.");
+  const rows: any[] = [], warnings: string[] = [], pos = new Set<string>();
+  let po: any = null, line = 0, lg = "";
+  n.slice(hi + 1).forEach((d, f) => {
+    const src = hi + f + 2, s = (i: number) => String(d[i] ?? "").trim();
+    const filled = d.map((x, i) => (String(x ?? "").trim() ? i : -1)).filter((i) => i >= 0);
+    if (!filled.length) return;
+    if (filled.length === 1 && filled[0] === 0) { lg = s(0); return; } /* location group (or the print-date row at the end) */
+    const st = s(9).match(/^Status:\s*(.+)$/i);
+    if (s(0) && !s(1) && s(2) && st) {
+      const name = st[1].trim(), id = PO_STATUS[name.toLowerCase()];
+      if (!id) warnings.push(`PO ${s(0)} (dòng ${src}) có trạng thái lạ "${name}".`);
+      po = { poNumber: s(0), statusId: id || 0, poStatus: name, vendorName: s(2) || "(Missing supplier)", vendorContact: "", shipToName: "", locationGroup: lg, createdDate: null, completedDate: null, confirmedDate: null, scheduledReceiptDate: null, issuedDate: null, buyer: "", shippingTerms: "", paymentTerms: "", fob: "", poNote: "" };
+      line = 0; pos.add(po.poNumber); return;
+    }
+    if (!s(0) || !s(6)) return; /* Sub Total / LG Total / Grand Total */
+    if (!po) { warnings.push(`Dòng hàng ${src} không có PO cha nên bị bỏ qua.`); return; }
+    line++;
+    const ord = signedMoney(d[3]), price = signedMoney(d[5]), ls = s(6), lk = ls.toLowerCase(), due = usDate(d[7]);
+    const ful = lk === "fulfilled" ? ord : 0, rem = lk === "entered" || lk === "partial" ? ord : 0;
+    rows.push({ ...po, scheduledReceiptDate: due, sourceRow: src, itemLine: line, poItemTypeId: 10, partNumber: s(0), vendorPartNumber: "", description: s(1) || s(0), orderedQuantity: ord, fulfilledQuantity: ful, pickedQuantity: 0, remainingQuantity: rem, uom: s(4), unitPrice: price, remainingValue: rem * price, itemScheduledDate: due, lastFulfillmentDate: null, itemNote: "", itemClass: "", lineStatus: ls, ...(lk === "partial" ? { remainingQtyAssumed: true } : {}), sourceFormat: "Purchase Order Summary" });
+  });
+  if (!rows.length) throw new Error("Không tìm thấy dòng hàng PO nào trong báo cáo Purchase Order Summary.");
+  const partial = rows.filter((r) => r.remainingQtyAssumed).length;
+  if (partial) warnings.push(`${partial} dòng Partial: báo cáo không có số đã nhận nên tạm coi còn về đủ số đặt.`);
+  return { rows, poCount: pos.size, warnings };
+}
 export async function parsePurchasingFile(file: File) {
   const n = await table(file);
+  if (n.slice(0, 6).some((r) => (r[0] || "").trim() === "Purchase Order Summary")) return parsePoSummary(n);
   if (n.length < 3) throw new Error("PurchaseOrder.csv thiếu hai dòng tiêu đề bắt buộc.");
   if (!PO_HEAD.every((h, i) => n[0]?.[i] === h)) throw new Error("Dòng tiêu đề thứ nhất của PurchaseOrder.csv không đúng định dạng PO của Fishbowl.");
   if (n[1]?.[0] !== "Flag" || n[1]?.[1] !== "POItemTypeID" || n[1]?.[2] !== "PartNumber") throw new Error("Dòng tiêu đề thứ hai của PurchaseOrder.csv không đúng định dạng dòng hàng của Fishbowl.");
