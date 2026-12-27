@@ -13,6 +13,7 @@ interface InvLoc { location: string; quantity: number; value: number }
 export interface InvItem { partNumber: string; normalizedPartNumber: string; description: string; uom: string; quantity: number; value: number; locations: InvLoc[] }
 export interface InvSnap { fileName: string; year: number; month: number; snapshotDate?: string; includedRowCount: number; excludedRowCount: number; totalValue: number; locations: { location: string; value: number; partCount: number }[]; items: InvItem[] }
 
+const invRowsCache = new Map<string, InvItem[]>();
 export async function loadInventory(): Promise<InvSnap | null> {
   /* U110: the same stock as MRP — v_latest_inventory_import (latest snapshot_date), then the older ones as fallback */
   const SEL = "id,file_name,snapshot_year,snapshot_month,snapshot_date,included_row_count,excluded_row_count,item_count,total_value,summary,imported_at";
@@ -22,9 +23,11 @@ export async function loadInventory(): Promise<InvSnap | null> {
   for (const a of list) {
     const n = Number(a.item_count) || 0;
     if (!a.id || n <= 0) continue;
-    const rows = await restAll<{ payload: InvItem }>(`inventory_import_rows?select=source_row,payload&import_id=eq.${encodeURIComponent(a.id)}&order=source_row.asc`, n);
+    const hit = invRowsCache.get(a.id);
+    const rows = hit ? hit.map((payload) => ({ payload })) : await restAll<{ payload: InvItem }>(`inventory_import_rows?select=source_row,payload&import_id=eq.${encodeURIComponent(a.id)}&order=source_row.asc`, n);
     const items = rows.map((x) => x.payload).filter((x) => x?.partNumber);
     if (items.length !== n) continue;
+    invRowsCache.set(a.id, items); /* rows of one import never change (Speed) */
     return { fileName: a.file_name, year: Number(a.snapshot_year), month: Number(a.snapshot_month), snapshotDate: a.snapshot_date ? String(a.snapshot_date).slice(0, 10) : undefined, includedRowCount: Number(a.included_row_count) || 0, excludedRowCount: Number(a.excluded_row_count) || 0, totalValue: Number(a.total_value) || 0, locations: Array.isArray(a.summary?.locations) ? a.summary.locations : [], items };
   }
   return null;

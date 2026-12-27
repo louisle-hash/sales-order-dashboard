@@ -177,12 +177,17 @@ export async function restAll<T = any>(q: string, total?: number, parallel = 6):
     }
     return out.flat();
   }
-  const out: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const data = await page(from);
-    out.push(...data);
-    if (data.length < 1000) return out;
+  // Unknown total: the first page also returns the row count, then the other pages load in parallel.
+  const first = await api<T[]>(`/rest/v1/${q}`, { headers: { Range: "0-999", Prefer: "count=exact" } });
+  const rows = first.data || [];
+  const n = Number((first.headers.get("content-range") || "").split("/").pop());
+  if (rows.length < 1000) return rows;
+  if (!Number.isFinite(n)) { const out = [...rows]; for (let from = 1000; ; from += 1000) { const d = await page(from); out.push(...d); if (d.length < 1000) return out; } }
+  const out: T[][] = [rows];
+  for (let p = 1; p < Math.ceil(n / 1000); p += parallel) {
+    out.push(...(await Promise.all(Array.from({ length: Math.min(parallel, Math.ceil(n / 1000) - p) }, (_, k) => page((p + k) * 1000)))));
   }
+  return out.flat();
 }
 
 export interface Profile {
