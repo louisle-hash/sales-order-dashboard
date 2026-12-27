@@ -777,8 +777,8 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U117 | P1 | MỞ (giao diện) | Sửa số lượng PO trong lúc màn hình đang làm mới ngầm: đã lưu đúng nhưng màn hình quay về số cũ đến khi bấm "Tải lại" |
-| U118 | P1 | MỞ (giao diện) | Lần làm mới ngầm về trễ ghi đè dữ liệu mới hơn vừa tải, có thể hiện lại kế hoạch cũ |
+| U117 | P1 | ĐÃ SỬA (`38304f6`, kiểm lần 55) | Sửa số lượng PO trong lúc màn hình đang làm mới ngầm: đã lưu đúng nhưng màn hình quay về số cũ đến khi bấm "Tải lại" |
+| U118 | P1 | ĐÃ SỬA (`38304f6`, kiểm lần 55) | Lần làm mới ngầm về trễ ghi đè dữ liệu mới hơn vừa tải, có thể hiện lại kế hoạch cũ |
 
 ## 8. Chưa kiểm tra được
 
