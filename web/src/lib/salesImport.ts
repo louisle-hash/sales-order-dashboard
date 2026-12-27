@@ -70,5 +70,7 @@ export async function uploadSales(fileName: string, rows: SalesRow[], onProgress
   const stored = Number((headers.get("content-range") || "").split("/").pop());
   if (stored !== rows.length) throw new Error(`Kiểm tra dữ liệu sau tải lên thất bại: cần ${rows.length} dòng nhưng Supabase lưu ${stored}.`);
   await api(`/rest/v1/dashboard_imports?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { import_status: "complete" } });
-  return id;
+  // Completing an import makes the DB copy in earlier months the file doesn't cover (Louis rule 2026-12-27), so row_count can grow.
+  const after = await rest<{ row_count: number }[]>(`dashboard_imports?select=row_count&id=eq.${encodeURIComponent(id)}`).catch(() => []);
+  return { id, total: Number(after[0]?.row_count) || rows.length, kept: Math.max(0, (Number(after[0]?.row_count) || rows.length) - rows.length) };
 }

@@ -1,3 +1,4 @@
+import { isEn } from "../lib/i18n";
 // Quản trị dữ liệu tabs besides "Nguồn dữ liệu": data quality (legacy cbe/R4), metric dictionary (pbe),
 // Supabase sync status (dbe) and user guide (fbe).
 import { useState } from "react";
@@ -107,14 +108,14 @@ export function SyncTab({ rows, fileName, onSynced }: { rows: SalesRow[]; fileNa
   const upload = async () => {
     setSync({ status: "uploading", done: 0, total: rows.length, message: "" });
     try {
-      await uploadSales(fileName, rows, (done, total) => setSync({ status: "uploading", done, total, message: "" }));
-      setSync({ status: "success", done: rows.length, total: rows.length, message: "" });
+      const res = await uploadSales(fileName, rows, (done, total) => setSync({ status: "uploading", done, total, message: "" }));
+      setSync({ status: "success", done: rows.length, total: rows.length, message: res.kept ? (isEn() ? `Upload to Supabase complete. Kept ${num1.format(res.kept)} rows from earlier months not in this file (${num1.format(res.total)} rows in total).` : `Tải dữ liệu lên Supabase hoàn tất. Giữ lại ${num1.format(res.kept)} dòng của các tháng không có trong file (tổng ${num1.format(res.total)} dòng).`) : "" });
       onSynced?.();
     } catch (e) { setSync({ status: "error", done: 0, total: 0, message: e instanceof Error ? e.message : String(e) }); }
   };
   const pct = sync.total ? sync.done / sync.total : 0;
   const text = sync.status === "uploading" ? `Đang tải ${num1.format(sync.done)} / ${num1.format(sync.total)} dòng`
-    : sync.status === "success" ? "Tải dữ liệu lên Supabase hoàn tất."
+    : sync.status === "success" ? (sync.message || "Tải dữ liệu lên Supabase hoàn tất.")
     : sync.status === "restored" ? `Đã khôi phục ${num1.format(rows.length)} dòng từ phiên dữ liệu Supabase mới nhất.`
     : sync.message;
   return (
