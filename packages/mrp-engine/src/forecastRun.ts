@@ -79,7 +79,7 @@ export function runForecastFromSales(
     start_month: runMonth,
     end_month: endMonth,
     algorithm_key: `old_dashboard_${settings.baseMethod}`,
-    algorithm_parameters: { seasonality, baseMethod: settings.baseMethod, cutoffMonth: cutoff, backtestMonths: 6 },
+    algorithm_parameters: { seasonality, baseMethod: settings.baseMethod, deseasonalise: true, cutoffMonth: cutoff, backtestMonths: 6 },
     data_through_date: prep.dataThroughDate,
     lines: forecast.map((l) => ({
       item_code: l.itemCode,

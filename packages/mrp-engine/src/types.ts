@@ -41,7 +41,7 @@ export interface ForecastSettings {
    *  - "avg6": average of the last 6 months, de-seasonalised.
    */
   baseMethod: "cutoff_month" | "avg3" | "avg6";
-  /** Divide history by its month's seasonality factor before averaging (only for avg methods). */
+  /** Divide each history month by its own seasonal factor before computing the base (default true). false = old dashboard rule. */
   deseasonalise?: boolean;
   /** Months used by the backtest that measures forecast error (feeds safety stock). */
   backtestMonths?: number; // default 6
