@@ -12,7 +12,7 @@ import type { ForecastLine } from "../../lib/forecastPlan";
 import { partResolver, type ForecastSettingsData } from "../../lib/supplyCommon";
 
 const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-const MIX: Record<string, [string, string]> = { ytd: ["Lũy kế từ đầu năm", "Year to date"], "trailing-12": ["12 tháng gần nhất", "Trailing 12 months"], equal: ["Chia đều", "Split equally"] };
+const MIX: Record<string, [string, string]> = { "last-3": ["3 tháng gần nhất", "Last 3 months"], ytd: ["Lũy kế từ đầu năm", "Year to date"], "trailing-12": ["12 tháng gần nhất", "Trailing 12 months"], equal: ["Chia đều", "Split equally"] };
 
 export default function PartDrill({ line, salesRows, parts, settings, plan, onClose }: {
   line: ForecastLine; salesRows: SalesRow[]; parts: PartRow[]; settings: ForecastSettingsData;
@@ -32,10 +32,11 @@ export default function PartDrill({ line, salesRows, parts, settings, plan, onCl
     for (const r of done) { const d = rowDate(r); if (d) hist.set(ym(d), (hist.get(ym(d)) || 0) + r.shippedQty); }
     const first = [...hist.keys()].sort()[0] || line.cells[0]?.month;
     const months = [...new Set([...hist.keys(), ...line.cells.map((c) => c.month)])].filter((m) => m >= (first < "2025-01" ? "2025-01" : first)).sort();
-    const series = months.map((m) => { const c = line.cells.find((x) => x.month === m); return { month: m, actual: c ? (c.kind === "actual" ? c.qty : null) : hist.get(m) ?? 0, forecast: c && c.kind === "forecast" ? c.qty : null as number | null }; });
-    // Louis 2026-12-27: both as lines; the forecast line starts at the last actual point so the two join
-    const lastAct = series.map((r) => r.actual != null).lastIndexOf(true);
-    if (lastAct >= 0 && series[lastAct + 1]?.forecast != null) series[lastAct].forecast = series[lastAct].actual;
+    // the running month shows its actual to date (hollow dot) next to its forecast
+    const series = months.map((m) => { const c = line.cells.find((x) => x.month === m); return { month: m, actual: m === plan.runningMonth ? hist.get(m) ?? 0 : c ? (c.kind === "actual" ? c.qty : null) : hist.get(m) ?? 0, forecast: c && c.kind === "forecast" ? c.qty : null as number | null }; });
+    // Louis 2026-12-27: both as lines; the forecast line starts at the base month's actual so the two join
+    const bi = series.findIndex((r) => r.month === plan.baseMonth);
+    if (bi >= 0 && series[bi + 1]?.forecast != null) series[bi].forecast = series[bi].actual;
     const act = line.cells.filter((c) => c.kind === "actual" && c.month.startsWith(plan.cutoffMonth.slice(0, 4))), fc = line.cells.filter((c) => c.kind === "forecast");
     const fac = (m: string) => { const f = Number(settings.monthlyFactors[Number(m.slice(5, 7)) - 1]); return Number.isFinite(f) ? f : 1; };
     const totalRev = done.reduce((a, r) => a + r.revenue, 0), totalQty = done.reduce((a, r) => a + r.shippedQty, 0);
@@ -43,7 +44,6 @@ export default function PartDrill({ line, salesRows, parts, settings, plan, onCl
       top: cust[0] && totalRev ? cust[0].revenue / totalRev : 0, next12: fc.slice(0, 12) };
   }, [line, salesRows, parts, settings]);
   const sumQ = (cs: { qty: number }[]) => cs.reduce((a, c) => a + c.qty, 0), sumR = (cs: { revenue: number }[]) => cs.reduce((a, c) => a + c.revenue, 0);
-  const baseF = v.fac(plan.baseMonth), baseFdiv = baseF > 0 ? baseF : 1;
 
   return (
     <div className="drilldown-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -84,17 +84,17 @@ export default function PartDrill({ line, salesRows, parts, settings, plan, onCl
           </section>
 
           <section className="drilldown-section forecast-section">
-            <div className="drilldown-section-head"><div><span>02</span><h3>{en ? "How this forecast is built" : "Forecast của mã này được tính thế nào"}</h3></div><p>{en ? "(base ÷ base-month factor) × Part mix × month factor" : "(mức nền ÷ hệ số tháng làm nền) × tỷ trọng Part × hệ số tháng"}</p></div>
+            <div className="drilldown-section-head"><div><span>02</span><h3>{en ? "How this forecast is built" : "Forecast của mã này được tính thế nào"}</h3></div><p>{en ? "first month = model qty × Part mix × factor; then previous month × factor" : "tháng đầu = SL model × tỷ trọng Part × hệ số; sau đó = tháng trước × hệ số"}</p></div>
             <div className="forecast-summary">
-              <article><span>{en ? "Base month" : "Tháng làm nền"}</span><strong>{plan.baseMonth}</strong><small>{en ? `factor ${baseF} (divides the base)` : `hệ số ${baseF} (chia để bỏ mùa vụ)`}</small></article>
-              <article><span>{en ? `Model base (de-seasonalised)` : "Mức nền Product Model (đã bỏ mùa vụ)"}</span><strong>{num1.format(Math.round(line.collectionBaseQty * 10) / 10)}</strong><small>{line.historySourceProduct ? (line.historySourceApplied ? (en ? `3-month average of ${line.historySourceProduct}` : `Bình quân 3 tháng của ${line.historySourceProduct}`) : (en ? `No history found for ${line.historySourceProduct}` : `Chưa có lịch sử của ${line.historySourceProduct}`)) : en ? `Model qty in ${plan.baseMonth} ÷ ${baseFdiv}; if that month is 0, the average of selling months in the last 3, each ÷ its own factor` : `SL model bán tháng ${plan.baseMonth} ÷ ${baseFdiv}; nếu tháng đó bằng 0 thì lấy bình quân các tháng có bán trong 3 tháng gần nhất, mỗi tháng ÷ hệ số của nó`}</small></article>
+              <article><span>{en ? "Base month" : "Tháng làm nền"}</span><strong>{plan.baseMonth}</strong><small>{en ? "last complete month" : "tháng đủ gần nhất"}</small></article>
+              <article><span>{en ? `Model qty in ${plan.baseMonth}` : `SL Product Model tháng ${plan.baseMonth}`}</span><strong>{num1.format(Math.round(line.collectionBaseQty * 10) / 10)}</strong><small>{line.historySourceProduct ? (line.historySourceApplied ? (en ? `sales of ${line.historySourceProduct}` : `số bán của ${line.historySourceProduct}`) : (en ? `No history found for ${line.historySourceProduct}` : `Chưa có lịch sử của ${line.historySourceProduct}`)) : en ? "all sizes of the model; 0 in that month gives forecast 0" : "cộng mọi size của model; tháng đó bằng 0 thì forecast bằng 0"}</small></article>
               <article><span>{en ? "Part mix" : "Tỷ trọng Part"}</span><strong>{pct.format(line.sizeMix)}</strong><small>{(MIX[line.mixSource] || [line.mixSource, line.mixSource])[en ? 1 : 0]}{line.sizeLabel ? ` · size ${line.sizeLabel}` : ""}</small></article>
             </div>
             <div className="table-wrap part-drill-calc">
               <table>
-                <thead><tr><th>{en ? "Month" : "Tháng"}</th><th className="num">{en ? "Base × mix" : "Nền × tỷ trọng"}</th><th className="num">{en ? "Month factor" : "Hệ số tháng"}</th><th className="num">Forecast Qty</th><th className="num">{en ? "Forecast $" : "Forecast $"}</th></tr></thead>
-                <tbody>{v.next12.map((c) => (
-                  <tr key={c.month}><td>{c.month}</td><td className="num">{num1.format(Math.round(line.collectionBaseQty * line.sizeMix * 100) / 100)}</td><td className="num">{v.fac(c.month)}</td><td className="num"><b>{num1.format(c.qty)}</b></td><td className="num">{money.format(c.revenue)}</td></tr>
+                <thead><tr><th>{en ? "Month" : "Tháng"}</th><th className="num">{en ? "Previous month" : "Tháng trước"}</th><th className="num">{en ? "Month factor" : "Hệ số tháng"}</th><th className="num">Forecast Qty</th><th className="num">{en ? "Forecast $" : "Forecast $"}</th></tr></thead>
+                <tbody>{v.next12.map((c, i) => (
+                  <tr key={c.month}><td>{c.month}</td><td className="num">{num1.format(Math.round((i === 0 ? line.collectionBaseQty * line.sizeMix : v.next12[i - 1].qty) * 100) / 100)}</td><td className="num">{v.fac(c.month)}</td><td className="num"><b>{num1.format(c.qty)}</b></td><td className="num">{money.format(c.revenue)}</td></tr>
                 ))}{!v.next12.length && <tr><td colSpan={5}>{en ? "No forecast months." : "Không có tháng forecast."}</td></tr>}</tbody>
               </table>
             </div>

@@ -51,7 +51,8 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
   const years = [...new Set(plan.targetMonths.map((m) => m.slice(0, 4)))]; // U33: 2026, 2027 (+2028 once the horizon reaches it)
   const ym = (y: string) => plan.targetMonths.filter((m) => m.startsWith(y));
   const factorOf = (m: string) => { const f = Number(settings.monthlyFactors[Number(m.slice(5, 7)) - 1]); return (Number.isFinite(f) ? f : 1).toLocaleString(en ? "en-US" : "vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
-  const headClass = (m: string) => (m === plan.runningMonth ? "running-head" : m <= plan.cutoffMonth ? "actual-head" : "forecast-head");
+  // Louis 2026-12-27 (Excel rule): the running month is forecast too (actual to date is in the Part analysis)
+  const headClass = (m: string) => (m <= plan.cutoffMonth ? "actual-head" : "forecast-head");
 
   // Declared category, editable per row (Louis 2026-12-27): saved to the same Part Master row as Quản trị Master Data.
   const categories = useMemo(() => [...new Set(parts.map((p) => p.declaredCategory).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })), [parts]);
@@ -95,7 +96,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     try {
       const buf = await forecastWorkbook({
         groups: groups.map((g) => ({ title: g.productName, subtitle: `${g.category} · ${g.lines.length} Part`, lines: g.lines.map((l) => ({ category: partOf(l)?.declaredCategory || l.category, collection: l.productName, partNumber: l.partNumber, cells: Object.fromEntries(l.cells.map((c) => [c.month, { qty: c.qty, revenue: c.revenue }])) })) })),
-        months: plan.targetMonths, factors: settings.monthlyFactors, runningMonth: plan.runningMonth, actualThrough: plan.cutoffMonth, dataThrough: plan.dataThrough, baseMonth: plan.baseMonth,
+        months: plan.targetMonths, factors: settings.monthlyFactors, runningMonth: "", actualThrough: plan.cutoffMonth, dataThrough: plan.dataThrough, baseMonth: plan.baseMonth,
         filter: [cat !== "all" ? cat : "", col !== "all" ? col : "", q.trim()].filter(Boolean).join(" · "), en, monthLabel: label,
       });
       const a = document.createElement("a");
@@ -121,13 +122,13 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
           <h2>Forecast Sale {years[0]}–{years[years.length - 1]}</h2>
           <p>Actual đến kỳ dữ liệu mới nhất; các tháng tương lai là forecast theo Part Number.</p>
         </div>
-        <div className="forecast-cutoff"><CalendarRange /><div><small>ACTUAL ĐẾN</small><strong>{plan.dataThrough ? plan.dataThrough.split("-").reverse().join("/") : plan.cutoffMonth}</strong>{plan.runningMonth ? <small>{isEn() ? `${plan.runningMonth} is still running (actual to date, no forecast added). Base month: ${plan.baseMonth}` : `${plan.runningMonth} chưa hết tháng (Actual tới nay, không cộng forecast). Tháng làm nền: ${plan.baseMonth}`}</small> : null}</div></div>
+        <div className="forecast-cutoff"><CalendarRange /><div><small>ACTUAL ĐẾN</small><strong>{plan.dataThrough ? plan.dataThrough.split("-").reverse().join("/") : plan.cutoffMonth}</strong>{plan.runningMonth ? <small>{isEn() ? `Base month ${plan.baseMonth}. ${plan.runningMonth} is still running, so the table shows its forecast.` : `Tháng làm nền ${plan.baseMonth}. ${plan.runningMonth} chưa hết tháng nên bảng hiện forecast của tháng này.`}</small> : null}</div></div>
       </section>
       <section className="forecast-method">
         <TrendingUp />
         <div>
           <strong>Phương pháp forecast cơ sở</strong>
-          <span>(Actual tháng chốt của Product Model ÷ hệ số mùa vụ tháng chốt) × tỷ trọng Part/size lũy kế × hệ số mùa vụ tháng dự báo. Sản phẩm mới có thể dùng lịch sử của Product Model thay thế đã cài đặt.</span>
+          <span>Tháng đầu = Actual tháng làm nền của Product Model × tỷ trọng Part 3 tháng gần nhất × hệ số tháng đó; các tháng sau = forecast tháng trước × hệ số tháng (hệ số là mức tăng/giảm so với tháng trước). Không làm tròn. Sản phẩm mới có thể dùng lịch sử của Product Model thay thế đã cài đặt.</span>
         </div>
         <em>Chỉ Forecast = Yes · Không gồm Khai tử</em>
       </section>
@@ -169,7 +170,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
               </tr>
               <tr>
                 {years.map((y) => [
-                  ...ym(y).map((m) => <th key={m} className={headClass(m)} title={m === plan.runningMonth ? (en ? "Month still running: actual to date" : "Tháng chưa hết: Actual tới nay") : undefined}>{label(m)}{m === plan.runningMonth ? "*" : ""}</th>),
+                  ...ym(y).map((m) => <th key={m} className={headClass(m)} title={m === plan.runningMonth ? (en ? "Month still running: forecast shown" : "Tháng chưa hết: hiện forecast") : undefined}>{label(m)}</th>),
                   <th key={`t${y}`} className="year-total-head">Total {y}</th>,
                 ])}
               </tr>

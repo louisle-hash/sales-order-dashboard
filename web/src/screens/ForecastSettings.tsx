@@ -34,9 +34,8 @@ function normalise(s: any): Settings {
 
 interface MonthRef { month: number; priorQty: number; currentQty: number; priorIndex: number | null; currentIndex: number | null; partial: boolean }
 /** Actual qty per month for forecast-enabled parts (legacy z0e filter) and its seasonal index on the same basis as the
- *  configured factor read as a seasonal index: month qty ÷ average month of that year (complete months only).
- *  NOTE: the forecast multiplies the cutoff month qty (not an average month) by the factor; open question U21 with Louis.
- *  Louis 2026-12-27: replaces the old month-over-month ratios and SO-count rows. A partial last month is scaled to a full month and marked. */
+ *  configured factor: month qty ÷ previous month qty (Louis 2026-12-27: factors are growth vs the previous month, as in his Excel).
+ *  A partial last month is scaled to a full month and marked. */
 function seasonality(rows: SalesRow[], parts: PartRow[], now = new Date()) {
   const thisMonth = ym(now);
   const cutoff = rows.reduce((best, r) => { const d = rowDate(r); if (!d || (r.shippedQty === 0 && r.revenue === 0)) return best; const m = ym(d); return m <= thisMonth && m > best ? m : best; }, "") || thisMonth;
@@ -64,13 +63,13 @@ function seasonality(rows: SalesRow[], parts: PartRow[], now = new Date()) {
   const key = (y: number, m: number) => `${y}-${String(m).padStart(2, "0")}`;
   const q = (y: number, m: number) => qty.get(key(y, m)) || 0;
   const cm = Number(cutoff.slice(5, 7)), dim = new Date(cur, cm, 0).getDate(), partial = cutoff === thisMonth && lastDay > 0 && lastDay < dim; // only the month still running is partial
-  const full = (y: number) => Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => (y < cur || m < cm || (m === cm && !partial)) && q(y, m) > 0);
-  const avg = (y: number) => { const ms = full(y); return ms.length ? ms.reduce((a, m) => a + q(y, m), 0) / ms.length : 0; };
-  const ap = avg(prev), ac = avg(cur);
+  // Louis 2026-12-27 (Excel rule): factors are growth vs the PREVIOUS month, so actual is shown the same way: month qty ÷ previous month qty.
+  const prevQ = (y: number, m: number) => (m === 1 ? q(y - 1, 12) : q(y, m - 1));
+  const ap = 0, ac = 0;
   const months: MonthRef[] = Array.from({ length: 12 }, (_, i) => {
     const m = i + 1, isPartial = partial && m === cm, cq = isPartial ? (q(cur, m) * dim) / lastDay : q(cur, m);
-    return { month: m, priorQty: q(prev, m), currentQty: q(cur, m), priorIndex: ap > 0 && q(prev, m) > 0 ? q(prev, m) / ap : null,
-      currentIndex: ac > 0 && m <= cm && cq > 0 ? cq / ac : null, partial: isPartial };
+    return { month: m, priorQty: q(prev, m), currentQty: q(cur, m), priorIndex: q(prev, m) > 0 && prevQ(prev, m) > 0 ? q(prev, m) / prevQ(prev, m) : null,
+      currentIndex: m <= cm && cq > 0 && prevQ(cur, m) > 0 ? cq / prevQ(cur, m) : null, partial: isPartial };
   });
   return { cutoffMonth: cutoff, lastDate: lastDay ? `${String(lastDay).padStart(2, "0")}/${String(cm).padStart(2, "0")}/${cur}` : "", partialMonth: partial ? cm : 0, priorAvg: ap, currentAvg: ac, currentYear: cur, priorYear: prev, months };
 }
@@ -168,11 +167,12 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
               </tr>
               {([["prior", ref.priorYear, ref.priorAvg], ["current", ref.currentYear, ref.currentAvg]] as const).map(([w, y, av]) => (
                 <tr key={w}>
-                  <th><span>{isEn() ? `${y} actual seasonality` : `Mùa vụ thực tế ${y}`}</span><small>{w === "current" && ref.lastDate ? (isEn() ? `Qty ÷ average month · data to ${ref.lastDate}` : `Qty ÷ TB tháng · dữ liệu đến ${ref.lastDate}`) : (isEn() ? "Qty ÷ average month of the year" : "Qty tháng ÷ TB tháng của năm")}</small></th>
+                  <th><span>{isEn() ? `${y} actual seasonality` : `Mùa vụ thực tế ${y}`}</span><small>{w === "current" && ref.lastDate ? (isEn() ? `Qty ÷ previous month · data to ${ref.lastDate}` : `Qty ÷ tháng trước · dữ liệu đến ${ref.lastDate}`) : (isEn() ? "Qty ÷ previous month" : "Qty tháng ÷ Qty tháng trước")}</small></th>
                   {ref.months.map((m, i) => {
                     const v = w === "prior" ? m.priorIndex : m.currentIndex, q = w === "prior" ? m.priorQty : m.currentQty, part = w === "current" && m.partial;
                     const off = v != null && Math.round(Math.abs(v - (draft.monthlyFactors[i] ?? 1)) * 100) >= 20;
-                    const tip = v == null ? "" : `${isEn() ? "Qty" : "Qty"} ${f1.format(q)} · ${isEn() ? "average month" : "TB tháng"} ${f1.format(Math.round(av))}${part ? (isEn() ? ` · partial month, scaled to a full month` : ` · tháng chưa đủ, đã quy đổi đủ tháng`) : ""}`;
+                    const pq = i === 0 ? (w === "prior" ? null : ref.months[11].priorQty) : (w === "prior" ? ref.months[i - 1].priorQty : ref.months[i - 1].currentQty); void av;
+                    const tip = v == null ? "" : `Qty ${f1.format(q)} · ${isEn() ? "previous month" : "tháng trước"} ${pq == null ? "—" : f1.format(pq)}${part ? (isEn() ? ` · partial month, scaled to a full month` : ` · tháng chưa đủ, đã quy đổi đủ tháng`) : ""}`;
                     return <td key={m.month} className={v == null ? "future" : off ? "season-off" : ""} title={tip}><strong>{v == null ? "—" : `${r2(v)}${part ? "*" : ""}`}</strong></td>;
                   })}
                 </tr>
@@ -249,27 +249,33 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
       <section className="forecast-formula-card">
         <header><Calculator /><div><span>CÁCH TÍNH DỄ HIỂU</span><h3>Từ Product Model xuống từng Part/size</h3></div></header>
         <div className="forecast-formula-flow">
-          <article><b>01</b><strong>Lấy mức bán nền</strong><p>Bình thường dùng tháng chốt của chính Product Model, chia cho hệ số mùa vụ của tháng đó để bỏ yếu tố mùa vụ. Nếu có mapping thay thế, dùng bình quân 3 tháng gần nhất của Product Model lịch sử, mỗi tháng chia cho hệ số của nó.</p></article>
-          <article><b>02</b><strong>Tính tỷ trọng Part/size</strong><p>Actual lũy kế của Part từ đầu năm ÷ Actual lũy kế của Product Model.</p></article>
-          <article><b>03</b><strong>Nhân hệ số tháng</strong><p>Mức bán nền đã bỏ mùa vụ nhân với hệ số của tháng cần dự báo (cao điểm hoặc thấp điểm).</p></article>
-          <article><b>04</b><strong>Ra Forecast Part</strong><p>Qty được làm tròn lên thành số nguyên, sau đó nhân ASP gần nhất để ra doanh thu dự kiến.</p></article>
+          <article><b>01</b><strong>Lấy số bán tháng làm nền</strong><p>Tháng làm nền là tháng đủ gần nhất. Lấy tổng số bán của cả Product Model trong tháng đó, không chia hệ số. Tháng đó bằng 0 thì forecast bằng 0.</p></article>
+          <article><b>02</b><strong>Tính tỷ trọng Part/size</strong><p>Số bán của Part trong 3 tháng gần nhất ÷ số bán của cả Product Model trong 3 tháng đó.</p></article>
+          <article><b>03</b><strong>Nhân dồn hệ số tháng</strong><p>Hệ số là mức tăng/giảm so với tháng trước. Tháng đầu = số nền × tỷ trọng × hệ số tháng đó; mỗi tháng sau = forecast tháng trước × hệ số của tháng đó.</p></article>
+          <article><b>04</b><strong>Ra Forecast Part</strong><p>Giữ số lẻ, không làm tròn. Doanh thu dự kiến = Qty × giá bán bình quân gần nhất. Tháng đang chạy cũng có forecast.</p></article>
         </div>
         <div className="forecast-equation">
           <span>CÔNG THỨC</span>
-          <strong>Forecast Part = (Actual tháng chốt Product Model ÷ Hệ số tháng chốt) × Tỷ trọng Part YTD × Hệ số tháng dự báo</strong>
-          <small>Kết quả Qty luôn làm tròn lên</small>
+          <strong>Forecast tháng đầu = Actual Product Model tháng làm nền × Tỷ trọng Part 3 tháng × Hệ số tháng đầu · Tháng sau = Forecast tháng trước × Hệ số tháng</strong>
+          <small>Giống file Excel của anh Louis (dòng "Growth compared to previous month")</small>
         </div>
         <div className="forecast-example">
-          <div><span>VÍ DỤ THEO FILE EXCEL</span><strong>ECOFLEX 10 · TWIN</strong></div>
+          <div><span>VÍ DỤ MINH HỌA</span><strong>Tháng làm nền T11</strong></div>
           <div className="forecast-example-numbers">
-            <span><small>Actual Product Model tháng chốt</small><b>21</b></span><i>÷</i>
-            <span><small>Hệ số tháng chốt</small><b>1.05</b></span><i>×</i>
-            <span><small>Tỷ trọng Part YTD</small><b>20 ÷ 88</b></span><i>×</i>
-            <span><small>Hệ số tháng dự báo</small><b>0.81</b></span><i>=</i>
-            <span className="result"><small>3.68 → làm tròn lên</small><b>4</b></span>
+            <span><small>Product Model bán T11</small><b>86</b></span><i>×</i>
+            <span><small>Tỷ trọng Part 3 tháng</small><b>0,40</b></span><i>×</i>
+            <span><small>Hệ số T12</small><b>0,80</b></span><i>=</i>
+            <span className="result"><small>Forecast T12</small><b>27,5</b></span>
+          </div>
+          <div className="forecast-example-numbers">
+            <span><small>Forecast T12</small><b>27,5</b></span><i>×</i>
+            <span><small>Hệ số T1</small><b>1,00</b></span><i>=</i>
+            <span><small>Forecast T1</small><b>27,5</b></span><i>×</i>
+            <span><small>Hệ số T2</small><b>1,10</b></span><i>=</i>
+            <span className="result"><small>Forecast T2</small><b>30,3</b></span>
           </div>
         </div>
-        <footer>Sản phẩm không mapping: nếu tháng chốt không có bán, hệ thống dùng bình quân tối đa 3 tháng có bán gần nhất (mỗi tháng đã chia hệ số của nó). Hệ số bằng 0 hoặc trống được tính là 1. Sản phẩm có mapping: baseline lấy bình quân 3 tháng gần nhất của sản phẩm lịch sử; tỷ trọng và ASP được ghép theo đúng size. Nếu YTD chưa có dữ liệu, tỷ trọng chuyển sang 12 tháng gần nhất; nếu vẫn chưa có, chia đều cho các Part trong Product Model.</footer>
+        <footer>Hệ số bằng 0 thì tháng đó và các tháng sau bằng 0; hệ số trống được tính là 1. Sản phẩm có mapping: số nền lấy theo Product Model nguồn tháng làm nền, tỷ trọng chia theo size của model nguồn trong 3 tháng gần nhất.</footer>
       </section>
     </div>
   );
