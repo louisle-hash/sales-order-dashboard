@@ -11,7 +11,8 @@ export interface XGroup { title: string; subtitle: string; lines: XLine[] }
 export interface ExportInput {
   groups: XGroup[]; months: string[]; factors: number[];
   /** parts with sales in the last 3 complete months but no forecast (Louis 2026-12-27) */
-  missed?: { partNumber: string; description: string; model: string; status: string; qty: number[]; lastSale: string }[]; missedMonths?: string[]; /** planner's growth-vs-previous-month factors Jan..Dec */ plannerFactors: number[]; runningMonth: string; actualThrough: string; dataThrough: string; baseMonth: string;
+  missed?: { partNumber: string; description: string; model: string; status: string; qty: number[]; lastSale: string }[]; missedMonths?: string[];
+  retire?: { collection: string; partNumber: string; description: string; model: string; lifecycle: string; lastSale: string; monthsSince: number | null; qtyBefore: number; fc12: number; note: string }[]; retireBeforeLabel?: string; /** planner's growth-vs-previous-month factors Jan..Dec */ plannerFactors: number[]; runningMonth: string; actualThrough: string; dataThrough: string; baseMonth: string;
   filter: string; en: boolean; monthLabel: (m: string) => string;
 }
 const NAVY = "FF102A43", NAVY2 = "FF2F5C8A", ACT_HEAD = "FF5F7F9B", AMBER = "FFB7791F", GREY = "FFF1F4F8", RUN = "FFFFF3DE", FC = "FFFFFBF2", GROUP = "FFE8EEF5", TOTAL = "FFDCE5EF", LINE = "FFD8E0E8";
@@ -140,6 +141,17 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
       for (let c = 5; c <= tc; c++) ms.getCell(r, c).numFmt = "#,##0";
     });
     ms.views = [{ state: "frozen", ySplit: 3 }];
+  }
+  if (x.retire?.length) {
+    const rs = wb.addWorksheet(x.en ? "Proposed discontinue" : "De xuat khai tu");
+    rs.columns = [{ width: 28 }, { width: 26 }, { width: 44 }, { width: 28 }, { width: 16 }, { width: 14 }, { width: 12 }, { width: 16 }, { width: 14 }, { width: 50 }];
+    rs.getCell(1, 1).value = x.en ? `Proposed to discontinue: ${x.retire.length} parts with no sales in the last 3 months (no sales can also mean a stockout)` : `Đề xuất khai tử: ${x.retire.length} mã không bán trong 3 tháng gần nhất (không bán cũng có thể do hết hàng)`;
+    rs.getCell(1, 1).font = font({ bold: true, color: { argb: "FFB45309" } });
+    const hr = rs.getRow(3);
+    hr.values = ["Collection", "Part Number", x.en ? "Description" : "Mô tả", "Product Model", x.en ? "Lifecycle" : "Vòng đời", x.en ? "Last sale" : "Bán gần nhất", x.en ? "Months without sales" : "Số tháng không bán", `SL ${x.retireBeforeLabel || ""}`, x.en ? "Forecast next 12M" : "Forecast 12 tháng tới", x.en ? "Engine note" : "Ghi chú engine"];
+    hr.font = font({ bold: true, color: { argb: "FFFFFFFF" } }); hr.fill = fill(NAVY);
+    x.retire.forEach((r, i) => { const row = rs.getRow(4 + i); row.values = [r.collection, r.partNumber, r.description, r.model, r.lifecycle, r.lastSale, r.monthsSince ?? "", r.qtyBefore, r.fc12, r.note]; row.getCell(8).numFmt = "#,##0"; row.getCell(9).numFmt = "#,##0"; });
+    rs.views = [{ state: "frozen", ySplit: 3 }];
   }
   const val = (cells: Record<string, XCell>, c: Col): XCell => {
     const ms = c.month ? [c.month] : c.year ? x.months.filter((m) => m.startsWith(c.year!)) : x.months;

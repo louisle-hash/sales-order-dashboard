@@ -11687,20 +11687,26 @@ button svg {
 .part-drill-calc th.num, .part-drill-calc td.num { text-align: right !important; }
 
 /* Forecast: parts sold in the last 3 months but not forecast (Louis 2026-12-27) */
-.forecast-missed { margin: 0; border: 1px solid #f3c58b; border-radius: 10px; background: #fffaf2; overflow: hidden; }
-.forecast-missed > header { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; color: #92400e; }
-.forecast-missed > header svg { flex: none; width: 18px; height: 18px; color: #d97706; margin-top: 2px; }
-.forecast-missed > header strong { display: block; font-size: 14px; color: #7c2d12; }
-.forecast-missed > header small { display: block; margin-top: 2px; font-size: 12px; color: #92400e; }
-.forecast-missed-scroll { max-height: 360px; overflow: auto; border-top: 1px solid #f3c58b; background: #fff; }
-.forecast-missed table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.forecast-missed th { position: sticky; top: 0; background: #fdf1de; color: #7c2d12; text-align: left; font-weight: 700; padding: 7px 8px; white-space: nowrap; border-bottom: 1px solid #f3c58b; }
-.forecast-missed td { padding: 6px 8px; border-bottom: 1px solid #f4e6d2; color: #102a43; vertical-align: middle; }
-.forecast-missed .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.forecast-missed .missed-status { color: #b45309; font-weight: 600; white-space: nowrap; }
-.forecast-missed .forecast-cat-select { font-size: 12px; min-width: 120px; }
-.forecast-missed .missed-toggle { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; cursor: pointer; }
-.forecast-missed td, .forecast-missed th { text-align: left; }
-.forecast-missed td.num, .forecast-missed th.num { text-align: right; }
-.forecast-missed td:first-child { white-space: nowrap; }
-.forecast-missed .missed-desc { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #486581; }
+.forecast-missed, .forecast-retire { margin: 0; border: 1px solid #f3c58b; border-radius: 10px; background: #fffaf2; overflow: hidden; }
+.forecast-missed > header, .forecast-retire > header { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; color: #92400e; }
+.forecast-missed > header svg, .forecast-retire > header svg { flex: none; width: 18px; height: 18px; color: #d97706; margin-top: 2px; }
+.forecast-missed > header strong, .forecast-retire > header strong { display: block; font-size: 14px; color: #7c2d12; }
+.forecast-missed > header small, .forecast-retire > header small { display: block; margin-top: 2px; font-size: 12px; color: #92400e; }
+.forecast-missed-scroll, .forecast-retire-scroll { max-height: 360px; overflow: auto; border-top: 1px solid #f3c58b; background: #fff; }
+.forecast-missed table, .forecast-retire table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.forecast-missed th, .forecast-retire th { position: sticky; top: 0; background: #fdf1de; color: #7c2d12; text-align: left; font-weight: 700; padding: 7px 8px; white-space: nowrap; border-bottom: 1px solid #f3c58b; }
+.forecast-missed td, .forecast-retire td { padding: 6px 8px; border-bottom: 1px solid #f4e6d2; color: #102a43; vertical-align: middle; }
+.forecast-missed .num, .forecast-retire .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.forecast-missed .missed-status, .forecast-retire .missed-status { color: #b45309; font-weight: 600; white-space: nowrap; }
+.forecast-missed .forecast-cat-select, .forecast-retire .forecast-cat-select { font-size: 12px; min-width: 120px; }
+.forecast-missed .missed-toggle, .forecast-retire .missed-toggle { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; cursor: pointer; }
+.forecast-missed td, .forecast-missed th, .forecast-retire td, .forecast-retire th { text-align: left; }
+.forecast-missed td.num, .forecast-missed th.num, .forecast-retire td.num, .forecast-retire th.num { text-align: right; }
+.forecast-missed td:first-child, .forecast-retire td:first-child { white-space: nowrap; }
+.forecast-missed .missed-desc, .forecast-retire .missed-desc { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #486581; }
+.forecast-retire { margin-top: 14px; }
+.forecast-retire .retire-group td { background: #f6f8fb; color: #102a43; font-size: 12px; padding: 8px; border-bottom: 1px solid #d8e0e8; }
+.forecast-retire .retire-group .retire-btn { margin-left: 12px; }
+.forecast-retire .retire-btn { padding: 4px 10px; border: 1px solid #b45309; border-radius: 6px; background: #fff; color: #b45309; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.forecast-retire .retire-btn:hover:not(:disabled) { background: #b45309; color: #fff; }
+.forecast-retire .retire-btn:disabled { opacity: .5; cursor: default; }

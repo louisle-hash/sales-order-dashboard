@@ -16,7 +16,9 @@ export interface ForecastLine {
 }
 interface Acc { partNumber: string; description: string; uom: string; industry: string; category: string; productName: string; modelName: string; discontinued: boolean; monthly: Record<string, { qty: number; revenue: number }>; lastSale?: string }
 /** Louis 2026-12-27: parts with sales in the last 3 complete months that get no forecast (Khai tử / Forecast off / inactive), to cross-check */
-export interface MissedPart { key: string; partNumber: string; description: string; uom: string; modelName: string; lifecycleStatus: string; forecastEnabled: boolean; isActive: boolean; qty: number[]; lastSale: string }
+/** Louis 2026-12-27: parts still forecast (active, Forecast on, not Khai tử) with no sales in the last 3 complete months -> proposed Khai tử */
+export interface RetireCandidate { key: string; collection: string; partNumber: string; description: string; uom: string; modelName: string; lifecycleStatus: string; lastSale: string; monthsSince: number | null; qtyBefore: number; fc12: number; method: string; sizeStopped: boolean }
+export interface MissedPart { key: string; partNumber: string; description: string; uom: string; modelName: string; lifecycleStatus: string; forecastEnabled: boolean; isActive: boolean; notInPartMaster?: boolean; qty: number[]; lastSale: string }
 
 export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: ForecastSettingsData, now = new Date()) {
   const thisMonth = ymOf(now);
@@ -37,6 +39,7 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
     const uom = p.uom || "—", model = p.productModelName || modelOf(p.partNumber) || modelOf(p.description) || p.consolidatedProductName || p.partNumber;
     all.set(`${p.partNumber}|||${uom}`, { partNumber: p.partNumber, description: p.description || p.partNumber, uom, industry: p.industry || "", category: p.declaredCategory || "Chưa khai báo", productName: p.consolidatedProductName || model || p.partNumber, modelName: model, discontinued: false, monthly: {} });
   }
+  const unmatched = new Map<string, { description: string; uom: string; monthly: Record<string, number>; lastSale: string }>();
   const chosen = new Map<string, Acc>();
   for (const p of eligible) { const k = `${p.partNumber}|||${p.uom || "—"}`, a = all.get(k); if (a) chosen.set(k, a); }
   for (const r of rows) {
@@ -45,7 +48,10 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
     const m = ymOf(d);
     if (m > dataMonth) continue;
     const p = res.resolve(r.product, r.description);
-    if (!p) continue;
+    if (!p) {
+      if (r.shippedQty > 0) { const u = (unmatched.get(r.product) || unmatched.set(r.product, { description: r.description, uom: r.uom || "—", monthly: {}, lastSale: "" }).get(r.product))!; u.monthly[m] = (u.monthly[m] || 0) + r.shippedQty; const day = `${m}-${String(d.getDate()).padStart(2, "0")}`; if (day > u.lastSale) u.lastSale = day; }
+      continue;
+    }
     const a = all.get(`${p.partNumber}|||${p.uom || r.uom || "—"}`);
     if (!a) continue;
     const c = (a.monthly[m] ||= { qty: 0, revenue: 0 });
@@ -53,16 +59,24 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
     if (r.shippedQty > 0) { const day = `${m}-${String(d.getDate()).padStart(2, "0")}`; if (!a.lastSale || day > a.lastSale) a.lastSale = day; }
   }
   const missedMonths = monthRange(addMonths(cutoff, -2), cutoff), missed: MissedPart[] = [], seen = new Set<string>();
+  let missedLeftOut = 0; /* U57: materials / services sold but left out of the list */
   // finished goods only: same industry as the parts that are forecast (Mattress), or marked Khai tử; materials / services left out
   const fgIndustries = new Set(eligible.map((p) => p.industry).filter(Boolean));
   for (const p of parts) {
     const k = `${p.partNumber}|||${p.uom || "—"}`, a = all.get(k);
     if (!a || chosen.has(k) || seen.has(k)) continue;
-    if (p.partType && !/^inventory$/i.test(p.partType)) continue;
-    if (p.lifecycleStatus !== "death" && !fgIndustries.has(p.industry)) continue;
+    const sold3 = missedMonths.some((m) => (a.monthly[m]?.qty || 0) > 0);
+    if ((p.partType && !/^inventory$/i.test(p.partType)) || (p.lifecycleStatus !== "death" && !fgIndustries.has(p.industry))) { if (sold3) missedLeftOut++; continue; }
     seen.add(k);
     const qty = missedMonths.map((m) => a.monthly[m]?.qty || 0);
     if (qty.some((v) => v > 0)) missed.push({ key: k, partNumber: p.partNumber, description: a.description, uom: a.uom, modelName: a.modelName, lifecycleStatus: p.lifecycleStatus, forecastEnabled: p.forecastEnabled, isActive: p.isActive, qty, lastSale: a.lastSale || "" });
+  }
+  // U56: sold codes that match no Part Master row get no forecast either; finished goods decided by name (no industry for them)
+  for (const [code, u] of unmatched) {
+    const qty = missedMonths.map((m) => u.monthly[m] || 0);
+    if (!qty.some((v) => v > 0)) continue;
+    if (!/mattress|foundation|low\s*profile/i.test(`${code} ${u.description}`)) { missedLeftOut++; continue; }
+    missed.push({ key: `nopm|||${code}`, partNumber: code, description: u.description || code, uom: u.uom, modelName: modelOf(code) || modelOf(u.description) || code, lifecycleStatus: "", forecastEnabled: false, isActive: false, notInPartMaster: true, qty, lastSale: u.lastSale });
   }
   missed.sort((x, y) => y.qty.reduce((s, v) => s + v, 0) - x.qty.reduce((s, v) => s + v, 0));
   // Louis 2026-12-27: standard method, computed by the MRP engine itself (packages/mrp-engine, baseMethod "seasonal_index"),
@@ -118,7 +132,23 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
       cells: targetMonths.map((m) => ({ month: m, qty: out[m]?.qty || 0, revenue: out[m]?.revenue || 0, kind: m <= cutoff ? "actual" : "forecast" })),
     } as ForecastLine;
   }).sort((a, b) => +(a.industry === "Foam") - +(b.industry === "Foam") || a.category.localeCompare(b.category, undefined, { sensitivity: "base" }) || a.productName.localeCompare(b.productName, undefined, { sensitivity: "base" }) || a.modelName.localeCompare(b.modelName, undefined, { numeric: true, sensitivity: "base" }) || a.sizeRank - b.sizeRank || a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true, sensitivity: "base" }));
-  return { cutoffMonth: cutoff, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines, seasonalIndex, factorProduct: mom.product, missed, missedMonths };
+  // proposed Khai tử: forecast parts with no own sales in the last 3 complete months; new products (lifecycle "new" or borrowing history) left out
+  const before = monthRange(addMonths(cutoff, -14), addMonths(cutoff, -3)), next12 = monthRange(addMonths(cutoff, 1), addMonths(cutoff, 12));
+  const lcOf = new Map(parts.map((p) => [`${p.partNumber}|||${p.uom || "—"}`, p.lifecycleStatus]));
+  const retire: RetireCandidate[] = [];
+  for (const l of lines) {
+    const a = chosen.get(l.key); if (!a) continue;
+    const lc = lcOf.get(l.key) || "";
+    if (lc === "new" || l.historySourceApplied) continue;
+    if (missedMonths.some((m) => (a.monthly[m]?.qty || 0) > 0)) continue;
+    const lastM = Object.keys(a.monthly).filter((m) => m <= cutoff && a.monthly[m].qty > 0).sort().pop();
+    const monthsSince = lastM ? monthRange(lastM, cutoff).length - 1 : null;
+    retire.push({ key: l.key, collection: l.productName, partNumber: l.partNumber, description: l.description, uom: l.uom, modelName: l.modelName, lifecycleStatus: lc,
+      lastSale: a.lastSale && a.lastSale.slice(0, 7) <= cutoff ? a.lastSale : lastM ? `${lastM}-01` : "", monthsSince,
+      qtyBefore: sum(before.map((m) => a.monthly[m]?.qty || 0)), fc12: sum(l.cells.filter((c) => next12.includes(c.month)).map((c) => c.qty)), method: l.method, sizeStopped: l.sizeStopped });
+  }
+  retire.sort((x, y) => x.collection.localeCompare(y.collection, undefined, { sensitivity: "base" }) || (y.monthsSince ?? 999) - (x.monthsSince ?? 999) || y.fc12 - x.fc12);
+  return { cutoffMonth: cutoff, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines, seasonalIndex, factorProduct: mom.product, missed, missedMonths, missedLeftOut, retire, retireBefore: [before[0], before[before.length - 1]] as [string, string] };
 }
 
 /** Month totals over a set of lines (legacy _2). */

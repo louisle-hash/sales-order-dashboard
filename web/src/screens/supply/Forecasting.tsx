@@ -76,7 +76,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
 
   // Louis 2026-12-27: parts with sales in the last 3 complete months but no forecast (Khai tử / Forecast off / inactive).
   // Status is editable here with the same Part Master save as the category select (same permission as Quản trị Master Data).
-  const missedStatus = (m: { lifecycleStatus: string; forecastEnabled: boolean; isActive: boolean }) => [
+  const missedStatus = (m: { lifecycleStatus: string; forecastEnabled: boolean; isActive: boolean; notInPartMaster?: boolean }) => m.notInPartMaster ? (en ? "Not in Part Master" : "Chưa có trong Part Master") : [
     m.lifecycleStatus === "death" ? (en ? "Discontinued" : "Khai tử") : "",
     !m.forecastEnabled ? (en ? "Forecast off" : "Không forecast") : "",
     !m.isActive ? (en ? "Inactive in Part Master" : "Ngừng hoạt động") : "",
@@ -87,6 +87,32 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     try { const n = await savePart(partsImport, { ...p, ...patch }); onPartSaved?.(n); setMsg(en ? `Saved ${n.partNumber}. The forecast table updates with it.` : `Đã lưu ${n.partNumber}. Bảng forecast cập nhật theo.`); }
     catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     setSaving("");
+  };
+  const retireNote = (r: { method: string; sizeStopped: boolean; fc12: number }) =>
+    r.method === "no_recent_sales" ? (en ? "Engine: model with no sales in 3 months, forecast 0" : "Engine: model không bán 3 tháng, forecast 0")
+    : r.sizeStopped ? (en ? `Engine: size not sold in 6 months, still forecast ${r.fc12.toLocaleString("en-US")}` : `Engine: size 6 tháng không bán, vẫn forecast ${r.fc12.toLocaleString("vi-VN")}`)
+    : r.fc12 > 0 ? (en ? `Still forecast ${r.fc12.toLocaleString("en-US")} (model still sells)` : `Vẫn forecast ${r.fc12.toLocaleString("vi-VN")} (model vẫn bán)`) : (en ? "Forecast 0" : "Forecast 0");
+  const retirePart = async (r: { key: string; partNumber: string }) => {
+    if (!window.confirm(en ? `Mark ${r.partNumber} as Discontinued and turn Forecast off?` : `Chuyển ${r.partNumber} sang Khai tử và tắt Forecast?`)) return;
+    await setMissed(r.key, r.partNumber, { lifecycleStatus: "death", forecastEnabled: false });
+  };
+  const retireGroups = useMemo(() => { const g = new Map<string, typeof plan.retire>(); for (const r of plan.retire) g.set(r.collection, [...(g.get(r.collection) || []), r]); return [...g]; }, [plan.retire]);
+  const retireCollection = async (colName: string, rs: { key: string; partNumber: string }[]) => {
+    const selling = plan.lines.filter((l) => l.productName === colName).length - rs.length;
+    const list = rs.map((r) => r.partNumber).join("\n");
+    const ask = en
+      ? `Discontinue ${rs.length} parts of ${colName} (only those with no sales in the last 3 months) and turn Forecast off?` + (selling > 0 ? `\n${selling} other parts of this collection still sell and stay as they are.` : "") + `\n\n${list}`
+      : `Khai tử ${rs.length} mã của collection ${colName} (chỉ các mã không bán 3 tháng gần nhất) và tắt Forecast?` + (selling > 0 ? `\n${selling} mã khác của collection vẫn đang bán, giữ nguyên.` : "") + `\n\n${list}`;
+    if (!window.confirm(ask)) return;
+    let done = 0;
+    setErr(""); setMsg("");
+    for (const r of rs) {
+      const p = parts.find((x) => `${x.partNumber}|||${x.uom || "—"}` === r.key) || parts.find((x) => x.partNumber === r.partNumber); if (!p || !partsImport) continue;
+      setSaving(r.key);
+      try { const n = await savePart(partsImport, { ...p, lifecycleStatus: "death", forecastEnabled: false }); onPartSaved?.(n); done++; }
+      catch (e) { setErr(e instanceof Error ? e.message : String(e)); break; }
+    }
+    setSaving(""); setMsg(en ? `Discontinued ${done}/${rs.length} parts of ${colName}.` : `Đã khai tử ${done}/${rs.length} mã của ${colName}.`);
   };
   const mlab = (m: string) => `${label(m)}/${m.slice(0, 4)}`;
   const fmtDay = (d: string) => (d ? d.split("-").reverse().join("/") : "—");
@@ -114,6 +140,8 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
       const buf = await forecastWorkbook({
         groups: groups.map((g) => ({ title: g.productName, subtitle: `${g.category} · ${g.lines.length} Part`, lines: g.lines.map((l) => ({ category: partOf(l)?.declaredCategory || l.category, collection: l.productName, partNumber: l.partNumber, cells: Object.fromEntries(l.cells.map((c) => [c.month, { qty: c.qty, revenue: c.revenue }])), inputs: { level: l.level, part12: l.part12, model12: l.model12, mix: l.sizeMix, asp: l.asp } })) })),
         missed: plan.missed.map((m) => ({ partNumber: m.partNumber, description: m.description, model: m.modelName, status: missedStatus(m), qty: m.qty, lastSale: fmtDay(m.lastSale) })), missedMonths: plan.missedMonths.map(mlab),
+        retire: plan.retire.map((r) => ({ collection: r.collection, partNumber: r.partNumber, description: r.description, model: r.modelName, lifecycle: LIFECYCLE_VI[r.lifecycleStatus] || "", lastSale: fmtDay(r.lastSale), monthsSince: r.monthsSince, qtyBefore: r.qtyBefore, fc12: r.fc12, note: retireNote(r) })),
+        retireBeforeLabel: `${mlab(plan.retireBefore[0])}–${mlab(plan.retireBefore[1])}`,
         months: plan.targetMonths, factors: plan.seasonalIndex.used, plannerFactors: settings.monthlyFactors, runningMonth: "", actualThrough: plan.cutoffMonth, dataThrough: plan.dataThrough, baseMonth: plan.baseMonth,
         filter: [cat !== "all" ? cat : "", col !== "all" ? col : "", q.trim()].filter(Boolean).join(" · "), en, monthLabel: label,
       });
@@ -241,20 +269,43 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         {plan.missed.length ? (
           <div className="forecast-missed forecasting-panel" role="region" aria-label={en ? "Parts with sales but no forecast" : "Mã có bán nhưng không forecast"}>
             <header><TriangleAlert /><div><strong>{en ? `${plan.missed.length} parts sold in the last 3 months but get no forecast` : `${plan.missed.length} mã có bán trong 3 tháng gần nhất nhưng không được forecast`}</strong>
-              <small>{en ? `Marked Discontinued, Forecast off or inactive in Part Master. Check for missed forecasts (${plan.missedMonths.map(mlab).join(", ")}).` : `Đang chọn Khai tử, không Forecast hoặc ngừng hoạt động ở Part Master. Kiểm tra chéo để không bỏ sót forecast (${plan.missedMonths.map(mlab).join(", ")}).`}</small></div></header>
+              <small>{en ? `Marked Discontinued, Forecast off or inactive in Part Master. Check for missed forecasts (${plan.missedMonths.map(mlab).join(", ")}).` : `Đang chọn Khai tử, không Forecast hoặc ngừng hoạt động ở Part Master. Kiểm tra chéo để không bỏ sót forecast (${plan.missedMonths.map(mlab).join(", ")}).`}</small>
+              {plan.missed.some((m) => m.notInPartMaster) ? <small><b>{en ? `${plan.missed.filter((m) => m.notInPartMaster).length} codes are not in Part Master: load a newer Part Master under Data management so they can be forecast.` : `${plan.missed.filter((m) => m.notInPartMaster).length} mã chưa có trong Part Master: hãy nạp Part Master mới ở Quản trị dữ liệu để các mã này được forecast.`}</b></small> : null}
+              {plan.missedLeftOut ? <small>{en ? `${plan.missedLeftOut} other codes sold (materials, services, non-mattress) are left out of this list.` : `${plan.missedLeftOut} mã khác có bán (nguyên vật liệu, dịch vụ, không phải nệm) không đưa vào danh sách này.`}</small> : null}</div></header>
             <div className="forecast-missed-scroll"><table>
               <thead><tr><th>Part Number</th><th>{en ? "Description" : "Mô tả"}</th><th>Product Model</th><th>{en ? "Status" : "Trạng thái"}</th>{plan.missedMonths.map((m) => <th key={m} className="num">{mlab(m)}</th>)}<th className="num">{en ? "Total 3M" : "Tổng 3T"}</th><th>{en ? "Last sale" : "Bán gần nhất"}</th>{partsImport ? <th>{en ? "Lifecycle" : "Vòng đời"}</th> : null}{partsImport ? <th>Forecast</th> : null}</tr></thead>
               <tbody>{plan.missed.map((m) => <tr key={m.key}>
                 <td><b>{m.partNumber}</b></td><td className="missed-desc" title={m.description}>{m.description}</td><td>{m.modelName}</td><td className="missed-status">{missedStatus(m)}</td>
                 {m.qty.map((v, i) => <td key={i} className="num">{v ? v.toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>)}
                 <td className="num"><b>{m.qty.reduce((s, v) => s + v, 0).toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 })}</b></td><td>{fmtDay(m.lastSale)}</td>
-                {partsImport ? <td><select className="forecast-cat-select" value={m.lifecycleStatus || ""} disabled={saving === m.key} aria-label={`${en ? "Lifecycle" : "Vòng đời"} ${m.partNumber}`} onChange={(e) => void setMissed(m.key, m.partNumber, { lifecycleStatus: e.target.value })}>
+                {partsImport && m.notInPartMaster ? <><td>—</td><td>—</td></> : null}
+                {partsImport && !m.notInPartMaster ? <td><select className="forecast-cat-select" value={m.lifecycleStatus || ""} disabled={saving === m.key} aria-label={`${en ? "Lifecycle" : "Vòng đời"} ${m.partNumber}`} onChange={(e) => void setMissed(m.key, m.partNumber, { lifecycleStatus: e.target.value })}>
                   <option value="">{en ? "Not set" : "Chưa chọn"}</option>{Object.entries(LIFECYCLE_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td> : null}
-                {partsImport ? <td><label className="missed-toggle"><input type="checkbox" checked={m.forecastEnabled} disabled={saving === m.key} onChange={(e) => void setMissed(m.key, m.partNumber, { forecastEnabled: e.target.checked })} />{m.forecastEnabled ? (en ? "Yes" : "Có") : (en ? "No" : "Không")}</label></td> : null}
+                {partsImport && !m.notInPartMaster ? <td><label className="missed-toggle"><input type="checkbox" checked={m.forecastEnabled} disabled={saving === m.key} onChange={(e) => void setMissed(m.key, m.partNumber, { forecastEnabled: e.target.checked })} />{m.forecastEnabled ? (en ? "Yes" : "Có") : (en ? "No" : "Không")}</label></td> : null}
               </tr>)}</tbody>
             </table></div>
           </div>
         ) : null}
+      {plan.retire.length ? (
+        <div className="forecast-retire forecasting-panel" role="region" aria-label={en ? "Proposed to discontinue" : "Đề xuất khai tử"}>
+          <header><TriangleAlert /><div><strong>{en ? `Proposed to discontinue: ${plan.retire.length} parts with no sales in the last 3 months` : `Đề xuất khai tử: ${plan.retire.length} mã không phát sinh bán trong 3 tháng gần nhất`}</strong>
+            <small>{en ? `Still active with Forecast on, no sales in ${plan.missedMonths.map(mlab).join(", ")}. New products are left out. No sales can also mean a stockout: check stock and open POs before discontinuing.` : `Đang hoạt động và bật Forecast nhưng không bán trong ${plan.missedMonths.map(mlab).join(", ")}. Không tính sản phẩm mới. Không bán cũng có thể do hết hàng: kiểm tra tồn kho và PO đang về trước khi khai tử.`}</small></div></header>
+          <div className="forecast-missed-scroll"><table>
+            <thead><tr><th>Part Number</th><th>{en ? "Description" : "Mô tả"}</th><th>Product Model</th><th>{en ? "Last sale" : "Bán gần nhất"}</th><th className="num">{en ? "Months without sales" : "Số tháng không bán"}</th><th className="num">{en ? `Qty ${mlab(plan.retireBefore[0])}–${mlab(plan.retireBefore[1])}` : `SL ${mlab(plan.retireBefore[0])}–${mlab(plan.retireBefore[1])}`}</th><th>{en ? "Forecast next 12 months" : "Forecast 12 tháng tới"}</th>{partsImport ? <th></th> : null}</tr></thead>
+            {retireGroups.map(([colName, rs]) => <tbody key={colName}>
+              <tr className="retire-group"><td colSpan={partsImport ? 8 : 7}><b>{colName}</b> · {en ? `${rs.length} of ${plan.lines.filter((l) => l.productName === colName).length} parts with no sales` : `${rs.length}/${plan.lines.filter((l) => l.productName === colName).length} mã không bán`}
+                {partsImport ? <button type="button" className="retire-btn" disabled={!!saving} onClick={() => void retireCollection(colName, rs)}>{en ? "Discontinue whole collection" : "Khai tử cả collection"}</button> : null}</td></tr>
+              {rs.map((r) => <tr key={r.key}>
+              <td><b>{r.partNumber}</b></td><td className="missed-desc" title={r.description}>{r.description}</td><td>{r.modelName}</td>
+              <td>{r.lastSale ? fmtDay(r.lastSale) : (en ? "Never sold" : "Chưa từng bán")}</td>
+              <td className="num"><b>{r.monthsSince == null ? "—" : r.monthsSince}</b></td>
+              <td className="num">{r.qtyBefore ? r.qtyBefore.toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>
+              <td className="missed-status">{retireNote(r)}</td>
+              {partsImport ? <td><button type="button" className="retire-btn" disabled={saving === r.key} onClick={() => void retirePart(r)}>{en ? "Discontinue" : "Khai tử"}</button></td> : null}
+            </tr>)}</tbody>)}
+          </table></div>
+        </div>
+      ) : null}
     </div>
   );
 }
