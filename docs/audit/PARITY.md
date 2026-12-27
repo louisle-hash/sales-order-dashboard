@@ -503,6 +503,17 @@ Trình duyệt tiếng Anh: gõ 0.85, 1.05, 2.345 và lưu đều đúng, 0 thà
 |---|---|---|---|
 | U55 | P1 | ĐÃ SỬA (commit `08f00be`), kiểm lại trên trình duyệt tiếng Anh và tiếng Việt, 15 cách gõ | Trình duyệt tiếng Anh gõ "0,85" ra 5, gõ ".9" ra 1.059 (nối vào số cũ). Trình duyệt tiếng Việt gõ "0.85" hoặc "1.05" ra 5, gõ "0,85" thì đúng. Số trên 5 tự thành 5 mà không báo |
 
+### Lần 26: bảng "mã có bán nhưng không được forecast" (bản `7171995`)
+
+Dữ liệu mẫu: 106 mã phải hiện, hiện đủ 106; số lượng 3 tháng, trạng thái và ngày bán gần nhất đúng. Bật Forecast hoặc đổi vòng đời thì chỉ ghi đúng dòng đó, mã rời bảng khi đã đủ điều kiện và vào bảng forecast. Mã vừa Khai tử vừa tắt Forecast vẫn ở lại nếu mới sửa một trong hai (đúng). Admin và planner có ô sửa (đã lưu thử bằng admin), viewer chỉ xem. Tiếng Anh, điện thoại và sheet mới trong Excel đạt. Ô tìm kiếm của bảng forecast không ảnh hưởng bảng này.
+
+Đối chiếu dữ liệu thật (chỉ đọc, tháng 9 đến 11/2026): tính ra bảng phải có 52 mã. Chưa mở màn hình thật bằng tài khoản thật.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U56 | P1 | CHƯA SỬA | Mã có bán nhưng không có trong Part Master thì không được forecast và cũng không hiện trong bảng cảnh báo, vì bảng chỉ duyệt các dòng của Part Master. Dữ liệu thật có 63 mã nệm và foundation như vậy (60 nệm, 3 foundation), chiếm khoảng 25% số nệm bán trong 3 tháng. Cần thêm các mã này vào bảng và sheet Excel, trạng thái "Chưa có trong Part Master", không có ô sửa, kèm lời nhắc nạp Part Master mới |
+| U57 | P2 | CHƯA SỬA | Bảng bỏ qua mã không thuộc nhóm thành phẩm (foam, vỏ, thùng) nhưng màn hình không ghi điều đó. Cần một dòng ghi chú kèm số mã đã bỏ qua |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
