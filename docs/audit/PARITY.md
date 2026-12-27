@@ -338,8 +338,16 @@ Nhập 5 loại file, so nội dung ghi với bản CSV chuẩn (dữ liệu m�
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U18 | P2 | LỖI | CSV dấu chấm phẩy kiểu Việt Nam mà mọi số lẻ đều có đúng 3 chữ số thập phân (`0,125`) vẫn bị đọc thành 125, kể cả khi ngày đã cho biết là kiểu Việt Nam. Hiếm gặp: dữ liệu BOM thật có nhiều số 1-2 chữ số lẻ nên được nhận ra đúng |
-| U19 | P2 | LỖI | Việc đổi số và ngày áp dụng cho mọi cột, nên mã hàng dạng `12.000` hoặc `10-12-24` trong file kiểu Việt Nam bị đổi. Dữ liệu thật hiện không có mã nào dạng này |
+| U18 | P2 | ĐẠT (lần 13) | CSV dấu chấm phẩy kiểu Việt Nam mà mọi số lẻ đều có đúng 3 chữ số thập phân (`0,125`) vẫn bị đọc thành 125, kể cả khi ngày đã cho biết là kiểu Việt Nam. Hiếm gặp: dữ liệu BOM thật có nhiều số 1-2 chữ số lẻ nên được nhận ra đúng |
+| U19 | P2 | ĐẠT (lần 13), nhưng gây ra U20 | Việc đổi số và ngày áp dụng cho mọi cột, nên mã hàng dạng `12.000` hoặc `10-12-24` trong file kiểu Việt Nam bị đổi. Dữ liệu thật hiện không có mã nào dạng này |
+
+### Lần 13: cách nhận cột số trong CSV kiểu Việt Nam (commit `9d76480`)
+
+CSV kiểu Việt Nam của cả 5 loại file mẫu vẫn ghi đúng như CSV chuẩn. U18 và U19 đã sửa, nhưng cách sửa U19 gây ra lỗi mới:
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U20 | P0 | LỖI | File mua hàng CSV kiểu Việt Nam ghi sai đơn giá mà vẫn báo thành công: `2,00` thành 200. Số chỉ được đổi ở cột có từ một nửa ô là số, nhưng file mua hàng xen dòng PO và dòng hàng trong cùng một cột. Khi dòng PO có đủ thông tin liên hệ, địa chỉ và mỗi PO ít dòng hàng, cột giá và số lượng không đạt một nửa nên bị bỏ qua. File phẩy từ Fishbowl, `.xlsx` và `.xls` không bị ảnh hưởng |
 
 ## 8. Chưa kiểm tra được
 
