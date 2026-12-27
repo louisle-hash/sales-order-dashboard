@@ -787,14 +787,23 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U119 | P1 | MỞ (giao diện) | Nệm không đặt theo bộ (262 mã) sẽ mất khỏi thẻ sau lần chạy MRP tới, vì kết quả MRP chỉ có dòng nệm cho bộ Havas |
-| U120 | P1 | MỞ (giao diện) | Linh kiện trong bộ Havas (77 mã) hiện tồn 0, đang về 0, "Không cần" dù đang có PO |
-| U121 | P1 | MỞ (giao diện) | Nệm theo bộ chỉ liệt kê linh kiện trong bộ. 45 bộ còn dùng vật tư khác đang thiếu mà thẻ không hiện |
-| U122 | P2 | MỞ (giao diện) | Cột "Đang về" của bộ gồm cả tồn linh kiện quy đổi |
-| U123 | P2 | MỞ (giao diện) | Nệm không có BOM vẫn ghi "Tự sản xuất" |
-| U124 | P2 | MỞ (giao diện) | Số lượng mỗi nệm làm tròn 1 số lẻ nên định mức nhỏ hiện 0 |
+| U119 | P1 | ĐÃ SỬA (`c469019`, kiểm lần 57) | Nệm không đặt theo bộ (262 mã) sẽ mất khỏi thẻ sau lần chạy MRP tới, vì kết quả MRP chỉ có dòng nệm cho bộ Havas |
+| U120 | P1 | ĐÃ SỬA (`c469019`, kiểm lần 57) | Linh kiện trong bộ Havas (77 mã) hiện tồn 0, đang về 0, "Không cần" dù đang có PO |
+| U121 | P1 | ĐÃ SỬA (`c469019`, kiểm lần 57) | Nệm theo bộ chỉ liệt kê linh kiện trong bộ. 45 bộ còn dùng vật tư khác đang thiếu mà thẻ không hiện |
+| U122 | P2 | ĐÃ SỬA (`c469019`, kiểm lần 57) | Cột "Đang về" của bộ gồm cả tồn linh kiện quy đổi |
+| U123 | P2 | ĐÃ SỬA (`c469019`, kiểm lần 57) | Nệm không có BOM vẫn ghi "Tự sản xuất" |
+| U124 | P2 | ĐÃ SỬA (`c469019`, kiểm lần 57) | Số lượng mỗi nệm làm tròn 1 số lẻ nên định mức nhỏ hiện 0 |
 | U125 | P2 | MỞ (giao diện) | Mở dòng chi tiết thì trang tràn ngang |
-| U126 | P2 | MỞ (giao diện) | Đọc BOM hoặc PO lỗi thì báo "Chưa có BOM" và nhớ luôn kết quả đó; nạp PO hoặc BOM mới không làm mới |
+| U126 | P2 | ĐÃ SỬA (`c469019`, kiểm lần 57) | Đọc BOM hoặc PO lỗi thì báo "Chưa có BOM" và nhớ luôn kết quả đó; nạp PO hoặc BOM mới không làm mới |
+
+### Lần 57: kiểm lại thẻ "Theo nệm" (`b8e67be`)
+
+- U125 chưa hết: mở dòng chi tiết thì trang vẫn tràn ngang ở 1440, 1280 px và điện thoại.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U127 | P1 | MỞ (giao diện) | Linh kiện trong bộ tính đủ forecast của tháng chạy MRP, trong khi máy tính MRP chỉ tính số ngày còn lại, nên 33 trong 77 mã lệch tháng bắt đầu thiếu |
+| U128 | P2 | MỞ (giao diện) | Nệm có forecast nhưng chưa có BOM ghi nhãn "Không cần" |
 
 ## 8. Chưa kiểm tra được
 
