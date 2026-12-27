@@ -2,7 +2,7 @@
 // for one Part Number: actual vs forecast by month, how its forecast is built, top customers and latest orders.
 import { useEffect, useMemo } from "react";
 import { X } from "lucide-react";
-import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { tooltipStyle } from "../../components/ui";
 import { isEn } from "../../lib/i18n";
 import { isoDay, money, money2, num1, pct } from "../../lib/format";
@@ -32,7 +32,10 @@ export default function PartDrill({ line, salesRows, parts, settings, plan, onCl
     for (const r of done) { const d = rowDate(r); if (d) hist.set(ym(d), (hist.get(ym(d)) || 0) + r.shippedQty); }
     const first = [...hist.keys()].sort()[0] || line.cells[0]?.month;
     const months = [...new Set([...hist.keys(), ...line.cells.map((c) => c.month)])].filter((m) => m >= (first < "2025-01" ? "2025-01" : first)).sort();
-    const series = months.map((m) => { const c = line.cells.find((x) => x.month === m); return { month: m, actual: c ? (c.kind === "actual" ? c.qty : null) : hist.get(m) ?? 0, forecast: c && c.kind === "forecast" ? c.qty : null }; });
+    const series = months.map((m) => { const c = line.cells.find((x) => x.month === m); return { month: m, actual: c ? (c.kind === "actual" ? c.qty : null) : hist.get(m) ?? 0, forecast: c && c.kind === "forecast" ? c.qty : null as number | null }; });
+    // Louis 2026-12-27: both as lines; the forecast line starts at the last actual point so the two join
+    const lastAct = series.map((r) => r.actual != null).lastIndexOf(true);
+    if (lastAct >= 0 && series[lastAct + 1]?.forecast != null) series[lastAct].forecast = series[lastAct].actual;
     const act = line.cells.filter((c) => c.kind === "actual" && c.month.startsWith(plan.cutoffMonth.slice(0, 4))), fc = line.cells.filter((c) => c.kind === "forecast");
     const fac = (m: string) => { const f = Number(settings.monthlyFactors[Number(m.slice(5, 7)) - 1]); return Number.isFinite(f) ? f : 1; };
     const totalRev = done.reduce((a, r) => a + r.revenue, 0), totalQty = done.reduce((a, r) => a + r.shippedQty, 0);
@@ -63,16 +66,19 @@ export default function PartDrill({ line, salesRows, parts, settings, plan, onCl
           </section>
 
           <section className="drilldown-section trend-section">
-            <div className="drilldown-section-head"><div><span>01</span><h3>{en ? "Actual and forecast qty by month" : "Số lượng thực tế và forecast theo tháng"}</h3></div><p>{en ? "Bars: actual · Dashed line: forecast" : "Cột: thực tế · Đường nét đứt: forecast"}</p></div>
+            <div className="drilldown-section-head"><div><span>01</span><h3>{en ? "Actual and forecast qty by month" : "Số lượng thực tế và forecast theo tháng"}</h3></div><p>{en ? "Solid line: actual · Dashed line: forecast · Hollow dot: month still running" : "Đường liền: thực tế · Đường nét đứt: forecast · Chấm rỗng: tháng đang chạy (chưa hết tháng)"}</p></div>
             <ResponsiveContainer width="100%" height={280}>
               <ComposedChart data={v.series} margin={{ top: 16, right: 12, left: 0, bottom: 4 }}>
                 <CartesianGrid vertical={false} stroke="#e4eaf0" />
                 <XAxis dataKey="month" tick={{ fontSize: 10 }} tickFormatter={(m: string) => m.replace("-", "/").slice(2)} />
                 <YAxis tickFormatter={(t) => num1.format(Number(t || 0))} tick={{ fontSize: 10 }} />
-                <Tooltip contentStyle={tooltipStyle} formatter={(val, k) => [num1.format(Number(val ?? 0)), k === "actual" ? (en ? "Actual" : "Thực tế") : "Forecast"]} />
+                <Tooltip contentStyle={tooltipStyle} labelFormatter={(m) => (m === plan.runningMonth ? `${m} * (${en ? "month to date" : "tháng đang chạy"})` : String(m))} formatter={(val, k, item) => (k === "forecast" && (item?.payload as { actual?: number | null })?.actual != null ? [null, null] : [num1.format(Number(val ?? 0)), k === "actual" ? (en ? "Actual" : "Thực tế") : "Forecast"]) as [string, string]} />
                 {plan.runningMonth ? <ReferenceLine x={plan.runningMonth} stroke="#d97706" strokeDasharray="5 5" /> : null}
-                <Bar isAnimationActive={false} dataKey="actual" fill="#1b4d7a" radius={[4, 4, 0, 0]} maxBarSize={26} />
-                <Line isAnimationActive={false} type="monotone" dataKey="forecast" stroke="#d97706" strokeWidth={2.4} strokeDasharray="7 5" dot={{ r: 3, fill: "#d97706" }} connectNulls />
+                <Line isAnimationActive={false} type="linear" dataKey="actual" stroke="#1b4d7a" strokeWidth={2.5} connectNulls={false}
+                  dot={(d: { cx?: number; cy?: number; payload?: { month: string }; index?: number }) => d.cx == null || d.cy == null || d.payload == null ? <g key={d.index} /> : d.payload.month === plan.runningMonth
+                    ? <circle key={d.index} cx={d.cx} cy={d.cy} r={4.5} fill="#fff" stroke="#d97706" strokeWidth={2} />
+                    : <circle key={d.index} cx={d.cx} cy={d.cy} r={3} fill="#1b4d7a" />} />
+                <Line isAnimationActive={false} type="linear" dataKey="forecast" stroke="#d97706" strokeWidth={2.4} strokeDasharray="7 5" dot={{ r: 3, fill: "#d97706" }} connectNulls />
               </ComposedChart>
             </ResponsiveContainer>
           </section>
