@@ -584,9 +584,19 @@ Mục "Cảnh báo forecast" đã rời menu, thành tab trong "Forecast & phê 
 
 | Mã | Mức | Trạng thái | Nội dung |
 | --- | --- | --- | --- |
-| U72 | P2 | MỞ | Hộp xác nhận Khai tử theo nhóm chỉ nhắc mã có bán trong 3 tháng đủ gần nhất, không nhắc mã chỉ mới bán lại trong tháng đang chạy (cùng dạng lỗi U58) |
-| U73 | P2 | MỞ | Khi đang tìm hoặc lọc, hộp ghi "toàn bộ N mã" nhưng chỉ gồm các mã đang hiện; các mã còn lại của sản phẩm vẫn được forecast mà không có lời nhắc |
-| U74 | P2 | MỞ | Khung sửa Master Data: nút Hỏi AI che gần hết nút "Lưu lên Supabase" (1440 px), bấm vào giữa nút sẽ trúng Hỏi AI |
+| U72 | P2 | ĐÃ SỬA (`0a6209f`, kiểm lần 36) | Hộp xác nhận Khai tử theo nhóm chỉ nhắc mã có bán trong 3 tháng đủ gần nhất, không nhắc mã chỉ mới bán lại trong tháng đang chạy (cùng dạng lỗi U58) |
+| U73 | P2 | ĐÃ SỬA (`0a6209f`, kiểm lần 36) | Khi đang tìm hoặc lọc, hộp ghi "toàn bộ N mã" nhưng chỉ gồm các mã đang hiện; các mã còn lại của sản phẩm vẫn được forecast mà không có lời nhắc |
+| U74 | P2 | ĐÃ SỬA (`0a6209f`, kiểm lần 36) | Khung sửa Master Data: nút Hỏi AI che gần hết nút "Lưu lên Supabase" (1440 px), bấm vào giữa nút sẽ trúng Hỏi AI |
+
+### Lần 36: chống bấm nhầm Khai tử (bản `0a6209f`)
+
+Đúng: mọi thao tác Khai tử ở màn hình Forecast (nhóm, collection, từng mã, ô Vòng đời ở tab Cảnh báo) đều mở hộp xác nhận mới; nút đỏ chỉ bấm được sau khi tích ô; Hủy, Esc và bấm ra ngoài đều không ghi gì. Hoàn tác trả lại đúng mọi trường và bảng forecast trở về như trước, vẫn dùng được khi chuyển tab. U72–U74 đóng. Tiếng Anh, điện thoại và tài khoản chỉ xem đều đạt.
+
+| Mã | Mức | Trạng thái | Nội dung |
+| --- | --- | --- | --- |
+| U75 | P2 | MỞ | Hoàn tác bị lỗi giữa chừng (ví dụ mất mạng) thì nút Hoàn tác biến mất, các mã chưa khôi phục phải sửa tay ở Master Data |
+| U76 | P2 | MỞ | Mã "Mới phát triển" không có bán 3 tháng gần nhất và tháng đang chạy vẫn bị đánh dấu "đang bán" trong hộp xác nhận nhóm |
+| U77 | P2 | MỞ | Trong lúc nút Hoàn tác đang hiện, lưu một thay đổi khác thì thông báo mới nằm đè lên nút Hoàn tác khoảng 5 giây |
 
 ## 8. Chưa kiểm tra được
 
