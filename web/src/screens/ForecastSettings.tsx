@@ -34,7 +34,8 @@ function normalise(s: any): Settings {
 
 interface MonthRef { month: number; priorQty: number; currentQty: number; priorIndex: number | null; currentIndex: number | null; partial: boolean }
 /** Actual qty per month for forecast-enabled parts (legacy z0e filter) and its seasonal index on the same basis as the
- *  configured factor: Forecast = base × factor, so index = month qty ÷ average month of that year (complete months only).
+ *  configured factor read as a seasonal index: month qty ÷ average month of that year (complete months only).
+ *  NOTE: the forecast multiplies the cutoff month qty (not an average month) by the factor; open question U21 with Louis.
  *  Louis 2026-12-27: replaces the old month-over-month ratios and SO-count rows. A partial last month is scaled to a full month and marked. */
 function seasonality(rows: SalesRow[], parts: PartRow[], now = new Date()) {
   const thisMonth = ym(now);
@@ -62,7 +63,7 @@ function seasonality(rows: SalesRow[], parts: PartRow[], now = new Date()) {
   }
   const key = (y: number, m: number) => `${y}-${String(m).padStart(2, "0")}`;
   const q = (y: number, m: number) => qty.get(key(y, m)) || 0;
-  const cm = Number(cutoff.slice(5, 7)), dim = new Date(cur, cm, 0).getDate(), partial = lastDay > 0 && lastDay < dim;
+  const cm = Number(cutoff.slice(5, 7)), dim = new Date(cur, cm, 0).getDate(), partial = cutoff === thisMonth && lastDay > 0 && lastDay < dim; // only the month still running is partial
   const full = (y: number) => Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => (y < cur || m < cm || (m === cm && !partial)) && q(y, m) > 0);
   const avg = (y: number) => { const ms = full(y); return ms.length ? ms.reduce((a, m) => a + q(y, m), 0) / ms.length : 0; };
   const ap = avg(prev), ac = avg(cur);
@@ -108,7 +109,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
     setMsg("");
   };
   const copyYear = (which: "prior" | "current") => {
-    setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, i) => { const v = which === "prior" ? ref.months[i].priorIndex : ref.months[i].currentIndex; return v == null ? x : Number(v.toFixed(2)); }) }));
+    setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, i) => { const v = which === "prior" ? ref.months[i].priorIndex : ref.months[i].partial ? null : ref.months[i].currentIndex; // never copy the scaled partial month return v == null ? x : Number(v.toFixed(2)); }) }));
     setMsg("Đã sao chép hệ số có dữ liệu vào bản nháp. Nhấn Lưu để áp dụng.");
   };
   const setMap = (i: number, patch: Partial<Mapping>) => { setDraft((d) => ({ ...d, historyMappings: d.historyMappings.map((m, k) => (k === i ? { ...m, ...patch } : m)) })); setMsg(""); };
@@ -170,7 +171,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
                   <th><span>{isEn() ? `${y} actual seasonality` : `Mùa vụ thực tế ${y}`}</span><small>{w === "current" && ref.lastDate ? (isEn() ? `Qty ÷ average month · data to ${ref.lastDate}` : `Qty ÷ TB tháng · dữ liệu đến ${ref.lastDate}`) : (isEn() ? "Qty ÷ average month of the year" : "Qty tháng ÷ TB tháng của năm")}</small></th>
                   {ref.months.map((m, i) => {
                     const v = w === "prior" ? m.priorIndex : m.currentIndex, q = w === "prior" ? m.priorQty : m.currentQty, part = w === "current" && m.partial;
-                    const off = v != null && Math.abs(v - (draft.monthlyFactors[i] ?? 1)) >= 0.2;
+                    const off = v != null && Math.round(Math.abs(v - (draft.monthlyFactors[i] ?? 1)) * 100) >= 20;
                     const tip = v == null ? "" : `${isEn() ? "Qty" : "Qty"} ${f1.format(q)} · ${isEn() ? "average month" : "TB tháng"} ${f1.format(Math.round(av))}${part ? (isEn() ? ` · partial month, scaled to a full month` : ` · tháng chưa đủ, đã quy đổi đủ tháng`) : ""}`;
                     return <td key={m.month} className={v == null ? "future" : off ? "season-off" : ""} title={tip}><strong>{v == null ? "—" : `${r2(v)}${part ? "*" : ""}`}</strong></td>;
                   })}
