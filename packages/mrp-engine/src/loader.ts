@@ -115,6 +115,17 @@ export function toMrpInput(rows: DbRows): MrpInput {
     }
     issues.set(code, cur);
   }
+  // U130: route Havas BTP whose BTP BOM lacks a Cover or a Foam Box: still planned, but flagged (bom_note 'btp_incomplete').
+  for (const r of rows.forecastDemand) {
+    if (r.bom_note !== "btp_incomplete" || r.production_route !== "havas_btp" || r.demand_type === "dependent" || BOM_BLOCKING.has(r.bom_status as string)) continue;
+    const code = str(r.item_code), month = str(r.month).slice(0, 7);
+    const cur = issues.get(code) ?? { itemCode: code, status: "btp_incomplete" as const, route: "havas_btp" as const, firstMonth: null, qty: 0 };
+    if (num(r.qty) > 0) {
+      cur.qty += num(r.qty);
+      if (!cur.firstMonth || month < cur.firstMonth) cur.firstMonth = month;
+    }
+    issues.set(code, cur);
+  }
   const bomIssues = [...issues.values()].filter((b) => b.qty > 0);
   // U85: lines whose BOM is unusable raise only the BOM alert, they are not planned as purchases
   const forecast = rows.forecastDemand
@@ -181,7 +192,8 @@ export function toMrpInput(rows: DbRows): MrpInput {
   const bundleSupplier = suppliers.find((x) => x.orderMode === "bundle")?.supplierCode;
   if (bundleSupplier) {
     for (const r of rows.forecastDemand) {
-      if (r.is_make !== true || r.bom_status !== "missing_route_bom" || r.production_route !== "havas_btp" || r.demand_type === "dependent") continue;
+      // U132: not tied to is_make (a mattress with no BOM at all in the file is not is_make)
+      if (r.bom_status !== "missing_route_bom" || r.production_route !== "havas_btp" || r.demand_type === "dependent") continue;
       const code = str(r.item_code);
       const k = `${bundleSupplier}|${code}`;
       if (!bundleMap.has(k)) bundleMap.set(k, { supplierCode: bundleSupplier, rootCode: code, description: (r.description as string) ?? null, components: [], withoutBom: true });
