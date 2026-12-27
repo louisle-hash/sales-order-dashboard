@@ -362,9 +362,24 @@ Bảng cũ (tỷ lệ so với tháng trước, số SO) được thay theo yêu
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U21 | P1 | CẦN QUYẾT ĐỊNH | Hệ số thực tế tính so với tháng trung bình của năm, nhưng công thức forecast (có từ app cũ) nhân hệ số với doanh số **tháng chốt**, không phải tháng trung bình. Nếu tháng chốt có hệ số 0,80 thì mọi tháng dự báo thấp khoảng 20%; hệ số 1,05 thì cao khoảng 5%. Cách sửa: chia doanh số tháng chốt cho hệ số của chính tháng đó trước khi nhân |
-| U22 | P2 | LỖI | "Sao chép 2026" lấy cả tháng chưa đủ dữ liệu, là số quy đổi nên có thể lệch lớn (dữ liệu mẫu: 2,95). Nên bỏ qua tháng có dấu * |
-| U23 | P2 | LỖI | Ngưỡng tô cam bỏ sót trường hợp lệch đúng 0,2 (1,20 so với 1,00) do sai số làm tròn; tháng đã hết nhưng không bán vào ngày cuối vẫn bị coi là chưa đủ tháng |
+| U21 | P1 | MÀN HÌNH ĐẠT, chờ triển khai hàm tạo forecast (lần 16) | Hệ số thực tế tính so với tháng trung bình của năm, nhưng công thức forecast (có từ app cũ) nhân hệ số với doanh số **tháng chốt**, không phải tháng trung bình. Nếu tháng chốt có hệ số 0,80 thì mọi tháng dự báo thấp khoảng 20%; hệ số 1,05 thì cao khoảng 5%. Cách sửa: chia doanh số tháng chốt cho hệ số của chính tháng đó trước khi nhân |
+| U22 | P2 | ĐẠT (lần 16) | "Sao chép 2026" lấy cả tháng chưa đủ dữ liệu, là số quy đổi nên có thể lệch lớn (dữ liệu mẫu: 2,95). Nên bỏ qua tháng có dấu * |
+| U23 | P2 | ĐẠT (lần 16) | Ngưỡng tô cam bỏ sót trường hợp lệch đúng 0,2 (1,20 so với 1,00) do sai số làm tròn; tháng đã hết nhưng không bán vào ngày cuối vẫn bị coi là chưa đủ tháng |
+
+### Lần 16: công thức forecast bỏ mùa vụ tháng chốt (commit `700c85d`)
+
+Đã quyết định: doanh số tháng chốt chia cho hệ số của tháng đó, rồi nhân hệ số tháng dự báo. Số forecast vì vậy khác app cũ, có chủ ý.
+
+- So với phép tính viết riêng trên dữ liệu mẫu (320 mã, 17 tháng, 5.440 ô): màn hình lệch 3 ô do làm tròn (U25), phần tính cho MRP khớp hoàn toàn khi cùng tháng chốt.
+- Sản phẩm dùng lịch sử thay thế trên màn hình khớp phép tính riêng. Danh sách "Đang cài đặt" hiện đúng số lượng và trạng thái.
+- Hàm `forecast-run` trên hệ thống thật vẫn là bản cũ (version 1), nên bản forecast tạo lúc này vẫn theo công thức cũ. Chưa có phiên bản forecast nào được lưu.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U24 | P1 | LỖI | Màn hình lấy tháng đang chạy dở làm tháng chốt, còn phần tính cho MRP lấy tháng đủ gần nhất. Hai nơi vì vậy ra số khác nhau. Theo dữ liệu thật ngày 27/12/2026, mức nền trên màn hình thấp hơn khoảng 19%. Bảng Actual cạnh Forecast và Nhu cầu vật tư bị ảnh hưởng |
+| U25 | P2 | LỖI | Màn hình làm tròn lên không trừ sai số máy tính, nên thỉnh thoảng dư 1 cái (12 thành 13) |
+| U26 | P2 | LỖI | Tháng dự báo có hệ số 0: màn hình ra 0, phần tính cho MRP coi như hệ số 1 |
+| U27 | P1 | LỖI | `forecast-run` không đọc danh sách sản phẩm dùng lịch sử thay thế, nên MRP bỏ qua cài đặt này. Hiện chưa có cài đặt nào được lưu |
 
 ## 8. Chưa kiểm tra được
 
