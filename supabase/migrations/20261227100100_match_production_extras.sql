@@ -26,3 +26,6 @@ create policy inventory_import_rows_manage on public.inventory_import_rows
 
 revoke all on public.inventory_imports, public.inventory_import_rows from anon;
 grant all on public.inventory_imports, public.inventory_import_rows to authenticated;
+
+-- part_master_rows.product_model_name (production migration add_part_master_product_model)
+alter table public.part_master_rows add column if not exists product_model_name text;
