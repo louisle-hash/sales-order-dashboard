@@ -670,6 +670,19 @@ Dữ liệu mô phỏng 24 BOM có đủ các trường hợp: 1 và nhiều phi
 - U89: đọc mã và đối chiếu số đếm: 111 mã sắp hết hàng, 0 mã dưới tồn an toàn; cảnh báo PO có tên "PO quá ngày về".
 - Chưa mở màn hình thật bằng tài khoản đăng nhập.
 
+### Lần 44: đặt hàng theo bộ nệm cho một NCC (bản `d7b6959`, `mrp-run` phiên bản 5)
+
+Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng cách quy đổi PO bằng SQL chỉ đọc trên dữ liệu thật. Chưa có lần chạy MRP thật nào ở chế độ này; chưa mở màn hình có dòng theo bộ.
+
+Đúng: mỗi nệm một dòng, nhu cầu bằng forecast nệm, nhu cầu linh kiện không bị tính thêm lần nữa, giá một bộ cộng đúng trong bộ tính, NCC khác không đổi.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U90 | P1 | MỞ (bộ tính MRP) | Tồn kho linh kiện của NCC đặt theo bộ bị bỏ qua. Mẫu kiểm: có sẵn 500 áo nệm và 500 foam, chế độ linh kiện không đặt gì, chế độ theo bộ vẫn đặt đủ như khi tồn bằng 0. Nạp tồn kho xong sẽ đặt dư |
+| U91 | P1 | MỞ (bộ tính MRP) | PO linh kiện được quy đổi cho nệm theo thứ tự tên, không theo nhu cầu. Linh kiện dùng chung bị dồn hết cho nệm đứng đầu bảng chữ cái: mẫu kiểm cho A 180, B 0 dù cần A 60, B 120. Dữ liệu thật: 336 trên 385 nệm chỉ dùng linh kiện dùng chung; 362 trên 2.164 bộ quy đổi vượt cả nhu cầu 13 tháng của nệm được gán |
+| U92 | P1 | MỞ (cơ sở dữ liệu) | `save_mrp_result` lấy đơn giá và CBM từ chính sách mua của mã trên dòng; dòng theo bộ là mã nệm nên không có, giá trị PO của NCC này sẽ mất. Cần lưu giá và CBM một bộ do bộ tính đã tính |
+| U93 | P2 | MỞ (giao diện) | Định mức linh kiện được làm tròn khi hiện: 945 trên 1.604 định mức nhỏ hơn 0,5 sẽ thành "× 0 / bộ". Số linh kiện làm tròn lên theo từng nệm từng tháng nên tổng bị đội lên: tháng 4/2027 có 19 trên 145 linh kiện cao hơn nhu cầu trên 10%, có mã từ 6,68 thành 110. Nên hiện số lẻ và chỉ làm tròn ở tổng theo linh kiện |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
