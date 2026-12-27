@@ -657,6 +657,13 @@ Dữ liệu mô phỏng 24 BOM có đủ các trường hợp: 1 và nhiều phi
 - Dữ liệu đầu vào còn thiếu nên kế hoạch chưa dùng để đặt hàng được: chưa có tồn kho; cả 246 dòng PO đã quá ngày về nên đều được tính là về ngay trong tháng chạy; mới một NCC có lead time.
 - 6 mã chưa có BOM đều có forecast bằng 0, nên MRP không hiện cảnh báo cho chúng. Chúng vẫn nằm trong danh sách ở màn hình BOM.
 
+### Lần 42b: màn hình đọc kết quả MRP
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U88 | P1 | MỞ (giao diện) | `restAll` trong `planModule.js` đọc từng trang 1.000 dòng nhưng chỉ sắp theo tháng, nên dòng bị sót và lặp. Mô phỏng cùng cách đọc bằng SQL trên lần chạy thật: bảng theo mã-tháng 10.751 dòng chỉ còn 10.205 dòng khác nhau; kế hoạch đặt hàng 7.443 dòng còn 6.970, sót 62 trên 1.234 dòng có số lượng đặt, tổng một tháng lệch tới 60%. Ảnh hưởng màn hình và file gửi NCC; số lưu trong cơ sở dữ liệu vẫn đúng. Cần thêm `id` vào cuối `order` của mọi lệnh `restAll` |
+| U89 | P1 | MỞ (giao diện) | Tổng quan cung ứng: ô "Mã sắp hết hàng" đếm mọi cảnh báo mức cao, gồm cả thiếu chính sách và thiếu lead time (265 thay vì 111); ô "Mã dưới tồn an toàn" đếm cả PO quá ngày về (246 thay vì 0). Danh sách cảnh báo cũng ghi PO quá ngày về là "Dưới tồn an toàn" |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
