@@ -20,5 +20,8 @@ export async function readSheet(file: File, sheet: string | number = 1): Promise
   const wb = X.read(await file.arrayBuffer(), { type: "array", cellDates: true });
   const name = typeof sheet === "string" && wb.SheetNames.includes(sheet) ? sheet : wb.SheetNames[typeof sheet === "number" ? sheet - 1 : 0];
   if (!name) throw new Error("File Excel không có sheet dữ liệu.");
-  return X.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: false }) as unknown[][];
+  const rows = X.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: false }) as unknown[][];
+  // xlsx gives local-midnight dates; read-excel-file (and the parsers) use UTC dates, so shift the wall-clock time to UTC.
+  const utc = (d: Date) => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()));
+  return rows.map((r) => r.map((c) => (c instanceof Date ? utc(c) : c)));
 }

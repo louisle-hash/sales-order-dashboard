@@ -2,6 +2,7 @@
 // Parsing and upload ported from the old app (legacy X_/zde, Rpe/f3, Fpe, Gpe/og/Kpe; nfe, efe, Jde, afe)
 // so the files are read and stored exactly as before. After upload the planning master is re-synced for MRP.
 import { isSpreadsheet, readSheet } from "./sheetFile";
+import { normalizeCsvLocale } from "./csvLocale";
 import { api, readSession, rest } from "./supabase";
 import { clean, modelFromPart, normCategory, normParent } from "./partMaster";
 
@@ -28,7 +29,7 @@ function csv(text: string, skipBlank = true) {
     else cell += c;
   }
   if (cell || row.length) push();
-  return rows;
+  return normalizeCsvLocale(rows, sep);
 }
 const decodeUtf8 = (b: ArrayBuffer) => new TextDecoder("utf-8").decode(b).replace(/^\uFEFF/, "");
 /** Part.csv: UTF-8 when valid (keeps Vietnamese text), otherwise Mac Roman like the old app. */

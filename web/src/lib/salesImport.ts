@@ -1,3 +1,4 @@
+import { normalizeCsvLocale } from "./csvLocale";
 import { sepOf } from "./sourceImports";
 // Sales file import (Fishbowl "Sales Order Summary"): parse CSV/XLSX and upload to dashboard_imports + sales_order_rows.
 // Ported from legacy B_ / vde / Zde so files are read and stored exactly like the old app.
@@ -29,7 +30,7 @@ function parseCsv(text: string) {
   }
   if (cell || row.length) { row.push(cell.replace(/\r$/, "")); rows.push(row); }
   if (rows[0]?.[0]) rows[0][0] = rows[0][0].replace(/^\uFEFF/, "");
-  return rows;
+  return normalizeCsvLocale(rows, sep);
 }
 export async function parseSalesFile(file: File): Promise<SalesRow[]> {
   const buf = new Uint8Array(await file.arrayBuffer());
