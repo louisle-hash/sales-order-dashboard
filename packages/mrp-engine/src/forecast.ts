@@ -183,7 +183,8 @@ function forecastFrom(
         for (const m of months) {
           const f = seasonOf(settings, m);
           v = Math.max(v * f, 0);
-          out.push({ itemCode: it.itemCode, month: m, statisticalQty: Math.round(v * 1e4) / 1e4, baseRunRate: modelNow, mix, seasonFactor: f });
+          // Louis 2026-12-27: show/save each month rounded UP to a whole unit (0.1 → 1); the chain itself stays unrounded.
+          out.push({ itemCode: it.itemCode, month: m, statisticalQty: v > 1e-9 ? Math.ceil(v - 1e-9) : 0, baseRunRate: modelNow, mix, seasonFactor: f });
         }
       }
       continue;

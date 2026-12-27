@@ -119,8 +119,8 @@ test("chain_prev_month (Louis's Excel): cutoff qty × 3-month share, then × fac
   const v = runForecastFromSales(sales, parts, { runDate: "2026-12-27", horizonMonths: 4, seasonality: f });
   assert.equal(v.cutoff_month, "2026-11");
   const q = v.lines.filter((l) => l.item_code === "EF11-Q").map((l) => [l.month, l.statistical_qty]);
-  // 8 × 0.75 = 6 → Dec ×0.8 = 4.8 → Jan ×1 = 4.8 → Feb ×1.1 = 5.28 → Mar ×1.35 = 7.128
-  assert.deepEqual(q, [["2026-12", 4.8], ["2027-01", 4.8], ["2027-02", 5.28], ["2027-03", 7.128]]);
+  // chain 8 × 0.75 = 6 → Dec ×0.8 = 4.8 → Jan ×1 = 4.8 → Feb ×1.1 = 5.28 → Mar ×1.35 = 7.128; each shown rounded up
+  assert.deepEqual(q, [["2026-12", 5], ["2027-01", 5], ["2027-02", 6], ["2027-03", 8]]);
   const k = v.lines.find((l) => l.item_code === "EF11-K" && l.month === "2026-12");
-  assert.equal(k?.statistical_qty, 1.6);
+  assert.equal(k?.statistical_qty, 2); // 1.6 → 2
 });
