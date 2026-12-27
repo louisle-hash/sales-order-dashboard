@@ -2,17 +2,19 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { isEn } from "../../lib/i18n";
-import { loadMattressSupply, type Cover, type MattressData, type Status } from "../../lib/mattressSupply";
+import { loadMattressSupply, type Cover, type Mattress, type MattressData, type Status } from "../../lib/mattressSupply";
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
 const q0 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const q1 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+const q4 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 }); /* U124 */
+const srcText = (r: Mattress) => (r.bundle ? null : r.source === "make" ? V("Tự sản xuất", "In-house") : r.source === "buy" ? V("Mua ngoài", "Bought") : r.source || "—");
 const mon = (m: string | null) => (m ? `${m.slice(5, 7)}/${m.slice(0, 4)}` : "");
 const dmy = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 const LABEL: Record<Status, [string, string]> = { short: ["Thiếu", "Short"], excess: ["Dư", "Excess"], ok: ["Đủ", "Covered"], none: ["Không cần", "No demand"] };
 
 function Chip({ s }: { s: Status }) { return <span className={`mz-chip ${s}`}>{V(...LABEL[s])}</span>; }
-function CoverText({ c }: { c: Cover }) {
+function CoverText({ c }: { c: Pick<Cover, "status" | "firstShort" | "coverTo"> }) {
   if (c.status === "none") return <>—</>;
   if (!c.firstShort) return <>{V("Hết kỳ", "Whole horizon")} ({mon(c.coverTo)})</>;
   if (!c.coverTo) return <b className="mz-red">{V(`Thiếu ngay ${mon(c.firstShort)}`, `Short from ${mon(c.firstShort)}`)}</b>;
@@ -35,7 +37,7 @@ export default function OngoingByMattress() {
   const count = useMemo(() => ({ short: rows.filter((r) => r.status === "short").length, excess: rows.filter((r) => r.status === "excess").length, ok: rows.filter((r) => r.status === "ok").length }), [rows]);
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return rows.filter((r) => (st === "all" || r.status === st) && (!t || `${r.code} ${r.name} ${r.supplier}`.toLowerCase().includes(t) || r.components.some((c) => `${c.code} ${c.name}`.toLowerCase().includes(t) || c.pos.some((p) => p.poNumber.toLowerCase().includes(t)))));
+    return rows.filter((r) => (st === "all" || r.status === st) && (!t || `${r.code} ${r.name} ${r.source}`.toLowerCase().includes(t) || r.components.some((c) => `${c.code} ${c.name}`.toLowerCase().includes(t) || c.pos.some((p) => p.poNumber.toLowerCase().includes(t)))));
   }, [rows, q, st]);
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
@@ -61,7 +63,7 @@ export default function OngoingByMattress() {
       <section className="po-table-card mz-table">
         <div className="po-table-scroll">
           <table>
-            <thead><tr><th>{V("Nệm", "Mattress")}</th><th>NCC</th><th className="num">{V("Nhu cầu TB/tháng", "Avg demand / month")}</th><th className="num">{V("Tồn", "Stock")}</th><th className="num">{V("Đang về", "On the way")}</th><th>{V("Đủ đến", "Covered to")}</th><th>{V("Trạng thái", "Status")}</th><th>NVL</th></tr></thead>
+            <thead><tr><th>{V("Nệm", "Mattress")}</th><th>NCC</th><th className="num">{V("Forecast TB/tháng", "Avg forecast / month")}</th><th className="num">{V("Tồn thành phẩm", "FG stock")}</th><th>{V("NVL đủ đến", "Materials cover to")}</th><th>{V("Trạng thái", "Status")}</th><th>NVL</th></tr></thead>
             <tbody>
               {list.map((r) => {
                 const isOpen = open.has(r.itemId);
@@ -69,24 +71,23 @@ export default function OngoingByMattress() {
                   <Fragment key={r.itemId}>
                     <tr className={`mz-row ${isOpen ? "open" : ""}`} onClick={() => toggle(r.itemId)}>
                       <td><span className="mz-name">{isOpen ? <ChevronDown /> : <ChevronRight />}<span><b>{r.code}</b><small>{r.name}</small></span></span></td>
-                      <td>{r.bundle ? <>{r.supplier} <span className="mz-tag">{V("đặt theo bộ", "set")}</span></> : V("Tự sản xuất", "In-house")}</td>
-                      <td className="num">{q1.format(r.avgDemand)}</td>
+                      <td>{r.bundle ? <>{r.source} <span className="mz-tag">{V("đặt theo bộ", "set")}</span></> : srcText(r)}</td>
+                      <td className="num">{q1.format(r.avgForecast)}</td>
                       <td className="num">{q0.format(r.stock)}</td>
-                      <td className="num">{r.bundle ? q0.format(r.onTheWay) : "—"}</td>
                       <td><CoverText c={r} /></td>
                       <td><Chip s={r.status} /></td>
                       <td>{r.components.length ? <span className="mz-sum">{r.compShort ? <b className="mz-red">{r.compShort} {V("thiếu", "short")}</b> : null}{r.compExcess ? <b className="mz-amber">{r.compExcess} {V("dư", "excess")}</b> : null}<small>{r.components.length} {V("mã", "items")}</small></span> : <small>{V("Chưa có BOM", "No BOM")}</small>}</td>
                     </tr>
                     {isOpen ? (
-                      <tr className="mz-detail"><td colSpan={8}>
+                      <tr className="mz-detail"><td colSpan={7}><div className="mz-detail-wrap">
                         {r.components.length ? (
                           <table>
                             <thead><tr><th>{V("Mã NVL", "Material")}</th><th className="num">{V("SL/nệm", "Qty / mattress")}</th><th className="num">{V("Nhu cầu TB/tháng (mọi nệm)", "Avg demand / month (all mattresses)")}</th><th className="num">{V("Tồn", "Stock")}</th><th className="num">{V("Đang về", "On the way")}</th><th>{V("PO · SL · ETA", "PO · qty · ETA")}</th><th>{V("Đủ đến", "Covered to")}</th><th>{V("Trạng thái", "Status")}</th></tr></thead>
                             <tbody>
                               {r.components.map((c) => (
                                 <tr key={c.itemId}>
-                                  <td><b>{c.code}</b><small>{c.name}{c.sharedBy > 1 ? V(` · dùng chung ${c.sharedBy} nệm`, ` · shared by ${c.sharedBy} mattresses`) : ""}{c.supplier ? ` · ${c.supplier}` : ""}</small></td>
-                                  <td className="num">{q1.format(c.qtyPer)}</td>
+                                  <td><b>{c.code}</b><small>{c.inSet ? <span className="mz-tag">{V("trong bộ", "in set")}</span> : null}{c.name}{c.sharedBy > 1 ? V(` · dùng chung ${c.sharedBy} nệm`, ` · shared by ${c.sharedBy} mattresses`) : ""}{c.supplier ? ` · ${c.supplier}` : ""}</small></td>
+                                  <td className="num">{q4.format(c.qtyPer)}</td>
                                   <td className="num">{q1.format(c.avgDemand)}</td>
                                   <td className="num">{q0.format(c.stock)}</td>
                                   <td className="num">{q0.format(c.onTheWay)}</td>
@@ -98,12 +99,12 @@ export default function OngoingByMattress() {
                             </tbody>
                           </table>
                         ) : <p className="mz-note">{V("Nệm này chưa có BOM được chọn nên chưa xem được NVL.", "This mattress has no selected BOM, so its materials can't be shown.")}</p>}
-                      </td></tr>
+                      </div></td></tr>
                     ) : null}
                   </Fragment>
                 );
               })}
-              {!list.length ? <tr><td colSpan={8} className="mz-empty">{V("Không có nệm nào khớp bộ lọc.", "No mattress matches the filter.")}</td></tr> : null}
+              {!list.length ? <tr><td colSpan={7} className="mz-empty">{V("Không có nệm nào khớp bộ lọc.", "No mattress matches the filter.")}</td></tr> : null}
             </tbody>
           </table>
         </div>
