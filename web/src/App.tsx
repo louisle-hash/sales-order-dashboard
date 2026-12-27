@@ -2,8 +2,8 @@
 // Same layout and CSS classes as the old app (legacy B2e). Screens not yet ported link back to the old app.
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import {
-  AlertTriangle, Boxes, BriefcaseBusiness, ChartColumn, CircleDollarSign, Database, Earth, ExternalLink, Gauge, Layers, ListPlus, Lock, LogOut,
-  Download, Languages, Menu, Truck, Play, Clock3, FileSpreadsheet, PackageSearch, RefreshCw, Settings2, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
+  AlertTriangle, Boxes, BriefcaseBusiness, CircleDollarSign, Database, Earth, ExternalLink, Gauge, Layers, ListPlus, Lock, LogOut,
+  Download, Languages, Menu, Truck, Play, Clock3, FileSpreadsheet, PackageSearch, RefreshCw, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
 } from "lucide-react";
 import Login, { LanguageButtons } from "./components/Login";
 import { getLocale, isEn, loc, setLocale, type Locale } from "./lib/i18n";
@@ -17,6 +17,7 @@ import MasterData from "./screens/MasterData";
 import ForecastSettings from "./screens/ForecastSettings";
 import DataManagement from "./screens/DataManagement";
 import SupplyArea, { SUPPLY_READY } from "./screens/supply/SupplyArea";
+import PlanPage from "./screens/plan/PlanPage";
 import { supplyParts } from "./lib/supplyCommon";
 import { num1 } from "./lib/format";
 import { consumeAuthRedirect, loadAccess, passwordSetupRequired, signOut, validSession, type Access } from "./lib/supabase";
@@ -27,7 +28,7 @@ import AiAssistant, { SafeAi } from "./components/AiAssistant";
 import { buildAiContext } from "./lib/aiContext";
 
 const OLD_APP = "https://louisle-hash.github.io/sales-order-dashboard/";
-type Page = { id: string; vi: string; icon: ComponentType; ready?: boolean; href?: string };
+type Page = { id: string; vi: string; icon: ComponentType; ready?: boolean; href?: string; acc?: string };
 const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
   {
     id: "sales", vi: "Phân tích bán hàng", items: [
@@ -41,13 +42,19 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
   },
   {
     id: "supply", vi: "Hoạch định cung ứng", items: [
-      { id: "supplyOverview", vi: "Tổng quan cung ứng", icon: ChartColumn, ready: true },
-      { id: "forecasting", vi: "Forecasting", icon: TrendingUp, ready: true },
+      // One supply-planning section (Louis 2026-12-27). Planning screens come from the supply/ module (PlanPage); the old app's
+      // Tổng quan cung ứng, Forecasting and MRP screens are out of the menu (code kept in screens/supply/) because these replace them.
+      // `acc` is the page permission that opens it (ids the old app's account screen grants).
+      { id: "tong-quan", vi: "Tổng quan cung ứng", icon: Gauge, ready: true, acc: "supplyOverview" },
+      { id: "ke-hoach-ncc", vi: "Kế hoạch đặt hàng NCC", icon: Truck, ready: true, acc: "mrp" },
+      { id: "chay-mrp", vi: "Chạy MRP", icon: Play, ready: true, acc: "mrp" },
+      { id: "forecast", vi: "Forecast & phê duyệt", icon: TrendingUp, ready: true, acc: "forecasting" },
+      { id: "lead-time", vi: "Lead time & chính sách NCC", icon: Clock3, ready: true, acc: "mrp" },
+      { id: "nap-du-lieu", vi: "Nạp dữ liệu MRP (Excel)", icon: FileSpreadsheet, ready: true, acc: "mrp" },
       { id: "bom", vi: "BOM", icon: ListPlus, ready: true },
       { id: "demand", vi: "Nhu cầu vật tư", icon: Layers, ready: true },
       { id: "inventory", vi: "Tồn kho", icon: Boxes, ready: true },
       { id: "ongoing", vi: "Ongoing", icon: RefreshCw, ready: true },
-      { id: "mrp", vi: "MRP", icon: Settings2, ready: true },
       { id: "supplierPricing", vi: "Quản lý NCC", icon: CircleDollarSign, ready: true },
     ],
   },
@@ -60,23 +67,13 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
     ],
   },
 ];
-// The redesigned supply planning module Louis asked for (one lead time per supplier; firm PO + forecast plan per supplier).
-// It lives in supply/ and is listed beside the old-style screens so matching the old app never hides it.
-const PLAN_SECTION = {
-  id: "supplierPlan", vi: "Kế hoạch đặt hàng NCC (mới)", items: [
-    { id: "planOverview", vi: "Tổng quan kế hoạch NCC", icon: Gauge, href: "supply/#tong-quan" },
-    { id: "planSupplier", vi: "Kế hoạch đặt hàng NCC", icon: Truck, href: "supply/#ke-hoach-ncc" },
-    { id: "planRun", vi: "Chạy MRP theo NCC", icon: Play, href: "supply/#chay-mrp" },
-    { id: "planForecast", vi: "Forecast & phê duyệt", icon: TrendingUp, href: "supply/#forecast" },
-    { id: "planLeadTime", vi: "Lead time & chính sách NCC", icon: Clock3, href: "supply/#lead-time" },
-    { id: "planImport", vi: "Nạp dữ liệu MRP (Excel)", icon: FileSpreadsheet, href: "supply/#nap-du-lieu" },
-  ] as Page[],
-};
-const PLAN_ACCESS = ["supplyOverview", "forecasting", "mrp", "supplierPricing", "ongoing", "inventory", "demand", "bom"];
+const PLAN_PAGES = new Set(["tong-quan", "ke-hoach-ncc", "chay-mrp", "forecast", "lead-time", "nap-du-lieu"]);
+// Old links to screens that left the menu land on their replacement.
+const MOVED: Record<string, string> = { supplyOverview: "tong-quan", forecasting: "forecast", mrp: "chay-mrp", planOverview: "tong-quan", planSupplier: "ke-hoach-ncc", planRun: "chay-mrp", planForecast: "forecast", planLeadTime: "lead-time", planImport: "nap-du-lieu" };
 const ALL = SECTIONS.flatMap((s) => s.items);
 const SALES_PAGES = new Set(SECTIONS[0].items.map((p) => p.id));
 
-const pageFromHash = () => location.hash.replace(/^#\/?/, "") || "overview";
+const pageFromHash = () => { const p = location.hash.replace(/^#\/?/, "") || "overview"; return MOVED[p] || p; };
 const ADMIN_PAGES = new Set(["masterData", "forecastSettings", "dataManagement", "accountManagement"]);
 const IMPORT_ROLES = new Set(["admin", "sales_admin", "supply_admin", "planner"]);
 
@@ -161,9 +158,8 @@ export default function App() {
   if (phase === "login" || !access || setupPw) return <Login notice={notice} passwordSetup={setupPw} onPasswordSet={async () => { await signOut(); setSetupPw(false); setAccess(null); setNotice("Mật khẩu đã được tạo. Hãy đăng nhập để vào hệ thống."); setPhase("login"); }} onDone={() => { setNotice(""); setPhase("boot"); void start(); }} />;
   if (!data && !err) return <div className="boot"><div className="loader" /><strong>Đang đối soát dữ liệu bán hàng</strong><span>{progress[1] ? `Đang tải ${num1.format(progress[0])} / ${num1.format(progress[1])} dòng từ Supabase…` : "Đang đọc file và kiểm tra các cân đối…"}</span></div>;
 
-  const allowed = (id: string) => access.profile.role_key === "admin" || access.pages.includes(id);
-  const planAllowed = access.profile.role_key === "admin" || PLAN_ACCESS.some((id) => access.pages.includes(id));
-  const sections = [...SECTIONS.slice(0, 2), PLAN_SECTION, ...SECTIONS.slice(2)].map((s) => ({ ...s, items: s.id === "supplierPlan" ? (planAllowed ? s.items : []) : s.items.filter((p) => allowed(p.id)) })).filter((s) => s.items.length);
+  const allowed = (id: string) => access.profile.role_key === "admin" || access.pages.includes(ALL.find((p) => p.id === id)?.acc || id);
+  const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((p) => allowed(p.id)) })).filter((s) => s.items.length);
   const firstAllowed = sections[0]?.items[0];
   const current = ALL.find((p) => p.id === page) || ALL[0];
   if (!allowed(current.id) && firstAllowed && firstAllowed.id !== current.id) {
@@ -252,6 +248,8 @@ export default function App() {
                 </section>
               ) : ADMIN_PAGES.has(current.id) ? (
                 <AdminArea page={current.id} access={access} data={data} onSalesImported={() => setReload((r) => r + 1)} onPartsChanged={() => { void supplyParts(true); setReload((r) => r + 1); }} />
+              ) : PLAN_PAGES.has(current.id) ? (
+                <PlanPage id={current.id} />
               ) : SUPPLY_READY.has(current.id) ? (
                 <SupplyArea page={current.id} access={access} salesRows={data?.sales.rows || null} />
               ) : (
@@ -263,7 +261,7 @@ export default function App() {
       </main>
       {aiContext ? (
         <SafeAi key={`${current.id}-${locale}`}>
-          <AiAssistant page={current.id} context={aiContext!} />
+          <AiAssistant page={current.acc || current.id} context={aiContext!} />
         </SafeAi>
       ) : null}
       <AccountPanel open={accountOpen} access={access} onClose={() => setAccountOpen(false)} onSignOut={logout} />

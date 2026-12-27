@@ -11,9 +11,9 @@ export const ROLES: Record<string, string> = { admin: "Quản trị hệ thống
 export const REPORT_PAGES: { id: string; group: "sales" | "supply" | "system"; vi: string }[] = [
   { id: "overview", group: "sales", vi: "Tổng quan điều hành" }, { id: "sales", group: "sales", vi: "Hiệu suất bán hàng" }, { id: "customers", group: "sales", vi: "Khách hàng" },
   { id: "products", group: "sales", vi: "Sản phẩm & SKU" }, { id: "matrix", group: "sales", vi: "Ma trận sản phẩm" }, { id: "geography", group: "sales", vi: "Khu vực & địa điểm" },
-  { id: "supplyOverview", group: "supply", vi: "Tổng quan cung ứng" }, { id: "forecasting", group: "supply", vi: "Forecasting" }, { id: "bom", group: "supply", vi: "BOM" },
+  { id: "supplyOverview", group: "supply", vi: "Tổng quan cung ứng" }, { id: "forecasting", group: "supply", vi: "Forecast & phê duyệt" }, { id: "bom", group: "supply", vi: "BOM" },
   { id: "demand", group: "supply", vi: "Nhu cầu vật tư" }, { id: "inventory", group: "supply", vi: "Inventory" }, { id: "ongoing", group: "supply", vi: "Ongoing" },
-  { id: "mrp", group: "supply", vi: "MRP" }, { id: "supplierPricing", group: "supply", vi: "Quản lý NCC" },
+  { id: "mrp", group: "supply", vi: "MRP & kế hoạch đặt hàng NCC" }, { id: "supplierPricing", group: "supply", vi: "Quản lý NCC" },
   { id: "masterData", group: "system", vi: "Master Data" }, { id: "forecastSettings", group: "system", vi: "Cài đặt Forecast" }, { id: "dataManagement", group: "system", vi: "Quản trị dữ liệu" },
 ];
 const GROUPS = [{ id: "sales", vi: "Phân tích bán hàng" }, { id: "supply", vi: "Hoạch định cung ứng" }, { id: "system", vi: "Công cụ hệ thống" }];
