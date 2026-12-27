@@ -110,7 +110,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
 
   const setFactor = (i: number, v: string) => {
     const n = Number(v);
-    setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, k) => (k === i && v.trim() !== "" && Number.isFinite(n) ? Math.min(Math.max(n, 0.01), 5) : x)) }));
+    setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, k) => (k === i && v.trim() !== "" && Number.isFinite(n) ? Math.min(Math.max(n, 0), 5) : x)) }));
     setMsg("");
   };
   const setMap = (i: number, patch: Partial<Mapping>) => { setDraft((d) => ({ ...d, historyMappings: d.historyMappings.map((m, k) => (k === i ? { ...m, ...patch } : m)) })); setMsg(""); };
@@ -123,7 +123,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
       await api("/rest/v1/dashboard_shared_config?on_conflict=id", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: { id: "product-classification", forecast_settings: { monthlyFactors: n.monthlyFactors, historyMappings: n.historyMappings, updatedAt: at }, updated_by: readSession()?.user.id, updated_at: at },
+        body: { id: "product-classification", forecast_settings: { monthlyFactors: n.monthlyFactors.map((x) => (x > 0 ? x : 1)), historyMappings: n.historyMappings, updatedAt: at }, updated_by: readSession()?.user.id, updated_at: at },
       });
       setSettings({ ...n, updatedAt: at });
       setMsg("Đã lưu hệ số mùa vụ và nguồn lịch sử sản phẩm lên Supabase.");
@@ -163,7 +163,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
             <tbody>
               <tr className="seasonality-input-row">
                 <th><SlidersHorizontal /><span>{V("Hệ số so với tháng trước (Sales cung cấp)", "Growth vs previous month (from Sales)")}</span><small>{idx ? V(`Tích 12 hệ số: ${f2.format(idx.product)}`, `Product of the 12 factors: ${f2.format(idx.product)}`) : ""}</small></th>
-                {draft.monthlyFactors.map((v, i) => <td key={i}><input aria-label={`${monShort(i + 1)} factor`} type="number" min={0.01} max={5} step={0.01} value={v} title={V("Hệ số phải lớn hơn 0 (0 làm các tháng sau bằng 0)", "Factor must be above 0 (0 would zero the following months)")} disabled={!canEdit} onChange={(e) => setFactor(i, e.target.value)} /></td>)}
+                {draft.monthlyFactors.map((v, i) => <td key={i}><input aria-label={`${monShort(i + 1)} factor`} type="number" min={0.01} max={5} step={0.01} value={v} title={V("Hệ số phải lớn hơn 0; để 0 sẽ tính là 1 (không đổi so với tháng trước)", "Factor must be above 0; 0 counts as 1 (no change vs previous month)")} disabled={!canEdit} onChange={(e) => setFactor(i, e.target.value)} onBlur={() => { if (!(v > 0)) setDraft((d) => ({ ...d, monthlyFactors: d.monthlyFactors.map((x, k) => (k === i ? 1 : x)) })); }} /></td>)}
               </tr>
               <tr>
                 <th><span>{V("Chỉ số mùa vụ đang dùng", "Seasonal index used")}</span><small>{V("Quy đổi từ hệ số trên: nhân dồn từ T1, chia đều phần lệch 12 tháng, bình quân = 1", "From the factors above: chained from Jan, 12-month gap spread evenly, averages 1")}</small></th>
