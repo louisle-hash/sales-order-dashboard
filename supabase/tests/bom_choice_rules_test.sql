@@ -53,3 +53,14 @@ do $$ begin
   raise notice 'OK bom_choice_rules';
 end $$;
 select item_code, demand_type, qty, bom_status, bom_versions from mrp_forecast_demand('00000000-0000-0000-0000-0000000000f4') order by 1,2;
+-- U82: forecast part without any BOM -> 'missing' although is_make = false
+insert into part_master_rows (import_id,source_row,part_number,normalized_part_number,is_active,forecast_enabled,payload) values
+ ('00000000-0000-0000-0000-0000000000f1',6,'FG-N','FG-N',true,true,'{}');
+select public.sync_planning_master_from_imports() is not null;
+insert into forecast_line (version_id,item_id,demand_month,statistical_qty)
+ select '00000000-0000-0000-0000-0000000000f4', id, '2027-01-01', 5 from item_master where item_code='FG-N';
+do $$ begin
+  assert (select bom_status from mrp_forecast_demand('00000000-0000-0000-0000-0000000000f4') where item_code='FG-N')='missing', 'FG-N missing';
+  assert (select bom_status from mrp_forecast_demand('00000000-0000-0000-0000-0000000000f4') where item_code='RM') is null, 'RM null';
+  raise notice 'OK bom_missing_for_forecast_parts';
+end $$;
