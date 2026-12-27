@@ -1,6 +1,6 @@
 // BOM — Bill of Materials: 1:1 port of legacy H0e / F0e (structures with MRP BOM choice, multilevel parts, excluded BOMs).
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, CircleCheck, GitBranch, Layers, PackageCheck, RefreshCw, Search, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleCheck, GitBranch, Layers, PackageCheck, PackageX, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import type { PartRow } from "../../lib/partMaster";
 import { normPn } from "../../lib/supplyCommon";
 import { syncPlanningMaster } from "../../lib/sourceImports";
@@ -36,7 +36,7 @@ function BomLines({ def }: { def: BomDef }) {
   );
 }
 
-type Status = "all" | "automatic" | "selected" | "required";
+type Status = "all" | "automatic" | "selected" | "required" | "missing" | "other";
 export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage: boolean }) {
   const [defs, setDefs] = useState<BomDef[]>([]), [excluded, setExcluded] = useState<BomMeta["excludedBoms"]>([]), [meta, setMeta] = useState<BomMeta | null>(null);
   const [selections, setSelections] = useState<BomSelection[]>([]);
@@ -59,17 +59,38 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
   const pm = useMemo(() => new Map(parts.map((p) => [normPn(p.partNumber), p])), [parts]);
   const sel = useMemo(() => new Map(selections.map((s) => [s.outputPartNumber, s])), [selections]);
   const Q = q.trim().toUpperCase();
-  const stateOf = (pn: string, list: BomDef[]): Status => (list.length === 1 ? "automatic" : sel.has(pn) ? "selected" : "required");
+  // Louis 2026-12-27: a BOM choice is only needed for parts with Forecast on (not Khai tử, active), plus the
+  // semi-finished parts their BOMs use. One version = automatic; several = Cần chọn. A selection whose BOM is
+  // no longer in the latest BOM file counts as not chosen.
+  const validSel = (pn: string, list: BomDef[]) => { const s = sel.get(pn); return s && list.some((d) => d.key === bomKey(s.bomNumber, s.revision)) ? s : undefined; };
+  const fcParts = useMemo(() => parts.filter((p) => p.forecastEnabled && p.lifecycleStatus !== "death" && p.isActive), [parts]);
+  const outByNorm = useMemo(() => new Map([...outs.keys()].map((pn) => [normPn(pn), pn])), [outs]);
+  const { needed, subOf } = useMemo(() => {
+    const need = new Set<string>(), sub = new Map<string, string>(), queue: string[] = [];
+    for (const p of fcParts) { const pn = outByNorm.get(normPn(p.partNumber)); if (pn && !need.has(pn)) { need.add(pn); queue.push(pn); } }
+    while (queue.length) {
+      const pn = queue.shift()!, list = outs.get(pn) || [], s = validSel(pn, list);
+      const use = s ? list.filter((d) => d.key === bomKey(s.bomNumber, s.revision)) : list;
+      for (const d of use) for (const c of d.components) { const cpn = outByNorm.get(normPn(c.partNumber)); if (cpn && !need.has(cpn)) { need.add(cpn); sub.set(cpn, pn); queue.push(cpn); } }
+    }
+    return { needed: need, subOf: sub };
+  }, [fcParts, outByNorm, outs, sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const missingBom = useMemo(() => fcParts.filter((p) => !outByNorm.has(normPn(p.partNumber))).sort((a, b) => a.partNumber.localeCompare(b.partNumber)), [fcParts, outByNorm]);
+  const stateOf = (pn: string, list: BomDef[]): Status => (!needed.has(pn) ? "other" : list.length === 1 ? "automatic" : validSel(pn, list) ? "selected" : "required");
   const counts = useMemo(() => {
-    const c = { all: outs.size, automatic: 0, selected: 0, required: 0 };
+    const c = { all: needed.size, automatic: 0, selected: 0, required: 0, missing: missingBom.length, other: 0 };
     outs.forEach((l, pn) => { c[stateOf(pn, l) as "automatic"]++; });
     return c;
-  }, [outs, sel]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rows = useMemo(() => [...outs.entries()].filter(([pn, l]) => (status !== "all" && stateOf(pn, l) !== status ? false
-    : Q ? pn.toUpperCase().includes(Q) || l.some((d) => d.bomNumber.toUpperCase().includes(Q) || d.bomDescription.toUpperCase().includes(Q)) : true)), [outs, Q, status, sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [outs, sel, needed, missingBom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => [...outs.entries()].filter(([pn, l]) => {
+    const st = stateOf(pn, l);
+    if (status === "all" ? st === "other" : st !== status) return false;
+    return Q ? pn.toUpperCase().includes(Q) || l.some((d) => d.bomNumber.toUpperCase().includes(Q) || d.bomDescription.toUpperCase().includes(Q)) : true;
+  }), [outs, Q, status, sel, needed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const missingRows = useMemo(() => missingBom.filter((p) => !Q || p.partNumber.toUpperCase().includes(Q) || (p.description || "").toUpperCase().includes(Q)), [missingBom, Q]);
   const mlRows = useMemo(() => ml.filter((m) => !Q || m.partNumber.toUpperCase().includes(Q) || m.parentBoms.some((d) => d.output.partNumber.toUpperCase().includes(Q))), [ml, Q]);
-  const ready = [...outs.entries()].filter(([pn, l]) => l.length === 1 || sel.has(pn)).length;
-  const multi = [...outs.values()].filter((l) => l.length > 1).length;
+  const ready = [...outs.entries()].filter(([pn, l]) => needed.has(pn) && (l.length === 1 || validSel(pn, l))).length;
+  const multi = [...outs.entries()].filter(([pn, l]) => needed.has(pn) && l.length > 1).length;
   const repeated = defs.filter((d) => mergedComponents(d).some((c) => c.lineCount > 1)).length;
   const choose = async (pn: string, key: string) => {
     if (!key) return;
@@ -105,7 +126,10 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
         <article><span>THÀNH PHẨM</span><strong>{outs.size.toLocaleString()}</strong><small>Finished Good hợp lệ</small></article>
         <article><span>BOM ACTIVE HỢP LỆ</span><strong>{defs.length.toLocaleString()}</strong><small>Đã bỏ BOM có 2 đầu ra</small></article>
         <article className="amber clickable" role="button" tabIndex={0} onClick={quickRequired} onKeyDown={(e) => { if (e.key === "Enter") quickRequired(); }}>
-          <span>CẦN CHỌN BOM MRP</span><strong>{Math.max(outs.size - ready, 0).toLocaleString()}</strong><small>{`${multi} thành phẩm có nhiều phương thức · Bấm để lọc nhanh`}</small>
+          <span>CẦN CHỌN BOM MRP</span><strong>{Math.max(needed.size - ready, 0).toLocaleString()}</strong><small>{`Chỉ mã có Forecast · ${multi} mã có nhiều phương thức · Bấm để lọc nhanh`}</small>
+        </article>
+        <article className="red clickable" role="button" tabIndex={0} onClick={() => { setTab("structures"); setStatus("missing"); }} onKeyDown={(e) => { if (e.key === "Enter") { setTab("structures"); setStatus("missing"); } }}>
+          <span>CÓ FORECAST, CHƯA CÓ BOM</span><strong>{missingBom.length.toLocaleString()}</strong><small>Cần làm BOM · Bấm để xem</small>
         </article>
         <article><span>BOM LẶP VẬT TƯ</span><strong>{repeated.toLocaleString()}</strong><small>Giữ đủ từng lớp và cộng tổng</small></article>
         <article className="blue"><span>BOM NHIỀU TẦNG</span><strong>{ml.length.toLocaleString()}</strong><small>Vừa là đầu ra, vừa là vật tư</small></article>
@@ -121,29 +145,38 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
         </header>
         {!loading && defs.length && tab === "structures" ? (
           <div className="bom-status-filter">
-            <button type="button" className={status === "all" ? "active" : ""} onClick={() => setStatus("all")}>Tất cả ({counts.all.toLocaleString()})</button>
+            <button type="button" className={status === "all" ? "active" : ""} onClick={() => setStatus("all")} title="Mã có Forecast và bán thành phẩm trong BOM của chúng">Có forecast ({counts.all.toLocaleString()})</button>
             <button type="button" className={status === "required" ? "active" : ""} onClick={() => setStatus("required")}><TriangleAlert />Cần chọn ({counts.required.toLocaleString()})</button>
             <button type="button" className={status === "selected" ? "active" : ""} onClick={() => setStatus("selected")}><CircleCheck />Đã chọn ({counts.selected.toLocaleString()})</button>
             <button type="button" className={status === "automatic" ? "active" : ""} onClick={() => setStatus("automatic")}>Tự động ({counts.automatic.toLocaleString()})</button>
+            <button type="button" className={`missing ${status === "missing" ? "active" : ""}`} onClick={() => setStatus("missing")}><PackageX />Có forecast nhưng chưa có BOM ({counts.missing.toLocaleString()})</button>
+            <button type="button" className={`other ${status === "other" ? "active" : ""}`} onClick={() => setStatus("other")} title="BOM của mã không có Forecast hoặc đã Khai tử: không cần chọn, MRP không dùng">Không forecast ({counts.other.toLocaleString()})</button>
           </div>
         ) : null}
         {loading ? <div className="bom-empty"><RefreshCw className="spin" /><strong>Đang tải BOM từ Supabase</strong></div> : null}
         {!loading && !defs.length ? <div className="bom-empty"><PackageCheck /><strong>Chưa có snapshot BOM</strong><span>Nhấn Nhập BOM để tải file Fishbowl lên Supabase.</span></div> : null}
-        {!loading && defs.length && tab === "structures" && !rows.length ? <div className="bom-empty"><Search /><strong>Không có thành phẩm khớp bộ lọc</strong><span>Thử đổi trạng thái hoặc xoá từ khoá tìm kiếm.</span></div> : null}
-        {!loading && defs.length && tab === "structures" && rows.length ? (
+        {!loading && defs.length && tab === "structures" && status === "missing" ? (missingRows.length ? (
+          <div className="bom-table-scroll">
+            <table>
+              <thead><tr><th>Part Number</th><th>Mô tả</th><th>Collection</th><th>Product Model</th><th>Trạng thái</th></tr></thead>
+              <tbody>{missingRows.map((p) => <tr key={p.sourceRow}><td><strong>{p.partNumber}</strong></td><td>{p.description || "—"}</td><td>{p.consolidatedProductName || "—"}</td><td>{p.productModelName || "—"}</td><td><span className="bom-status required"><PackageX />Chưa có BOM</span></td></tr>)}</tbody>
+            </table>
+          </div>) : <div className="bom-empty"><CircleCheck /><strong>Mọi mã có Forecast đều đã có BOM</strong></div>) : null}
+        {!loading && defs.length && tab === "structures" && status !== "missing" && !rows.length ? <div className="bom-empty"><Search /><strong>Không có thành phẩm khớp bộ lọc</strong><span>Thử đổi trạng thái hoặc xoá từ khoá tìm kiếm.</span></div> : null}
+        {!loading && defs.length && tab === "structures" && status !== "missing" && rows.length ? (
           <div className="bom-table-scroll">
             <table>
               <thead><tr><th>Thành phẩm / Finished Good</th><th>Số phương thức</th><th>BOM dùng cho MRP</th><th>Dòng vật tư</th><th>Mã vật tư</th><th>Trạng thái</th></tr></thead>
               <tbody>
                 {rows.map(([pn, list]) => {
-                  const s = sel.get(pn), chosen = s ? bomKey(s.bomNumber, s.revision) : list.length === 1 ? list[0].key : "";
+                  const s = validSel(pn, list), chosen = s ? bomKey(s.bomNumber, s.revision) : list.length === 1 ? list[0].key : "";
                   const chosenDef = list.find((d) => d.key === chosen), shown = list.find((d) => d.key === preview[pn]) || chosenDef || list[0];
                   const isOpen = open === pn;
                   const comps = chosenDef ? mergedComponents(chosenDef).length : new Set(list.flatMap((d) => d.components.map((c) => `${c.partNumber}\u001f${c.uom}`))).size;
                   return [
                     <tr key={pn} className={isOpen ? "expanded" : ""}>
                       <td><button className="bom-output-toggle" onClick={() => setOpen(isOpen ? "" : pn)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{pn}</strong><small>{pm.get(normPn(pn))?.description || shown.output.itemDescription || "—"}</small></span></button></td>
-                      <td className="number"><strong>{list.length}</strong><small>{list.length > 1 ? "cần chọn" : "tự động"}</small></td>
+                      <td className="number"><strong>{list.length}</strong><small>{list.length > 1 ? "cần chọn" : "tự động"}</small>{subOf.has(pn) ? <small className="bom-sub-tag" title={`Bán thành phẩm dùng trong BOM của ${subOf.get(pn)}`}>bán thành phẩm</small> : null}</td>
                       <td>
                         <select value={chosen} disabled={!canManage || list.length === 1} onChange={(e) => void choose(pn, e.target.value)} className={chosen ? "" : "required"}>
                           <option value="">— Chọn BOM cho MRP —</option>
@@ -152,7 +185,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
                       </td>
                       <td className="number">{chosenDef ? chosenDef.components.length.toLocaleString() : "—"}</td>
                       <td className="number">{comps.toLocaleString()}</td>
-                      <td>{chosen ? <span className="bom-status ready"><CircleCheck />{list.length === 1 ? "Tự động" : "Đã chọn"}</span> : <span className="bom-status required"><TriangleAlert />Chưa chọn</span>}</td>
+                      <td>{!needed.has(pn) ? <span className="bom-status other">Không forecast</span> : chosen ? <span className="bom-status ready"><CircleCheck />{list.length === 1 ? "Tự động" : "Đã chọn"}</span> : <span className="bom-status required"><TriangleAlert />{sel.has(pn) ? "BOM đã chọn không còn trong file" : "Chưa chọn"}</span>}</td>
                     </tr>,
                     isOpen ? (
                       <tr key={`${pn}-detail`} className="bom-detail-row">

@@ -11859,3 +11859,13 @@ button svg {
 tr.forecast-product-subtotal:hover .fc-group-retire, .forecast-product-subtotal .fc-group-retire:hover, .forecast-product-subtotal .fc-group-retire:focus-visible { opacity: 1; }
 /* U77: Undo toast stays visible above a newer save toast */
 .forecast-toast.retire-undo.stacked { bottom: 150px; }
+/* Louis 2026-12-27: BOM choice only for forecast parts; "Có forecast, chưa có BOM" */
+.bom-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1200px) { .bom-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .bom-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bom-kpis article.red { border-top-color: #b91c1c; }
+.bom-status-filter { flex-wrap: wrap; }
+.bom-status-filter button.missing:not(.active) { color: #b91c1c; border-color: #f1c4c4; }
+.bom-status-filter button.other:not(.active) { color: #829ab1; }
+.bom-status.other { color: #829ab1; background: #f0f4f8; }
+.bom-sub-tag { display: inline-block; margin-top: 2px; padding: 0 6px; border-radius: 8px; background: #e0ecf7; color: #2e5f8a; font-size: 10px; font-weight: 700; }
