@@ -81,7 +81,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     setBusy(true); setErr(""); setMsg("");
     try {
       const r = await publishForecast();
-      const notes = [...(r.warnings || []), ...(r.skipped_item_codes?.length ? [en ? `${r.skipped_item_codes.length} codes skipped: ${r.skipped_item_codes.slice(0, 10).join(", ")}${r.skipped_item_codes.length > 10 ? "…" : ""}` : `Bỏ qua ${r.skipped_item_codes.length} mã: ${r.skipped_item_codes.slice(0, 10).join(", ")}${r.skipped_item_codes.length > 10 ? "…" : ""}`] : [])];
+      const notes = [...(r.warnings || []).map((w) => (en ? `engine note (VI): ${w}` : w)), ...(r.skipped_item_codes?.length ? [en ? `${r.skipped_item_codes.length} codes skipped: ${r.skipped_item_codes.slice(0, 10).join(", ")}${r.skipped_item_codes.length > 10 ? "…" : ""}` : `Bỏ qua ${r.skipped_item_codes.length} mã: ${r.skipped_item_codes.slice(0, 10).join(", ")}${r.skipped_item_codes.length > 10 ? "…" : ""}`] : [])];
       setMsg((en ? `Saved and approved ${r.version_name || ""}. The next MRP run uses it.` : `Đã lưu và duyệt ${r.version_name || ""}. Lần chạy MRP sau sẽ dùng bản này.`) + (notes.length ? ` ${en ? "Notes" : "Lưu ý"}: ${notes.join(" · ")}` : ""));
       setApproved(await approvedForecast());
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
@@ -96,7 +96,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
       const buf = await forecastWorkbook({
         groups: groups.map((g) => ({ title: g.productName, subtitle: `${g.category} · ${g.lines.length} Part`, lines: g.lines.map((l) => ({ category: partOf(l)?.declaredCategory || l.category, collection: l.productName, partNumber: l.partNumber, cells: Object.fromEntries(l.cells.map((c) => [c.month, { qty: c.qty, revenue: c.revenue }])) })) })),
         months: plan.targetMonths, factors: settings.monthlyFactors, runningMonth: plan.runningMonth, actualThrough: plan.cutoffMonth, dataThrough: plan.dataThrough, baseMonth: plan.baseMonth,
-        filter: [cat !== "all" ? cat : "", col !== "all" ? col : "", q.trim()].filter(Boolean).join(" · "), en, monthLabel: (m) => `${label(m)}${m === plan.runningMonth ? "*" : ""}`,
+        filter: [cat !== "all" ? cat : "", col !== "all" ? col : "", q.trim()].filter(Boolean).join(" · "), en, monthLabel: label,
       });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
@@ -107,7 +107,8 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
   };
   const [drill, setDrill] = useState<ForecastLine | null>(null);
   const totals = monthTotals(lines, plan.targetMonths);
-  const actual = lines.flatMap((l) => l.cells.filter((c) => c.kind === "actual")), fc = lines.flatMap((l) => l.cells.filter((c) => c.kind === "forecast"));
+  const actYear = plan.cutoffMonth.slice(0, 4); // U41: actual of the current data year only
+  const actual = lines.flatMap((l) => l.cells.filter((c) => c.kind === "actual" && c.month.startsWith(actYear))), fc = lines.flatMap((l) => l.cells.filter((c) => c.kind === "forecast"));
   const sparse = lines.filter((l) => l.sparse).length;
   const yearTotal = (ls: ForecastLine[], y: string) => <Value total cell={agg(Object.values(monthTotals(ls, plan.targetMonths)).filter((c) => c.month.startsWith(y)), y)} />;
   const grand = (ls: ForecastLine[]) => <Value total cell={agg(ls.flatMap((l) => l.cells), "all")} />;
@@ -131,7 +132,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         <em>Chỉ Forecast = Yes · Không gồm Khai tử</em>
       </section>
       <section className="forecast-kpis">
-        <article><span>ACTUAL QTY 2026</span><strong>{qtyFmt.format(sum(actual.map((c) => c.qty)))}</strong><small>{moneyShort(sum(actual.map((c) => c.revenue)))}</small></article>
+        <article><span>ACTUAL QTY {actYear}</span><strong>{qtyFmt.format(sum(actual.map((c) => c.qty)))}</strong><small>{moneyShort(sum(actual.map((c) => c.revenue)))}</small></article>
         <article><span>FORECAST QTY TƯƠNG LAI</span><strong>{qtyFmt.format(sum(fc.map((c) => c.qty)))}</strong><small>{moneyShort(sum(fc.map((c) => c.revenue)))}</small></article>
         <article><span>PART ĐANG HIỂN THỊ</span><strong>{lines.length.toLocaleString()}</strong><small>{groups.length} sản phẩm đã gom</small></article>
         <article className={sparse ? "warning" : ""}><span>DỮ LIỆU THƯA</span><strong>{sparse}</strong><small>Dưới 3 tháng có bán</small></article>

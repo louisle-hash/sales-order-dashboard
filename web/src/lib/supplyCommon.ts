@@ -49,7 +49,7 @@ export function partResolver(parts: PartRow[]) {
 export interface ForecastSettingsData { monthlyFactors: number[]; historyMappings: { targetProduct: string; sourceProduct: string }[] }
 export const DEFAULT_FACTORS = [1, 1, 1.6, 0.81, 0.99, 1, 1.08, 1.06, 0.91, 0.85, 1.2, 1];
 export async function loadForecastSettings(): Promise<ForecastSettingsData> {
-  const r = await rest<{ forecast_settings: any }[]>("dashboard_shared_config?select=forecast_settings&id=eq.product-classification&limit=1").catch(() => []);
+  const r = await rest<{ forecast_settings: any }[]>("dashboard_shared_config?select=forecast_settings&id=eq.product-classification&limit=1"); // U31: a load error reaches the screen (Forecast shows it and blocks approval)
   const s = r[0]?.forecast_settings || {};
   const raw: unknown[] = Array.isArray(s.monthlyFactors) ? s.monthlyFactors : [];
   const tidy = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");

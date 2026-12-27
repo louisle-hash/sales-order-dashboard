@@ -24,7 +24,7 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
     { kind: "text", header: "PART NUMBER", width: 40 },
   ];
   for (const y of years) {
-    for (const m of x.months.filter((v) => v.startsWith(y))) cols.push({ month: m, kind: m === x.runningMonth ? "running" : m <= x.actualThrough ? "actual" : "forecast", header: x.monthLabel(m) + (m === x.runningMonth ? "*" : ""), width: 9 });
+    for (const m of x.months.filter((v) => v.startsWith(y))) cols.push({ month: m, kind: m === x.runningMonth ? "running" : m <= x.actualThrough ? "actual" : "forecast", header: x.monthLabel(m) + (m === x.runningMonth ? "*" : "") /* monthLabel has no "*" (U37) */, width: 9 });
     cols.push({ year: y, kind: "ytotal", header: `TOTAL ${y}`, width: 11 });
   }
   const span = `${years[0]}–${years[years.length - 1]}`;
@@ -106,8 +106,10 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
       }
       const v = val(cells, c), cl = L(i + 1);
       if (c.kind === "ytotal" || c.kind === "grand") {
-        const idx = cols.map((k, j) => ({ k, j })).filter(({ k }) => k.month && (c.kind === "grand" || k.month.startsWith(c.year!))).map(({ j }) => j + 1);
-        const f = (r: number) => `SUM(${L(idx[0])}${r}:${L(idx[idx.length - 1])}${r})`;
+        // year total = SUM of its months; grand total = the year-total cells added (U36: never a range that includes them)
+        const f = c.kind === "grand"
+          ? (r: number) => cols.map((k, j) => (k.kind === "ytotal" ? `${L(j + 1)}${r}` : "")).filter(Boolean).join("+")
+          : (r: number) => { const idx = cols.map((k, j) => ({ k, j })).filter(({ k }) => k.month?.startsWith(c.year!)).map(({ j }) => j + 1); return `SUM(${L(idx[0])}${r}:${L(idx[idx.length - 1])}${r})`; };
         q.value = { formula: f(a), result: v.qty }; d.value = { formula: f(b), result: v.revenue };
       } else if (rows) {
         const f = (tag: string) => `SUMIFS(${cl}${rows[0]}:${cl}${rows[1]},$${L(MK)}$${rows[0]}:$${L(MK)}$${rows[1]},"${tag}")`;

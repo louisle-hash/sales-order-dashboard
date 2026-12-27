@@ -1323,7 +1323,7 @@
   white-space: nowrap;
 }
 .forecast-table-card thead tr:nth-child(2) th {
-  top: 30px;
+  top: 24px; /* U40: year row is 24px high */
 }
 .forecast-table-card th.forecast-fixed-category {
   left: 0;
@@ -11680,7 +11680,8 @@ button svg {
   .forecast-table-actions { justify-content: flex-start; }
 }
 
-.forecast-table-card thead tr.forecast-factor-row th { top: 52px; background: #fff7e6; color: #8a5a00; font-size: 9px; font-weight: 800; text-transform: none; border-color: #ead7b0; padding: 4px; }
+.forecast-table-card thead tr.forecast-factor-row th { top: 48px; background: #fff7e6; color: #8a5a00; font-size: 9px; font-weight: 800; text-transform: none; border-color: #ead7b0; padding: 4px; }
 .forecast-table-card thead tr.forecast-factor-row th.factor-actual { color: #9fb3c8; font-weight: 600; }
 .forecast-table-card thead tr.forecast-factor-row th.forecast-factor-label { position: sticky; left: 0; z-index: 9; text-align: left; font-style: italic; }
 .forecast-table-card thead tr.forecast-factor-row th.year-total-head { background: #f3e6c8; }
+.part-drill-calc th.num, .part-drill-calc td.num { text-align: right !important; }
