@@ -136,7 +136,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
     for (const p of prev) {
       setSaving("undo");
       try { const n = await savePart(partsImport, p); onPartSaved?.(n); done++; }
-      catch (e) { setErr(e instanceof Error ? e.message : String(e)); break; }
+      catch (e) { setErr(e instanceof Error ? e.message : String(e)); const left = prev.slice(done); setUndo({ label: en ? `Undo stopped: ${left.length} parts not restored yet.` : `Hoàn tác bị dừng: còn ${left.length} mã chưa khôi phục.`, prev: left }); break; } /* U75: keep Undo for the rest */
     }
     setSaving(""); setMsg(en ? `Undone: ${done}/${prev.length} parts restored.` : `Đã hoàn tác: khôi phục ${done}/${prev.length} mã.`);
   };
@@ -162,9 +162,9 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
   // Louis 2026-12-27: Khai tử a whole product group from its header row in the Forecast table
   const retireGroup = (name: string, cat: string, ls: ForecastLine[]) => {
     if (!partsImport || !ls.length) return;
-    /* U72: "still selling" = not in the no-sales list, so the running month counts too (same rule as Đề xuất khai tử, U58) */
-    const quiet = new Set(plan.retire.map((r) => r.key));
-    const items = ls.map((l) => { const key = `${l.partNumber}|||${l.uom}`; return { key, partNumber: l.partNumber, selling: !quiet.has(key) }; });
+    /* U72/U76: "still selling" = own sale in the 3 base months or the running month (lastSale), whatever the lifecycle */
+    const from = plan.missedMonths[0] || "";
+    const items = ls.map((l) => ({ key: `${l.partNumber}|||${l.uom}`, partNumber: l.partNumber, selling: !!l.lastSale && l.lastSale.slice(0, 7) >= from }));
     const ps = ls.map(partOf).filter((p): p is PartRow => !!p);
     /* U73: act on the parts shown; say how many of this product the filter hides */
     const hidden = plan.lines.filter((l) => l.productName === name && catOf(l) === cat).length - ls.length;
@@ -243,7 +243,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         <button type="button" role="tab" aria-selected={alertTab === "missed"} className={alertTab === "missed" ? "active" : ""} onClick={() => setAlertTab("missed")}>{en ? "Sold, no forecast" : "Có bán nhưng không forecast"} <b>{plan.missed.length}</b></button>
         <button type="button" role="tab" aria-selected={alertTab === "retire"} className={alertTab === "retire" ? "active" : ""} onClick={() => setAlertTab("retire")}>{en ? "Proposed to discontinue" : "Đề xuất khai tử"} <b>{plan.retire.length}</b></button>
       </nav>
-      {err ? <div className="forecast-msg error">{err}</div> : null}{retireAsk ? <RetireConfirm ask={retireAsk} en={en} onClose={() => setRetireAsk(null)} /> : null}{undo ? <div className="forecast-toast retire-undo" role="status"><span>{undo.label}</span><button type="button" onClick={() => void undoRetire()}>{en ? "Undo" : "Hoàn tác"}</button><button type="button" className="x" aria-label={en ? "Close" : "Đóng"} onClick={() => setUndo(null)}>×</button></div> : null}{approveNotes.length ? <details className="forecast-notes"><summary>{en ? `Engine notes for the approved version: ${approveNotes.length}` : `Lưu ý của engine cho bản vừa duyệt: ${approveNotes.length}`}<button type="button" onClick={(e) => { e.preventDefault(); setApproveNotes([]); }} aria-label={en ? "Close" : "Đóng"}>×</button></summary><ul>{approveNotes.map((n, i) => <li key={i}>{n}</li>)}</ul></details> : null}{msg ? <div className="forecast-toast" role="status">{msg}</div> : null}
+      {err ? <div className="forecast-msg error">{err}</div> : null}{retireAsk ? <RetireConfirm ask={retireAsk} en={en} onClose={() => setRetireAsk(null)} /> : null}{undo ? <div className={`forecast-toast retire-undo${msg ? " stacked" : ""}`} role="status"><span>{undo.label}</span><button type="button" onClick={() => void undoRetire()}>{en ? "Undo" : "Hoàn tác"}</button><button type="button" className="x" aria-label={en ? "Close" : "Đóng"} onClick={() => setUndo(null)}>×</button></div> : null}{approveNotes.length ? <details className="forecast-notes"><summary>{en ? `Engine notes for the approved version: ${approveNotes.length}` : `Lưu ý của engine cho bản vừa duyệt: ${approveNotes.length}`}<button type="button" onClick={(e) => { e.preventDefault(); setApproveNotes([]); }} aria-label={en ? "Close" : "Đóng"}>×</button></summary><ul>{approveNotes.map((n, i) => <li key={i}>{n}</li>)}</ul></details> : null}{msg ? <div className="forecast-toast" role="status">{msg}</div> : null}
       {alertTab === "missed" ? <div id="fa-missed">
       {plan.missed.length ? (
           <div className="forecast-missed forecasting-panel" role="region" aria-label={en ? "Parts with sales but no forecast" : "Mã có bán nhưng không forecast"}>
@@ -331,7 +331,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
       </section>
       <section className="forecast-table-card compact">
         {settingsError ? <div className="forecast-msg error">{en ? `Forecast settings did not load (${settingsError}). The table uses default seasonality factors and cannot be approved. Reload the page.` : `Không tải được Cài đặt Forecast (${settingsError}). Bảng đang dùng hệ số mùa vụ mặc định và không duyệt được. Hãy tải lại trang.`}</div> : null}
-        {err ? <div className="forecast-msg error">{err}</div> : null}{retireAsk ? <RetireConfirm ask={retireAsk} en={en} onClose={() => setRetireAsk(null)} /> : null}{undo ? <div className="forecast-toast retire-undo" role="status"><span>{undo.label}</span><button type="button" onClick={() => void undoRetire()}>{en ? "Undo" : "Hoàn tác"}</button><button type="button" className="x" aria-label={en ? "Close" : "Đóng"} onClick={() => setUndo(null)}>×</button></div> : null}{approveNotes.length ? <details className="forecast-notes"><summary>{en ? `Engine notes for the approved version: ${approveNotes.length}` : `Lưu ý của engine cho bản vừa duyệt: ${approveNotes.length}`}<button type="button" onClick={(e) => { e.preventDefault(); setApproveNotes([]); }} aria-label={en ? "Close" : "Đóng"}>×</button></summary><ul>{approveNotes.map((n, i) => <li key={i}>{n}</li>)}</ul></details> : null}{msg ? <div className="forecast-toast" role="status">{msg}</div> : null}
+        {err ? <div className="forecast-msg error">{err}</div> : null}{retireAsk ? <RetireConfirm ask={retireAsk} en={en} onClose={() => setRetireAsk(null)} /> : null}{undo ? <div className={`forecast-toast retire-undo${msg ? " stacked" : ""}`} role="status"><span>{undo.label}</span><button type="button" onClick={() => void undoRetire()}>{en ? "Undo" : "Hoàn tác"}</button><button type="button" className="x" aria-label={en ? "Close" : "Đóng"} onClick={() => setUndo(null)}>×</button></div> : null}{approveNotes.length ? <details className="forecast-notes"><summary>{en ? `Engine notes for the approved version: ${approveNotes.length}` : `Lưu ý của engine cho bản vừa duyệt: ${approveNotes.length}`}<button type="button" onClick={(e) => { e.preventDefault(); setApproveNotes([]); }} aria-label={en ? "Close" : "Đóng"}>×</button></summary><ul>{approveNotes.map((n, i) => <li key={i}>{n}</li>)}</ul></details> : null}{msg ? <div className="forecast-toast" role="status">{msg}</div> : null}
         <div className="forecast-table-scroll">
           <table>
             <thead>

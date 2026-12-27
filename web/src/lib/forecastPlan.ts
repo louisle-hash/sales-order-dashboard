@@ -9,6 +9,8 @@ export interface ForecastLine {
   key: string; industry: string; category: string; productName: string; modelName: string; partNumber: string; description: string; uom: string;
   sizeLabel: string; sizeRank: number; sparse: boolean; discontinued: boolean; collectionBaseQty: number; sizeMix: number; mixSource: string;
   historySourceProduct?: string; historySourceApplied: boolean; cells: Cell[];
+  /** last day this part shipped (own sales only, yyyy-mm-dd; '' = never) */
+  lastSale?: string;
   /** Standard method (Louis 2026-12-27, engine seasonal_index): level of the model, how it was found, item mix over 12 months, ASP */
   level: number; method: "level3" | "croston" | "no_recent_sales"; sizeStopped: boolean; asp: number;
   /** formula inputs for the Excel export: item (or size-share) qty and model qty over the last 12 months */
@@ -133,7 +135,7 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
     return {
       key: k, industry: he.industry, category: he.category, productName: he.productName, modelName: he.modelName, partNumber: he.partNumber, description: he.description, uom: he.uom,
       sizeLabel: sz.label, sizeRank: sz.rank, sparse: selling.length < 3, discontinued: he.discontinued, collectionBaseQty: f0?.baseRunRate ?? 0, sizeMix: mix, mixSource: "last-12",
-      historySourceProduct: map?.sourceProduct, historySourceApplied: applied,
+      historySourceProduct: map?.sourceProduct, historySourceApplied: applied, lastSale: he.lastSale || "",
       level: f0?.baseRunRate ?? 0, method: f0?.method ?? "no_recent_sales", sizeStopped: !!f0?.sizeStopped, asp,
       part12: applied ? mix * model12 : q12(he), model12,
       cells: targetMonths.map((m) => ({ month: m, qty: out[m]?.qty || 0, revenue: out[m]?.revenue || 0, kind: m <= cutoff ? "actual" : "forecast" })),

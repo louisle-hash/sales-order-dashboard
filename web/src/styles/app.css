@@ -11857,3 +11857,5 @@ button svg {
 .forecast-product-subtotal .fc-group-head { gap: 10px; }
 .forecast-product-subtotal .fc-group-retire { opacity: .55; border-color: #cbd5e1; color: #9a3412; }
 tr.forecast-product-subtotal:hover .fc-group-retire, .forecast-product-subtotal .fc-group-retire:hover, .forecast-product-subtotal .fc-group-retire:focus-visible { opacity: 1; }
+/* U77: Undo toast stays visible above a newer save toast */
+.forecast-toast.retire-undo.stacked { bottom: 150px; }
