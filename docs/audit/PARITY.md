@@ -678,10 +678,21 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U90 | P1 | MỞ (bộ tính MRP) | Tồn kho linh kiện của NCC đặt theo bộ bị bỏ qua. Mẫu kiểm: có sẵn 500 áo nệm và 500 foam, chế độ linh kiện không đặt gì, chế độ theo bộ vẫn đặt đủ như khi tồn bằng 0. Nạp tồn kho xong sẽ đặt dư |
-| U91 | P1 | MỞ (bộ tính MRP) | PO linh kiện được quy đổi cho nệm theo thứ tự tên, không theo nhu cầu. Linh kiện dùng chung bị dồn hết cho nệm đứng đầu bảng chữ cái: mẫu kiểm cho A 180, B 0 dù cần A 60, B 120. Dữ liệu thật: 336 trên 385 nệm chỉ dùng linh kiện dùng chung; 362 trên 2.164 bộ quy đổi vượt cả nhu cầu 13 tháng của nệm được gán |
-| U92 | P1 | MỞ (cơ sở dữ liệu) | `save_mrp_result` lấy đơn giá và CBM từ chính sách mua của mã trên dòng; dòng theo bộ là mã nệm nên không có, giá trị PO của NCC này sẽ mất. Cần lưu giá và CBM một bộ do bộ tính đã tính |
-| U93 | P2 | MỞ (giao diện) | Định mức linh kiện được làm tròn khi hiện: 945 trên 1.604 định mức nhỏ hơn 0,5 sẽ thành "× 0 / bộ". Số linh kiện làm tròn lên theo từng nệm từng tháng nên tổng bị đội lên: tháng 4/2027 có 19 trên 145 linh kiện cao hơn nhu cầu trên 10%, có mã từ 6,68 thành 110. Nên hiện số lẻ và chỉ làm tròn ở tổng theo linh kiện |
+| U90 | P1 | ĐÃ SỬA trong mã (`4e526b0`, kiểm lần 45), chờ triển khai | Tồn kho linh kiện của NCC đặt theo bộ bị bỏ qua. Mẫu kiểm: có sẵn 500 áo nệm và 500 foam, chế độ linh kiện không đặt gì, chế độ theo bộ vẫn đặt đủ như khi tồn bằng 0. Nạp tồn kho xong sẽ đặt dư |
+| U91 | P1 | ĐÃ SỬA trong mã (`4e526b0`, kiểm lần 45), chờ triển khai | PO linh kiện được quy đổi cho nệm theo thứ tự tên, không theo nhu cầu. Linh kiện dùng chung bị dồn hết cho nệm đứng đầu bảng chữ cái: mẫu kiểm cho A 180, B 0 dù cần A 60, B 120. Dữ liệu thật: 336 trên 385 nệm chỉ dùng linh kiện dùng chung; 362 trên 2.164 bộ quy đổi vượt cả nhu cầu 13 tháng của nệm được gán |
+| U92 | P1 | ĐÃ SỬA (`2f16973`, kiểm lần 45) | `save_mrp_result` lấy đơn giá và CBM từ chính sách mua của mã trên dòng; dòng theo bộ là mã nệm nên không có, giá trị PO của NCC này sẽ mất. Cần lưu giá và CBM một bộ do bộ tính đã tính |
+| U93 | P2 | ĐÃ SỬA (`b21e7fd`, kiểm lần 45) | Định mức linh kiện được làm tròn khi hiện: 945 trên 1.604 định mức nhỏ hơn 0,5 sẽ thành "× 0 / bộ". Số linh kiện làm tròn lên theo từng nệm từng tháng nên tổng bị đội lên: tháng 4/2027 có 19 trên 145 linh kiện cao hơn nhu cầu trên 10%, có mã từ 6,68 thành 110. Nên hiện số lẻ và chỉ làm tròn ở tổng theo linh kiện |
+
+### Lần 45: đặt hàng theo bộ sau khi sửa (`4e526b0`)
+
+- U90, U91: chạy lại mẫu kiểm, tồn linh kiện đã được trừ và PO linh kiện được chia theo nhu cầu (cần A 60, B 120 thì chia 59 và 118, dư 3).
+- U92: hàm lưu kết quả trên hệ thống thật đã có đơn giá và CBM theo bộ; cả 385 nệm đều tính được giá.
+- U93: mở màn hình với dữ liệu mô phỏng, tiếng Việt, tiếng Anh, tài khoản chỉ xem, 1280 px và điện thoại: định mức hiện số lẻ, tổng linh kiện khớp tính độc lập, sửa số ở cột PO thì dòng linh kiện đổi theo, Excel có đủ trang "Parts detail" và "Parts total". Ô "Đặt theo bộ" có hỏi xác nhận, bấm Hủy thì không ghi.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U94 | P1 | MỞ (bộ tính MRP) | Linh kiện có định mức nhỏ hơn 1 không được kiểm khi tính bộ có sẵn. Có áo nệm mà thiếu foam khối thì bộ vẫn coi là đủ: foam không được đặt và không có cảnh báo. Dữ liệu thật: 101 nệm có nhu cầu rơi vào trường hợp này, 16 linh kiện |
+| U95 | P1 | MỞ (bộ tính MRP) | PO linh kiện thật bị thay bằng dòng quy đổi. Trang "Open POs" trong file gửi NCC sẽ có số PO không có thật, và cảnh báo PO quá ngày về bị mất |
 
 ## 8. Chưa kiểm tra được
 
