@@ -437,7 +437,8 @@ U31 còn lỗi vì `loadForecastSettings` (`web/src/lib/supplyCommon.ts:52`) t�
 
 | ID | Mức | Trạng thái | Vấn đề |
 |---|---|---|---|
-| U42 | P2 | LỖI (đọc mã) | Khi không tải được Cài đặt Forecast, màn Nhu cầu vật tư vẫn dùng hệ số mặc định mà không báo. Chỉ màn Forecast có thông báo |
+| U42 | P2 | ĐẠT (commit `9c2c42f`) | Khi không tải được Cài đặt Forecast, màn Nhu cầu vật tư vẫn dùng hệ số mặc định mà không báo. Chỉ màn Forecast có thông báo |
+| U43 | P2 | LỖI | Bản tiếng Anh: thông báo lỗi này ở màn Nhu cầu vật tư vẫn là tiếng Việt (màn Forecast đã có tiếng Anh) |
 
 ## 8. Chưa kiểm tra được
 
