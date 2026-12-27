@@ -11690,3 +11690,6 @@ button svg {
 .fct .cat { text-align: left; min-width: 210px; }
 .fct td.cat select { width: 100%; max-width: 230px; border: 1px solid #d8e0e8; border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; background: #fff; color: #102a43; }
 .fct td.cat select:disabled { opacity: .6; }
+.fct-export { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid #b9c7d4; border-radius: 8px; background: #fff; color: #163e6c; font-weight: 700; font-size: 13px; cursor: pointer; }
+.fct-export svg { width: 15px; height: 15px; }
+.fct-export:disabled { opacity: .5; cursor: default; }

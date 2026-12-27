@@ -2,7 +2,8 @@
 // (same calculation as the forecast-run Edge Function that MRP uses): latest complete month ÷ its factor × Part mix × target month factor.
 // Actual months are shown as they are; the running month shows actual to date. "Duyệt cho MRP" saves this forecast as a version and approves it.
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Search } from "lucide-react";
+import { CheckCircle2, FileDown, Search } from "lucide-react";
+import { forecastWorkbook } from "../../lib/forecastExcel";
 import type { SalesRow } from "../../lib/sales";
 import { savePart, type PartRow } from "../../lib/partMaster";
 import { buildForecast, type ForecastLine } from "../../lib/forecastPlan";
@@ -42,6 +43,22 @@ export default function ForecastTable({ salesRows, parts, settings, canApprove, 
   const kind = (m: string) => (m === plan.runningMonth ? "running" : m <= plan.cutoffMonth ? "actual" : "forecast");
   const fcLines = lines.filter((l) => l.cells.some((c) => c.kind === "forecast" && c.qty > 0)).length;
 
+  const [exporting, setExporting] = useState(false);
+  const exportExcel = async () => {
+    setExporting(true); setErr("");
+    try {
+      const buf = await forecastWorkbook({
+        rows: lines.map((l) => ({ partNumber: l.partNumber, description: l.description, category: partOf(l)?.declaredCategory || "", collection: l.productName, qty: Object.fromEntries(l.cells.map((c) => [c.month, c.qty])) })),
+        months: plan.targetMonths, runningMonth: plan.runningMonth, actualThrough: plan.cutoffMonth, dataThrough: plan.dataThrough, baseMonth: plan.baseMonth,
+        filter: [col !== "all" ? col : "", q.trim()].filter(Boolean).join(" · "), en: isEn(), monthLabel: mLabel,
+      });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      a.download = `Forecast_Part_Number_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    setExporting(false);
+  };
   const publish = async () => {
     setBusy(true); setErr(""); setMsg("");
     try {
@@ -77,6 +94,7 @@ export default function ForecastTable({ salesRows, parts, settings, canApprove, 
           {cols.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <small>{isEn() ? `${lines.length} parts · ${fcLines} with forecast` : `${lines.length} Part · ${fcLines} có forecast`}</small>
+        <button type="button" className="fct-export" disabled={exporting || !lines.length} onClick={() => void exportExcel()}><FileDown />{exporting ? (isEn() ? "Exporting…" : "Đang xuất…") : isEn() ? "Export Excel" : "Xuất Excel"}</button>
         <span className="fct-legend"><i className="actual" />Actual<i className="running" />{isEn() ? "Month to date" : "Tháng đang chạy"}<i className="forecast" />Forecast</span>
       </div>
       <div className="fct-scroll">
