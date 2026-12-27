@@ -113,6 +113,21 @@ export function runMrp(input: MrpInput): MrpResult {
   const months = monthRange(runMonth, addMonths(runMonth, s.horizonMonths - 1));
   const nextCycleDate = addDays(s.runDate, s.cycleDays);
   const alerts: MrpAlert[] = [];
+  // BOM rule (Louis 2026-12-27): one version → used; several → only the planner's selection; never guess.
+  for (const b of input.bomIssues ?? []) {
+    const qty = Math.ceil(b.qty - 1e-9);
+    alerts.push({
+      type: b.status === "missing" ? "missing_bom" : "bom_needs_selection",
+      severity: "high",
+      itemCode: b.itemCode,
+      supplierCode: null,
+      month: b.firstMonth,
+      qty,
+      message: b.status === "missing"
+        ? `${b.itemCode}: có forecast (${qty}) nhưng chưa có BOM, nên vật tư của mã này chưa được tính. Cần khai báo BOM.`
+        : `${b.itemCode}: có ${b.versions ?? "nhiều"} phiên bản BOM nhưng chưa chọn bản dùng cho MRP, nên vật tư của mã này (forecast ${qty}) chưa được tính. Cần chọn BOM.`,
+    });
+  }
 
   const suppliers = new Map(input.suppliers.map((x) => [x.supplierCode, x]));
 
