@@ -14,7 +14,7 @@ export interface MatRow { itemId: string; code: string; name: string; uom: strin
 export interface MrpRec {
   itemId: string; code: string; name: string; uom: string; group: string; supplierId: string; supplier: string; leadTime: number;
   isSet: boolean; inSet: boolean;
-  opening: number[]; receipts: number[]; gross: number[]; before: number[]; safety: number[]; net: number[]; planned: number[]; end: number[];
+  opening: number[]; receipts: number[]; gross: number[]; before: number[]; safety: number[]; net: number[]; planned: number[]; end: number[]; prev: number[];
   orderBy: string[]; zone: string[];
 }
 export interface FlowData {
@@ -37,7 +37,7 @@ export async function loadFlow(force = false): Promise<FlowData | null> {
   if (!force && cache?.key === key && Date.now() - cache.at < 120000) return cache.data;
   const latest = (path: string, col: string) => rest<any[]>(`${path}?select=${col}&${col}=not.is.null&order=${col}.desc&limit=1`).then((r) => String(r[0]?.[col] || "")).catch(() => "");
   const [months, items, fc, ver, inv, bx, bundle, routes, alerts, changed, sups] = await Promise.all([
-    restAll<any>(`mrp_item_month?select=item_id,supplier_id,month,zone,order_by_date,gross_demand,scheduled_receipts,projected_before_plan,net_requirement,planned_receipt,projected_end,safety_stock&mrp_run_id=eq.${run.id}&order=month.asc,id.asc`),
+    restAll<any>(`mrp_item_month?select=item_id,supplier_id,month,zone,order_by_date,gross_demand,scheduled_receipts,projected_before_plan,net_requirement,planned_receipt,projected_end,safety_stock,previous_qty&mrp_run_id=eq.${run.id}&order=month.asc,id.asc`),
     restAll<any>("item_master?select=id,item_code,item_name,base_uom,part_group,normalized_part_number&order=id.asc"),
     run.forecast_version_id ? restAll<any>(`forecast_line?select=item_id,demand_month,final_qty&version_id=eq.${run.forecast_version_id}&order=id.asc`) : Promise.resolve([]),
     run.forecast_version_id ? rest<any[]>(`forecast_version?select=version_name&id=eq.${run.forecast_version_id}`).then((r) => r[0]) : Promise.resolve(null),
@@ -110,11 +110,11 @@ export async function loadFlow(force = false): Promise<FlowData | null> {
     if (!x) {
       const it = item.get(r.item_id) || {}, sp = supOf.get(r.supplier_id) || {}, z = () => H.map(() => 0);
       x = { itemId: r.item_id, code: it.item_code || "?", name: it.item_name || "", uom: it.base_uom || "", group: it.part_group || "", supplierId: r.supplier_id || "", supplier: sp.short_name || sp.supplier_name || sp.supplier_code || "", leadTime: n(sp.lead_time_days),
-        isSet: setRoots.has(r.item_id), inSet: setParts.has(r.item_id), opening: z(), receipts: z(), gross: z(), before: z(), safety: z(), net: z(), planned: z(), end: z(), orderBy: H.map(() => ""), zone: H.map(() => "") };
+        isSet: setRoots.has(r.item_id), inSet: setParts.has(r.item_id), opening: z(), receipts: z(), gross: z(), before: z(), safety: z(), net: z(), planned: z(), end: z(), prev: z(), orderBy: H.map(() => ""), zone: H.map(() => "") };
       recMap.set(k, x);
     }
     x.receipts[i] += n(r.scheduled_receipts); x.gross[i] += n(r.gross_demand); x.before[i] += n(r.projected_before_plan);
-    x.safety[i] += n(r.safety_stock); x.net[i] += n(r.net_requirement); x.planned[i] += n(r.planned_receipt); x.end[i] += n(r.projected_end);
+    x.safety[i] += n(r.safety_stock); x.net[i] += n(r.net_requirement); x.planned[i] += n(r.planned_receipt); x.end[i] += n(r.projected_end); x.prev[i] += n(r.previous_qty);
     x.opening[i] += n(r.projected_before_plan) + n(r.gross_demand) - n(r.scheduled_receipts);
     if (n(r.planned_receipt) > 0 && r.order_by_date) x.orderBy[i] = String(r.order_by_date).slice(0, 10);
     x.zone[i] = r.zone || "";
