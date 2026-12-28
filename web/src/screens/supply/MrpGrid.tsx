@@ -167,7 +167,7 @@ function StockChart({ r, months }: { r: MrpRec; months: string[] }) {
   return (
     <div className="mg-chart">
       <header><strong>{r.code}</strong><span><i style={{ background: "#2f6da1" }} />{V("Cần đặt (nhận về)", "To order (receipt)")}</span><span><i style={{ background: "#102a43" }} />{V("Tồn cuối kỳ", "Closing stock")}</span><span><i style={{ background: "#b42318" }} />{V("Tồn trước khi đặt", "Stock before ordering")}</span><span><i style={{ background: "#d97706" }} />{V("Tồn an toàn", "Safety stock")}</span></header>
-      <svg viewBox={`0 0 ${W} ${Hh}`} preserveAspectRatio="none" role="img" aria-label={V("Biểu đồ tồn kho theo tháng", "Stock by month")}>
+      <svg viewBox={`0 0 ${W} ${Hh}`} role="img" aria-label={V("Biểu đồ tồn kho theo tháng", "Stock by month")}>
         <line x1={L} x2={W - 8} y1={y(0)} y2={y(0)} stroke="#9fb3c8" strokeWidth="1" />
         <text x={L - 6} y={y(max) + 4} textAnchor="end">{qn(max) || 0}</text>
         {min < 0 ? <text x={L - 6} y={y(min)} textAnchor="end">{qn(min)}</text> : null}
