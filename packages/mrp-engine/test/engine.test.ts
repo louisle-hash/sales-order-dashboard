@@ -467,3 +467,36 @@ test("route Havas BTP: incomplete BTP BOM flagged but planned (U130); no BOM at 
   assert.match(a.message, /thiếu Cover hoặc Foam Box/);
   assert.ok(r.alerts.some((x) => x.itemCode === "CAP-CK" && /BOM đặt BTP từ HV/.test(x.message)));
 });
+
+test("U136: components exploded from MPS = FG demand net of FG stock (earliest months first), run month prorated once", async () => {
+  const { toMrpInput } = await import("../src/loader.ts");
+  const { runMrp } = await import("../src/mrp.ts");
+  const months = ["2027-01", "2027-02", "2027-03"];
+  const input = toMrpInput({
+    parameters: { runDate: "2027-01-16", horizonMonths: 3 }, // Jan: 16 of 31 days left
+    supplierDefaults: [{ supplier_code: "ALDA", supplier_name: "Alda", lead_time_days: 30 }],
+    supplierItemPolicy: [{ supplier_code: "ALDA", item_code: "SPRING", is_preferred: true }, { supplier_code: "ALDA", item_code: "GLUE", is_preferred: true }],
+    inventory: [{ item_code: "MAT-Q", on_hand_qty: 40 }],
+    openPurchases: [], previousPlan: [],
+    forecastDemand: months.flatMap((m) => [
+      { item_code: "MAT-Q", month: m, qty: 31, demand_type: "independent", is_make: true, bom_status: "ok" },
+      // gross dependent rows from the DB: must be ignored when the explosion is given
+      { item_code: "SPRING", month: m, qty: 31, demand_type: "dependent", is_make: false, bom_status: "ok" },
+      { item_code: "GLUE", month: m, qty: 62, demand_type: "dependent", is_make: false, bom_status: "ok" },
+    ]),
+    bomExplosion: [
+      { root_item_code: "MAT-Q", component_item_code: "SPRING", qty_per_root: 1, component_is_make: false },
+      { root_item_code: "MAT-Q", component_item_code: "GLUE", qty_per_root: 2, component_is_make: false },
+      { root_item_code: "MAT-Q", component_item_code: "SEMI", qty_per_root: 1, component_is_make: true },
+    ],
+  });
+  const r = runMrp(input);
+  const g = (code: string) => r.items.find((i) => i.itemCode === code)!.months.map((m) => m.grossDemand);
+  // Jan: 31 × 16/31 = 16 ≤ stock 40 → 0; Feb: 31 − 24 left = 7; Mar: 31
+  assert.deepEqual(g("SPRING"), [0, 7, 31]);
+  assert.deepEqual(g("GLUE"), [0, 14, 62]);
+  assert.ok(!r.items.some((i) => i.itemCode === "SEMI"));
+  // stock smaller than the prorated run month: Jan remainder prorated only once
+  const r2 = runMrp(toMrpInput({ ...{ parameters: { runDate: "2027-01-16", horizonMonths: 3 } }, supplierDefaults: [{ supplier_code: "ALDA", supplier_name: "Alda", lead_time_days: 30 }], supplierItemPolicy: [{ supplier_code: "ALDA", item_code: "SPRING", is_preferred: true }], inventory: [{ item_code: "MAT-Q", on_hand_qty: 6 }], openPurchases: [], previousPlan: [], forecastDemand: months.map((m) => ({ item_code: "MAT-Q", month: m, qty: 31, demand_type: "independent", is_make: true, bom_status: "ok" })), bomExplosion: [{ root_item_code: "MAT-Q", component_item_code: "SPRING", qty_per_root: 1 }] }));
+  assert.deepEqual(r2.items.find((i) => i.itemCode === "SPRING")!.months.map((m) => m.grossDemand), [10, 31, 31]);
+});

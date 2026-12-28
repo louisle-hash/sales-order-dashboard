@@ -36,6 +36,10 @@ export interface DbRows {
   openSales?: Row[]; // v_mrp_open_sales (item_code, month, qty)
   bundlePolicy?: Row[]; // v_mrp_bundle_policy (supplier_code, root_item_code, moq_qty, pcs_per_bale)
   bundleComponents?: Row[]; // v_mrp_bundle_components (supplier_code, root_item_code, root_description, component_item_code, qty_per_root)
+  /** v_mrp_bom_explosion (root_item_code, component_item_code, qty_per_root, component_is_make): selected BOMs, all levels.
+   * When given, dependent demand is exploded here from the MPS (FG demand net of FG stock, U136) instead of
+   * taking the dependent rows of mrp_forecast_demand (which explode the gross forecast). */
+  bomExplosion?: Row[];
 }
 
 export function safetyStockFromRow(r: Row): SafetyStockPolicy | null {
@@ -128,8 +132,9 @@ export function toMrpInput(rows: DbRows): MrpInput {
   }
   const bomIssues = [...issues.values()].filter((b) => b.qty > 0);
   // U85: lines whose BOM is unusable raise only the BOM alert, they are not planned as purchases
+  const useMps = (rows.bomExplosion?.length ?? 0) > 0;
   const forecast = rows.forecastDemand
-    .filter((r) => r.is_make !== true && !BOM_BLOCKING.has(r.bom_status as string))
+    .filter((r) => r.is_make !== true && !BOM_BLOCKING.has(r.bom_status as string) && !(useMps && r.demand_type === "dependent"))
     .map((r) => ({ itemCode: str(r.item_code), month: str(r.month).slice(0, 7), qty: num(r.qty) }));
 
   const forecastAccuracy: ForecastAccuracy[] = (rows.forecastAccuracy ?? []).map((r) => ({
@@ -207,6 +212,7 @@ export function toMrpInput(rows: DbRows): MrpInput {
     b.pcsPerBale = numOrNull(r.pcs_per_bale);
   }
   const bundles = [...bundleMap.values()];
+  if (useMps) forecast.push(...explodeMps(rows, settings, inventory, openSales));
 
   return { settings, suppliers, policies, forecast, makeForecast, bundles, forecastAccuracy, openSales, inventory, openPurchases, previousPlan, bomIssues };
 }
@@ -214,4 +220,61 @@ export function toMrpInput(rows: DbRows): MrpInput {
 /** Open POs without ETA are dropped by the loader; report them so the planner can fix the data. */
 export function openPurchasesWithoutEta(rows: Row[]): Row[] {
   return rows.filter((r) => !r.eta_date && num(r.open_qty) > 0);
+}
+
+/**
+ * U136 (Louis 2026-12-28: MPS = FG forecast − FG stock, then MPS × BOM). Per finished product made from a usable BOM:
+ * monthly demand = rule(forecast, open sales) with the run month prorated like runMrp; FG stock is used for the
+ * earliest months first; the remainder × qty per root becomes the components' demand. The run-month value is
+ * divided back by the proration factor because runMrp prorates month 0 of every forecast line again.
+ * Components that are themselves made (semi-finished) are skipped: the explosion already lists their parts.
+ */
+export function explodeMps(rows: DbRows, settings: MrpSettings, inventory: { itemCode: string; onHandQty: number; allocatedQty?: number; qualityHoldQty?: number }[], openSales: { itemCode: string; month: string; qty: number }[]) {
+  const runMonth = settings.runDate.slice(0, 7);
+  const dim = new Date(Date.UTC(Number(runMonth.slice(0, 4)), Number(runMonth.slice(5, 7)), 0)).getUTCDate();
+  const frac = (dim - Number(settings.runDate.slice(8, 10)) + 1) / dim;
+  const rule = settings.demandRule ?? "max";
+  const fc = new Map<string, Map<string, number>>();
+  for (const r of rows.forecastDemand) {
+    if (r.is_make !== true || r.demand_type === "dependent" || BOM_BLOCKING.has(r.bom_status as string)) continue;
+    const code = str(r.item_code), m = str(r.month).slice(0, 7);
+    if (m < runMonth) continue;
+    const mm = fc.get(code) ?? new Map<string, number>();
+    mm.set(m, (mm.get(m) ?? 0) + num(r.qty));
+    fc.set(code, mm);
+  }
+  const so = new Map<string, number>();
+  for (const o of openSales) if (fc.has(o.itemCode)) so.set(`${o.itemCode}|${o.month}`, (so.get(`${o.itemCode}|${o.month}`) ?? 0) + o.qty);
+  const stock = new Map<string, number>();
+  for (const i of inventory) if (fc.has(i.itemCode)) stock.set(i.itemCode, (stock.get(i.itemCode) ?? 0) + i.onHandQty - (i.allocatedQty ?? 0) - (i.qualityHoldQty ?? 0));
+  const comps = new Map<string, { itemCode: string; qtyPer: number }[]>();
+  for (const r of rows.bomExplosion ?? []) {
+    if (r.component_is_make === true) continue;
+    const root = str(r.root_item_code);
+    if (!fc.has(root)) continue;
+    const list = comps.get(root) ?? [];
+    const code = str(r.component_item_code);
+    const same = list.find((c) => c.itemCode === code);
+    if (same) same.qtyPer += num(r.qty_per_root);
+    else list.push({ itemCode: code, qtyPer: num(r.qty_per_root) });
+    comps.set(root, list);
+  }
+  const out: { itemCode: string; month: string; qty: number }[] = [];
+  for (const [root, mm] of fc) {
+    const list = comps.get(root);
+    if (!list?.length) continue;
+    let left = Math.max(0, stock.get(root) ?? 0);
+    for (const m of [...mm.keys()].sort()) {
+      const f = (mm.get(m) ?? 0) * (m === runMonth ? frac : 1);
+      const o = so.get(`${root}|${m}`) ?? 0;
+      let g = rule === "max" ? Math.max(f, o) : f + o;
+      const use = Math.min(left, g);
+      left -= use;
+      g -= use;
+      if (g <= 1e-9) continue;
+      const mps = m === runMonth && frac > 0 ? g / frac : g;
+      for (const c of list) out.push({ itemCode: c.itemCode, month: m, qty: Math.round(mps * c.qtyPer * 1e6) / 1e6 });
+    }
+  }
+  return out;
 }

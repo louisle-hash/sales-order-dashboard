@@ -25,14 +25,14 @@ export default function MrpWorkspace() {
   const [tab, setTabState] = useState<Tab>(tabFromHash);
   const [data, setData] = useState<FlowData | null>(null), [loading, setLoading] = useState(true), [err, setErr] = useState("");
   const [reload, setReload] = useState(0);
-  useEffect(() => { const f = () => setTabState(tabFromHash()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  useEffect(() => { const f = () => setTabState(tabFromHash()); addEventListener("hashchange", f); addEventListener("popstate", f); return () => { removeEventListener("hashchange", f); removeEventListener("popstate", f); }; }, []);
   useEffect(() => {
     let alive = true; setLoading(true); setErr("");
     loadFlow(reload > 0).then((d) => alive && setData(d)).catch((e) => alive && setErr(e instanceof Error ? e.message : String(e))).finally(() => alive && setLoading(false));
     return () => { alive = false; };
   }, [reload]);
   useEffect(() => { const f = () => setReload((r) => r + 1); addEventListener("planning-data-changed", f); addEventListener("plan-run-finished", f); return () => { removeEventListener("planning-data-changed", f); removeEventListener("plan-run-finished", f); }; }, []);
-  const setTab = (t: Tab) => { setTabState(t); history.replaceState(null, "", `#/mrp/${t}`); };
+  const setTab = (t: Tab) => { if (t === tab) return; setTabState(t); history.pushState(null, "", `#/mrp/${t}`); }; // U140: Back returns to the previous tab
 
   const k = useMemo(() => {
     if (!data) return null;
@@ -78,6 +78,9 @@ export default function MrpWorkspace() {
         <button type="button" role="tab" aria-selected={tab === "policy"} className={`minor ${tab === "policy" ? "active" : ""}`} onClick={() => setTab("policy")}><Settings2 />{V("Lead time & chính sách NCC", "Lead time & supplier policy")}</button>
         <button type="button" role="tab" aria-selected={tab === "import"} className={`minor ${tab === "import" ? "active" : ""}`} onClick={() => setTab("import")}><FileSpreadsheet />{V("Nạp Excel", "Excel import")}</button>
       </nav>
+      {data?.stale.length && !PLAN_ROUTE[tab] ? (
+        <div className="mrp-warn mrp-stale"><TriangleAlert /><span>{V(`${data.stale.map((s) => ({ bom: "BOM", route: "phương thức sản xuất", stock: "tồn kho" }[s])).join(", ")} đã đổi sau lần chạy MRP ngày ${dmy(data.runDate)}. Số MPS / nhu cầu dưới đây dùng dữ liệu mới nhất, còn bước Tính toán vẫn theo lần chạy cũ: hãy chạy lại MRP.`, `${data.stale.map((s) => ({ bom: "BOM", route: "production route", stock: "stock" }[s])).join(", ")} changed after the MRP run of ${dmy(data.runDate)}. MPS / demand below use the latest data while the calculation still follows the old run: re-run MRP.`)}</span><a href="#/mrp/calc" onClick={(e) => { e.preventDefault(); setTab("calc"); }}>{V("Chạy lại MRP", "Re-run MRP")}</a></div>
+      ) : null}
       {PLAN_ROUTE[tab] ? <PlanPage id={PLAN_ROUTE[tab]!} /> : (
         <>
           {err ? <div className="demand-message error"><TriangleAlert />{err}</div> : null}
@@ -142,10 +145,10 @@ function MpsTab({ data }: { data: FlowData }) {
 }
 
 function DemandTab({ data }: { data: FlowData }) {
-  const [q, setQ] = useState(""), [group, setGroup] = useState("all"), [open, setOpen] = useState("");
+  const [q, setQ] = useState(""), [group, setGroup] = useState("all"), [open, setOpen] = useState(""), [noSup, setNoSup] = useState(false);
   const Q = q.trim().toUpperCase();
   const groupsAll = useMemo(() => [...new Set(data.mats.map((m) => m.group || "—"))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [data.mats]);
-  const rows = data.mats.filter((m) => (group === "all" || (m.group || "—") === group) && (!Q || `${m.code} ${m.name} ${m.group} ${m.pegs.map((p) => p.fgCode).join(" ")}`.toUpperCase().includes(Q)));
+  const rows = data.mats.filter((m) => (!noSup || m.noSupplier) && (group === "all" || (m.group || "—") === group) && (!Q || `${m.code} ${m.name} ${m.group} ${m.pegs.map((p) => p.fgCode).join(" ")}`.toUpperCase().includes(Q)));
   const grouped = useMemo(() => { const m = new Map<string, MatRow[]>(); for (const r of rows) { const k = r.group || "—"; m.set(k, [...(m.get(k) || []), r]); } return [...m]; }, [rows]);
   const H = data.months;
   return (
@@ -158,6 +161,7 @@ function DemandTab({ data }: { data: FlowData }) {
       <div className="mrp-filters">
         <label className="demand-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={V("Tìm NVL hoặc thành phẩm…", "Search material or FG…")} /></label>
         <select value={group} onChange={(e) => setGroup(e.target.value)}><option value="all">{V("Tất cả nhóm", "All groups")}</option>{groupsAll.map((g) => <option key={g} value={g}>{g}</option>)}</select>
+        <label className="mrp-check"><input type="checkbox" checked={noSup} onChange={(e) => setNoSup(e.target.checked)} />{V(`Chưa có NCC (${data.mats.filter((m) => m.noSupplier).length})`, `No supplier (${data.mats.filter((m) => m.noSupplier).length})`)}</label>
         <small className="mrp-note">{V(`${rows.length} mã NVL`, `${rows.length} materials`)}</small>
       </div>
       <div className="demand-table-scroll">
@@ -165,15 +169,15 @@ function DemandTab({ data }: { data: FlowData }) {
           <thead><tr><th>{V("Nhóm", "Group")}</th><th>{V("Mã NVL", "Material")}</th><th>UOM</th>{H.map((m) => <th key={m} className="forecast">{mHead(m)}</th>)}<th className="num">{V("Tổng", "Total")}</th></tr></thead>
           <tbody>
             {grouped.flatMap(([g, ms]) => {
-              const tot = H.map((_, i) => sum(ms.map((m) => m.demand[i])));
+              const tot = H.map((_, i) => sum(ms.map((m) => m.demand[i]))), uoms = new Set(ms.map((m) => m.uom)), one = uoms.size === 1; // U138: never add yd to ea
               return [
-                <tr key={`g-${g}`} className="demand-group-row"><td colSpan={3}><strong>{g}</strong><small>{ms.length} {V("mã", "items")}</small></td>{tot.map((t, i) => <td key={i}>{qd(t)}</td>)}<td>{qd(sum(tot))}</td></tr>,
+                <tr key={`g-${g}`} className="demand-group-row"><td colSpan={2}><strong>{g}</strong><small>{ms.length} {V("mã", "items")}</small></td><td>{one ? [...uoms][0] : <small title={[...uoms].join(", ")}>{V("nhiều ĐVT", "mixed UOM")}</small>}</td>{tot.map((t, i) => <td key={i}>{one ? qd(t) : ""}</td>)}<td>{one ? qd(sum(tot)) : ""}</td></tr>,
                 ...ms.flatMap((m) => {
                   const isOpen = open === m.itemId;
                   return [
                     <tr key={m.itemId} className={isOpen ? "expanded" : ""}>
                       <td>{m.group}</td>
-                      <td><button type="button" className="demand-part-toggle" onClick={() => setOpen(isOpen ? "" : m.itemId)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{m.code}{m.inSet ? <em className="mrp-tag">{V("trong bộ Havas", "in Havas set")}</em> : null}</strong><small>{m.name}</small></span></button></td>
+                      <td><button type="button" className="demand-part-toggle" onClick={() => setOpen(isOpen ? "" : m.itemId)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{m.code}{m.inSet ? <em className="mrp-tag">{V("trong bộ Havas", "in Havas set")}</em> : null}{m.noSupplier ? <em className="mrp-tag red" title={V("Chưa có NCC nên bước Tính toán MRP bỏ qua mã này. Khai báo NCC ở tab Lead time & chính sách NCC.", "No supplier, so the MRP calculation skips it. Set one in Lead time & supplier policy.")}>{V("Chưa có NCC", "No supplier")}</em> : null}</strong><small>{m.name}</small></span></button></td>
                       <td>{m.uom}</td>
                       {m.demand.map((v, i) => <td key={i} className="forecast">{qd(v)}</td>)}
                       <td><strong>{qd(sum(m.demand))}</strong></td>
