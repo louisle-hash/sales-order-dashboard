@@ -128,6 +128,9 @@ export async function signOut() {
     /* ignore */
   }
   writeSession(null);
+  /* U174: data copied into this browser (supply cache, sales rows with prices) does not outlive the session */
+  try { for (const name of ["as-supply-cache", "as-sales-cache"]) indexedDB.deleteDatabase(name); } catch { /* ignore */ }
+  window.dispatchEvent(new Event("american-star-signed-out"));
 }
 
 export class ApiError extends Error {

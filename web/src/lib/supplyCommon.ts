@@ -20,9 +20,17 @@ export const modelOf = (s: string) => modelFromPart(s);
 import { sizeOf as sizeOfEng, modelFromName as modelFromNameEng } from "../../../packages/mrp-engine/src/salesHistory.ts"; // one shared rule with forecast-run (U66)
 export const sizeOf = sizeOfEng;
 /** Louis 2026-12-28: items that carry a size sort by model, then size ascending (Twin → TXL → Full → FXL → Queen → King → Cal King → Split), then code. Items without a size keep code order. */
+const sizeKeys = new Map<string, { base: string; rank: number }>();
+/** U167: the size and model come from the code when the code carries a size (descriptions are less regular), else from the name. Cached per item. */
 export function sizeKey(code: string, name?: string) {
-  const r = sizeOfEng(`${code || ""} ${name || ""}`).rank;
-  return { base: r < 90 ? modelFromNameEng(name || code) || String(code || "").toUpperCase() : String(code || "").toUpperCase(), rank: r };
+  const ck = `${code || ""}\u0001${name || ""}`, hit = sizeKeys.get(ck); if (hit) return hit;
+  const c = String(code || ""), fromCode = sizeOfEng(c).rank;
+  let out: { base: string; rank: number };
+  if (fromCode < 90) out = { base: modelFromNameEng(c) || c.toUpperCase(), rank: fromCode };
+  else { const r = sizeOfEng(name || "").rank; out = { base: r < 90 ? modelFromNameEng(name || "") || c.toUpperCase() : c.toUpperCase(), rank: r }; }
+  if (sizeKeys.size > 20000) sizeKeys.clear();
+  sizeKeys.set(ck, out);
+  return out;
 }
 const cmpTxt = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 export function cmpBySize(a: { code: string; name?: string }, b: { code: string; name?: string }) {

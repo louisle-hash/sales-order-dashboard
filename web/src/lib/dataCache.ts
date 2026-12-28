@@ -8,6 +8,8 @@ import { isMissingRelation, readSession, rest } from "./supabase";
 /* ---------------------------------------------------------------- change markers */
 export type Marks = Record<string, string>;
 let marks: { at: number; p: Promise<Marks> } | null = null;
+/* U173: results also depend on the app's own formulas, so a new build starts a fresh cache */
+const BUILD = typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev";
 let noRpc = false;
 const MARKS_TTL = 15000; // one check serves every screen opened within 15 s
 
@@ -58,12 +60,17 @@ export async function stampOf(deps: string[], force = false) {
 /* Data saved from this app (imports, BOM choice, MRP run, plan edits): next check reads fresh markers. */
 addEventListener("planning-data-changed", () => { marks = null; });
 addEventListener("plan-run-finished", () => { marks = null; });
+addEventListener("american-star-signed-out", () => { mem.clear(); marks = null; });
 
 /* ---------------------------------------------------------------- browser storage */
 const DB = "as-supply-cache", STORE = "datasets", VER = 1;
+let swept = false;
 function idb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
-  return new Promise((ok) => { try { const r = indexedDB.open(DB, VER); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); } });
+  return new Promise((ok) => { try { const r = indexedDB.open(DB, VER); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => {
+    const db = r.result;
+    if (!swept) { swept = true; try { const st = db.transaction(STORE, "readwrite").objectStore(STORE), q = st.getAllKeys(); q.onsuccess = () => { for (const k of q.result) if (typeof k === "string" && !k.startsWith(`${BUILD}|`)) st.delete(k); }; } catch { /* ignore */ } } // older builds
+    ok(db); }; r.onerror = () => ok(null); } catch { ok(null); } });
 }
 async function idbGet<T>(key: string): Promise<T | null> {
   const db = await idb(); if (!db) return null;
@@ -73,7 +80,7 @@ async function idbPut(key: string, value: unknown) {
   const db = await idb(); if (!db) return;
   const dated = /^(.*\|)\d{4}-\d{2}-\d{2}$/.exec(key); // daily keys: drop earlier days of the same dataset
   await new Promise<void>((ok) => { try { const t = db.transaction(STORE, "readwrite"), st = t.objectStore(STORE);
-    if (dated) { const r = st.getAllKeys(); r.onsuccess = () => { for (const k of r.result) if (typeof k === "string" && k !== key && k.startsWith(dated[1])) st.delete(k); }; }
+    if (dated) { const r = st.getAllKeys(); r.onsuccess = () => { for (const k of r.result) if (typeof k === "string" && k !== key && k.slice(k.indexOf("|") + 1).startsWith(dated[1].slice(dated[1].indexOf("|") + 1))) st.delete(k); }; }
     st.put(value, key); t.oncomplete = () => ok(); t.onerror = () => ok(); t.onabort = () => ok(); } catch { ok(); } });
   db.close();
 }
@@ -82,7 +89,7 @@ async function idbPut(key: string, value: unknown) {
 interface Entry<T> { stamp: string; at: number; data: T }
 const mem = new Map<string, Entry<unknown>>();
 const inflight = new Map<string, Promise<unknown>>();
-const userKey = (key: string) => `${readSession()?.user?.id || "anon"}|${key}`;
+const userKey = (key: string) => `${BUILD}|${readSession()?.user?.id || "anon"}|${key}`;
 
 /** Cached data of a dataset, if this tab already has it (no network). */
 export function peekCached<T>(key: string): T | undefined { return mem.get(userKey(key))?.data as T | undefined; }
@@ -93,14 +100,18 @@ export async function storedCached<T>(key: string): Promise<T | undefined> {
   return undefined;
 }
 /** Data that matches the current markers: cached if unchanged, otherwise loaded and saved. */
-export async function cachedLoad<T>(key: string, deps: string[], loader: () => Promise<T>, opt: { persist?: boolean; force?: boolean } = {}): Promise<T> {
+/** Passed to loaders: wrap a fallback value so a failed side read marks the result as partial (U170: partial results are shown but never cached). */
+export interface LoadCtx { soft: <V>(fallback: V) => () => V; failed: boolean }
+export async function cachedLoad<T>(key: string, deps: string[], loader: (ctx: LoadCtx) => Promise<T>, opt: { persist?: boolean; force?: boolean } = {}): Promise<T> {
   const k = userKey(key);
   const run = async () => {
     const stamp = await stampOf(deps, opt.force).catch(() => "");
     let e = mem.get(k) as Entry<T> | undefined;
     if (!e && opt.persist !== false) { const s = await idbGet<Entry<T>>(k); if (s) { e = s; mem.set(k, s); } }
     if (e && stamp && e.stamp === stamp && !opt.force) return e.data;
-    const data = await loader();
+    const ctx: LoadCtx = { failed: false, soft: (v) => () => { ctx.failed = true; return v; } };
+    const data = await loader(ctx);
+    if (ctx.failed || !stamp) { mem.delete(k); return data; } /* shown once, read again next time */
     const ne = { stamp, at: Date.now(), data };
     mem.set(k, ne);
     if (opt.persist !== false) void idbPut(k, ne).catch(() => undefined);
@@ -117,6 +128,13 @@ export async function readStored<T>(key: string): Promise<{ stamp: string; data:
 }
 export function writeStored(key: string, stamp: string, data: unknown) {
   const k = userKey(key), e = { stamp, at: Date.now(), data }; mem.set(k, e); void idbPut(k, e).catch(() => undefined);
+}
+/** U174: sign-out removes every cached dataset from this browser. */
+export async function clearAllCached() {
+  mem.clear(); marks = null;
+  const db = await idb(); if (!db) return;
+  await new Promise<void>((ok) => { try { const t = db.transaction(STORE, "readwrite"); t.objectStore(STORE).clear(); t.oncomplete = () => ok(); t.onerror = () => ok(); } catch { ok(); } });
+  db.close();
 }
 /** Forget one dataset (after a save that changes it). */
 export function dropCached(key: string) { mem.delete(userKey(key)); }

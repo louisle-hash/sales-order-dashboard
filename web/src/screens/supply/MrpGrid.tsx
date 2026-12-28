@@ -37,6 +37,8 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
   // Louis 2026-12-28 09:48: Havas BTP sets (ordered per mattress) and general suppliers (ordered per material) are separate screens.
   const btp = scope === "btp";
   const pickRef = useRef<HTMLDetailsElement>(null);
+  /* U163: the menu opens toward the side with room inside the card */
+  const placeMenu = () => { const d = pickRef.current, m = d?.querySelector<HTMLElement>(".mg-rowmenu"); if (!d?.open || !m) return; const card = d.closest(".mrp-card") || document.body, cr = card.getBoundingClientRect(), dr = d.getBoundingClientRect(); m.style.left = "0"; m.style.right = "auto"; const w = m.offsetWidth; if (dr.left + w > cr.right - 8) { m.style.left = "auto"; m.style.right = "0"; if (dr.right - w < cr.left + 8) { m.style.right = "auto"; m.style.left = `${Math.round(cr.left + 8 - dr.left)}px`; } } };
   useEffect(() => { const h = (e: MouseEvent) => { const d = pickRef.current; if (d?.open && !d.contains(e.target as Node)) d.open = false; }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, []);
   const pool = useMemo(() => data.recs.filter((r) => r.isSet === btp), [data.recs, btp]);
   const H = data.months;
@@ -104,7 +106,7 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
         <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label={V("Lọc", "Filter")}><option value="all">{by === "supplier" ? V("Tất cả NCC", "All suppliers") : V("Tất cả nhóm", "All groups")}</option>{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         <label className="mrp-check"><input type="checkbox" checked={onlyOrder} onChange={(e) => setOnlyOrder(e.target.checked)} />{V(`Cần đặt (${toOrder})`, `To order (${toOrder})`)}</label>
         {btp ? null : <label className="mrp-check"><input type="checkbox" checked={noSup} onChange={(e) => setNoSup(e.target.checked)} />{V(`Chưa có NCC (${orphans.length})`, `No supplier (${orphans.length})`)}</label>}
-        <details className="mg-rowpick" ref={pickRef} onKeyDown={(e) => { if (e.key === "Escape" && pickRef.current?.open) { pickRef.current.open = false; pickRef.current.querySelector("summary")?.focus(); } }}>
+        <details className="mg-rowpick" ref={pickRef} onToggle={placeMenu} onKeyDown={(e) => { if (e.key === "Escape" && pickRef.current?.open) { pickRef.current.open = false; pickRef.current.querySelector("summary")?.focus(); } }}>
           <summary>{V(`Hiện mục (${rows.length}/${ROWS.length})`, `Rows (${rows.length}/${ROWS.length})`)}</summary>
           <div className="mg-rowmenu" role="group" aria-label={V("Chọn mục hiển thị", "Rows to show")}>
             {ROWS.map((r) => <label key={r.k} title={V(...r.tip)}><input type="checkbox" checked={shown.includes(r.k)} onChange={() => toggle(r.k)} />{V(r.vi, r.en)}</label>)}
