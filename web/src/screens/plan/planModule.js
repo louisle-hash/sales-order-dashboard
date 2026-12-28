@@ -654,7 +654,7 @@ function vLt() {
   ${P.suppliers.length ? `<div class="table-wrap" style="max-height:560px"><table><thead><tr><th>Nhà cung cấp</th><th>Mã</th><th class="num">Lead time (ngày)</th><th>PO cho tháng</th><th>Hạn đặt PO</th><th class="num">Số mã</th><th title="${V("Đặt theo bộ: kế hoạch gửi NCC tính theo nệm (bộ), linh kiện xem ở dòng con", "Order by set: the plan sent to this supplier counts mattresses (sets); parts show as sub-rows")}">${V("Đặt theo bộ", "Order by set")}</th></tr></thead><tbody>${sups.map((s) => { const lt = Number(s.lead_time_days) || 0, r = lt ? poFor(lt) : null; return `<tr><td><b>${esc(s.supplier_name)}</b>${s.source_vendor_name && s.source_vendor_name !== s.supplier_name ? `<br><span class="muted">${esc(s.source_vendor_name)}</span>` : ""}</td><td class="muted">${esc(s.supplier_code)}</td><td class="num">${can.edit() ? `<input class="lt-in" type="number" min="0" max="730" data-lt="${esc(s.id)}" value="${lt}" aria-label="Lead time ${esc(s.supplier_name)}">` : lt}</td><td>${r ? mlabL(r.month) : '<span class="pill red">Chưa có lead time</span>'}</td><td>${r ? dmy(r.ob) : "—"}</td><td class="num">${P.policies.filter((x) => x.supplier_id === s.id).length}</td><td><label class="check-row"><input type="checkbox" data-omode="${esc(s.id)}" ${s.order_mode === "bundle" ? "checked" : ""} ${can.edit() ? "" : "disabled"} aria-label="${V("Đặt theo bộ", "Order by set")} ${esc(s.supplier_name)}">${s.order_mode === "bundle" ? V("Theo bộ", "By set") : V("Theo linh kiện", "By part")}</label></td></tr>`; }).join("")}</tbody></table></div>`
     : `<div class="empty-state"><h3>Chưa có nhà cung cấp</h3><p>Danh sách NCC được tạo từ file PO (tên vendor trong Fishbowl) hoặc file mẫu nạp dữ liệu MRP. Sau khi có NCC, anh khai báo lead time ở đây.</p></div>`}</section>
   <section class="panel"><div class="panel-head"><div><h2>Chính sách theo mã hàng</h2><p>${P.policies.length} dòng · trống = dùng lead time của NCC</p></div></div>
-  ${P.policies.length ? `<div class="table-wrap" style="max-height:460px"><table><thead><tr><th>Mã hàng</th><th>NCC</th><th>Mã NCC</th><th class="num">LT riêng</th><th class="num">MOQ</th><th class="num">Bội số</th><th class="num">Tồn an toàn</th><th class="num">m³/sp</th><th class="num">Giá mua</th></tr></thead><tbody>${P.policies.map((x) => `<tr><td>${esc(x.item?.item_code)}</td><td>${esc(supName[x.supplier_id] || "")}</td><td class="muted">${esc(x.supplier_item_code || "")}</td><td class="num">${x.lead_time_days_override ?? '<span class="muted">—</span>'}</td><td class="num">${n0(x.moq_qty)}</td><td class="num">${n0(x.order_multiple)}</td><td class="num">${n0(x.safety_stock_qty)}</td><td class="num">${x.unit_cbm ?? "—"}</td><td class="num">${x.unit_cost != null ? usd(x.unit_cost) : "—"}</td></tr>`).join("")}</tbody></table></div>`
+  ${P.policies.length ? `<div class="table-wrap" style="max-height:460px"><table class="pol-table"><thead><tr><th>Mã hàng</th><th>NCC</th><th>Mã NCC</th><th class="num">LT riêng</th><th class="num">MOQ</th><th class="num">Bội số</th><th class="num">Tồn an toàn</th><th class="num">m³/sp</th><th class="num">Giá mua</th></tr></thead><tbody>${P.policies.map((x) => `<tr><td>${esc(x.item?.item_code)}</td><td>${esc(supName[x.supplier_id] || "")}</td><td class="muted">${esc(x.supplier_item_code || "")}</td><td class="num">${x.lead_time_days_override ?? '<span class="muted">—</span>'}</td><td class="num">${n0(x.moq_qty)}</td><td class="num">${n0(x.order_multiple)}</td><td class="num">${n0(x.safety_stock_qty)}</td><td class="num">${x.unit_cbm ?? "—"}</td><td class="num">${x.unit_cost != null ? usd(x.unit_cost) : "—"}</td></tr>`).join("")}</tbody></table></div>`
     : `<p class="note">Chưa có chính sách theo mã hàng.</p>`}</section>`;
 }
 
@@ -1005,7 +1005,7 @@ async function loadAll() {
     if (!S.profile) await loadProfile();
     const [fresh, plan, stamp] = await Promise.all([loadFreshness(), loadPlanning(), planStamp(true)]);
     if (my !== S.loadSeq) return; /* a newer load started: keep its result */
-    S.data = { fresh, plan }; S.loadedAt = Date.now(); S.stamp = stamp; S.checked = true; S.keepRows = new Set();
+    S.data = { fresh, plan }; S.loadedAt = Date.now(); S.stamp = plan?.partial ? "" : stamp; S.checked = true; S.keepRows = new Set();
     try { if (!S.data.plan?.partial) writeStored("plan", stamp, S.data); } catch { /* not storable: memory only */ }
     srcNote();
   } catch (e) { if (my !== S.loadSeq) return; S.err = friendly(e); }
@@ -1017,17 +1017,17 @@ async function loadAll() {
 async function refreshQuiet(force = false) {
   if (S.loading || !S.data) return;
   S.loading = true; setChecking(true);
-  const r0 = S.rev, seq = S.loadSeq;
+  const r0 = S.rev, seq = S.loadSeq, wasChecked = S.checked;
   try {
     const stamp = await planStamp(force);
     if (!force && stamp && stamp === S.stamp) { if (!S.checked) { S.checked = true; if (HOST && HOST.isConnected) route(); } return; } /* nothing changed: keep what is shown */
     const [fresh, plan] = await Promise.all([loadFreshness(), loadPlanning()]);
     if (!S.data || S.rev !== r0 || S.loadSeq !== seq) return; /* U117/U118: something was saved or reloaded meanwhile: drop this older read */
-    S.data = { ...S.data, fresh, plan }; S.loadedAt = Date.now(); S.stamp = stamp; S.checked = true; S.keepRows = new Set();
+    S.data = { ...S.data, fresh, plan }; S.loadedAt = Date.now(); S.stamp = plan?.partial ? "" : stamp; S.checked = true; S.keepRows = new Set();
     try { if (!S.data.plan?.partial) writeStored("plan", stamp, S.data); } catch { /* memory only */ }
     srcNote();
     const a = document.activeElement, v = $("view");
-    if (!(v && a && v.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) route();
+    if (!wasChecked || !(v && a && v.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName))) route(); /* U176: always redraw once the first check ends */
     window.dispatchEvent(new CustomEvent("plan-data-loaded"));
   } catch (e) { if (force || !S.checked) toast(V(`Không kiểm tra được dữ liệu mới (${friendly(e)}). Đang hiện bản đã tải trước đó.`, `Could not check for new data (${friendly(e)}). Showing the data loaded earlier.`)); } finally { S.loading = false; setChecking(false); }
 }
