@@ -5,7 +5,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Calculator, Factory, FileSpreadsheet, Layers, PackageMinus, RefreshCw, Search, Send, Settings2, TrendingUp, TriangleAlert } from "lucide-react";
 import PlanPage from "../plan/PlanPage";
-import MrpGrid from "./MrpGrid";
+import MrpGrid, { RunMrpBar } from "./MrpGrid";
 import { isEn, monShort } from "../../lib/i18n";
 import { loadFlow, sum, type FgRow, type FlowData } from "../../lib/mrpFlow";
 
@@ -90,7 +90,7 @@ export default function MrpWorkspace({ page = "mrp" }: { page?: WsPage }) {
         <>
           {err ? <div className="demand-message error"><TriangleAlert />{err}</div> : null}
           {loading && !data ? <div className="demand-empty"><RefreshCw className="spin" /><strong>{V("Đang tải kết quả MRP…", "Loading the MRP result…")}</strong></div> : null}
-          {!loading && !data && !err ? <div className="demand-empty"><Calculator /><strong>{V("Chưa có lần chạy MRP hoàn tất", "No completed MRP run yet")}</strong><span>{V("Mở bước 3. Tính toán MRP để chạy.", "Open step 3, MRP calculation, to run it.")}</span></div> : null}
+          {!loading && !data && !err ? <div className="demand-empty"><Calculator /><strong>{V("Chưa có lần chạy MRP hoàn tất", "No completed MRP run yet")}</strong><span>{V("Bấm Chạy MRP để tính.", "Press Run MRP to calculate.")}</span><RunMrpBar onRan={() => setReload((r) => r + 1)} /></div> : null}
           {data && tab === "mps" ? <MpsTab data={data} /> : null}
           {data && tab === "demand" && data.noBom.length ? <div className="mrp-warn"><TriangleAlert /><span>{V(`${data.noBom.length} thành phẩm có MPS nhưng chưa có BOM nên chưa tính được NVL: `, `${data.noBom.length} FG with MPS have no BOM, so their materials are not counted: `)}{data.noBom.slice(0, 8).map((f) => f.code).join(", ")}{data.noBom.length > 8 ? "…" : ""}</span><a href="#/bom">{V("Mở BOM", "Open BOM")}</a></div> : null}
           {data && tab === "demand" ? <MrpGrid data={data} onRan={() => setReload((r) => r + 1)} /> : null}

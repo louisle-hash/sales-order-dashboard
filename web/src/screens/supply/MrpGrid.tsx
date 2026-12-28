@@ -16,7 +16,7 @@ const mHead = (m: string) => (isEn() ? `${monShort(Number(m.slice(5, 7)))} ${m.s
 const dm = (d: string) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "");
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-type Key = "opening" | "receipts" | "gross" | "before" | "safety" | "net" | "planned" | "orderBy" | "end";
+type Key = "opening" | "receipts" | "gross" | "before" | "safety" | "net" | "planned" | "orderBy" | "end" | "prev";
 const ROWS: { k: Key; vi: string; en: string; tip: [string, string]; total: "sum" | "first" | "last" | "none" }[] = [
   { k: "opening", vi: "Tồn đầu kỳ", en: "Opening stock", tip: ["Tồn đầu tháng (tháng đầu = tồn kho hiện tại)", "Stock at the start of the month (first month = current stock)"], total: "first" },
   { k: "receipts", vi: "Hàng đang về", en: "On the way", tip: ["PO đang mở dự kiến về trong tháng", "Open POs due in the month"], total: "sum" },
@@ -26,6 +26,7 @@ const ROWS: { k: Key; vi: string; en: string; tip: [string, string]; total: "sum
   { k: "net", vi: "Nhu cầu thuần", en: "Net requirement", tip: ["Lượng thiếu cần bù (sau tồn và hàng đang về)", "Shortfall to cover after stock and receipts"], total: "sum" },
   { k: "planned", vi: "Cần đặt (nhận về)", en: "To order (receipt)", tip: ["Lượng đặt hàng cần về trong tháng, đã áp MOQ / bội số", "Order quantity to arrive in the month, after MOQ / multiples"], total: "sum" },
   { k: "orderBy", vi: "Ngày phải đặt", en: "Order by", tip: ["Hạn đặt hàng = ngày cần hàng − lead time NCC", "Order-by date = need date − supplier lead time"], total: "none" },
+  { k: "prev", vi: "Cần đặt kỳ trước", en: "Last cycle's order", tip: ["Lượng cần đặt của lần chạy MRP trước, để so sánh", "Quantity to order in the previous MRP run, for comparison"], total: "sum" },
   { k: "end", vi: "Tồn cuối kỳ", en: "Closing stock", tip: ["Tồn cuối tháng sau khi nhận hàng đã đặt", "Stock at month end after planned receipts"], total: "last" },
 ];
 const DEFAULT: Key[] = ["opening", "receipts", "gross", "before", "planned", "orderBy", "end"];
@@ -36,8 +37,6 @@ export default function MrpGrid({ data, onRan }: { data: FlowData; onRan: () => 
   const [shown, setShown] = useState<Key[]>(() => { try { const v = JSON.parse(localStorage.getItem("mrp-grid-rows") || "null"); return Array.isArray(v) && v.length ? v : DEFAULT; } catch { return DEFAULT; } });
   const [q, setQ] = useState(""), [by, setBy] = useState<"supplier" | "group">("supplier"), [pick, setPick] = useState("all");
   const [onlyOrder, setOnlyOrder] = useState(false), [noSup, setNoSup] = useState(false), [open, setOpen] = useState(""), [limit, setLimit] = useState(PAGE);
-  const [canRun, setCanRun] = useState(false), [runDate, setRunDate] = useState(todayIso()), [running, setRunning] = useState(false), [msg, setMsg] = useState("");
-  useEffect(() => { void canRunMrp().then(setCanRun).catch(() => setCanRun(false)); }, []);
   useEffect(() => { localStorage.setItem("mrp-grid-rows", JSON.stringify(shown)); }, [shown]);
   useEffect(() => setLimit(PAGE), [q, by, pick, onlyOrder, noSup]);
   const rows = ROWS.filter((r) => shown.includes(r.k));
@@ -49,33 +48,31 @@ export default function MrpGrid({ data, onRan }: { data: FlowData; onRan: () => 
   const keyOf = (r: { supplier: string; group: string }) => (by === "supplier" ? r.supplier || V("Chưa có NCC", "No supplier") : r.group || "—");
   const choices = useMemo(() => [...new Set([...data.recs.map(keyOf), ...(orphans.length && by === "supplier" ? [V("Chưa có NCC", "No supplier")] : orphans.map((m) => m.group || "—"))])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [data.recs, orphans, by]); // eslint-disable-line react-hooks/exhaustive-deps
   const Q = q.trim().toUpperCase();
+  // U150: a finished-good code finds the materials in its BOM
+  const fgCodes = (id: string) => (matById.get(id)?.pegs || []).map((p) => p.fgCode).join(" ");
   const hit = (code: string, name: string, extra: string) => !Q || `${code} ${name} ${extra}`.toUpperCase().includes(Q);
-  const recs = noSup ? [] : data.recs.filter((r) => (pick === "all" || keyOf(r) === pick) && (!onlyOrder || r.planned.some((v) => v > 0)) && hit(r.code, r.name, `${r.supplier} ${r.group}`));
-  const orph = onlyOrder ? [] : orphans.filter((m) => (pick === "all" || (by === "supplier" ? V("Chưa có NCC", "No supplier") : m.group || "—") === pick) && hit(m.code, m.name, m.group));
+  const recs = noSup ? [] : data.recs.filter((r) => (pick === "all" || keyOf(r) === pick) && (!onlyOrder || r.planned.some((v) => v > 0)) && hit(r.code, r.name, `${r.supplier} ${r.group} ${fgCodes(r.itemId)}`));
+  const orph = onlyOrder ? [] : orphans.filter((m) => (pick === "all" || (by === "supplier" ? V("Chưa có NCC", "No supplier") : m.group || "—") === pick) && hit(m.code, m.name, `${m.group} ${fgCodes(m.itemId)}`));
   const groups = useMemo(() => { const g = new Map<string, MrpRec[]>(); for (const r of recs) { const k = keyOf(r); g.set(k, [...(g.get(k) || []), r]); } return [...g]; }, [recs]); // eslint-disable-line react-hooks/exhaustive-deps
   const toOrder = data.recs.filter((r) => r.planned.some((v) => v > 0)).length, today = todayIso();
 
-  const run = async () => {
-    setRunning(true); setMsg(V("Đang chạy MRP… (khoảng 1 phút)", "Running MRP… (about a minute)"));
-    try { await runMrpNow(runDate); setMsg(V("Đã chạy xong MRP.", "MRP run finished.")); onRan(); }
-    catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
-    finally { setRunning(false); }
-  };
   const cell = (r: MrpRec, k: Key, i: number) => {
     if (k === "orderBy") { const d = r.orderBy[i]; return <td key={i} className={`mg-date ${d && d < today ? "late" : ""}`} title={d ? `${d.split("-").reverse().join("/")}${d < today ? V(" · đã quá hạn", " · overdue") : ""}` : undefined}>{dm(d)}</td>; }
     const v = r[k][i];
     const cls = k === "planned" && v > 0 ? "mg-order" : k === "before" && v < -1e-9 ? "mg-short" : k === "receipts" && v > 0 ? "mg-in" : "";
-    return <td key={i} className={`${cls} ${r.zone[i] === "locked" ? "mg-locked" : ""}`}>{qn(v)}</td>;
+    const firm = k === "planned" && r.zone[i] === "firm"; // U149: the month whose PO is placed this cycle
+    return <td key={i} className={`${cls} ${r.zone[i] === "locked" ? "mg-locked" : ""} ${firm ? "mg-firm" : ""}`} title={firm ? V("PO kỳ này: tháng cần đặt PO ngay ở lần đặt hàng này", "PO this cycle: the month to place a PO for now") : undefined}>{qn(v)}</td>;
   };
   const total = (r: MrpRec, def: (typeof ROWS)[number]) => {
     if (def.total === "none" || def.k === "orderBy") return "";
     const a = r[def.k] as number[];
     return qn(def.total === "sum" ? sum(a) : def.total === "first" ? a[0] : a[a.length - 1]);
   };
-  const peg = (id: string, span: number) => {
-    const m = matById.get(id);
+  const peg = (r: MrpRec, span: number) => {
+    const m = matById.get(r.itemId);
     return (
       <tr className="demand-detail-row"><td colSpan={span}>
+        <StockChart r={r} months={H} />
         <div className="demand-pegging">
           <header><div><span>{V("NGUỒN TẠO NHU CẦU (MPS × BOM HIỆN TẠI)", "WHERE THE DEMAND COMES FROM (CURRENT MPS × BOM)")}</span><strong>{m ? V(`${m.pegs.length} thành phẩm dùng mã này`, `${m.pegs.length} finished goods use this material`) : V("Không có thành phẩm nào trong MPS dùng mã này (nhu cầu có thể từ đơn hàng mở hoặc bộ Havas).", "No finished good in the MPS uses this material (demand may come from open orders or a Havas set).")}</strong></div></header>
           {m ? <div><table>
@@ -92,14 +89,8 @@ export default function MrpGrid({ data, onRan }: { data: FlowData; onRan: () => 
     <section className="demand-table-card mrp-card mrp-grid-card">
       <header>
         <div><span>{V("NHU CẦU NVL & TÍNH TOÁN MRP", "MATERIAL DEMAND & MRP CALCULATION")}</span><h3>{V(`${data.recs.length} mã NVL có nhu cầu · ${toOrder} mã cần đặt`, `${data.recs.length} materials with demand · ${toOrder} to order`)}</h3></div>
-        <div className="mg-run">
-          {canRun ? <>
-            <label>{V("Ngày chạy", "Run date")}<input type="date" value={runDate} onChange={(e) => setRunDate(e.target.value)} disabled={running} /></label>
-            <button type="button" className="primary" onClick={run} disabled={running}><Play />{running ? V("Đang chạy…", "Running…") : V("Chạy MRP", "Run MRP")}</button>
-          </> : <small className="mrp-note">{V("Chỉ planner / admin được chạy MRP.", "Only planners / admins can run MRP.")}</small>}
-        </div>
+        <RunMrpBar onRan={onRan} />
       </header>
-      {msg ? <div className="mrp-warn mg-msg"><span>{msg}</span></div> : null}
       <div className="mg-rows" role="group" aria-label={V("Chọn mục hiển thị", "Rows to show")}>
         <small>{V("Hiện các mục:", "Show:")}</small>
         {ROWS.map((r) => <button key={r.k} type="button" aria-pressed={shown.includes(r.k)} className={shown.includes(r.k) ? "on" : ""} title={V(...r.tip)} onClick={() => toggle(r.k)}>{V(r.vi, r.en)}</button>)}
@@ -112,7 +103,7 @@ export default function MrpGrid({ data, onRan }: { data: FlowData; onRan: () => 
         <select value={pick} onChange={(e) => setPick(e.target.value)}><option value="all">{by === "supplier" ? V("Tất cả NCC", "All suppliers") : V("Tất cả nhóm", "All groups")}</option>{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         <label className="mrp-check"><input type="checkbox" checked={onlyOrder} onChange={(e) => setOnlyOrder(e.target.checked)} />{V(`Chỉ mã cần đặt (${toOrder})`, `Only items to order (${toOrder})`)}</label>
         <label className="mrp-check"><input type="checkbox" checked={noSup} onChange={(e) => setNoSup(e.target.checked)} />{V(`Chưa có NCC (${orphans.length})`, `No supplier (${orphans.length})`)}</label>
-        <small className="mrp-note">{V("Số làm tròn lên khi hiển thị. Ô nền xám = trong lead time (đã quá muộn để đặt thêm).", "Numbers are rounded up for display. Grey cells = inside the lead time (too late to order more).")}</small>
+        <small className="mrp-note">{V("Từng ô làm tròn lên khi hiển thị nên các dòng có thể lệch nhau 1–2 đơn vị. Ô nền xám = trong lead time (đã quá muộn để đặt thêm).", "Each cell is rounded up for display, so rows can differ by 1–2 units. Grey cells = inside the lead time (too late to order more).")} <span className="mg-key" />{V("PO kỳ này", "PO this cycle")}</small>
       </div>
       <div className="demand-table-scroll">
         <table className="mrp-grid-table">
@@ -137,7 +128,7 @@ export default function MrpGrid({ data, onRan }: { data: FlowData; onRan: () => 
                             <td className="mg-total">{total(r, def)}</td>
                           </tr>
                         ))}
-                        {isOpen ? peg(r.itemId, span) : null}
+                        {isOpen ? peg(r, span) : null}
                       </Fragment>
                     );
                   })}
@@ -163,5 +154,54 @@ export default function MrpGrid({ data, onRan }: { data: FlowData; onRan: () => 
       </div>
       {recs.length + orph.length > limit ? <div className="mg-more"><button type="button" className="secondary" onClick={() => setLimit((l) => l + PAGE * 2)}>{V(`Xem thêm (${recs.length + orph.length - limit} mã nữa)`, `Show more (${recs.length + orph.length - limit} more)`)}</button></div> : null}
     </section>
+  );
+}
+
+/** U149: the old calculation tab's per-item chart: stock before ordering and closing stock against safety stock, planned receipts as bars. */
+function StockChart({ r, months }: { r: MrpRec; months: string[] }) {
+  const W = 760, Hh = 150, L = 44, B = 18, n = months.length, step = (W - L - 8) / n;
+  const all = [...r.before, ...r.end, ...r.safety, ...r.planned, 0];
+  const max = Math.max(...all), min = Math.min(...all), span = max - min || 1;
+  const y = (v: number) => 6 + (Hh - 6 - B) * (1 - (v - min) / span), x = (i: number) => L + step * i + step / 2;
+  const line = (a: number[]) => a.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  return (
+    <div className="mg-chart">
+      <header><strong>{r.code}</strong><span><i style={{ background: "#2f6da1" }} />{V("Cần đặt (nhận về)", "To order (receipt)")}</span><span><i style={{ background: "#102a43" }} />{V("Tồn cuối kỳ", "Closing stock")}</span><span><i style={{ background: "#b42318" }} />{V("Tồn trước khi đặt", "Stock before ordering")}</span><span><i style={{ background: "#d97706" }} />{V("Tồn an toàn", "Safety stock")}</span></header>
+      <svg viewBox={`0 0 ${W} ${Hh}`} preserveAspectRatio="none" role="img" aria-label={V("Biểu đồ tồn kho theo tháng", "Stock by month")}>
+        <line x1={L} x2={W - 8} y1={y(0)} y2={y(0)} stroke="#9fb3c8" strokeWidth="1" />
+        <text x={L - 6} y={y(max) + 4} textAnchor="end">{qn(max) || 0}</text>
+        {min < 0 ? <text x={L - 6} y={y(min)} textAnchor="end">{qn(min)}</text> : null}
+        <text x={L - 6} y={y(0) + 4} textAnchor="end">0</text>
+        {r.planned.map((v, i) => (v > 0 ? <rect key={i} x={x(i) - step * 0.28} width={step * 0.56} y={y(v)} height={Math.max(1, y(0) - y(v))} rx="3" fill="#2f6da1" opacity="0.85"><title>{`${mHead(months[i])}: ${qn(v)}`}</title></rect> : null))}
+        {r.safety.some((v) => v > 0) ? <path d={line(r.safety)} fill="none" stroke="#d97706" strokeWidth="2" strokeDasharray="5 4" /> : null}
+        <path d={line(r.before)} fill="none" stroke="#b42318" strokeWidth="2" />
+        <path d={line(r.end)} fill="none" stroke="#102a43" strokeWidth="2" />
+        {r.end.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r="3" fill="#102a43"><title>{`${mHead(months[i])}: ${V("tồn cuối", "closing")} ${qn(v) || 0} · ${V("trước khi đặt", "before ordering")} ${qn(r.before[i]) || 0}`}</title></circle>)}
+        {months.map((m, i) => <text key={m} x={x(i)} y={Hh - 4} textAnchor="middle">{mHead(m)}</text>)}
+      </svg>
+    </div>
+  );
+}
+
+/** U148: the Run MRP control, also shown when there is no completed run yet. */
+export function RunMrpBar({ onRan }: { onRan: () => void }) {
+  const [canRun, setCanRun] = useState(false), [runDate, setRunDate] = useState(todayIso()), [running, setRunning] = useState(false), [msg, setMsg] = useState("");
+  useEffect(() => { void canRunMrp().then(setCanRun).catch(() => setCanRun(false)); }, []);
+  const run = async () => {
+    setRunning(true); setMsg(V("Đang chạy MRP… (khoảng 1 phút)", "Running MRP… (about a minute)"));
+    try { await runMrpNow(runDate); setMsg(V("Đã chạy xong MRP.", "MRP run finished.")); onRan(); }
+    catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
+    finally { setRunning(false); }
+  };
+  return (
+    <div className="mg-runwrap">
+      <div className="mg-run">
+        {canRun ? <>
+          <label>{V("Ngày chạy", "Run date")}<input type="date" value={runDate} onChange={(e) => setRunDate(e.target.value)} disabled={running} /></label>
+          <button type="button" className="primary" onClick={run} disabled={running}><Play />{running ? V("Đang chạy…", "Running…") : V("Chạy MRP", "Run MRP")}</button>
+        </> : <small className="mrp-note">{V("Chỉ planner / admin được chạy MRP.", "Only planners / admins can run MRP.")}</small>}
+      </div>
+      {msg ? <small className="mg-runmsg">{msg}</small> : null}
+    </div>
   );
 }
