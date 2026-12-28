@@ -12102,10 +12102,29 @@ tr.forecast-product-subtotal:hover .fc-group-retire, .forecast-product-subtotal 
 /* U156: MPS header rows */
 .mrp-mps-table thead tr:first-child th { height: 28px; }
 .mrp-mps-table tr.mrp-subhead th { top: 28px; }
-/* U155: a clamped description opens in full on hover / focus; banners wrap below 1280px */
-:is(.guide-hero, .supply-hero, .matrix-hero, .master-data-hero, .bom-hero, .live-mrp-hero, .inventory-hero, .forecasting-hero, .forecast-settings-hero, .demand-hero, .account-admin-hero, .po-hero, .plan-module .hero, .mrp-ws-head) p:is(:hover, :focus) { -webkit-line-clamp: unset; display: block; }
+/* U155: clamped descriptions get the full text as a title (main.tsx); banners wrap below 1280px */
 @media (max-width: 1280px) { .mrp-warn span { white-space: normal; } }
 .mg-nobtp { margin: 8px 16px; }
 /* U154: Ongoing / Purchasing source bar and strips tighter */
 .po-data-bar { padding-top: 6px; padding-bottom: 6px; margin-bottom: 8px; }
 .po-filter-bar { margin-bottom: 8px; }
+/* Round 69 */
+small { font-size: 12px; }
+.topbar { height: 64px; }
+.topbar h1 { font-size: 20px; margin-top: 2px; }
+@media (max-width: 1100px) { .topbar .eyebrow { display: none; } }
+.inventory-source-bar, .inventory-rule { padding-top: 6px; padding-bottom: 6px; margin-bottom: 8px; }
+.inventory-kpis > *, .bom-kpis > *, .kpi-grid > .kpi { padding: 8px 12px; }
+.kpi strong { margin: 2px 0; }
+.filter-grid { gap: 8px; }
+.scope-timeline { padding-top: 8px; padding-bottom: 8px; }
+.bom-status-filter { gap: 4px; }
+.bom-status-filter button { padding: 4px 10px; }
+.forecast-compact-head { padding-top: 6px; padding-bottom: 6px; gap: 8px; }
+.po-status-grid { gap: 8px; margin-bottom: 8px; }
+.po-status-grid article { padding: 8px 12px; }
+.po-month-strip { margin-bottom: 8px; }
+.purchase-order-workspace .po-filter-bar select { min-width: 214px; }
+.account-admin td > select, td > select { min-width: 180px; }
+.master-data-summary { grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); }
+.master-data-summary .pending strong { font-size: 20px; }
