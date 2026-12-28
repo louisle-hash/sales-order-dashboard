@@ -937,12 +937,12 @@ Cách kiểm tra: chạy bản cũ `a1d2901` và bản mới cạnh nhau trên 2
 | Mã | Mức | Nội dung | Trạng thái |
 |---|---|---|---|
 | U152 | P1 | Nệm chọn "Đặt BTP Havas" nhưng chưa có BOM BTP vẫn được engine đặt theo bộ, nhưng lại nằm ở thẻ "Đặt NCC chung", vì `isSet` chỉ xét `v_mrp_bundle_components` (nệm không có BOM thì không có dòng ở đó). Dữ liệu thật đã có 1 mã nệm nằm ngoài danh sách bộ; mọi nệm được chuyển sang Havas mà chưa có BOM BTP đều sẽ rơi vào trường hợp này. Cần xét thêm phương thức `havas_btp`, và báo "Chưa có BOM BTP" khi mở dòng | ĐÃ SỬA (Lần 69) |
-| U153 | P1 | Còn 49 quy tắc CSS dưới 12 px (8–11 px) trong `app.css`: cỡ chữ viết ở dạng `font:` nhiều dòng nên lần đổi hàng loạt bỏ sót. Thấy rõ ở BOM (thẻ 9, bộ lọc 8, ô chọn BOM 9), ô tìm và ô lọc của MPS, MRP, Tồn kho (9), Master Data (10), Ma trận sản phẩm (8–9), nút EN/VI (10), "Chọn kỳ nhanh" (9), Quản lý NCC (8–11) | Còn một phần, P2 (Lần 69) |
-| U154 | P2 | Phần đầu cao hơn trước ở Tồn kho (+35/+55/+103) và 6 màn hình bán hàng (+8/+47/+22). Ongoing và Quản lý NCC gần như không giảm. Purchase Order có 2 nút "Tải lại" và 2 khối tiêu đề | Còn một phần, P2 (Lần 69) |
-| U155 | P2 | Chữ bị cắt "…" mà không xem được phần còn lại (không có `title`): mô tả 1 dòng của MRP, MPS, PO, BOM, Master Data, Ma trận, Tổng quan cung ứng; các bước của thanh quy trình ngay ở 1440; ở 1024 và 390, dải cảnh báo mất phần tên mã chưa có BOM | Còn một phần, P2 (Lần 69) |
+| U153 | P1 | Còn 49 quy tắc CSS dưới 12 px (8–11 px) trong `app.css`: cỡ chữ viết ở dạng `font:` nhiều dòng nên lần đổi hàng loạt bỏ sót. Thấy rõ ở BOM (thẻ 9, bộ lọc 8, ô chọn BOM 9), ô tìm và ô lọc của MPS, MRP, Tồn kho (9), Master Data (10), Ma trận sản phẩm (8–9), nút EN/VI (10), "Chọn kỳ nhanh" (9), Quản lý NCC (8–11) | ĐÃ SỬA (Lần 70) |
+| U154 | P2 | Phần đầu cao hơn trước ở Tồn kho (+35/+55/+103) và 6 màn hình bán hàng (+8/+47/+22). Ongoing và Quản lý NCC gần như không giảm. Purchase Order có 2 nút "Tải lại" và 2 khối tiêu đề | Còn một phần, P2 (Lần 70) |
+| U155 | P2 | Chữ bị cắt "…" mà không xem được phần còn lại (không có `title`): mô tả 1 dòng của MRP, MPS, PO, BOM, Master Data, Ma trận, Tổng quan cung ứng; các bước của thanh quy trình ngay ở 1440; ở 1024 và 390, dải cảnh báo mất phần tên mã chưa có BOM | ĐÃ SỬA (Lần 70) |
 | U156 | P2 | MPS: dòng tháng nay cao 28 px nhưng dòng tiêu đề con vẫn ghim ở `top: 24px`, đè 4 px khi cuộn | ĐÃ SỬA (Lần 69) |
 | U157 | P2 | Thẻ BTP còn chữ của thẻ NVL: "Tìm NVL…", "Chỉ mã cần đặt"; mở một bộ thì ghi "Không có thành phẩm nào trong MPS dùng mã này" dù dòng đó chính là thành phẩm | ĐÃ SỬA (Lần 69) |
-| U158 | P2 | Lặt vặt: nhãn "Bao gồm dữ liệu thực tế có ngày tương lai" xuống 3 dòng, tràn 5 px (1440, 1024); nhãn hạn đặt bị vạch đỏ/đen đè ở Tổng quan cung ứng; thanh trên cùng xuống dòng ở 1024 và 390; ô chọn Sales Person ở Quản trị tài khoản thiếu chỗ; ô "Được Forecast" ở Master Data bị che (có từ trước); "rows vật tư" ở Ongoing tiếng Anh; tiêu đề thẻ còn 12/14/15/18 px và khoảng 50 chỗ dùng 13, 15, 17, 18, 19, 21, 23, 25, 27 px ngoài thang trong `typography.md` | Còn một phần, P2 (Lần 69) |
+| U158 | P2 | Lặt vặt: nhãn "Bao gồm dữ liệu thực tế có ngày tương lai" xuống 3 dòng, tràn 5 px (1440, 1024); nhãn hạn đặt bị vạch đỏ/đen đè ở Tổng quan cung ứng; thanh trên cùng xuống dòng ở 1024 và 390; ô chọn Sales Person ở Quản trị tài khoản thiếu chỗ; ô "Được Forecast" ở Master Data bị che (có từ trước); "rows vật tư" ở Ongoing tiếng Anh; tiêu đề thẻ còn 12/14/15/18 px và khoảng 50 chỗ dùng 13, 15, 17, 18, 19, 21, 23, 25, 27 px ngoài thang trong `typography.md` | ĐÃ SỬA (Lần 70) |
 
 Chưa có lần chạy MRP nào trên engine 0.9.x, nên kế hoạch Havas thật chưa đối chiếu lại được.
 
@@ -960,6 +960,20 @@ Chưa có lần chạy MRP nào trên engine 0.9.x, nên kế hoạch Havas th�
 | U158 | CÒN MỞ một phần (P2): nhãn hạn đặt ở Tổng quan cung ứng, thanh trên cùng ở 1024 và 390, ô chọn ở Quản trị tài khoản, ô "Được Forecast" ở Master Data |
 
 Không còn lỗi P1.
+
+### Lần 70: bản `b7a23dc` (sửa các lỗi nhỏ của Lần 69)
+
+Đo lại toàn bộ. Không tràn trang, MPS vẫn đúng 728/728 ô.
+
+- **ĐÃ SỬA:** U153 (chỉ còn nhãn bản đồ Mỹ ở 1024 px, chấp nhận vì co theo hình); U155 (chữ đầy đủ hiện ở `title`, không đẩy trang nữa; trên màn hình cảm ứng vẫn chưa xem được); U158 (nhãn hạn đặt, thanh trên cùng, ô chọn ở Quản trị tài khoản và Ongoing).
+- **U154 CÒN MỘT PHẦN (P2):** ở 1440 px đa số màn hình đã gọn hơn bản cũ (bán hàng 362 → 352, BOM 472 → 450, MPS 521 → 403, MRP 735 → 576, PO 810 → 605, Quản lý NCC 664 → 633). Còn cao hơn bản cũ: Tồn kho (510 → 525; 1024 px: 540 → 575), bán hàng ở 1024 px (421 → 450), Forecast ở 1024 px (359 → 383). Ongoing 901 → 894. Phần giảm chủ yếu nhờ thanh trên cùng thấp đi 20 px.
+
+**Lỗi mới do bản này**
+
+| Mã | Mức | Nội dung | Trạng thái |
+|---|---|---|---|
+| U159 | P1 | Màn hình Forecast: ô chọn danh mục rộng 180 px trong cột 128 px, tràn 56 px sang cột Collection ở cả 35/35 dòng. Ở 1440 px mất mũi tên chọn, ở 390 px đè lên tên collection. Nguyên nhân: quy tắc `td > select { min-width: 180px }` áp cho mọi bảng | MỞ |
+| U160 | P2 | Master Data: 4 ô số liệu xếp dọc thành 1 cột, phần đầu cao 407 → 543 px (1024 px: 441 → 618). Nguyên nhân: `auto-fit` trong khung co theo nội dung | MỞ |
 
 ## 8. Chưa kiểm tra được
 
