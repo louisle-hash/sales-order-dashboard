@@ -187,3 +187,4 @@
 .plan-module td:not(.num){overflow-wrap:anywhere}
 /* U166: tables are nowrap; the name column (first) may wrap so it never spills into the next column */
 .plan-module td:first-child:not(.num){white-space:normal;max-width:260px}
+.plan-module .pol-table td:nth-child(2){white-space:normal;max-width:220px;overflow-wrap:anywhere}
