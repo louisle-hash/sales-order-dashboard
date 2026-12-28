@@ -866,9 +866,21 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U142 | P1 | MỞ (giao diện) | Cuộn bảng MPS xuống thì dòng tên tháng bị dòng tiêu đề phụ che mất |
-| U143 | P2 | MỞ (giao diện) | Tiêu đề phụ "Forecast" chữ xám trên nền nâu, khó đọc |
-| U144 | P2 | MỞ (giao diện) | Trên điện thoại, 3 cột ghim rộng hơn bảng nên không xem được cột tháng nào (cả bảng Nhu cầu NVL) |
+| U142 | P1 | ĐÃ SỬA (Lần 64) | Cuộn bảng MPS xuống thì dòng tên tháng bị dòng tiêu đề phụ che mất |
+| U143 | P2 | ĐÃ SỬA (Lần 64) | Tiêu đề phụ "Forecast" chữ xám trên nền nâu, khó đọc |
+| U144 | P2 | ĐÃ SỬA (Lần 64) | Trên điện thoại, 3 cột ghim rộng hơn bảng nên không xem được cột tháng nào (cả bảng Nhu cầu NVL) |
+
+### Lần 64: làm tròn số nguyên và sửa U142-U144 (`294ed39`, engine 0.9.1)
+
+- U142, U143 đạt; U144 đạt ở bảng MPS, bảng Nhu cầu NVL còn U145.
+- Làm tròn lên số nguyên: 728/728 ô MPS có Forecast − tồn kho = cần SX, không còn số lẻ, dòng nhóm và cột Tổng cộng đúng (dữ liệu giả lập).
+- Engine 0.9.1: 6.000 ô so với số tính riêng theo quy tắc làm tròn mới, không lệch; linh kiện lẻ của bộ Havas không còn bị tính theo tỷ lệ tháng đầu hai lần. Máy chủ đang chạy mrp-run v11; lần này chưa đọc lại mã trên máy chủ.
+- Chưa có lần chạy MRP thật nào trên 0.9.x.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U145 | P2 | MỞ (giao diện) | Trên điện thoại, bảng Nhu cầu NVL ghim cột Nhóm thay vì mã NVL nên không biết số thuộc mã nào |
+| U146 | P2 | MỞ (giao diện) | Từng tháng làm tròn lên riêng nên tổng các tháng nhìn thấy lớn hơn cột Tổng, chưa có ghi chú |
 
 ## 8. Chưa kiểm tra được
 
