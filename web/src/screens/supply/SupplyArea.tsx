@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { SalesRow } from "../../lib/sales";
 import type { PartRow } from "../../lib/partMaster";
 import type { Access } from "../../lib/supabase";
-import { DEFAULT_FACTORS, loadForecastSettings, supplyParts, type ForecastSettingsData } from "../../lib/supplyCommon";
+import { DEFAULT_FACTORS, loadForecastSettings, peekParts, supplyParts, type ForecastSettingsData } from "../../lib/supplyCommon";
 import Forecasting from "./Forecasting";
 import Bom from "./Bom";
 import Demand from "./Demand";
@@ -18,8 +18,8 @@ export const SUPPLY_MANAGE_ROLES = new Set(["admin", "supply_admin", "planner"])
 
 export default function SupplyArea({ page, access, salesRows, onPartsChanged }: { page: string; access: Access; salesRows: SalesRow[] | null; onPartsChanged?: () => void }) {
   const overview = page === "supplyOverview";
-  const [parts, setParts] = useState<PartRow[] | null>(null);
-  const [partsImport, setPartsImport] = useState("");
+  const [parts, setParts] = useState<PartRow[] | null>(() => peekParts()?.rows ?? null);
+  const [partsImport, setPartsImport] = useState(() => peekParts()?.meta?.id || "");
   const [settings, setSettings] = useState<ForecastSettingsData>({ monthlyFactors: [...DEFAULT_FACTORS], historyMappings: [] });
   const [err, setErr] = useState(""), [settingsErr, setSettingsErr] = useState("");
   useEffect(() => {

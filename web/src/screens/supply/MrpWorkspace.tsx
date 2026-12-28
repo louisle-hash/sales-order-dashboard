@@ -7,7 +7,7 @@ import { ArrowRight, Boxes, Calculator, Factory, FileSpreadsheet, Layers, Packag
 import PlanPage from "../plan/PlanPage";
 import MrpGrid, { RunMrpBar } from "./MrpGrid";
 import { isEn, monShort } from "../../lib/i18n";
-import { loadFlow, sum, type FgRow, type FlowData } from "../../lib/mrpFlow";
+import { loadFlow, peekFlow, storedFlow, sum, type FgRow, type FlowData } from "../../lib/mrpFlow";
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
 type Tab = "mps" | "demand" | "btp" | "calc" | "po" | "policy" | "import";
@@ -28,15 +28,25 @@ const ROUTE: Record<string, [string, string]> = { as_make: ["Tự SX tại AS", 
 
 export default function MrpWorkspace({ page = "mrp" }: { page?: WsPage }) {
   const [tab, setTabState] = useState<Tab>(tabFromHash);
-  const [data, setData] = useState<FlowData | null>(null), [loading, setLoading] = useState(true), [err, setErr] = useState("");
-  const [reload, setReload] = useState(0);
+  const cached = peekFlow();
+  const [data, setData] = useState<FlowData | null>(cached ?? null), [loading, setLoading] = useState(cached === undefined), [err, setErr] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [reload, setReload] = useState({ n: 0, force: false });
   useEffect(() => { const f = () => setTabState(tabFromHash()); addEventListener("hashchange", f); addEventListener("popstate", f); return () => { removeEventListener("hashchange", f); removeEventListener("popstate", f); }; }, []);
   useEffect(() => {
-    let alive = true; setLoading(true); setErr("");
-    loadFlow(reload > 0).then((d) => alive && setData(d)).catch((e) => alive && setErr(e instanceof Error ? e.message : String(e))).finally(() => alive && setLoading(false));
+    /* Louis 2026-12-28: show cached data at once (this tab or browser storage), check for changes quietly, reload only what changed */
+    let alive = true; setErr("");
+    void (async () => {
+      let have = peekFlow() !== undefined;
+      if (!have) { const s = await storedFlow(); if (alive && s !== undefined) { setData(s); setLoading(false); have = true; } }
+      if (alive) setRefreshing(true);
+      try { const d = await loadFlow(reload.force); if (alive) setData(d); }
+      catch (e) { if (alive) setErr(e instanceof Error ? e.message : String(e)); }
+      finally { if (alive) { setLoading(false); setRefreshing(false); } }
+    })();
     return () => { alive = false; };
   }, [reload]);
-  useEffect(() => { const f = () => setReload((r) => r + 1); addEventListener("planning-data-changed", f); addEventListener("plan-run-finished", f); return () => { removeEventListener("planning-data-changed", f); removeEventListener("plan-run-finished", f); }; }, []);
+  useEffect(() => { const f = () => setReload((r) => ({ n: r.n + 1, force: false })); addEventListener("planning-data-changed", f); addEventListener("plan-run-finished", f); return () => { removeEventListener("planning-data-changed", f); removeEventListener("plan-run-finished", f); }; }, []);
   const setTab = (t: Tab) => { if (t === tab) return; const other = TAB_PAGE[t]; if (other || page !== "mrp") { location.hash = other ? `#/${other}` : `#/mrp/${t}`; return; } setTabState(t); history.pushState(null, "", `#/mrp/${t}`); }; // U140: Back returns to the previous tab
 
   const k = useMemo(() => {
@@ -60,7 +70,7 @@ export default function MrpWorkspace({ page = "mrp" }: { page?: WsPage }) {
           <h2>{page === "mps" ? V("MPS: thành phẩm cần sản xuất / đặt hàng", "MPS: finished goods to make / order") : page === "purchase-order" ? V("Purchase Order: gửi PO + forecast cho NCC", "Purchase order: send PO + forecast to suppliers") : V("MRP: nhu cầu NVL và tính toán đặt hàng", "MRP: material demand and order calculation")}</h2>
           <p>{data ? V(`Theo lần chạy MRP ngày ${dmy(data.runDate)}${data.versionName ? ` · Forecast ${data.versionName}` : ""}. Chạy lại MRP ở bước Tính toán khi forecast, tồn kho, PO hoặc BOM thay đổi.`, `From the MRP run of ${dmy(data.runDate)}${data.versionName ? ` · forecast ${data.versionName}` : ""}. Re-run MRP in the Calculation step when forecast, stock, POs or BOMs change.`) : V("Forecast thành phẩm − tồn thành phẩm = MPS; MPS × BOM = nhu cầu NVL; trừ tồn và PO đang về = lượng cần đặt.", "FG forecast − FG stock = MPS; MPS × BOM = material demand; minus stock and POs on the way = quantity to order.")}</p>
         </div>
-        <button type="button" className="secondary" onClick={() => setReload((r) => r + 1)} disabled={loading}><RefreshCw className={loading ? "spin" : ""} />{V("Tải lại", "Reload")}</button>
+        <button type="button" className="secondary" onClick={() => setReload((r) => ({ n: r.n + 1, force: true }))} disabled={loading || refreshing} title={V("Dữ liệu chỉ tải lại khi có thay đổi. Bấm để tải lại ngay.", "Data reloads only when it changed. Press to reload now.")}><RefreshCw className={loading || refreshing ? "spin" : ""} />{refreshing && !loading ? V("Đang kiểm tra…", "Checking…") : V("Tải lại", "Reload")}</button>
       </section>}
       <nav className="mrp-flow" aria-label={V("Quy trình MRP", "MRP flow")}>
         {steps.map((s, i) => {
@@ -90,9 +100,9 @@ export default function MrpWorkspace({ page = "mrp" }: { page?: WsPage }) {
         <>
           {err ? <div className="demand-message error"><TriangleAlert />{err}</div> : null}
           {loading && !data ? <div className="demand-empty"><RefreshCw className="spin" /><strong>{V("Đang tải kết quả MRP…", "Loading the MRP result…")}</strong></div> : null}
-          {!loading && !data && !err ? <div className="demand-empty"><Calculator /><strong>{V("Chưa có lần chạy MRP hoàn tất", "No completed MRP run yet")}</strong><span>{V("Bấm Chạy MRP để tính.", "Press Run MRP to calculate.")}</span><RunMrpBar onRan={() => setReload((r) => r + 1)} /></div> : null}
+          {!loading && !data && !err ? <div className="demand-empty"><Calculator /><strong>{V("Chưa có lần chạy MRP hoàn tất", "No completed MRP run yet")}</strong><span>{V("Bấm Chạy MRP để tính.", "Press Run MRP to calculate.")}</span><RunMrpBar onRan={() => setReload((r) => ({ n: r.n + 1, force: false }))} /></div> : null}
           {data && tab === "mps" ? <MpsTab data={data} /> : null}
-          {data && (tab === "demand" || tab === "btp") ? <MrpGrid key={tab} scope={tab === "btp" ? "btp" : "general"} data={data} onRan={() => setReload((r) => r + 1)} /> : null}
+          {data && (tab === "demand" || tab === "btp") ? <MrpGrid key={tab} scope={tab === "btp" ? "btp" : "general"} data={data} onRan={() => setReload((r) => ({ n: r.n + 1, force: false }))} /> : null}
         </>
       )}
     </div>

@@ -8,13 +8,17 @@ import { api, restAll } from "../../lib/supabase";
 import { INVENTORY_LOCATIONS } from "../../lib/sourceImports";
 import { cmpBySize, partResolver } from "../../lib/supplyCommon";
 import { isEn } from "../../lib/i18n";
+import { cachedLoad, peekCached } from "../../lib/dataCache";
 
 interface InvLoc { location: string; quantity: number; value: number }
 export interface InvItem { partNumber: string; normalizedPartNumber: string; description: string; uom: string; quantity: number; value: number; locations: InvLoc[] }
 export interface InvSnap { fileName: string; year: number; month: number; snapshotDate?: string; includedRowCount: number; excludedRowCount: number; totalValue: number; locations: { location: string; value: number; partCount: number }[]; items: InvItem[] }
 
 const invRowsCache = new Map<string, InvItem[]>();
-export async function loadInventory(): Promise<InvSnap | null> {
+/* Louis 2026-12-28: kept across screens / app restarts; reloaded only when the latest stock import changes */
+export const peekInventory = () => peekCached<InvSnap | null>("inventory");
+export function loadInventory(force = false): Promise<InvSnap | null> { return cachedLoad("inventory", ["inventory_import_id", "item_master_n"], loadInventoryRaw, { force }); }
+async function loadInventoryRaw(): Promise<InvSnap | null> {
   /* U110: the same stock as MRP — v_latest_inventory_import (latest snapshot_date), then the older ones as fallback */
   const SEL = "id,file_name,snapshot_year,snapshot_month,snapshot_date,included_row_count,excluded_row_count,item_count,total_value,summary,imported_at";
   const top = await api<any[]>("/rest/v1/v_latest_inventory_import?select=id").then((x) => x.data?.[0]?.id as string | undefined).catch(() => undefined);
@@ -40,7 +44,7 @@ const short = (e: number) => (Math.abs(e) >= 1e6 ? `$${(e / 1e6).toFixed(2)}M` :
 const PAGE = 100;
 
 export default function Inventory({ parts }: { parts: PartRow[] }) {
-  const [snap, setSnap] = useState<InvSnap | null>(null), [loading, setLoading] = useState(true), [err, setErr] = useState("");
+  const [snap, setSnap] = useState<InvSnap | null>(peekInventory() ?? null), [loading, setLoading] = useState(peekInventory() === undefined), [err, setErr] = useState("");
   const [q, setQ] = useState(""), [group, setGroup] = useState("all"), [loc, setLoc] = useState("all"), [uom, setUom] = useState("all"), [page, setPage] = useState(1);
   useEffect(() => {
     let alive = true;

@@ -69,7 +69,10 @@ export async function loadForecastSettings(): Promise<ForecastSettingsData> {
 
 let partsCache: Promise<{ meta: PartImport | null; rows: PartRow[] }> | null = null;
 /** Part Master rows shared by the supply screens (loaded once per session, reset after a Part import). */
-export function supplyParts(reset = false) { if (reset || !partsCache) partsCache = loadPartMaster().catch((e) => { partsCache = null; throw e; }); return partsCache; }
+let partsDone: { meta: PartImport | null; rows: PartRow[] } | null = null;
+export function supplyParts(reset = false) { if (reset || !partsCache) partsCache = loadPartMaster().then((r) => { partsDone = r; return r; }).catch((e) => { partsCache = null; throw e; }); return partsCache; }
+/** Part Master already loaded in this tab (no network): supply screens open without a loading step. */
+export const peekParts = () => partsDone;
 
 export const qtyFmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 export const moneyShort = (e: number) => { const t = Math.abs(e); return t >= 1e6 ? `$${(e / 1e6).toFixed(1)}M` : t >= 1e3 ? `$${(e / 1e3).toFixed(1)}K` : `$${e.toFixed(0)}`; };
