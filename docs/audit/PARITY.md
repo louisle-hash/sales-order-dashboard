@@ -847,12 +847,18 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U136 | P1 | MỞ (engine, CSDL) | Máy tính MRP không trừ tồn thành phẩm cho nệm AS tự làm, nên nhu cầu vật tư cao hơn MPS × BOM và kế hoạch đặt dư vật tư; bộ Havas thì có trừ |
-| U137 | P2 | MỞ (giao diện) | Thẻ Nhu cầu NVL dùng BOM, phương thức, tồn hiện tại với forecast của lần chạy cũ, không nhắc chạy lại MRP |
-| U138 | P2 | MỞ (giao diện) | Dòng tổng của nhóm cộng các đơn vị tính khác nhau |
-| U139 | P2 | MỞ (giao diện) | Quyền "Nhu cầu vật tư" còn trong màn tài khoản nhưng không mở được màn nào |
-| U140 | P2 | MỞ (giao diện) | Nút Quay lại của trình duyệt không về thẻ trước |
-| U141 | P2 | MỞ (giao diện) | Vật tư chưa có NCC không được đánh dấu ở thẻ Nhu cầu NVL, dù bước tính MRP bỏ qua các mã này |
+| U136 | P1 | ĐÃ SỬA (Lần 62) | Máy tính MRP không trừ tồn thành phẩm cho nệm AS tự làm, nên nhu cầu vật tư cao hơn MPS × BOM và kế hoạch đặt dư vật tư; bộ Havas thì có trừ |
+| U137 | P2 | ĐÃ SỬA (Lần 62) | Thẻ Nhu cầu NVL dùng BOM, phương thức, tồn hiện tại với forecast của lần chạy cũ, không nhắc chạy lại MRP |
+| U138 | P2 | ĐÃ SỬA (Lần 62) | Dòng tổng của nhóm cộng các đơn vị tính khác nhau |
+| U139 | P2 | ĐÃ SỬA (Lần 62) | Quyền "Nhu cầu vật tư" còn trong màn tài khoản nhưng không mở được màn nào |
+| U140 | P2 | ĐÃ SỬA (Lần 62) | Nút Quay lại của trình duyệt không về thẻ trước |
+| U141 | P2 | ĐÃ SỬA (Lần 62) | Vật tư chưa có NCC không được đánh dấu ở thẻ Nhu cầu NVL, dù bước tính MRP bỏ qua các mã này |
+
+### Lần 62: kiểm tra lại U136-U141 (`91f20f2`, `1d7394d`, mrp-run v10)
+
+- U136: nhu cầu vật tư nay tính từ MPS. 200 tình huống ngẫu nhiên (nhiều nệm chung vật tư, có bộ Havas, tồn âm, ngày chạy bất kỳ), 6.000 ô so với số tính riêng, không lệch. Bảng BOM bung sẵn trên dữ liệu thật khớp cách bung cũ ở cả 4.303 ô. Đã đọc mã đang chạy trên máy chủ, đúng bản 0.9.0.
+- U137-U141: đạt trên dữ liệu giả lập (nhắc chạy lại MRP, dòng nhóm nhiều đơn vị, nút Quay lại và Tiến, nhãn chưa có NCC, bỏ quyền thừa; VI, EN, điện thoại).
+- Chưa kiểm tra: chưa có lần chạy MRP thật nào trên 0.9.0; cần đối chiếu sau lần chạy tới.
 
 ## 8. Chưa kiểm tra được
 
