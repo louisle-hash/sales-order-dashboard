@@ -9,6 +9,7 @@
 // converts them into sets), so their cover is rebuilt here from stock, open POs and Σ forecast × qty per mattress (U120).
 // Every mattress lists its whole BOM: set parts plus the other materials (U121).
 import { rest, restAll } from "./supabase";
+import { cmpBySize } from "./supplyCommon";
 
 export type Status = "short" | "excess" | "ok" | "none" | "nobom";
 export interface Po { poNumber: string; qty: number; eta: string | null; overdue: boolean }
@@ -130,7 +131,7 @@ export async function loadMattressSupply(): Promise<MattressData | null> {
     const components = [...(comps.get(id) || new Map<string, { qty: number; inSet: boolean }>()).entries()]
       .map(([cid, e]) => { const c = coverOf(cid); return c ? { ...c, qtyPer: e.qty, inSet: e.inSet, sharedBy: shared.get(cid) || 1 } : null; })
       .filter((x): x is Component => !!x)
-      .sort((x, y) => rank(x.status) - rank(y.status) || Number(y.inSet) - Number(x.inSet) || x.code.localeCompare(y.code));
+      .sort((x, y) => rank(x.status) - rank(y.status) || Number(y.inSet) - Number(x.inSet) || cmpBySize(x, y));
     const live = components.filter((x) => x.status !== "none");
     const compShort = live.filter((x) => x.status === "short").length, compExcess = live.filter((x) => x.status === "excess").length;
     const worst = [...live].sort((x, y) => (x.firstShort || "9999").localeCompare(y.firstShort || "9999"))[0];
@@ -145,7 +146,7 @@ export async function loadMattressSupply(): Promise<MattressData | null> {
       components, compShort, compExcess,
     });
   }
-  rows.sort((a, b) => rank(a.status) - rank(b.status) || b.compShort - a.compShort || a.code.localeCompare(b.code));
+  rows.sort((a, b) => rank(a.status) - rank(b.status) || cmpBySize(a, b));
   const data = { runId: run.id, runDate, excessMonths, months: H, rows };
   cache = { key, at: Date.now(), data };
   return data;

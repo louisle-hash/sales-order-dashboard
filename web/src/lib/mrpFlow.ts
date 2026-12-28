@@ -3,6 +3,7 @@
 // supplier order plan: the run's approved forecast version, its months, the BOM chosen for MRP (v_bom_explosion),
 // stock (v_mrp_inventory_position) and the run's planned receipts.
 import { rest, restAll } from "./supabase";
+import { cmpBySize } from "./supplyCommon";
 
 export interface FgRow {
   itemId: string; code: string; name: string; uom: string; collection: string; route: "as_make" | "havas_btp" | "havas_set" | "";
@@ -88,7 +89,7 @@ export async function loadFlow(force = false): Promise<FlowData | null> {
     const r = routeOf.get(it.normalized_part_number);
     fg.push({ itemId: id, code: it.item_code, name: it.item_name || "", uom: it.base_uom || "", collection: r?.collection || "", route: setRoots.has(id) ? "havas_set" : r?.route || "", forecast: a, stock: stockOf.get(id) || 0, stockUsed: used, mps, hasBom: comps.has(id) });
   }
-  fg.sort((x, y) => (x.collection || "~").localeCompare(y.collection || "~") || x.code.localeCompare(y.code));
+  fg.sort((x, y) => (x.collection || "~").localeCompare(y.collection || "~") || cmpBySize(x, y));
 
   // 4: MPS × BOM = material demand, with pegging to each FG.
   const mat = new Map<string, MatRow>();
@@ -100,9 +101,10 @@ export async function loadFlow(force = false): Promise<FlowData | null> {
     q.forEach((x, i) => { m!.demand[i] += x; });
     m.pegs.push({ fgId: f.itemId, fgCode: f.code, qtyPer: c.qty, qty: q });
   }
-  const mats = [...mat.values()].filter((m) => m.demand.some((x) => x > 0)).sort((a, b) => (a.group || "~").localeCompare(b.group || "~", undefined, { numeric: true }) || a.code.localeCompare(b.code));
+  const mats = [...mat.values()].filter((m) => m.demand.some((x) => x > 0)).sort((a, b) => (a.group || "~").localeCompare(b.group || "~", undefined, { numeric: true }) || cmpBySize(a, b));
   const setComps: FlowData["setComps"] = {};
   for (const b of bundle) { const r = idByCode.get(b.root_item_code), c = idByCode.get(b.component_item_code); if (!r || !c) continue; const it = item.get(c); (setComps[r] ||= []).push({ code: it.item_code, name: it.item_name || "", uom: it.base_uom || "", qty: n(b.qty_per_root) }); }
+  for (const k in setComps) setComps[k].sort(cmpBySize);
   const planned = months.filter((m) => n(m.planned_receipt) > 0);
   // MRP record per material (Louis 2026-12-28 06:41: one grid with opening stock, receipts, demand, … , quantity to order).
   const supOf = new Map<string, any>(sups.map((x) => [x.id, x]));
@@ -124,7 +126,7 @@ export async function loadFlow(force = false): Promise<FlowData | null> {
     x.zone[i] = r.zone || "";
   }
   const recs = [...recMap.values()].filter((x) => [x.gross, x.receipts, x.planned].some((a) => a.some((v) => v > 0)))
-    .sort((a, b) => a.supplier.localeCompare(b.supplier) || (a.group || "~").localeCompare(b.group || "~", undefined, { numeric: true }) || a.code.localeCompare(b.code));
+    .sort((a, b) => a.supplier.localeCompare(b.supplier) || (a.group || "~").localeCompare(b.group || "~", undefined, { numeric: true }) || cmpBySize(a, b));
   const data: FlowData = {
     runId: run.id, runDate, runStatus: run.status, versionName: ver?.version_name || "", months: H, firstFrac,
     fg, mats, noBom: fg.filter((f) => !f.hasBom && f.mps.some((x) => x > 0)),

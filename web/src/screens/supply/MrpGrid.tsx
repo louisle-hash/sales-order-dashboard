@@ -2,10 +2,11 @@
 // Each material shows its MRP record month by month: opening stock, receipts on the way, demand, stock before ordering,
 // safety stock, net requirement, quantity to order (planned receipt), order-by date and closing stock. Buttons on top
 // choose which rows to show. Numbers come from the latest MRP run (mrp_item_month); "Chạy MRP" re-runs it here.
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Info, Play, Search, TriangleAlert } from "lucide-react";
 import { isEn, monShort } from "../../lib/i18n";
 import { sum, type FlowData, type MatRow, type MrpRec } from "../../lib/mrpFlow";
+import { cmpBySize } from "../../lib/supplyCommon";
 import { canRunMrp, runMrpNow } from "../plan/planModule.js";
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
@@ -35,6 +36,8 @@ const PAGE = 60;
 export default function MrpGrid({ data, onRan, scope = "general" }: { data: FlowData; onRan: () => void; scope?: "general" | "btp" }) {
   // Louis 2026-12-28 09:48: Havas BTP sets (ordered per mattress) and general suppliers (ordered per material) are separate screens.
   const btp = scope === "btp";
+  const pickRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { const h = (e: MouseEvent) => { const d = pickRef.current; if (d?.open && !d.contains(e.target as Node)) d.open = false; }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, []);
   const pool = useMemo(() => data.recs.filter((r) => r.isSet === btp), [data.recs, btp]);
   const H = data.months;
   const [shown, setShown] = useState<Key[]>(() => { try { const v = JSON.parse(localStorage.getItem("mrp-grid-rows") || "null"); return Array.isArray(v) && v.length ? v : DEFAULT; } catch { return DEFAULT; } });
@@ -56,7 +59,7 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
   const hit = (code: string, name: string, extra: string) => !Q || `${code} ${name} ${extra}`.toUpperCase().includes(Q);
   const recs = noSup ? [] : pool.filter((r) => (pick === "all" || keyOf(r) === pick) && (!onlyOrder || r.planned.some((v) => v > 0)) && hit(r.code, r.name, `${r.supplier} ${r.group} ${fgCodes(r.itemId)}`));
   const orph = onlyOrder ? [] : orphans.filter((m) => (pick === "all" || (by === "supplier" ? V("Chưa có NCC", "No supplier") : m.group || "—") === pick) && hit(m.code, m.name, `${m.group} ${fgCodes(m.itemId)}`));
-  const groups = useMemo(() => { const g = new Map<string, MrpRec[]>(); for (const r of recs) { const k = keyOf(r); g.set(k, [...(g.get(k) || []), r]); } return [...g]; }, [recs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => { const g = new Map<string, MrpRec[]>(); for (const r of recs) { const k = keyOf(r); g.set(k, [...(g.get(k) || []), r]); } return [...g].map(([k, l]) => [k, l.sort(cmpBySize)] as [string, MrpRec[]]); }, [recs]); // eslint-disable-line react-hooks/exhaustive-deps
   const toOrder = pool.filter((r) => r.planned.some((v) => v > 0)).length, today = todayIso();
 
   const cell = (r: MrpRec, k: Key, i: number) => {
@@ -101,7 +104,7 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
         <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label={V("Lọc", "Filter")}><option value="all">{by === "supplier" ? V("Tất cả NCC", "All suppliers") : V("Tất cả nhóm", "All groups")}</option>{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         <label className="mrp-check"><input type="checkbox" checked={onlyOrder} onChange={(e) => setOnlyOrder(e.target.checked)} />{V(`Cần đặt (${toOrder})`, `To order (${toOrder})`)}</label>
         {btp ? null : <label className="mrp-check"><input type="checkbox" checked={noSup} onChange={(e) => setNoSup(e.target.checked)} />{V(`Chưa có NCC (${orphans.length})`, `No supplier (${orphans.length})`)}</label>}
-        <details className="mg-rowpick">
+        <details className="mg-rowpick" ref={pickRef} onKeyDown={(e) => { if (e.key === "Escape" && pickRef.current?.open) { pickRef.current.open = false; pickRef.current.querySelector("summary")?.focus(); } }}>
           <summary>{V(`Hiện mục (${rows.length}/${ROWS.length})`, `Rows (${rows.length}/${ROWS.length})`)}</summary>
           <div className="mg-rowmenu" role="group" aria-label={V("Chọn mục hiển thị", "Rows to show")}>
             {ROWS.map((r) => <label key={r.k} title={V(...r.tip)}><input type="checkbox" checked={shown.includes(r.k)} onChange={() => toggle(r.k)} />{V(r.vi, r.en)}</label>)}
@@ -123,7 +126,7 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
               const sp = rs[0];
               return (
                 <Fragment key={g}>
-                  <tr className="demand-group-row"><td colSpan={span}><strong>{g}</strong><small>{rs.length} {V("mã", "items")}{by === "supplier" && sp.leadTime ? ` · lead time ${sp.leadTime} ${V("ngày", "days")}` : ""} · {rs.filter((r) => r.planned.some((v) => v > 0)).length} {V("cần đặt", "to order")}</small></td></tr>
+                  <tr className="demand-group-row"><td colSpan={span}><span className="mg-stick"><strong>{g}</strong><small>{rs.length} {V("mã", "items")}{by === "supplier" && sp.leadTime ? ` · lead time ${sp.leadTime} ${V("ngày", "days")}` : ""} · {rs.filter((r) => r.planned.some((v) => v > 0)).length} {V("cần đặt", "to order")}</small></span></td></tr>
                   {rs.map((r) => {
                     if (count++ >= limit) return null;
                     const isOpen = open === `${r.itemId}|${r.supplierId}`;
@@ -146,7 +149,7 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
             })}
             {orph.length && count < limit ? (
               <>
-                <tr className="demand-group-row mg-orphans"><td colSpan={span}><strong><TriangleAlert />{V("Chưa có NCC: MRP bỏ qua các mã này", "No supplier: MRP skips these")}</strong><small>{V("Chỉ có nhu cầu (MPS × BOM). Khai báo NCC ở tab Lead time & chính sách NCC rồi chạy lại MRP.", "Demand only (MPS × BOM). Set a supplier in Lead time & supplier policy, then re-run MRP.")}</small></td></tr>
+                <tr className="demand-group-row mg-orphans"><td colSpan={span}><span className="mg-stick"><strong><TriangleAlert />{V("Chưa có NCC: MRP bỏ qua các mã này", "No supplier: MRP skips these")}</strong><small>{V("Chỉ có nhu cầu (MPS × BOM). Khai báo NCC ở tab Lead time & chính sách NCC rồi chạy lại MRP.", "Demand only (MPS × BOM). Set a supplier in Lead time & supplier policy, then re-run MRP.")}</small></span></td></tr>
                 {orph.slice(0, Math.max(0, limit - count)).map((m) => (
                   <tr key={m.itemId} className="mg-row mg-first">
                     <td className="mg-item" title={`${m.code}\n${m.name}`}><span className="mg-orphan mg-itembox"><strong>{m.code}</strong><small>{m.name}</small><small>{[m.uom, m.group].filter(Boolean).join(" · ")}</small></span></td>

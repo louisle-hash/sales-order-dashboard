@@ -17,7 +17,18 @@ export function monthRange(a: string, b: string) { const out: string[] = []; for
 export const saleDate = (r: SalesRow) => r.itemFulfilled || r.orderFulfilled || r.orderIssued;
 export const modelOf = (s: string) => modelFromPart(s);
 /** Mattress size from a part number/description (legacy zd). */
-export { sizeOf } from "../../../packages/mrp-engine/src/salesHistory.ts"; // one shared rule with forecast-run (U66)
+import { sizeOf as sizeOfEng, modelFromName as modelFromNameEng } from "../../../packages/mrp-engine/src/salesHistory.ts"; // one shared rule with forecast-run (U66)
+export const sizeOf = sizeOfEng;
+/** Louis 2026-12-28: items that carry a size sort by model, then size ascending (Twin → TXL → Full → FXL → Queen → King → Cal King → Split), then code. Items without a size keep code order. */
+export function sizeKey(code: string, name?: string) {
+  const r = sizeOfEng(`${code || ""} ${name || ""}`).rank;
+  return { base: r < 90 ? modelFromNameEng(name || code) || String(code || "").toUpperCase() : String(code || "").toUpperCase(), rank: r };
+}
+const cmpTxt = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+export function cmpBySize(a: { code: string; name?: string }, b: { code: string; name?: string }) {
+  const x = sizeKey(a.code, a.name), y = sizeKey(b.code, b.name);
+  return cmpTxt(x.base, y.base) || x.rank - y.rank || cmpTxt(a.code || "", b.code || "");
+}
 /** Part lookup by exact number, normalised number, then unique description (legacy Ac). */
 export function partResolver(parts: PartRow[]) {
   const exact = new Map<string, PartRow>(), norm = new Map<string, PartRow | null>(), desc = new Map<string, PartRow | null>();
