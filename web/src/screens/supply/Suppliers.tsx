@@ -74,7 +74,7 @@ export default function Suppliers({ rows, parts }: { rows: PoRow[]; parts: PartR
     await writeXlsxFile([
       { data: s1, sheet: "Tổng quan NCC", columns: [28, 40, 12, 18, 16, 18, 18, 16].map((width) => ({ width })) },
       { data: s2, sheet: "So sánh CF Group", columns: head2.map((_, i) => ({ width: i === 0 ? 28 : i >= 6 ? 22 : 16 })) },
-    ] as any, { fontFamily: "Segoe UI", fontSize: 12 } as any).toFile("Quan-ly-NCC-theo-CF-Part-Group.xlsx");
+    ] as any, { fontFamily: "Segoe UI", fontSize: 10 } as any).toFile("Quan-ly-NCC-theo-CF-Part-Group.xlsx");
   };
 
   return (
@@ -104,8 +104,8 @@ export default function Suppliers({ rows, parts }: { rows: PoRow[]; parts: PartR
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={topChart} layout="vertical" margin={{ top: 4, right: 46, left: 18, bottom: 4 }}>
                   <CartesianGrid stroke="#dfe7ed" horizontal={false} />
-                  <XAxis type="number" tickFormatter={axisMoney} tick={{ fontSize: 12 }} />
-                  <YAxis type="category" dataKey="name" width={150} tick={{ fontSize: 12 }} />
+                  <XAxis type="number" tickFormatter={axisMoney} tick={{ fontSize: 10 }} />
+                  <YAxis type="category" dataKey="name" width={150} tick={{ fontSize: 10 }} />
                   <Tooltip formatter={(w) => usd0.format(Number(w))} />
                   <Bar dataKey="value" radius={[0, 4, 4, 0]}>{topChart.map((w) => <Cell key={w.name} fill="#173f6b" cursor="pointer" onClick={() => go(w.name)} />)}</Bar>
                 </BarChart>
@@ -119,8 +119,8 @@ export default function Suppliers({ rows, parts }: { rows: PoRow[]; parts: PartR
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={groupChart} margin={{ top: 12, right: 12, left: 8, bottom: 62 }}>
                     <CartesianGrid stroke="#dfe7ed" vertical={false} />
-                    <XAxis dataKey="name" angle={-35} textAnchor="end" interval={0} height={78} tick={{ fontSize: 12 }} />
-                    <YAxis tickFormatter={axisMoney} tick={{ fontSize: 12 }} width={62} />
+                    <XAxis dataKey="name" angle={-35} textAnchor="end" interval={0} height={78} tick={{ fontSize: 10 }} />
+                    <YAxis tickFormatter={axisMoney} tick={{ fontSize: 10 }} width={62} />
                     <Tooltip formatter={(w) => usd0.format(Number(w))} />
                     <Bar dataKey="value" radius={[4, 4, 0, 0]}>{groupChart.map((_, i) => <Cell key={i} fill={i === 0 ? "#173f6b" : "#2e78ad"} />)}</Bar>
                   </BarChart>
@@ -133,8 +133,8 @@ export default function Suppliers({ rows, parts }: { rows: PoRow[]; parts: PartR
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={monthly} margin={{ top: 16, right: 18, left: 8, bottom: 8 }}>
                     <CartesianGrid stroke="#dfe7ed" vertical={false} />
-                    <XAxis dataKey="month" tick={{ fontSize: 12 }} />
-                    <YAxis tickFormatter={axisMoney} tick={{ fontSize: 12 }} width={62} />
+                    <XAxis dataKey="month" tick={{ fontSize: 10 }} />
+                    <YAxis tickFormatter={axisMoney} tick={{ fontSize: 10 }} width={62} />
                     <Tooltip formatter={(w) => usd0.format(Number(w))} />
                     <Line type="monotone" dataKey="value" stroke="#173f6b" strokeWidth={3} dot={{ r: 3, fill: "#173f6b" }} />
                   </LineChart>
@@ -301,8 +301,8 @@ function SupplierDrill({ supplier, rows, initialPartKey, initialView, scopeLabel
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={monthly} margin={{ top: 12, right: 16, left: 8, bottom: 8 }}>
                         <CartesianGrid stroke="#e0e8ee" vertical={false} />
-                        <XAxis dataKey="month" tick={{ fontSize: 12 }} />
-                        <YAxis tickFormatter={(v) => moneyK(Number(v))} width={60} tick={{ fontSize: 12 }} />
+                        <XAxis dataKey="month" tick={{ fontSize: 10 }} />
+                        <YAxis tickFormatter={(v) => moneyK(Number(v))} width={60} tick={{ fontSize: 10 }} />
                         <Tooltip formatter={(v) => usd0.format(Number(v))} />
                         <Bar dataKey="value" fill="#1f527e" radius={[4, 4, 0, 0]} />
                       </BarChart>
@@ -319,8 +319,8 @@ function SupplierDrill({ supplier, rows, initialPartKey, initialView, scopeLabel
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={history} margin={{ top: 12, right: 18, left: 8, bottom: 8 }}>
                         <CartesianGrid stroke="#e0e8ee" vertical={false} />
-                        <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-                        <YAxis tickFormatter={(v) => usd2.format(Number(v))} width={66} tick={{ fontSize: 12 }} domain={["auto", "auto"]} />
+                        <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                        <YAxis tickFormatter={(v) => usd2.format(Number(v))} width={66} tick={{ fontSize: 10 }} domain={["auto", "auto"]} />
                         <Tooltip formatter={(v) => usd2.format(Number(v))} labelFormatter={(_, p: any) => (p?.[0]?.payload ? `${p[0].payload.date} · ${p[0].payload.poNumber}` : "")} />
                         <Line type="monotone" dataKey="price" stroke="#d97706" strokeWidth={3} dot={{ r: 4, fill: "#d97706" }} />
                       </LineChart>

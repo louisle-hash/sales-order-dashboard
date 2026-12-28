@@ -128,7 +128,7 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
                       <Fragment key={`${r.itemId}|${r.supplierId}`}>
                         {rows.map((def, j) => (
                           <tr key={def.k} className={`mg-row mg-${def.k} ${j === 0 ? "mg-first" : ""}`}>
-                            {j === 0 ? <td rowSpan={rows.length} className="mg-item"><button type="button" className="demand-part-toggle" onClick={() => setOpen(isOpen ? "" : `${r.itemId}|${r.supplierId}`)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{r.code}</strong><small>{r.name}</small><small>{[r.uom, by === "group" ? r.supplier : r.group].filter(Boolean).join(" · ")}</small></span></button></td> : null}
+                            {j === 0 ? <td rowSpan={rows.length} className="mg-item" title={`${r.code}\n${r.name}`}><div className="mg-itembox"><button type="button" className="demand-part-toggle" onClick={() => setOpen(isOpen ? "" : `${r.itemId}|${r.supplierId}`)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{r.code}</strong><small>{r.name}</small><small>{[r.uom, by === "group" ? r.supplier : r.group].filter(Boolean).join(" · ")}</small></span></button></div></td> : null}
                             <td className="mg-label" title={V(...def.tip)}>{V(def.vi, def.en)}</td>
                             {H.map((_, i) => cell(r, def.k, i))}
                             <td className="mg-total">{total(r, def)}</td>
@@ -146,7 +146,7 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
                 <tr className="demand-group-row mg-orphans"><td colSpan={span}><strong><TriangleAlert />{V("Chưa có NCC: MRP bỏ qua các mã này", "No supplier: MRP skips these")}</strong><small>{V("Chỉ có nhu cầu (MPS × BOM). Khai báo NCC ở tab Lead time & chính sách NCC rồi chạy lại MRP.", "Demand only (MPS × BOM). Set a supplier in Lead time & supplier policy, then re-run MRP.")}</small></td></tr>
                 {orph.slice(0, Math.max(0, limit - count)).map((m) => (
                   <tr key={m.itemId} className="mg-row mg-first">
-                    <td className="mg-item"><span className="mg-orphan"><strong>{m.code}</strong><small>{m.name}</small><small>{[m.uom, m.group].filter(Boolean).join(" · ")}</small></span></td>
+                    <td className="mg-item" title={`${m.code}\n${m.name}`}><span className="mg-orphan mg-itembox"><strong>{m.code}</strong><small>{m.name}</small><small>{[m.uom, m.group].filter(Boolean).join(" · ")}</small></span></td>
                     <td className="mg-label">{V("Nhu cầu", "Demand")}</td>
                     {m.demand.map((v, i) => <td key={i}>{qn(v)}</td>)}
                     <td className="mg-total">{qn(sum(m.demand))}</td>

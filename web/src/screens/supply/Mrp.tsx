@@ -131,7 +131,7 @@ export default function Mrp({ salesRows, parts, settings, canManage }: { salesRo
         <label><span>ĐỘ LỆCH LEAD TIME</span><input type="number" min="0" step="1" value={ltSigma} onChange={(e) => setLtSigma(Math.max(0, Number(e.target.value) || 0))} /></label>
         <div className="live-mrp-rule"><Clock3 /><div><small>NHỊP ĐẶT HÀNG</small><strong>30 ngày</strong></div></div>
       </section>
-      <div className="live-mrp-message plan-note" data-no-i18n style={{ fontSize: 14, fontWeight: 500 }}>
+      <div className="live-mrp-message plan-note" data-no-i18n style={{ fontSize: 11, fontWeight: 500 }}>
         <Info />
         {isEn()
           ? <span>This table is the old app's MRP (per item, calculated in the browser). The <b>supplier order plan</b> does not use it: it takes the result of <a href="supply/#chay-mrp">Run MRP by supplier</a> (supplier lead times, approved forecast), so the two can show different numbers.</span>

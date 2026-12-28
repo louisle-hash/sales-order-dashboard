@@ -43,7 +43,7 @@ export default function Scorecard({ rows, dimension, title, mappings, definition
             <BarChart data={ranked.slice(0, n)} layout="vertical" margin={{ top: 12, right: 14, bottom: 12, left: 12 }} barCategoryGap="34%">
               <CartesianGrid horizontal={false} stroke="#e5ebf0" />
               <XAxis type="number" tickFormatter={shortMoney} />
-              <YAxis type="category" dataKey="name" width={185} tick={{ fontSize: 12, fill: "#526d82" }} tickFormatter={short} tickMargin={10} interval={0} />
+              <YAxis type="category" dataKey="name" width={185} tick={{ fontSize: 10, fill: "#526d82" }} tickFormatter={short} tickMargin={10} interval={0} />
               <Tooltip formatter={(v) => money2.format(Number(v ?? 0))} contentStyle={tooltipStyle} />
               <Bar isAnimationActive={false} dataKey="revenue" name="Doanh thu" fill="#163e6c" radius={[0, 4, 4, 0]} maxBarSize={24} className="drillable-bar" cursor="pointer" onClick={(d: any) => drill(d?.name ?? d?.payload?.name)} />
             </BarChart>
@@ -56,7 +56,7 @@ export default function Scorecard({ rows, dimension, title, mappings, definition
                 <BarChart data={cats} layout="vertical" margin={{ top: 12, right: 18, bottom: 12, left: 12 }} barCategoryGap="34%">
                   <CartesianGrid horizontal={false} stroke="#e5ebf0" />
                   <XAxis type="number" tickFormatter={shortMoney} />
-                  <YAxis type="category" dataKey="name" width={190} tick={{ fontSize: 12, fill: "#526d82" }} tickFormatter={short} tickMargin={10} interval={0} />
+                  <YAxis type="category" dataKey="name" width={190} tick={{ fontSize: 10, fill: "#526d82" }} tickFormatter={short} tickMargin={10} interval={0} />
                   <Tooltip contentStyle={tooltipStyle} formatter={(v) => [money2.format(Number(v ?? 0)), "Doanh thu"]} />
                   <Bar isAnimationActive={false} dataKey="revenue" radius={[0, 4, 4, 0]} maxBarSize={24} className="drillable-bar" cursor="pointer" onClick={(d: any) => { const nm = d?.name ?? d?.payload?.name; if (nm) setSel({ type: "category", name: nm }); }}>
                     {cats.map((c, i) => <Cell key={c.name} fill={c.name === "Chưa phân loại" ? "#d97706" : PALETTE[i % PALETTE.length]} />)}
@@ -74,8 +74,8 @@ export default function Scorecard({ rows, dimension, title, mappings, definition
               <ResponsiveContainer width="100%" height={522}>
                 <LineChart data={sellerTrend} margin={{ top: 12, right: 16, left: 8, bottom: 4 }}>
                   <CartesianGrid vertical={false} stroke="#e5ebf0" />
-                  <XAxis dataKey="month" tick={{ fontSize: 12 }} tickFormatter={monthTick} />
-                  <YAxis tickFormatter={shortMoney} tick={{ fontSize: 12 }} />
+                  <XAxis dataKey="month" tick={{ fontSize: 10 }} tickFormatter={monthTick} />
+                  <YAxis tickFormatter={shortMoney} tick={{ fontSize: 10 }} />
                   <Tooltip contentStyle={tooltipStyle} labelFormatter={(m) => `Tháng ${m}`} formatter={(v, name) => [money2.format(Number(v ?? 0)), String(name)]} />
                   {sellers.map((s, i) => (
                     <Line key={s} isAnimationActive={false} type="monotone" dataKey={s} name={s} stroke={PALETTE[i % PALETTE.length]} strokeWidth={i < 3 ? 2.8 : 2} connectNulls dot={{ r: 2.5, strokeWidth: 1.5, fill: "#fff" }} activeDot={{ r: 5, onClick: () => setSel({ type: "salesPerson", name: s }) } as any} />
@@ -95,8 +95,8 @@ export default function Scorecard({ rows, dimension, title, mappings, definition
               <ResponsiveContainer width="100%" height={522}>
                 <ComposedChart data={movement} margin={{ top: 8, right: 12, left: 0, bottom: 4 }} barGap={2}>
                   <CartesianGrid vertical={false} stroke="#e5ebf0" />
-                  <XAxis dataKey="month" tick={{ fontSize: 12 }} tickFormatter={monthTick} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                  <XAxis dataKey="month" tick={{ fontSize: 10 }} tickFormatter={monthTick} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
                   <Tooltip contentStyle={tooltipStyle} labelFormatter={(m) => `Tháng ${m}`} formatter={(v, k) => [num1.format(Number(v ?? 0)), k === "newCustomers" ? "Khách hàng mới" : k === "lostCustomers" ? "Khách hàng mất" : "Khách hàng đang hoạt động"]} />
                   <Bar isAnimationActive={false} dataKey="newCustomers" fill="#2f6da1" radius={[4, 4, 0, 0]} maxBarSize={26} />
                   <Bar isAnimationActive={false} dataKey="lostCustomers" fill="#d97706" radius={[4, 4, 0, 0]} maxBarSize={26} />

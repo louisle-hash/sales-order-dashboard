@@ -63,6 +63,6 @@ export const tooltipStyle = {
   background: "#fff",
   border: "1px solid #d8e0e8",
   borderRadius: 8,
-  fontSize: 12,
+  fontSize: 10,
   boxShadow: "0 12px 32px rgba(16,42,67,.12)",
 };
