@@ -152,7 +152,11 @@ export function runMrp(input: MrpInput): MrpResult {
   }
 
   const fc = new Map<string, number>();
-  for (const f of input.forecast) fc.set(key(f.itemCode, f.month), (fc.get(key(f.itemCode, f.month)) ?? 0) + f.qty);
+  const fcPre = new Map<string, number>(); // lines already prorated for the run month
+  for (const f of input.forecast) {
+    const t = f.prorated && f.month === runMonth ? fcPre : fc;
+    t.set(key(f.itemCode, f.month), (t.get(key(f.itemCode, f.month)) ?? 0) + f.qty);
+  }
   const so = new Map<string, number>();
   for (const f of input.openSales ?? []) so.set(key(f.itemCode, f.month), (so.get(key(f.itemCode, f.month)) ?? 0) + f.qty);
   const acc = new Map((input.forecastAccuracy ?? []).map((a) => [a.itemCode, a]));
@@ -195,7 +199,8 @@ export function runMrp(input: MrpInput): MrpResult {
   for (const itemCode of [...itemCodes].sort()) {
     const demandOf = (m: Month) => {
       let f = fc.get(key(itemCode, m)) ?? 0;
-      if (m === runMonth) f *= firstMonthFraction; // only the rest of the current month
+      // only the rest of the current month, rounded UP to whole units (Louis 2026-12-28: no decimals)
+      if (m === runMonth) f = Math.ceil(f * firstMonthFraction - 1e-9) + (fcPre.get(key(itemCode, m)) ?? 0);
       const o = so.get(key(itemCode, m)) ?? 0;
       return { f, o, gross: s.demandRule === "max" ? Math.max(f, o) : f + o };
     };

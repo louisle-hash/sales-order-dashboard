@@ -225,8 +225,8 @@ export function openPurchasesWithoutEta(rows: Row[]): Row[] {
 /**
  * U136 (Louis 2026-12-28: MPS = FG forecast − FG stock, then MPS × BOM). Per finished product made from a usable BOM:
  * monthly demand = rule(forecast, open sales) with the run month prorated like runMrp; FG stock is used for the
- * earliest months first; the remainder × qty per root becomes the components' demand. The run-month value is
- * divided back by the proration factor because runMrp prorates month 0 of every forecast line again.
+ * earliest months first; the remainder × qty per root becomes the components' demand (marked prorated, so runMrp
+ * does not prorate the run month again). Prorated FG forecast is rounded up, FG stock rounded down (whole units).
  * Components that are themselves made (semi-finished) are skipped: the explosion already lists their parts.
  */
 export function explodeMps(rows: DbRows, settings: MrpSettings, inventory: { itemCode: string; onHandQty: number; allocatedQty?: number; qualityHoldQty?: number }[], openSales: { itemCode: string; month: string; qty: number }[]) {
@@ -259,21 +259,20 @@ export function explodeMps(rows: DbRows, settings: MrpSettings, inventory: { ite
     else list.push({ itemCode: code, qtyPer: num(r.qty_per_root) });
     comps.set(root, list);
   }
-  const out: { itemCode: string; month: string; qty: number }[] = [];
+  const out: { itemCode: string; month: string; qty: number; prorated?: boolean }[] = [];
   for (const [root, mm] of fc) {
     const list = comps.get(root);
     if (!list?.length) continue;
-    let left = Math.max(0, stock.get(root) ?? 0);
+    let left = Math.max(0, Math.floor((stock.get(root) ?? 0) + 1e-9));
     for (const m of [...mm.keys()].sort()) {
-      const f = (mm.get(m) ?? 0) * (m === runMonth ? frac : 1);
+      const f = m === runMonth ? Math.ceil((mm.get(m) ?? 0) * frac - 1e-9) : mm.get(m) ?? 0; // whole units (Louis 2026-12-28)
       const o = so.get(`${root}|${m}`) ?? 0;
       let g = rule === "max" ? Math.max(f, o) : f + o;
       const use = Math.min(left, g);
       left -= use;
       g -= use;
       if (g <= 1e-9) continue;
-      const mps = m === runMonth && frac > 0 ? g / frac : g;
-      for (const c of list) out.push({ itemCode: c.itemCode, month: m, qty: Math.round(mps * c.qtyPer * 1e6) / 1e6 });
+      for (const c of list) out.push({ itemCode: c.itemCode, month: m, qty: Math.round(g * c.qtyPer * 1e6) / 1e6, prorated: true });
     }
   }
   return out;
