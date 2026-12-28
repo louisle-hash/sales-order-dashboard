@@ -3,7 +3,7 @@
 // safety stock, net requirement, quantity to order (planned receipt), order-by date and closing stock. Buttons on top
 // choose which rows to show. Numbers come from the latest MRP run (mrp_item_month); "Chạy MRP" re-runs it here.
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Play, Search, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronRight, Info, Play, Search, TriangleAlert } from "lucide-react";
 import { isEn, monShort } from "../../lib/i18n";
 import { sum, type FlowData, type MatRow, type MrpRec } from "../../lib/mrpFlow";
 import { canRunMrp, runMrpNow } from "../plan/planModule.js";
@@ -91,25 +91,28 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
   let count = 0;
   return (
     <section className="demand-table-card mrp-card mrp-grid-card">
-      <header>
-        <div>{btp
-          ? <><span>{V("ĐẶT BÁN THÀNH PHẨM (BTP) TỪ HAVAS · THEO BỘ NỆM", "HAVAS SEMI-FINISHED (BTP) ORDERS · PER MATTRESS SET")}</span><h3>{V(`${pool.length} bộ nệm có nhu cầu · ${toOrder} bộ cần đặt`, `${pool.length} mattress sets with demand · ${toOrder} to order`)}</h3></>
-          : <><span>{V("ĐẶT HÀNG NCC CHUNG · THEO MÃ NVL", "GENERAL SUPPLIER ORDERS · PER MATERIAL")}</span><h3>{V(`${pool.length} mã NVL có nhu cầu · ${toOrder} mã cần đặt`, `${pool.length} materials with demand · ${toOrder} to order`)}</h3></>}</div>
-        <RunMrpBar onRan={onRan} />
-      </header>
-      <div className="mg-rows" role="group" aria-label={V("Chọn mục hiển thị", "Rows to show")}>
-        <small>{V("Hiện các mục:", "Show:")}</small>
-        {ROWS.map((r) => <button key={r.k} type="button" aria-pressed={shown.includes(r.k)} className={shown.includes(r.k) ? "on" : ""} title={V(...r.tip)} onClick={() => toggle(r.k)}>{V(r.vi, r.en)}</button>)}
-        <button type="button" className="mg-reset" onClick={() => setShown(ROWS.map((r) => r.k))}>{V("Tất cả", "All")}</button>
-        <button type="button" className="mg-reset" onClick={() => setShown(DEFAULT)}>{V("Mặc định", "Default")}</button>
-      </div>
-      <div className="mrp-filters">
+      {/* Louis 10:41: one compact toolbar so the grid shows more rows */}
+      <div className="mg-toolbar">
+        <h3 className="mg-title" title={btp ? V("Đặt bán thành phẩm (BTP) từ Havas, theo bộ nệm", "Havas semi-finished (BTP) orders, per mattress set") : V("Đặt hàng NCC chung, theo mã NVL", "General supplier orders, per material")}>
+          {btp ? V(`BTP Havas · ${pool.length} bộ · ${toOrder} cần đặt`, `Havas BTP · ${pool.length} sets · ${toOrder} to order`) : V(`NCC chung · ${pool.length} mã · ${toOrder} cần đặt`, `General · ${pool.length} items · ${toOrder} to order`)}
+        </h3>
         <label className="demand-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={btp ? V("Tìm mã nệm, collection…", "Search mattress, collection…") : V("Tìm NVL, NCC, nhóm…", "Search material, supplier, group…")} /></label>
-        <select value={by} onChange={(e) => { setBy(e.target.value as "supplier" | "group"); setPick("all"); }}><option value="supplier">{V("Nhóm theo NCC", "Group by supplier")}</option><option value="group">{V("Nhóm theo nhóm hàng", "Group by part group")}</option></select>
-        <select value={pick} onChange={(e) => setPick(e.target.value)}><option value="all">{by === "supplier" ? V("Tất cả NCC", "All suppliers") : V("Tất cả nhóm", "All groups")}</option>{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-        <label className="mrp-check"><input type="checkbox" checked={onlyOrder} onChange={(e) => setOnlyOrder(e.target.checked)} />{btp ? V(`Chỉ bộ cần đặt (${toOrder})`, `Only sets to order (${toOrder})`) : V(`Chỉ mã cần đặt (${toOrder})`, `Only items to order (${toOrder})`)}</label>
+        <select value={by} onChange={(e) => { setBy(e.target.value as "supplier" | "group"); setPick("all"); }} aria-label={V("Nhóm theo", "Group by")}><option value="supplier">{V("Theo NCC", "By supplier")}</option><option value="group">{V("Theo nhóm hàng", "By part group")}</option></select>
+        <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label={V("Lọc", "Filter")}><option value="all">{by === "supplier" ? V("Tất cả NCC", "All suppliers") : V("Tất cả nhóm", "All groups")}</option>{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+        <label className="mrp-check"><input type="checkbox" checked={onlyOrder} onChange={(e) => setOnlyOrder(e.target.checked)} />{V(`Cần đặt (${toOrder})`, `To order (${toOrder})`)}</label>
         {btp ? null : <label className="mrp-check"><input type="checkbox" checked={noSup} onChange={(e) => setNoSup(e.target.checked)} />{V(`Chưa có NCC (${orphans.length})`, `No supplier (${orphans.length})`)}</label>}
-        <small className="mrp-note">{V("Từng ô làm tròn lên khi hiển thị nên các dòng có thể lệch nhau 1–2 đơn vị. Ô nền xám = trong lead time (đã quá muộn để đặt thêm).", "Each cell is rounded up for display, so rows can differ by 1–2 units. Grey cells = inside the lead time (too late to order more).")} <span className="mg-key" />{V("PO kỳ này", "PO this cycle")}</small>
+        <details className="mg-rowpick">
+          <summary>{V(`Hiện mục (${rows.length}/${ROWS.length})`, `Rows (${rows.length}/${ROWS.length})`)}</summary>
+          <div className="mg-rowmenu" role="group" aria-label={V("Chọn mục hiển thị", "Rows to show")}>
+            {ROWS.map((r) => <label key={r.k} title={V(...r.tip)}><input type="checkbox" checked={shown.includes(r.k)} onChange={() => toggle(r.k)} />{V(r.vi, r.en)}</label>)}
+            <div><button type="button" className="mg-reset" onClick={() => setShown(ROWS.map((r) => r.k))}>{V("Tất cả", "All")}</button><button type="button" className="mg-reset" onClick={() => setShown(DEFAULT)}>{V("Mặc định", "Default")}</button></div>
+          </div>
+        </details>
+        <span className="mg-info" tabIndex={0} title={V("Từng ô làm tròn lên khi hiển thị nên các dòng có thể lệch nhau 1–2 đơn vị. Ô nền xám = trong lead time (đã quá muộn để đặt thêm). Viền cam = PO kỳ này.", "Each cell is rounded up for display, so rows can differ by 1–2 units. Grey cells = inside the lead time. Orange outline = PO this cycle.")}><Info /></span>
+        <span className="mg-gap" />
+        {!btp && data.noBom.length ? <a className="mg-badge" href="#/bom" title={data.noBom.map((f) => f.code).join(", ")}><TriangleAlert />{V(`${data.noBom.length} TP chưa có BOM`, `${data.noBom.length} FG without BOM`)}</a> : null}
+        {data.stale.length ? <span className="mg-badge" title={V(`${data.stale.map((x) => ({ bom: "BOM", route: "phương thức sản xuất", stock: "tồn kho" }[x])).join(", ")} đã đổi sau lần chạy MRP ngày ${data.runDate.split("-").reverse().join("/")}. Hãy chạy lại MRP.`, `${data.stale.join(", ")} changed after the MRP run of ${data.runDate}. Re-run MRP.`)}><TriangleAlert />{V("Cần chạy lại", "Re-run needed")}</span> : null}
+        <RunMrpBar onRan={onRan} />
       </div>
       <div className="demand-table-scroll">
         <table className="mrp-grid-table">
@@ -200,14 +203,12 @@ export function RunMrpBar({ onRan }: { onRan: () => void }) {
     finally { setRunning(false); }
   };
   return (
-    <div className="mg-runwrap">
-      <div className="mg-run">
-        {canRun ? <>
-          <label>{V("Ngày chạy", "Run date")}<input type="date" value={runDate} onChange={(e) => setRunDate(e.target.value)} disabled={running} /></label>
-          <button type="button" className="primary" onClick={run} disabled={running}><Play />{running ? V("Đang chạy…", "Running…") : V("Chạy MRP", "Run MRP")}</button>
-        </> : <small className="mrp-note">{V("Chỉ planner / admin được chạy MRP.", "Only planners / admins can run MRP.")}</small>}
-      </div>
-      {msg ? <small className="mg-runmsg">{msg}</small> : null}
+    <div className="mg-run">
+      {msg ? <small className="mg-runmsg" title={msg}>{msg}</small> : null}
+      {canRun ? <>
+        <input type="date" value={runDate} onChange={(e) => setRunDate(e.target.value)} disabled={running} aria-label={V("Ngày chạy MRP", "MRP run date")} title={V("Ngày chạy MRP", "MRP run date")} />
+        <button type="button" className="primary" onClick={run} disabled={running}><Play />{running ? V("Đang chạy…", "Running…") : V("Chạy MRP", "Run MRP")}</button>
+      </> : <small className="mrp-note">{V("Chỉ planner / admin được chạy MRP.", "Only planners / admins can run MRP.")}</small>}
     </div>
   );
 }

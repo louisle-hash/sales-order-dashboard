@@ -83,7 +83,7 @@ export default function MrpWorkspace({ page = "mrp" }: { page?: WsPage }) {
         <button type="button" role="tab" aria-selected={tab === "policy"} className={`minor ${tab === "policy" ? "active" : ""}`} onClick={() => setTab("policy")}><Settings2 />{V("Lead time & chính sách NCC", "Lead time & supplier policy")}</button>
         <button type="button" role="tab" aria-selected={tab === "import"} className={`minor ${tab === "import" ? "active" : ""}`} onClick={() => setTab("import")}><FileSpreadsheet />{V("Nạp Excel", "Excel import")}</button>
       </nav> : null}
-      {data?.stale.length && !PLAN_ROUTE[tab] ? (
+      {data?.stale.length && tab === "mps" ? (
         <div className="mrp-warn mrp-stale"><TriangleAlert /><span>{V(`${data.stale.map((s) => ({ bom: "BOM", route: "phương thức sản xuất", stock: "tồn kho" }[s])).join(", ")} đã đổi sau lần chạy MRP ngày ${dmy(data.runDate)}. Hãy chạy lại MRP để MPS, nhu cầu và lượng cần đặt khớp với dữ liệu mới.`, `${data.stale.map((s) => ({ bom: "BOM", route: "production route", stock: "stock" }[s])).join(", ")} changed after the MRP run of ${dmy(data.runDate)}. Re-run MRP so MPS, demand and order quantities match the new data.`)}</span><a href="#/mrp/demand" onClick={(e) => { e.preventDefault(); if (page === "mrp") document.querySelector(".mg-run")?.scrollIntoView({ block: "center" }); else location.hash = "#/mrp/demand"; }}>{V("Chạy lại MRP", "Re-run MRP")}</a></div>
       ) : null}
       {PLAN_ROUTE[tab] ? <PlanPage id={PLAN_ROUTE[tab]!} /> : (
@@ -92,7 +92,6 @@ export default function MrpWorkspace({ page = "mrp" }: { page?: WsPage }) {
           {loading && !data ? <div className="demand-empty"><RefreshCw className="spin" /><strong>{V("Đang tải kết quả MRP…", "Loading the MRP result…")}</strong></div> : null}
           {!loading && !data && !err ? <div className="demand-empty"><Calculator /><strong>{V("Chưa có lần chạy MRP hoàn tất", "No completed MRP run yet")}</strong><span>{V("Bấm Chạy MRP để tính.", "Press Run MRP to calculate.")}</span><RunMrpBar onRan={() => setReload((r) => r + 1)} /></div> : null}
           {data && tab === "mps" ? <MpsTab data={data} /> : null}
-          {data && tab === "demand" && data.noBom.length ? <div className="mrp-warn"><TriangleAlert /><span>{V(`${data.noBom.length} thành phẩm có MPS nhưng chưa có BOM nên chưa tính được NVL: `, `${data.noBom.length} FG with MPS have no BOM, so their materials are not counted: `)}{data.noBom.slice(0, 8).map((f) => f.code).join(", ")}{data.noBom.length > 8 ? "…" : ""}</span><a href="#/bom">{V("Mở BOM", "Open BOM")}</a></div> : null}
           {data && (tab === "demand" || tab === "btp") ? <MrpGrid key={tab} scope={tab === "btp" ? "btp" : "general"} data={data} onRan={() => setReload((r) => r + 1)} /> : null}
         </>
       )}
