@@ -1349,6 +1349,7 @@
 "Nạp dữ liệu MRP (Excel)": "MRP data import (Excel)",
 "NCC quá hạn đặt PO": "Suppliers past PO deadline",
 "MRP & kế hoạch đặt hàng NCC": "MRP & supplier order plan",
+"MRP (MPS, nhu cầu NVL, tính toán, Purchase Order)": "MRP (MPS, material demand, calculation, purchase order)",
 "Chưa có chính sách theo mã hàng.": "No item-level policies yet.",
 "Chưa có kế hoạch NCC cho kỳ này.": "No supplier plan for this cycle.",
 "Chưa có nhà cung cấp": "No suppliers yet",

@@ -11975,3 +11975,5 @@ tr.forecast-product-subtotal:hover .fc-group-retire, .forecast-product-subtotal 
 .mrp-warn a { margin-left: auto; font-weight: 700; color: #163e6c; white-space: nowrap; }
 .mrp-ws .plan-module { min-width: 0; }
 @media (max-width: 900px) { .mrp-step { min-width: 132px; } .mrp-ws-head { flex-direction: column; } }
+.mrp-card strong .mrp-tag.red { margin: 0 0 0 6px; }
+.mrp-stale { margin: 0; }
