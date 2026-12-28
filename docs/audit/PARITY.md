@@ -879,8 +879,13 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U145 | P2 | MỞ (giao diện) | Trên điện thoại, bảng Nhu cầu NVL ghim cột Nhóm thay vì mã NVL nên không biết số thuộc mã nào |
-| U146 | P2 | MỞ (giao diện) | Từng tháng làm tròn lên riêng nên tổng các tháng nhìn thấy lớn hơn cột Tổng, chưa có ghi chú |
+| U145 | P2 | ĐÃ SỬA (Lần 65) | Trên điện thoại, bảng Nhu cầu NVL ghim cột Nhóm thay vì mã NVL nên không biết số thuộc mã nào |
+| U146 | P2 | ĐÃ SỬA (Lần 65) | Từng tháng làm tròn lên riêng nên tổng các tháng nhìn thấy lớn hơn cột Tổng, chưa có ghi chú |
+
+### Lần 65: kiểm tra lại U145, U146 (`57ec829`)
+
+- Cả hai đạt trên dữ liệu giả lập (điện thoại VI và EN, máy tính). Không còn lỗi P1/P2 đang mở.
+- Còn chờ: đối chiếu lần chạy MRP thật đầu tiên trên engine 0.9.x.
 
 ## 8. Chưa kiểm tra được
 
