@@ -24,6 +24,8 @@ export interface FlowData {
   /** inputs changed after the run (U137): "bom" | "route" | "stock" */
   stale: string[];
   recs: MrpRec[];
+  /** Havas BTP set mattress → its set parts (qty per mattress) */
+  setComps: Record<string, { code: string; name: string; uom: string; qty: number }[]>;
 }
 const n = (v: unknown) => Number(v) || 0;
 const ym = (d: unknown) => String(d || "").slice(0, 7);
@@ -43,7 +45,7 @@ export async function loadFlow(force = false): Promise<FlowData | null> {
     run.forecast_version_id ? rest<any[]>(`forecast_version?select=version_name&id=eq.${run.forecast_version_id}`).then((r) => r[0]) : Promise.resolve(null),
     restAll<any>("v_mrp_inventory_position?select=item_id,on_hand_qty,allocated_qty,quality_hold_qty&order=item_id.asc"),
     restAll<any>("v_bom_explosion?select=root_item_id,component_item_id,qty_per_root&order=root_item_id.asc,component_item_id.asc"),
-    restAll<any>("v_mrp_bundle_components?select=root_item_code,component_item_code&order=root_item_code.asc,component_item_code.asc"),
+    restAll<any>("v_mrp_bundle_components?select=root_item_code,component_item_code,qty_per_root&order=root_item_code.asc,component_item_code.asc"),
     restAll<any>("v_part_production_route?select=normalized_part_number,collection,route&order=normalized_part_number.asc"),
     rest<any[]>(`mrp_alert?select=id&mrp_run_id=eq.${run.id}&is_resolved=eq.false&limit=5000`).then((r) => r.length).catch(() => 0),
     Promise.all([latest("bom_imports", "imported_at"), latest("bom_mrp_selections", "updated_at"), latest("production_route", "updated_at"), latest("production_route_item", "updated_at"),
@@ -99,6 +101,8 @@ export async function loadFlow(force = false): Promise<FlowData | null> {
     m.pegs.push({ fgId: f.itemId, fgCode: f.code, qtyPer: c.qty, qty: q });
   }
   const mats = [...mat.values()].filter((m) => m.demand.some((x) => x > 0)).sort((a, b) => (a.group || "~").localeCompare(b.group || "~", undefined, { numeric: true }) || a.code.localeCompare(b.code));
+  const setComps: FlowData["setComps"] = {};
+  for (const b of bundle) { const r = idByCode.get(b.root_item_code), c = idByCode.get(b.component_item_code); if (!r || !c) continue; const it = item.get(c); (setComps[r] ||= []).push({ code: it.item_code, name: it.item_name || "", uom: it.base_uom || "", qty: n(b.qty_per_root) }); }
   const planned = months.filter((m) => n(m.planned_receipt) > 0);
   // MRP record per material (Louis 2026-12-28 06:41: one grid with opening stock, receipts, demand, … , quantity to order).
   const supOf = new Map<string, any>(sups.map((x) => [x.id, x]));
@@ -124,7 +128,7 @@ export async function loadFlow(force = false): Promise<FlowData | null> {
   const data: FlowData = {
     runId: run.id, runDate, runStatus: run.status, versionName: ver?.version_name || "", months: H, firstFrac,
     fg, mats, noBom: fg.filter((f) => !f.hasBom && f.mps.some((x) => x > 0)),
-    plannedItems: new Set(planned.map((m) => m.item_id)).size, plannedSuppliers: new Set(planned.map((m) => m.supplier_id).filter(Boolean)).size, alerts, stale, recs,
+    plannedItems: new Set(planned.map((m) => m.item_id)).size, plannedSuppliers: new Set(planned.map((m) => m.supplier_id).filter(Boolean)).size, alerts, stale, recs, setComps,
   };
   cache = { key, at: Date.now(), data };
   return data;

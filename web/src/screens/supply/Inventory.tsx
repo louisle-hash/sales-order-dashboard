@@ -99,8 +99,8 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chart} margin={{ top: 12, right: 10, left: 4, bottom: 12 }}>
                 <CartesianGrid stroke="#e3eaf0" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 9 }} interval={0} />
-                <YAxis tick={{ fontSize: 9 }} tickFormatter={short} width={58} />
+                <XAxis dataKey="name" tick={{ fontSize: 12 }} interval={0} />
+                <YAxis tick={{ fontSize: 12 }} tickFormatter={short} width={58} />
                 <Tooltip formatter={(v) => [usd0.format(Number(v || 0)), "Giá trị tồn"]} labelFormatter={(l, p) => `${String(l)} · ${(p as any)?.[0]?.payload?.parts || 0} Part`} />
                 <Bar dataKey="value" fill="#245d8a" radius={[5, 5, 0, 0]} />
               </BarChart>

@@ -137,7 +137,7 @@ function Timeline({ rows, f, set }: { rows: SalesRow[]; f: Filters; set: <K exte
       <div className="timeline-chart" role="img" aria-label={`Doanh thu theo tháng. Kỳ chọn ${sel}.`}>
         <ResponsiveContainer width="100%" height={88}>
           <BarChart data={data} margin={{ top: 10, right: 4, left: 4, bottom: 0 }} barCategoryGap="8%">
-            <XAxis dataKey="month" axisLine={{ stroke: "#243b80", strokeWidth: 2 }} tickLine={false} interval="preserveStartEnd" tick={{ fontSize: 9, fill: "#627d98" }} tickFormatter={(m: string) => m.replace("-", "/").slice(2)} />
+            <XAxis dataKey="month" axisLine={{ stroke: "#243b80", strokeWidth: 2 }} tickLine={false} interval="preserveStartEnd" tick={{ fontSize: 12, fill: "#627d98" }} tickFormatter={(m: string) => m.replace("-", "/").slice(2)} />
             <Tooltip contentStyle={tooltipStyle} formatter={(v) => [money2.format(Number(v ?? 0)), "Doanh thu đã giao"]} labelFormatter={(m) => `Tháng ${m}`} />
             <Bar isAnimationActive={false} dataKey="revenue" radius={[1, 1, 0, 0]} onClick={(d: any) => pick(String(d?.payload?.month ?? d?.month))}>
               {data.map((d, i) => <Cell key={`${d.month}-${i}`} cursor="pointer" fill={on.includes(d.trend) ? (inRange(d.month) ? "#303b91" : "#bdc9d8") : "#edf1f5"} opacity={on.includes(d.trend) ? 1 : 0.34} />)}
