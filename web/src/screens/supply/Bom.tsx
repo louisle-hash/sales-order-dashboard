@@ -6,6 +6,7 @@ import { cmpBySize, normPn } from "../../lib/supplyCommon";
 import { syncPlanningMaster } from "../../lib/sourceImports";
 import { bomKey, buildDefinitions, byOutput, fmtUsage, loadBomMeta, loadBomRows, loadSelections, mergedComponents, multilevel, saveSelection, type BomDef, type BomMeta, type BomSelection } from "../../lib/bom";
 import { isEn, loc } from "../../lib/i18n";
+import { cachedLoad, peekCached } from "../../lib/dataCache";
 import { api, restAll } from "../../lib/supabase";
 import { applyBomChoices, ROUTE_LABEL, type Route } from "../../lib/productionRoute";
 interface BomRoute { route: Route; req: Route | null; ok: boolean }
@@ -42,9 +43,17 @@ function BomLines({ def }: { def: BomDef }) {
 }
 
 type Status = "all" | "automatic" | "selected" | "required" | "missing" | "routemissing" | "other";
+/* Louis 2026-12-28: BOM data kept across screens; reloaded only when a BOM import, a BOM choice or a route changed */
+interface BomScreenData { meta: BomMeta | null; sel: BomSelection[]; defs: BomDef[] }
+const BOM_DEPS = ["bom_imports", "bom_mrp_selections", "production_route", "production_route_item"];
+const loadBomScreen = (force = false) => cachedLoad<BomScreenData>("bom-screen", BOM_DEPS, async () => {
+  const [m, s] = await Promise.all([loadBomMeta(), loadSelections().catch(() => [] as BomSelection[])]);
+  return { meta: m, sel: s, defs: m ? buildDefinitions(await loadBomRows(m)).definitions : [] };
+}, { force, persist: false });
 export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage: boolean }) {
-  const [defs, setDefs] = useState<BomDef[]>([]), [excluded, setExcluded] = useState<BomMeta["excludedBoms"]>([]), [meta, setMeta] = useState<BomMeta | null>(null);
-  const [selections, setSelections] = useState<BomSelection[]>([]);
+  const pre = peekCached<BomScreenData>("bom-screen");
+  const [defs, setDefs] = useState<BomDef[]>(pre?.defs || []), [excluded, setExcluded] = useState<BomMeta["excludedBoms"]>(pre?.meta?.excludedBoms || []), [meta, setMeta] = useState<BomMeta | null>(pre?.meta || null);
+  const [selections, setSelections] = useState<BomSelection[]>(pre?.sel || []);
   /* Louis 2026-12-27 15:37 UTC: production route per collection. v_bom_route says which route each BOM is and whether
      it fits the route chosen for its output; BOMs of the wrong route can't be chosen. */
   const [routes, setRoutes] = useState<Map<string, BomRoute>>(new Map()), [routeIssues, setRouteIssues] = useState<Map<string, string>>(new Map());
@@ -58,12 +67,12 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
   const [q, setQ] = useState(""), [open, setOpen] = useState(""), [openMl, setOpenMl] = useState(""), [preview, setPreview] = useState<Record<string, string>>({});
   useEffect(() => {
     (async () => {
-      setLoading(true); setErr("");
+      setLoading(!peekCached("bom-screen")); setErr("");
       try {
-        const [m, s] = await Promise.all([loadBomMeta(), loadSelections().catch(() => [])]);
-        setSelections(s);
-        if (!m) { setDefs([]); setMeta(null); return; }
-        setDefs(buildDefinitions(await loadBomRows(m)).definitions); setExcluded(m.excludedBoms); setMeta(m);
+        const d = await loadBomScreen();
+        setSelections(d.sel);
+        if (!d.meta) { setDefs([]); setMeta(null); return; }
+        setDefs(d.defs); setExcluded(d.meta.excludedBoms); setMeta(d.meta);
       } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setLoading(false); }
     })();
   }, []);

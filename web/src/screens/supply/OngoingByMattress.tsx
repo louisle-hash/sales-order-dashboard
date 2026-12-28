@@ -2,7 +2,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { isEn } from "../../lib/i18n";
-import { loadMattressSupply, type Cover, type Mattress, type MattressData, type Status } from "../../lib/mattressSupply";
+import { loadMattressSupply, peekMattress, type Cover, type Mattress, type MattressData, type Status } from "../../lib/mattressSupply";
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
 const q0 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -26,7 +26,7 @@ function Pos({ c }: { c: Cover }) {
 }
 
 export default function OngoingByMattress() {
-  const [data, setData] = useState<MattressData | null>(null), [err, setErr] = useState(""), [loading, setLoading] = useState(true);
+  const [data, setData] = useState<MattressData | null>(peekMattress() ?? null), [err, setErr] = useState(""), [loading, setLoading] = useState(peekMattress() === undefined);
   const [q, setQ] = useState(""), [st, setSt] = useState<"all" | Status>("all"), [open, setOpen] = useState<Set<string>>(new Set());
   useEffect(() => {
     let alive = true;

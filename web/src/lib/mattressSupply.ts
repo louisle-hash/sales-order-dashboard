@@ -10,6 +10,7 @@
 // Every mattress lists its whole BOM: set parts plus the other materials (U121).
 import { rest, restAll } from "./supabase";
 import { cmpBySize } from "./supplyCommon";
+import { cachedLoad, peekCached } from "./dataCache";
 
 export type Status = "short" | "excess" | "ok" | "none" | "nobom";
 export interface Po { poNumber: string; qty: number; eta: string | null; overdue: boolean }
@@ -23,14 +24,13 @@ export interface MattressData { runId: string; runDate: string; excessMonths: nu
 
 const n = (v: unknown) => Number(v) || 0;
 const ym = (d: unknown) => String(d || "").slice(0, 7);
-let cache: { key: string; at: number; data: MattressData } | null = null;
-addEventListener("planning-data-changed", () => { cache = null; });
-
-export async function loadMattressSupply(): Promise<MattressData | null> {
+/* Louis 2026-12-28: cached across screens/app restarts, reloaded only when a marker changed */
+const DEPS = ["mrp_run", "inventory_import_id", "bom_imports", "bom_mrp_selections", "suppliers", "supplier_item_policy", "planning_settings", "purchase_order_imports", "item_master_n"];
+export const peekMattress = () => peekCached<MattressData | null>(`mattress|${new Date().toLocaleDateString("sv")}`);
+export function loadMattressSupply(force = false): Promise<MattressData | null> { return cachedLoad(`mattress|${new Date().toLocaleDateString("sv")}`, DEPS, loadRaw, { force }); }
+async function loadRaw(): Promise<MattressData | null> {
   const run = (await rest<any[]>("mrp_run?select=id,run_date,completed_at,forecast_version_id&status=in.(completed,approved)&order=created_at.desc&limit=1"))[0];
   if (!run) return null;
-  const key = `${run.id}|${run.completed_at || ""}`;
-  if (cache?.key === key && Date.now() - cache.at < 120000) return cache.data; // U126: short-lived, cleared on any data import
   const [months, items, sups, fc, inv, bx, bundle, open, settings] = await Promise.all([
     restAll<any>(`mrp_item_month?select=item_id,supplier_id,month,zone,gross_demand,scheduled_receipts,projected_before_plan&mrp_run_id=eq.${run.id}&order=month.asc,id.asc`),
     restAll<any>("item_master?select=id,item_code,item_name,item_type,is_make,is_buy&order=id.asc"),
@@ -148,7 +148,6 @@ export async function loadMattressSupply(): Promise<MattressData | null> {
   }
   rows.sort((a, b) => rank(a.status) - rank(b.status) || cmpBySize(a, b));
   const data = { runId: run.id, runDate, excessMonths, months: H, rows };
-  cache = { key, at: Date.now(), data };
   return data;
 }
 export const rank = (s: Status) => (s === "short" ? 0 : s === "nobom" ? 1 : s === "excess" ? 2 : s === "ok" ? 3 : 4);

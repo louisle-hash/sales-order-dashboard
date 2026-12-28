@@ -2,6 +2,7 @@
 /* eslint-disable */
 import { isEn, loc, monShort } from "../../lib/i18n";
 import { cmpBySize } from "../../lib/supplyCommon";
+import { readStored, stampOf, writeStored } from "../../lib/dataCache";
 /* Hoạch định cung ứng – supply planning module.
  * Plain script, no build step. Reads Supabase (project qkomdvikqfptfdhbedny) over REST with the
  * signed-in user's session, the same session the main dashboard stores in localStorage, so a user
@@ -898,7 +899,7 @@ async function onChange(e) {
     if (el.id === "fcSearch") { S.fcSearch = el.value; route(); return; }
     if (el.dataset.line) {
       const v = Math.max(0, Math.round(Number(el.value) || 0));
-      await rest(`supplier_order_plan_line?id=eq.${encodeURIComponent(el.dataset.line)}`, { method: "PATCH", body: { final_qty: v }, headers: { Prefer: "return=minimal" } });
+      await rest(`supplier_order_plan_line?id=eq.${encodeURIComponent(el.dataset.line)}`, { method: "PATCH", body: { final_qty: v, updated_at: new Date().toISOString() }, headers: { Prefer: "return=minimal" } });
       const p = D().plans.find((x) => x.supplier_id === S.sup); const l = p.lines.find((x) => String(x.id) === el.dataset.line); if (l) l.final_qty = v;
       toast("Đã lưu số lượng PO."); route();
     }
@@ -990,14 +991,21 @@ function srcNote() {
 }
 /* refresh planning data in place (keeps the current screen) */
 async function reloadPlanData() { const r0 = ++S.rev; const plan = await loadPlanning(); if (S.rev !== r0) return; if (S.data) S.data.plan = plan; route(); }
+/* Louis 2026-12-28: plan data is kept (memory + browser storage) and reloaded only when a change marker moved
+   (rpc planning_data_stamp: new MRP run, plan edits, policies, suppliers, imports…). */
+const PLAN_DEPS = ["mrp_run", "mrp_alert", "supplier_order_plan", "supplier_order_plan_line", "supplier_item_policy", "suppliers", "bundle_item_policy", "part_group_default_supplier",
+  "forecast_version", "forecast_line", "planning_settings", "bom_imports", "bom_mrp_selections", "production_route", "production_route_item", "part_master_imports", "purchase_order_imports",
+  "dashboard_imports", "inventory_import_id", "item_master_n"];
+const planStamp = (force) => stampOf(PLAN_DEPS, force).catch(() => "");
 async function loadAll() {
   const my = ++S.loadSeq; S.rev++;
   S.err = null; S.data = null; route();
   try {
     if (!S.profile) await loadProfile();
-    const [fresh, plan] = await Promise.all([loadFreshness(), loadPlanning()]);
+    const [fresh, plan, stamp] = await Promise.all([loadFreshness(), loadPlanning(), planStamp(true)]);
     if (my !== S.loadSeq) return; /* a newer load started: keep its result */
-    S.data = { fresh, plan }; S.loadedAt = Date.now();
+    S.data = { fresh, plan }; S.loadedAt = Date.now(); S.stamp = stamp;
+    try { writeStored("plan", stamp, S.data); } catch { /* not storable: memory only */ }
     srcNote();
   } catch (e) { if (my !== S.loadSeq) return; S.err = friendly(e); }
   route();
@@ -1005,20 +1013,24 @@ async function loadAll() {
 }
 /* Speed (Louis 2026-12-27): coming back to a plan screen shows the data already loaded at once and refreshes it quietly
    in the background; the screen is redrawn only when the user is not typing in it. */
-async function refreshQuiet() {
+async function refreshQuiet(force = false) {
   if (S.loading || !S.data) return;
-  S.loading = true;
+  S.loading = true; setChecking(true);
   const r0 = S.rev, seq = S.loadSeq;
   try {
+    const stamp = await planStamp(force);
+    if (!force && stamp && stamp === S.stamp) return; /* nothing changed: keep what is shown */
     const [fresh, plan] = await Promise.all([loadFreshness(), loadPlanning()]);
     if (!S.data || S.rev !== r0 || S.loadSeq !== seq) return; /* U117/U118: something was saved or reloaded meanwhile: drop this older read */
-    S.data = { ...S.data, fresh, plan }; S.loadedAt = Date.now();
+    S.data = { ...S.data, fresh, plan }; S.loadedAt = Date.now(); S.stamp = stamp;
+    try { writeStored("plan", stamp, S.data); } catch { /* memory only */ }
     srcNote();
     const a = document.activeElement, v = $("view");
     if (!(v && a && v.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) route();
     window.dispatchEvent(new CustomEvent("plan-data-loaded"));
-  } catch (e) { /* keep showing the loaded data */ } finally { S.loading = false; }
+  } catch (e) { /* keep showing the loaded data */ } finally { S.loading = false; setChecking(false); }
 }
+function setChecking(on) { const b = HOST && HOST.isConnected ? $("planReload") : null; if (b) { b.textContent = on ? V("Đang kiểm tra…", "Checking…") : V("Tải lại", "Reload"); b.disabled = !!on; } }
 export const PLAN_TITLES = TITLES;
 /** Renders one plan screen into host; data is loaded once and kept until reloadPlan(). */
 export function mountPlan(host, id) {
@@ -1026,8 +1038,9 @@ export function mountPlan(host, id) {
   if (HOST !== host) {
     HOST = host;
     host.innerHTML = `<div class="plan-toolbar"><small id="srcNote"></small><button class="secondary" type="button" id="planReload">Tải lại</button></div><div class="rail" id="rail" style="display:none"></div><div id="view"></div><div class="toast" id="toast"></div><div class="tip" id="tip"></div>`;
-    $("planReload").onclick = () => loadAll();
-    if (S.data && Date.now() - (S.loadedAt || 0) > 60000) setTimeout(() => void refreshQuiet(), 0); // coming back: show loaded data, refresh in background
+    $("planReload").onclick = () => (S.data ? refreshQuiet(true) : loadAll());
+    $("planReload").title = V("Dữ liệu chỉ tải lại khi có thay đổi. Bấm để tải lại ngay.", "Data reloads only when it changed. Press to reload now.");
+    if (S.data) setTimeout(() => void refreshQuiet(), 0); // coming back: show loaded data, reload only if something changed
     const v = $("view");
     v.addEventListener("click", onClick);
     v.addEventListener("change", onChange);
@@ -1035,19 +1048,35 @@ export function mountPlan(host, id) {
   }
   const sess = readSession();
   if (!S.session || !sess || S.session.user.id !== sess.user.id) { S.session = sess; S.profile = null; S.data = null; }
-  if (!S.data && !S.loading) { S.loading = true; loadAll().finally(() => { S.loading = false; }); } else { srcNote(); route(); }
+  if (!S.data && !S.loading) void ensureData();
+  else { srcNote(); route(); }
   window.dispatchEvent(new CustomEvent("plan-data-loaded"));
 }
 /** Loads plan data in the background (menu badge) without a screen. */
 export function preloadPlan() {
   if (S.data || S.loading) return;
   S.session = readSession(); if (!S.session) return;
-  S.loading = true; loadAll().finally(() => { S.loading = false; });
+  void ensureData();
+}
+/* First load in this tab: the plan saved in this browser is shown at once (after the profile), then checked for changes. */
+async function ensureData() {
+  S.loading = true;
+  let e = null;
+  try { e = await readStored("plan"); } catch { e = null; }
+  if (e && e.data && !S.data) {
+    try { if (!S.profile) await loadProfile(); } catch { /* shown read-only until the profile loads */ }
+    S.data = e.data; S.stamp = e.stamp; S.loadedAt = 0; S.loading = false;
+    if (HOST && HOST.isConnected) { srcNote(); route(); }
+    window.dispatchEvent(new CustomEvent("plan-data-loaded"));
+    await refreshQuiet();
+    return;
+  }
+  try { await loadAll(); } finally { S.loading = false; }
 }
 addEventListener("american-star-locale-changed", () => route());
 export function reloadPlan() { S.data = null; S.loadedAt = 0; if (HOST && HOST.isConnected) loadAll(); }
 /* Imports and BOM selection elsewhere in the app change planning data: drop the cache so the next plan screen reads fresh data. */
-addEventListener("planning-data-changed", () => reloadPlan());
+addEventListener("planning-data-changed", () => { if (S.data && HOST && HOST.isConnected) void refreshQuiet(); }); /* next visit checks the markers anyway */
 /** Overdue supplier PO deadlines, for the menu badge. */
 export const planOverdue = () => (S.data?.plan?.installed ? D().plans.filter((p) => deadline(p).k === "over").length : 0);
 
