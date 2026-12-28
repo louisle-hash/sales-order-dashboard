@@ -1029,3 +1029,19 @@ export function reloadPlan() { S.data = null; S.loadedAt = 0; if (HOST && HOST.i
 addEventListener("planning-data-changed", () => reloadPlan());
 /** Overdue supplier PO deadlines, for the menu badge. */
 export const planOverdue = () => (S.data?.plan?.installed ? D().plans.filter((p) => deadline(p).k === "over").length : 0);
+
+/** The MRP screen (React, MrpWorkspace) runs MRP from its own button: same checks as the old Chạy MRP view. */
+export async function canRunMrp() {
+  const sess = readSession(); if (!sess) return false;
+  if (!S.session || S.session.user.id !== sess.user.id) { S.session = sess; S.profile = null; }
+  if (!S.profile) { try { await loadProfile(); } catch { return false; } }
+  return can.edit();
+}
+export async function runMrpNow(runDate) {
+  if (!(await canRunMrp())) throw new Error(V("Tài khoản này không có quyền chạy MRP.", "This account cannot run MRP."));
+  const busy = (await rest("mrp_run?select=id,started_at,created_at&status=eq.running&order=created_at.desc&limit=1"))[0];
+  if (busy && Date.now() - new Date(busy.started_at || busy.created_at).getTime() < 15 * 60000) throw new Error(V("Đang có một lần chạy MRP chưa xong. Hãy đợi nó xong rồi bấm Tải lại.", "An MRP run is still in progress. Wait for it to finish, then press Reload."));
+  try { await invokeFn("mrp-run", { runDate: runDate || todayLocal() }); } catch (err) { throw new Error(friendly(err)); }
+  S.data = null; S.loadedAt = 0;
+  window.dispatchEvent(new CustomEvent("plan-run-finished"));
+}
