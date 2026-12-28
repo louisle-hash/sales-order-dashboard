@@ -992,12 +992,38 @@ Dữ liệu giả lập được đổi sang tên hàng và tên NCC dài như t
 
 | Mã | Mức | Nội dung | Trạng thái |
 |---|---|---|---|
-| U161 | P1 | Bảng MPS: tên hàng dài làm cột đầu rộng khoảng 349 px, nhưng các cột ghim sau vẫn ở vị trí cũ (khoảng 130 px), nên khi cuộn ngang thì "Phương thức" và "Tồn TP" che tên hàng | MỞ |
-| U162 | P2 | Bảng MRP: khi cuộn ngang, tên NCC ở dòng nhóm trôi mất | MỞ |
-| U163 | P2 | Menu "Hiện mục": ở 1024 và 390 px bị mép phải của khung cắt; phím Esc và bấm ra ngoài không đóng menu | MỞ |
-| U164 | P2 | Thanh công cụ MRP vẫn chiếm 2 dòng (87 px) ở 1440 px: ô chọn NCC nở theo tên dài nhất (328 px), nút Chạy MRP vẫn cao 40 px | MỞ |
-| U165 | P1 | Master Data ở 390 px: cả trang bị tràn ngang 103 px (69 px tiếng Anh), do `min-width: max-content` của khung số liệu | MỞ |
-| U166 | P2 | Lead time & chính sách: tên NCC dài lấn 24–28 px sang cột bên ở 1024 và 390 px; MPS cắt tên dài mà không có `title` | MỞ |
+| U161 | P1 | Bảng MPS: tên hàng dài làm cột đầu rộng khoảng 349 px, nhưng các cột ghim sau vẫn ở vị trí cũ (khoảng 130 px), nên khi cuộn ngang thì "Phương thức" và "Tồn TP" che tên hàng | ĐÃ SỬA (89b8b9f) |
+| U162 | P2 | Bảng MRP: khi cuộn ngang, tên NCC ở dòng nhóm trôi mất | ĐÃ SỬA (89b8b9f) |
+| U163 | P2 | Menu "Hiện mục": ở 1024 và 390 px bị mép phải của khung cắt; phím Esc và bấm ra ngoài không đóng menu | MỞ một phần: 1024, 390 và Esc đã sửa; từ khoảng 1280 đến 1366 px menu bị cắt mép trái, xem lần 73 |
+| U164 | P2 | Thanh công cụ MRP vẫn chiếm 2 dòng (87 px) ở 1440 px: ô chọn NCC nở theo tên dài nhất (328 px), nút Chạy MRP vẫn cao 40 px | ĐÃ SỬA (89b8b9f) |
+| U165 | P1 | Master Data ở 390 px: cả trang bị tràn ngang 103 px (69 px tiếng Anh), do `min-width: max-content` của khung số liệu | ĐÃ SỬA (89b8b9f) |
+| U166 | P2 | Lead time & chính sách: tên NCC dài lấn 24–28 px sang cột bên ở 1024 và 390 px; MPS cắt tên dài mà không có `title` | MỞ một phần: tên MPS đã có `title`; ô NCC ở Lead time vẫn lấn 24–28 px (`white-space: nowrap`) |
+
+### Lần 73: bản `89b8b9f` (sắp xếp theo kích thước, màn Purchase Order mới) và lần chạy MRP thật đầu tiên trên engine 0.9.1
+
+- **Lần chạy MRP thật ngày 2026-12-28 10:40 UTC (chỉ đọc):** 17.810 dòng tồn theo tháng, 0 dòng sai phép tính, 0 dòng trùng. Nhu cầu vật tư tính lại độc lập từ MPS × BOM: 331 vật tư, 267 vật tư khớp từng tháng, 64 vật tư còn lại chưa có NCC nên engine chỉ báo cảnh báo (đúng thiết kế). 12.890 dòng kế hoạch khớp kết quả MRP; đơn giá × số lượng khớp; MOQ theo bảng hoặc 50 tạm. Dữ liệu còn thiếu: phương thức của một collection, 14 BOM BTP, 64 NCC, số bộ mỗi kiện.
+- **Purchase Order đạt:** ô chọn NCC, NCC mặc định, 6 chỉ số, tổng theo tháng, file Excel = màn hình = kế hoạch; tài khoản chỉ xem, kế hoạch đã chốt, tiếng Anh; 1440, 1024, 390 px không tràn trang.
+
+| Mã | Mức | Nội dung | Trạng thái |
+|---|---|---|---|
+| U163 (mở lại) | P1 | Menu "Hiện mục" ở 1280–1366 px: nút nằm bên trái dòng 2 nên menu canh phải bị cắt mép trái, không thấy ô chọn | MỞ |
+| U167 | P1 | Sắp xếp theo kích thước: 10 trên 142 model có thứ tự sai (Full trước Twin, Twin XL xuống cuối), vì phần model lấy từ mô tả và mô tả khác nhau giữa các size. Lấy từ mã hàng khi mã đã có size thì còn 0 sai. Nên lưu sẵn khóa sắp xếp: 3.168 mã đang mất 337 ms | MỞ |
+| U168 | P1 | Purchase Order: sửa số PO về 0 khi mã không còn tháng nào khác thì dòng biến mất ngay, không sửa lại được trên màn hình | MỞ |
+| U169 | P2 | Mã kỳ trước có đặt, kỳ này bằng 0 bị ẩn trên màn hình và trong Excel, nên NCC không biết là đã giảm | MỞ |
+
+### Lần 74: bản `373e87e` (tải một lần, chỉ tải lại khi có thay đổi)
+
+- **Đạt:** quay lại màn đã mở chỉ gọi 1 lệnh kiểm tra; tải lại trang thì dữ liệu hiện ngay; chạy MRP xong tự cập nhật; sửa số PO rồi chuyển màn vẫn giữ số mới; dữ liệu lưu theo từng tài khoản.
+- Script: `cache.js`, `cache2.js`, `cache3.js`, `po.js`, `menu.js`.
+
+| Mã | Mức | Nội dung | Trạng thái |
+|---|---|---|---|
+| U170 | P1 | Một lần đọc lỗi (ví dụ bảng NCC trả lỗi 500) được thay bằng danh sách rỗng rồi lưu lại, nên tên NCC trống cả sau khi mạng tốt và tải lại trang, tới khi có thay đổi dữ liệu | MỞ |
+| U171 | P1 | Sửa số PO rồi tải lại trang: màn hình hiện số cũ và cho sửa, xuất Excel trong lúc đang kiểm tra (mạng chậm: hơn 7 giây) | MỞ |
+| U172 | P1 | Đổi phương thức làm đổi BOM nhưng "Theo nệm" ở Ongoing vẫn giữ số cũ: thiếu `production_route`, `production_route_item` trong danh sách theo dõi; `bom_header` cũng không có trong `planning_data_stamp` | MỞ |
+| U173 | P1 | Khóa lưu không có phiên bản app: sau khi sửa công thức hoặc đổi cấu trúc dữ liệu, người dùng vẫn thấy kết quả tính theo bản cũ tới khi dữ liệu thay đổi | MỞ |
+| U174 | P2 | Đăng xuất không xóa dữ liệu đã lưu trong trình duyệt (giá, NCC, tồn kho) | MỞ |
+| U175 | P2 | Bấm "Tải lại" khi mất mạng: không báo lỗi, người dùng tưởng đã tải xong | MỞ |
 
 ## 8. Chưa kiểm tra được
 
