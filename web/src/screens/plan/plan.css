@@ -65,12 +65,12 @@
 .plan-module .dl.sent{border-left-color:var(--ok)}
 .plan-module .dl h3{margin:0;font-size: 14px}
 .plan-module .dl small{display:block;color:var(--muted);font-size: 12px;margin-top:3px}
-.plan-module .track{position:relative;height:30px;margin-top:4px}
+.plan-module .track{position:relative;height:30px;margin-top:12px}
 .plan-module .track .bar{position:absolute;top:12px;height:6px;border-radius:3px;background:#dbe6f0}
 .plan-module .track .bar.firm{background:#f6c77d}
 .plan-module .track .tick{position:absolute;top:2px;height:26px;width:2px;background:#102a43}
 .plan-module .track .tick.today{background:var(--danger);width:2px}
-.plan-module .track .lbl{position:absolute;top:-10px;font-size: 12px;color:var(--muted);transform:translateX(-50%);white-space:nowrap}
+.plan-module .track .lbl{position:absolute;top:-17px;font-size: 12px;color:var(--muted);transform:translateX(-50%);white-space:nowrap}
 .plan-module .track .lbl.b{top:28px}
 .plan-module .dl-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .plan-module .alerts{display:grid;gap:8px;max-height:430px;overflow:auto}
