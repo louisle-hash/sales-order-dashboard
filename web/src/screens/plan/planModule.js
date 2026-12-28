@@ -837,6 +837,7 @@ async function onClick(e) {
       if (busy && Date.now() - new Date(busy.started_at || busy.created_at).getTime() < 15 * 60000) { toast(V("Đang có một lần chạy MRP chưa xong. Hãy đợi nó xong rồi bấm Tải lại.", "An MRP run is still in progress. Wait for it to finish, then press Reload.")); return; }
       await guarded(t, async () => { toast("Đang chạy MRP…"); await invokeFn("mrp-run", { runDate: d }); });
       toast("Đã chạy xong MRP."); await loadAll();
+      window.dispatchEvent(new CustomEvent("plan-run-finished")); /* the MRP screen's MPS / demand steps re-read the new run */
     }
   } catch (err) { toast(friendly(err)); }
 }
