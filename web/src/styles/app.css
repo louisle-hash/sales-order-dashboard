@@ -12183,3 +12183,14 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
   .mrp-card table.mrp-mps-table thead th:nth-child(3),
   .mrp-card table.mrp-mps-table tbody tr:not(.demand-group-row):not(.demand-detail-row) > td:nth-child(3) { left: 300px; }
 }
+/* U162: group row label stays in view when the grid scrolls right */
+.mrp-grid-card tr.demand-group-row > td > .mg-stick { position: sticky; left: 10px; display: inline-flex; align-items: baseline; gap: 8px; max-width: calc(100vw - 120px); }
+/* U163: row menu opens to the left of its button so the card edge never cuts it */
+.mg-rowpick { position: relative; }
+.mg-rowpick .mg-rowmenu { left: auto; right: 0; }
+/* U164: toolbar stays one row: supplier select capped, Run button at 28px */
+.mg-toolbar select { max-width: 160px; text-overflow: ellipsis; }
+.mrp-grid-card .mg-toolbar .mg-run button.primary, .mrp-grid-card .mg-run button.primary { min-height: 28px; height: 28px; }
+.mrp-grid-card .mg-run input[type="date"] { height: 28px; min-height: 28px; }
+/* U165: Master Data summary may wrap on phones */
+@media (max-width: 600px) { .master-data-summary, .master-data-summary > div { min-width: 0 !important; } .master-data-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }

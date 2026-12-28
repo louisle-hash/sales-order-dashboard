@@ -183,3 +183,5 @@
 .plan-module .po-kpis b{display:block;font-size:13px;margin-top:2px;color:#102a43;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .plan-module .po-kpis b.bad{color:#c73737}.plan-module .po-kpis b.warn{color:#b45309}
 @media (max-width:1100px){.plan-module .po-kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:8px}.plan-module .po-kpis div:nth-child(4){padding-left:0;border-left:0}}
+/* U166: long supplier/item names wrap inside their cell instead of spilling into the next column */
+.plan-module td:not(.num){overflow-wrap:anywhere}

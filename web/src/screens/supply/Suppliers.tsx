@@ -74,7 +74,7 @@ export default function Suppliers({ rows, parts }: { rows: PoRow[]; parts: PartR
     await writeXlsxFile([
       { data: s1, sheet: "Tổng quan NCC", columns: [28, 40, 12, 18, 16, 18, 18, 16].map((width) => ({ width })) },
       { data: s2, sheet: "So sánh CF Group", columns: head2.map((_, i) => ({ width: i === 0 ? 28 : i >= 6 ? 22 : 16 })) },
-    ] as any, { fontFamily: "Segoe UI", fontSize: 10 } as any).toFile("Quan-ly-NCC-theo-CF-Part-Group.xlsx");
+    ] as any, { fontFamily: "Segoe UI", fontSize: 12 } as any).toFile("Quan-ly-NCC-theo-CF-Part-Group.xlsx");
   };
 
   return (
