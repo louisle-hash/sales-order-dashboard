@@ -1,5 +1,9 @@
 # Type scale for the AS Supply Chain app
 
+**Current sizes (Louis 2026-12-28 10:36, "chữ đang to quá giảm xuống khoảng 20%")**: every step below is scaled by 0.8.
+Labels are 10 px, body text and table numbers 11 px, section titles 13 px, page titles 16–19 px, KPI figures 22 px and up, and body text without a set size 13 px.
+This is below the Material / Carbon minimum of 12 px. It was Louis's decision; keep the hierarchy and do not add sizes outside these steps.
+
 Louis asked on 2026-12-28 for font sizes chosen from a common standard rather than enlarged by eye. Every text role uses one step of this scale, and no text is smaller than 12 px.
 
 | Role | Size | Weight | Standard it follows |
