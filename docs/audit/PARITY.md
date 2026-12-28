@@ -860,6 +860,16 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 - U137-U141: đạt trên dữ liệu giả lập (nhắc chạy lại MRP, dòng nhóm nhiều đơn vị, nút Quay lại và Tiến, nhãn chưa có NCC, bỏ quyền thừa; VI, EN, điện thoại).
 - Chưa kiểm tra: chưa có lần chạy MRP thật nào trên 0.9.0; cần đối chiếu sau lần chạy tới.
 
+### Lần 63: MPS và Purchase Order thành mục menu riêng, bảng MPS 3 cột mỗi tháng (`902504e`, `429b1cf`)
+
+- Đạt trên dữ liệu giả lập (VI, EN, điện thoại, người chỉ xem, người không có quyền): menu mới, 14 link kể cả link cũ, 6 bước ở đầu màn, nút Quay lại và Tiến, link từ Tổng quan cung ứng, sửa kế hoạch và xuất Excel. Forecast − tồn kho = cần SX ở từng tháng, dòng nhóm và cột Tổng.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U142 | P1 | MỞ (giao diện) | Cuộn bảng MPS xuống thì dòng tên tháng bị dòng tiêu đề phụ che mất |
+| U143 | P2 | MỞ (giao diện) | Tiêu đề phụ "Forecast" chữ xám trên nền nâu, khó đọc |
+| U144 | P2 | MỞ (giao diện) | Trên điện thoại, 3 cột ghim rộng hơn bảng nên không xem được cột tháng nào (cả bảng Nhu cầu NVL) |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
