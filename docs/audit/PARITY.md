@@ -906,6 +906,46 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 - Phần cài đặt tồn an toàn không đưa sang bảng mới vì bản cập nhật cơ sở dữ liệu của phần này chưa áp dụng.
 - Còn chờ: đối chiếu lần chạy MRP thật đầu tiên trên engine 0.9.x.
 
+### Lần 68: bản `c3d1702` (2 thẻ MRP riêng, thang cỡ chữ, phần đầu màn hình gọn)
+
+Cách kiểm tra: chạy bản cũ `a1d2901` và bản mới cạnh nhau trên 23 địa chỉ màn hình và 14 trạng thái phụ (cửa sổ chi tiết, thẻ con, mở dòng), ở 1440, 1024 và 390 px, tiếng Việt và tiếng Anh. Dữ liệu là dữ liệu giả lập; phần chia 2 thẻ có đối chiếu thêm trên dữ liệu thật (chỉ đọc).
+
+**Đạt**
+- Hai thẻ "Đặt NCC chung" và "Đặt BTP Havas" cộng lại đúng bằng danh sách cũ (dữ liệu thật: 231 + 56 = 287 bản ghi), thẻ BTP không trống. Số chi tiết trong bộ đúng. Tiếng Anh đủ trong thẻ mới.
+- Các ô số trên lưới MRP và bảng MPS (728/728 ô) vẫn đúng. Không trang nào bị tràn ngang. Không ô số nào trong bảng bị cắt.
+- Phần đầu gọn hơn rõ ở MPS, MRP, Purchase Order, Lead time, Master Data, Cài đặt Forecast.
+
+**Chiều cao từ đầu nội dung đến bảng hoặc biểu đồ đầu tiên (px, cũ → mới)**
+
+| Màn hình | 1440 | 1024 | 390 |
+|---|---|---|---|
+| 6 màn hình bán hàng | 362 → 370 | 421 → 468 | 643 → 665 |
+| Forecast | 355 → 357 | 359 → 361 | 576 → 580 |
+| MPS | 521 → 423 | 595 → 448 | 811 → 625 |
+| BOM | 472 → 471 | 676 → 669 | 859 → 877 |
+| MRP: Đặt NCC chung | 735 → 596 | 877 → 709 | 1222 → 1057 |
+| MRP: Lead time | 914 → 834 | 1025 → 982 | 1306 → 1215 |
+| Tồn kho | 510 → 545 | 540 → 595 | 945 → 1048 |
+| Ongoing | 901 → 899 | 1092 → 1092 | 1592 → 1580 |
+| Purchase Order | 810 → 730 | 938 → 856 | 1174 → 1050 |
+| Quản lý NCC | 664 → 659 | 765 → 769 | 1258 → 1219 |
+| Master Data | 407 → 382 | 441 → 382 | 872 → 807 |
+| Cài đặt Forecast | 354 → 300 | 461 → 429 | 475 → 430 |
+
+**Lỗi mới**
+
+| Mã | Mức | Nội dung | Trạng thái |
+|---|---|---|---|
+| U152 | P1 | Nệm chọn "Đặt BTP Havas" nhưng chưa có BOM BTP vẫn được engine đặt theo bộ, nhưng lại nằm ở thẻ "Đặt NCC chung", vì `isSet` chỉ xét `v_mrp_bundle_components` (nệm không có BOM thì không có dòng ở đó). Dữ liệu thật đã có 1 mã nệm nằm ngoài danh sách bộ; mọi nệm được chuyển sang Havas mà chưa có BOM BTP đều sẽ rơi vào trường hợp này. Cần xét thêm phương thức `havas_btp`, và báo "Chưa có BOM BTP" khi mở dòng | MỞ |
+| U153 | P1 | Còn 49 quy tắc CSS dưới 12 px (8–11 px) trong `app.css`: cỡ chữ viết ở dạng `font:` nhiều dòng nên lần đổi hàng loạt bỏ sót. Thấy rõ ở BOM (thẻ 9, bộ lọc 8, ô chọn BOM 9), ô tìm và ô lọc của MPS, MRP, Tồn kho (9), Master Data (10), Ma trận sản phẩm (8–9), nút EN/VI (10), "Chọn kỳ nhanh" (9), Quản lý NCC (8–11) | MỞ |
+| U154 | P2 | Phần đầu cao hơn trước ở Tồn kho (+35/+55/+103) và 6 màn hình bán hàng (+8/+47/+22). Ongoing và Quản lý NCC gần như không giảm. Purchase Order có 2 nút "Tải lại" và 2 khối tiêu đề | MỞ |
+| U155 | P2 | Chữ bị cắt "…" mà không xem được phần còn lại (không có `title`): mô tả 1 dòng của MRP, MPS, PO, BOM, Master Data, Ma trận, Tổng quan cung ứng; các bước của thanh quy trình ngay ở 1440; ở 1024 và 390, dải cảnh báo mất phần tên mã chưa có BOM | MỞ |
+| U156 | P2 | MPS: dòng tháng nay cao 28 px nhưng dòng tiêu đề con vẫn ghim ở `top: 24px`, đè 4 px khi cuộn | MỞ |
+| U157 | P2 | Thẻ BTP còn chữ của thẻ NVL: "Tìm NVL…", "Chỉ mã cần đặt"; mở một bộ thì ghi "Không có thành phẩm nào trong MPS dùng mã này" dù dòng đó chính là thành phẩm | MỞ |
+| U158 | P2 | Lặt vặt: nhãn "Bao gồm dữ liệu thực tế có ngày tương lai" xuống 3 dòng, tràn 5 px (1440, 1024); nhãn hạn đặt bị vạch đỏ/đen đè ở Tổng quan cung ứng; thanh trên cùng xuống dòng ở 1024 và 390; ô chọn Sales Person ở Quản trị tài khoản thiếu chỗ; ô "Được Forecast" ở Master Data bị che (có từ trước); "rows vật tư" ở Ongoing tiếng Anh; tiêu đề thẻ còn 12/14/15/18 px và khoảng 50 chỗ dùng 13, 15, 17, 18, 19, 21, 23, 25, 27 px ngoài thang trong `typography.md` | MỞ |
+
+Chưa có lần chạy MRP nào trên engine 0.9.x, nên kế hoạch Havas thật chưa đối chiếu lại được.
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
