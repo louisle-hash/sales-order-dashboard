@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import {
   AlertTriangle, Boxes, BriefcaseBusiness, CircleDollarSign, Database, Earth, ExternalLink, Gauge, Layers, ListPlus, Lock, LogOut,
-  Download, Languages, Menu, Truck, Play, Clock3, FileSpreadsheet, PackageSearch, RefreshCw, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
+  Download, Languages, Menu, PackageSearch, RefreshCw, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
   TriangleAlert,
 } from "lucide-react";
 import Login, { LanguageButtons } from "./components/Login";
@@ -19,6 +19,7 @@ import ForecastSettings from "./screens/ForecastSettings";
 import DataManagement from "./screens/DataManagement";
 import SupplyArea, { SUPPLY_READY } from "./screens/supply/SupplyArea";
 import PlanPage from "./screens/plan/PlanPage";
+import MrpWorkspace from "./screens/supply/MrpWorkspace";
 import { planOverdue, preloadPlan } from "./screens/plan/planModule.js";
 import { supplyParts } from "./lib/supplyCommon";
 import { num1 } from "./lib/format";
@@ -48,15 +49,13 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
       // Tổng quan cung ứng, Forecasting and MRP screens are out of the menu (code kept in screens/supply/) because these replace them.
       // `acc` is the page permission that opens it (ids the old app's account screen grants).
       { id: "tong-quan", vi: "Tổng quan cung ứng", icon: Gauge, ready: true, acc: "supplyOverview" },
-      { id: "ke-hoach-ncc", vi: "Kế hoạch đặt hàng NCC", icon: Truck, ready: true, acc: "mrp" },
-      { id: "chay-mrp", vi: "Chạy MRP", icon: Play, ready: true, acc: "mrp" },
       { id: "forecast", vi: "Forecast & phê duyệt", icon: TrendingUp, ready: true, acc: "forecasting" },
       // Louis 2026-12-27: warnings are a tab of "Forecast & phê duyệt" (not in the menu); #/forecast-alerts opens that tab
       { id: "forecast-alerts", vi: "Forecast & phê duyệt", icon: TriangleAlert, ready: true, acc: "forecasting", hidden: true },
-      { id: "lead-time", vi: "Lead time & chính sách NCC", icon: Clock3, ready: true, acc: "mrp" },
-      { id: "nap-du-lieu", vi: "Nạp dữ liệu MRP (Excel)", icon: FileSpreadsheet, ready: true, acc: "mrp" },
       { id: "bom", vi: "BOM", icon: ListPlus, ready: true },
-      { id: "demand", vi: "Nhu cầu vật tư", icon: Layers, ready: true },
+      // Louis 2026-12-28: one MRP screen for the whole flow (Forecast → MPS → material demand → MRP → Purchase Order).
+      // It replaces Nhu cầu vật tư, Chạy MRP, Kế hoạch đặt hàng NCC, Lead time & chính sách NCC and Nạp dữ liệu MRP (Excel).
+      { id: "mrp", vi: "MRP", icon: Layers, ready: true, acc: "mrp" },
       { id: "inventory", vi: "Tồn kho", icon: Boxes, ready: true },
       { id: "ongoing", vi: "Ongoing", icon: RefreshCw, ready: true },
       { id: "supplierPricing", vi: "Quản lý NCC", icon: CircleDollarSign, ready: true },
@@ -71,13 +70,19 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
     ],
   },
 ];
-const PLAN_PAGES = new Set(["tong-quan", "ke-hoach-ncc", "chay-mrp", "forecast", "lead-time", "nap-du-lieu"]);
+const PLAN_PAGES = new Set(["tong-quan", "forecast"]);
 // Old links to screens that left the menu land on their replacement.
-const MOVED: Record<string, string> = { supplyOverview: "tong-quan", forecasting: "forecast", mrp: "chay-mrp", planOverview: "tong-quan", planSupplier: "ke-hoach-ncc", planRun: "chay-mrp", planForecast: "forecast", planLeadTime: "lead-time", planImport: "nap-du-lieu" };
+const MOVED: Record<string, string> = { supplyOverview: "tong-quan", forecasting: "forecast", planOverview: "tong-quan", planForecast: "forecast",
+  demand: "mrp/demand", "chay-mrp": "mrp/calc", planRun: "mrp/calc", "ke-hoach-ncc": "mrp/po", planSupplier: "mrp/po", "lead-time": "mrp/policy", planLeadTime: "mrp/policy", "nap-du-lieu": "mrp/import", planImport: "mrp/import" };
 const ALL = SECTIONS.flatMap((s) => s.items);
 const SALES_PAGES = new Set(SECTIONS[0].items.map((p) => p.id));
 
-const pageFromHash = () => { const p = location.hash.replace(/^#\/?/, "") || "overview"; return MOVED[p] || p; };
+const pageFromHash = () => {
+  const p = (location.hash.replace(/^#\/?/, "") || "overview").split("?")[0];
+  const to = MOVED[p];
+  if (to) { history.replaceState(null, "", `#/${to}`); return to.split("/")[0]; } // old links land on the right MRP tab
+  return p.split("/")[0];
+};
 const ADMIN_PAGES = new Set(["masterData", "forecastSettings", "dataManagement", "accountManagement"]);
 const IMPORT_ROLES = new Set(["admin", "sales_admin", "supply_admin", "planner"]);
 
@@ -263,6 +268,8 @@ export default function App() {
               ) : current.id === "forecast" || current.id === "forecast-alerts" ? (
                 // Louis 2026-12-27: the old app's Forecasting table only (rule forecast, category per row, Excel, Part analysis, "Duyệt cho MRP").
                 <SupplyArea page={current.id === "forecast-alerts" ? "forecastAlerts" : "forecasting"} access={access} salesRows={data?.sales.rows || null} onPartsChanged={refreshParts} />
+              ) : current.id === "mrp" ? (
+                <MrpWorkspace />
               ) : PLAN_PAGES.has(current.id) ? (
                 <PlanPage id={current.id} />
               ) : SUPPLY_READY.has(current.id) ? (
