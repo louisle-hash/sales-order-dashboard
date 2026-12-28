@@ -1006,10 +1006,10 @@ Dữ liệu giả lập được đổi sang tên hàng và tên NCC dài như t
 
 | Mã | Mức | Nội dung | Trạng thái |
 |---|---|---|---|
-| U163 (mở lại) | P1 | Menu "Hiện mục" ở 1280–1366 px: nút nằm bên trái dòng 2 nên menu canh phải bị cắt mép trái, không thấy ô chọn | MỞ |
-| U167 | P1 | Sắp xếp theo kích thước: 10 trên 142 model có thứ tự sai (Full trước Twin, Twin XL xuống cuối), vì phần model lấy từ mô tả và mô tả khác nhau giữa các size. Lấy từ mã hàng khi mã đã có size thì còn 0 sai. Nên lưu sẵn khóa sắp xếp: 3.168 mã đang mất 337 ms | MỞ |
-| U168 | P1 | Purchase Order: sửa số PO về 0 khi mã không còn tháng nào khác thì dòng biến mất ngay, không sửa lại được trên màn hình | MỞ |
-| U169 | P2 | Mã kỳ trước có đặt, kỳ này bằng 0 bị ẩn trên màn hình và trong Excel, nên NCC không biết là đã giảm | MỞ |
+| U163 (mở lại) | P1 | Menu "Hiện mục" ở 1280–1366 px: nút nằm bên trái dòng 2 nên menu canh phải bị cắt mép trái, không thấy ô chọn | ĐÃ SỬA (cdedbab) |
+| U167 | P1 | Sắp xếp theo kích thước: 10 trên 142 model có thứ tự sai (Full trước Twin, Twin XL xuống cuối), vì phần model lấy từ mô tả và mô tả khác nhau giữa các size. Lấy từ mã hàng khi mã đã có size thì còn 0 sai. Nên lưu sẵn khóa sắp xếp: 3.168 mã đang mất 337 ms | ĐÃ SỬA (cdedbab) |
+| U168 | P1 | Purchase Order: sửa số PO về 0 khi mã không còn tháng nào khác thì dòng biến mất ngay, không sửa lại được trên màn hình | ĐÃ SỬA (cdedbab) |
+| U169 | P2 | Mã kỳ trước có đặt, kỳ này bằng 0 bị ẩn trên màn hình và trong Excel, nên NCC không biết là đã giảm | ĐÃ SỬA (cdedbab) |
 
 ### Lần 74: bản `373e87e` (tải một lần, chỉ tải lại khi có thay đổi)
 
@@ -1018,12 +1018,23 @@ Dữ liệu giả lập được đổi sang tên hàng và tên NCC dài như t
 
 | Mã | Mức | Nội dung | Trạng thái |
 |---|---|---|---|
-| U170 | P1 | Một lần đọc lỗi (ví dụ bảng NCC trả lỗi 500) được thay bằng danh sách rỗng rồi lưu lại, nên tên NCC trống cả sau khi mạng tốt và tải lại trang, tới khi có thay đổi dữ liệu | MỞ |
-| U171 | P1 | Sửa số PO rồi tải lại trang: màn hình hiện số cũ và cho sửa, xuất Excel trong lúc đang kiểm tra (mạng chậm: hơn 7 giây) | MỞ |
-| U172 | P1 | Đổi phương thức làm đổi BOM nhưng "Theo nệm" ở Ongoing vẫn giữ số cũ: thiếu `production_route`, `production_route_item` trong danh sách theo dõi; `bom_header` cũng không có trong `planning_data_stamp` | MỞ |
-| U173 | P1 | Khóa lưu không có phiên bản app: sau khi sửa công thức hoặc đổi cấu trúc dữ liệu, người dùng vẫn thấy kết quả tính theo bản cũ tới khi dữ liệu thay đổi | MỞ |
-| U174 | P2 | Đăng xuất không xóa dữ liệu đã lưu trong trình duyệt (giá, NCC, tồn kho) | MỞ |
-| U175 | P2 | Bấm "Tải lại" khi mất mạng: không báo lỗi, người dùng tưởng đã tải xong | MỞ |
+| U170 | P1 | Một lần đọc lỗi (ví dụ bảng NCC trả lỗi 500) được thay bằng danh sách rỗng rồi lưu lại, nên tên NCC trống cả sau khi mạng tốt và tải lại trang, tới khi có thay đổi dữ liệu | ĐÃ SỬA phần lưu trữ (cdedbab); phần còn lại ở U177 |
+| U171 | P1 | Sửa số PO rồi tải lại trang: màn hình hiện số cũ và cho sửa, xuất Excel trong lúc đang kiểm tra (mạng chậm: hơn 7 giây) | ĐÃ SỬA (cdedbab) |
+| U172 | P1 | Đổi phương thức làm đổi BOM nhưng "Theo nệm" ở Ongoing vẫn giữ số cũ: thiếu `production_route`, `production_route_item` trong danh sách theo dõi; `bom_header` cũng không có trong `planning_data_stamp` | ĐÃ SỬA (cdedbab) |
+| U173 | P1 | Khóa lưu không có phiên bản app: sau khi sửa công thức hoặc đổi cấu trúc dữ liệu, người dùng vẫn thấy kết quả tính theo bản cũ tới khi dữ liệu thay đổi | ĐÃ SỬA (cdedbab) |
+| U174 | P2 | Đăng xuất không xóa dữ liệu đã lưu trong trình duyệt (giá, NCC, tồn kho) | ĐÃ SỬA (cdedbab) |
+| U175 | P2 | Bấm "Tải lại" khi mất mạng: không báo lỗi, người dùng tưởng đã tải xong | ĐÃ SỬA (cdedbab) |
+
+### Lần 75: bản `cdedbab` (sửa U163, U166–U175)
+
+- **Đạt:** menu "Hiện mục" đủ ở 1200–1440 px; 142 model đều đúng thứ tự size (sắp xếp 3.168 mã: 337 → 143 ms); dòng sửa về 0 và mã bị giảm so với kỳ trước vẫn hiện trên màn hình và trong Excel; tải lại trang hiện đúng số vừa lưu, khóa sửa và xuất Excel tới khi kiểm tra xong; một lần đọc lỗi không còn bị lưu lại; đổi BOM hoặc phương thức thì "Theo nệm" cập nhật; đăng xuất xóa hết dữ liệu trong trình duyệt; mất mạng thì có thông báo. Hàm `planning_data_stamp` trên production đã có `bom_header`.
+- Script mới: `cache4.js`.
+
+| Mã | Mức | Nội dung | Trạng thái |
+|---|---|---|---|
+| U166 (phần còn lại) | P2 | Bảng chính sách theo mã ở Lead time: cột NCC (không phải cột đầu) vẫn lấn 24 px khi tên dài, ở 1024 px | MỞ |
+| U176 | P2 | Tải lại trang rồi đang đứng ở ô chọn NCC khi kiểm tra xong: màn hình không vẽ lại, ô PO, Xuất Excel và Chốt vẫn bị khóa tới khi đổi màn hoặc bấm Tải lại | MỞ |
+| U177 | P2 | Kế hoạch đọc thiếu một phần vẫn giữ dấu "đã mới nhất" trong bộ nhớ, nên quay lại màn không đọc lại; chỉ tải lại trang mới hết | MỞ |
 
 ## 8. Chưa kiểm tra được
 
