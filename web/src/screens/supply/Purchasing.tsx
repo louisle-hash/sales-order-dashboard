@@ -37,7 +37,7 @@ export default function Purchasing({ page, parts }: { page: "ongoing" | "supplie
           <div>
             <small>NGUỒN DỮ LIỆU CLOUD</small>
             <strong>{data ? `${data.fileName} · ${data.poCount.toLocaleString()} PO` : "Chưa có PurchaseOrder.csv trên Supabase"}</strong>
-            <span>{data ? `${data.rowCount.toLocaleString()} dòng vật tư · cập nhật ${dayVi(data.updatedAt.slice(0, 10))}` : "Tải file tại màn hình Quản trị dữ liệu."}</span>
+            <span>{data ? (isEn() ? `${data.rowCount.toLocaleString()} material lines · updated ${dayVi(data.updatedAt.slice(0, 10))}` : `${data.rowCount.toLocaleString()} dòng vật tư · cập nhật ${dayVi(data.updatedAt.slice(0, 10))}`) : "Tải file tại màn hình Quản trị dữ liệu."}</span>
           </div>
         </div>
         <b className="po-import-note">Nguồn được quản lý tập trung</b>
