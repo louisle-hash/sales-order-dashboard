@@ -70,7 +70,7 @@ export default function MasterData({ canEdit, onChanged }: { canEdit: boolean; o
     await writeXlsxFile([head, ...body] as any, {
       sheet: "Part Master",
       columns: PART_EXPORT_COLUMNS.map((c) => ({ width: c === "PartDescription" || c === "PartDetails" ? 42 : ["Collection", "Product Model", "Nhóm mẹ", "Danh mục đã khai báo"].includes(c) ? 28 : c === "PartNumber" || c === "CF-Part Group" ? 24 : 15 })),
-    } as any, { fontFamily: "Segoe UI", fontSize: 12 }).toFile(`American-Star-Part-Master${meta ? `-R${meta.revision}` : ""}.xlsx`);
+    } as any, { fontFamily: "Segoe UI", fontSize: 10 }).toFile(`American-Star-Part-Master${meta ? `-R${meta.revision}` : ""}.xlsx`);
     setMsg(`Đã xuất ${num1.format(rows.length)} Part ra Excel. Các ô phân loại còn thiếu được tô vàng.`);
   };
 

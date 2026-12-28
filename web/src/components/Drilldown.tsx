@@ -122,9 +122,9 @@ export default function Drilldown({ sel, rows, mappings, definitions = [], onClo
               <ResponsiveContainer width="100%" height={290}>
                 <ComposedChart data={v.months} margin={{ top: 18, right: 12, left: 0, bottom: 4 }}>
                   <CartesianGrid vertical={false} stroke="#e4eaf0" />
-                  <XAxis dataKey="month" tick={{ fontSize: 12 }} />
-                  <YAxis yAxisId="value" tickFormatter={shortMoney} tick={{ fontSize: 12 }} />
-                  <YAxis yAxisId="units" orientation="right" tickFormatter={(t) => num1.format(Number(t || 0))} tick={{ fontSize: 12 }} />
+                  <XAxis dataKey="month" tick={{ fontSize: 10 }} />
+                  <YAxis yAxisId="value" tickFormatter={shortMoney} tick={{ fontSize: 10 }} />
+                  <YAxis yAxisId="units" orientation="right" tickFormatter={(t) => num1.format(Number(t || 0))} tick={{ fontSize: 10 }} />
                   <Tooltip contentStyle={tooltipStyle} formatter={(val, k) => (k === "units" ? [num1.format(Number(val ?? 0)), "Số lượng bán ra"] : [money2.format(Number(val ?? 0)), "Doanh thu"])} />
                   <Bar isAnimationActive={false} yAxisId="value" dataKey="revenue" fill="#1b4d7a" radius={[4, 4, 0, 0]} maxBarSize={32} />
                   <Line isAnimationActive={false} yAxisId="units" type="monotone" dataKey="units" stroke="#d97706" strokeWidth={2.5} dot={{ r: 3, fill: "#d97706" }} />
@@ -145,8 +145,8 @@ export default function Drilldown({ sel, rows, mappings, definitions = [], onClo
                 <ResponsiveContainer width="100%" height={260}>
                   <ComposedChart data={fc.series} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke="#e4eaf0" />
-                    <XAxis dataKey="month" tick={{ fontSize: 12 }} tickFormatter={(m: string) => m.replace("-", "/").slice(2)} />
-                    <YAxis tickFormatter={shortMoney} tick={{ fontSize: 12 }} />
+                    <XAxis dataKey="month" tick={{ fontSize: 10 }} tickFormatter={(m: string) => m.replace("-", "/").slice(2)} />
+                    <YAxis tickFormatter={shortMoney} tick={{ fontSize: 10 }} />
                     <Tooltip contentStyle={tooltipStyle} labelFormatter={(m) => `Tháng ${m}`} formatter={(val, k) => [money2.format(Number(val ?? 0)), k === "actualRevenue" ? "Thực tế" : k === "forecastRevenue" ? "Dự báo" : String(k)]} />
                     <ReferenceLine x={v.months[v.months.length - 1]?.month} stroke="#d97706" strokeDasharray="5 5" />
                     <Area type="monotone" dataKey="actualRevenue" name="Thực tế" stroke="#1b4d7a" fill="#d9e7f3" fillOpacity={0.95} strokeWidth={2.2} connectNulls={false} isAnimationActive={false} />
