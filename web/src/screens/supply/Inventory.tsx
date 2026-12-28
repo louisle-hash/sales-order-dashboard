@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, CircleCheck, Database, FileSpreadsheet, Sear
 import type { PartRow } from "../../lib/partMaster";
 import { api, restAll } from "../../lib/supabase";
 import { INVENTORY_LOCATIONS } from "../../lib/sourceImports";
-import { partResolver } from "../../lib/supplyCommon";
+import { cmpBySize, partResolver } from "../../lib/supplyCommon";
 import { isEn } from "../../lib/i18n";
 
 interface InvLoc { location: string; quantity: number; value: number }
@@ -59,7 +59,7 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
       const qty = ls.reduce((s, l) => s + l.quantity, 0), val = ls.reduce((s, l) => s + l.value, 0);
       return [{ ...it, locations: ls, quantity: qty, value: val, unitCost: qty ? val / qty : 0 }];
     }).filter((it) => (group === "all" || it.partGroup === group) && (uom === "all" || it.uom === uom) && (!t || `${it.partNumber} ${it.description} ${it.partGroup}`.toLocaleLowerCase().includes(t)))
-      .sort((a, b) => a.partGroup.localeCompare(b.partGroup, undefined, { numeric: true }) || a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true }));
+      .sort((a, b) => a.partGroup.localeCompare(b.partGroup, undefined, { numeric: true }) || cmpBySize({ code: a.partNumber, name: a.description }, { code: b.partNumber, name: b.description }));
   }, [items, loc, group, q, uom]);
   useEffect(() => setPage(1), [loc, group, q, uom]);
   const pages = Math.max(1, Math.ceil(list.length / PAGE)), shown = list.slice((page - 1) * PAGE, page * PAGE);

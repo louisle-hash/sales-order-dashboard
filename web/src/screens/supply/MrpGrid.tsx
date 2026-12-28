@@ -6,6 +6,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Info, Play, Search, TriangleAlert } from "lucide-react";
 import { isEn, monShort } from "../../lib/i18n";
 import { sum, type FlowData, type MatRow, type MrpRec } from "../../lib/mrpFlow";
+import { cmpBySize } from "../../lib/supplyCommon";
 import { canRunMrp, runMrpNow } from "../plan/planModule.js";
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
@@ -56,7 +57,7 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
   const hit = (code: string, name: string, extra: string) => !Q || `${code} ${name} ${extra}`.toUpperCase().includes(Q);
   const recs = noSup ? [] : pool.filter((r) => (pick === "all" || keyOf(r) === pick) && (!onlyOrder || r.planned.some((v) => v > 0)) && hit(r.code, r.name, `${r.supplier} ${r.group} ${fgCodes(r.itemId)}`));
   const orph = onlyOrder ? [] : orphans.filter((m) => (pick === "all" || (by === "supplier" ? V("Chưa có NCC", "No supplier") : m.group || "—") === pick) && hit(m.code, m.name, `${m.group} ${fgCodes(m.itemId)}`));
-  const groups = useMemo(() => { const g = new Map<string, MrpRec[]>(); for (const r of recs) { const k = keyOf(r); g.set(k, [...(g.get(k) || []), r]); } return [...g]; }, [recs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => { const g = new Map<string, MrpRec[]>(); for (const r of recs) { const k = keyOf(r); g.set(k, [...(g.get(k) || []), r]); } return [...g].map(([k, l]) => [k, l.sort(cmpBySize)] as [string, MrpRec[]]); }, [recs]); // eslint-disable-line react-hooks/exhaustive-deps
   const toOrder = pool.filter((r) => r.planned.some((v) => v > 0)).length, today = todayIso();
 
   const cell = (r: MrpRec, k: Key, i: number) => {

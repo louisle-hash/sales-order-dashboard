@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { CalendarClock, DollarSign, FileSpreadsheet, Search, TriangleAlert, Truck } from "lucide-react";
 import type { PartRow } from "../../lib/partMaster";
-import { partResolver } from "../../lib/supplyCommon";
+import { cmpBySize, partResolver } from "../../lib/supplyCommon";
 import { ONGOING, dayVi, linesWord, moneyK, num2, statusName, sumOf, usd0, usd2, type PoRow } from "../../lib/purchasing";
 import { Kpi } from "./Purchasing";
 
@@ -17,7 +17,7 @@ export default function Ongoing({ rows, parts }: { rows: PoRow[]; parts: PartRow
     return open.filter((r) => (status === "all" || r.statusId === Number(status)) && (vendor === "all" || r.vendorName === vendor) && (group === "all" || res.resolve(r.partNumber, r.vendorPartNumber, r.description)?.partGroup === group) && (!t || [r.poNumber, r.partNumber, r.vendorName, r.description].some((x) => x.toLowerCase().includes(t))))
       .sort((a, b) => {
         const x = res.resolve(a.partNumber, a.vendorPartNumber, a.description), y = res.resolve(b.partNumber, b.vendorPartNumber, b.description);
-        return (x?.partGroup || "ZZZ").localeCompare(y?.partGroup || "ZZZ", undefined, { sensitivity: "base" }) || (x?.partNumber || a.partNumber).localeCompare(y?.partNumber || b.partNumber, undefined, { numeric: true, sensitivity: "base" });
+        return (x?.partGroup || "ZZZ").localeCompare(y?.partGroup || "ZZZ", undefined, { sensitivity: "base" }) || cmpBySize({ code: x?.partNumber || a.partNumber, name: a.description }, { code: y?.partNumber || b.partNumber, name: b.description });
       });
   }, [open, q, status, vendor, group, res]);
   const today = new Date().toISOString().slice(0, 10);

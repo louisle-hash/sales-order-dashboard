@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, CircleCheck, GitBranch, Layers, PackageCheck, PackageX, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import type { PartRow } from "../../lib/partMaster";
-import { normPn } from "../../lib/supplyCommon";
+import { cmpBySize, normPn } from "../../lib/supplyCommon";
 import { syncPlanningMaster } from "../../lib/sourceImports";
 import { bomKey, buildDefinitions, byOutput, fmtUsage, loadBomMeta, loadBomRows, loadSelections, mergedComponents, multilevel, saveSelection, type BomDef, type BomMeta, type BomSelection } from "../../lib/bom";
 import { isEn, loc } from "../../lib/i18n";
@@ -90,7 +90,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
     }
     return { needed: need, subOf: sub };
   }, [fcParts, outByNorm, outs, sel]); // eslint-disable-line react-hooks/exhaustive-deps
-  const missingBom = useMemo(() => fcParts.filter((p) => !outByNorm.has(normPn(p.partNumber))).sort((a, b) => a.partNumber.localeCompare(b.partNumber)), [fcParts, outByNorm]);
+  const missingBom = useMemo(() => fcParts.filter((p) => !outByNorm.has(normPn(p.partNumber))).sort((a, b) => cmpBySize({ code: a.partNumber, name: a.description }, { code: b.partNumber, name: b.description })), [fcParts, outByNorm]);
   /* U130: with route Havas BTP, a BTP BOM without Cover or Foam Box also needs completing (MRP still uses it). */
   const btpGap = (pn: string, list: BomDef[]) => { if (reqOf(list) !== "havas_btp") return ""; const a = allowed(list), s = validSel(pn, list); const d = s ? a.find((x) => x.key === bomKey(s.bomNumber, s.revision)) : a.length === 1 ? a[0] : undefined; return d ? routeIssues.get(`bom_btp_incomplete|${d.bomNumber} ${d.revision}`) || "" : ""; };
   const stateOf = (pn: string, list: BomDef[]): Status => { if (!needed.has(pn)) return "other"; const a = allowed(list); return !a.length || btpGap(pn, list) ? "routemissing" : a.length === 1 ? "automatic" : validSel(pn, list) ? "selected" : "required"; };
@@ -103,7 +103,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
     const st = stateOf(pn, l);
     if (status === "all" ? st === "other" : st !== status) return false;
     return Q ? pn.toUpperCase().includes(Q) || l.some((d) => d.bomNumber.toUpperCase().includes(Q) || d.bomDescription.toUpperCase().includes(Q)) : true;
-  }), [outs, Q, status, sel, needed, routes, routeIssues]); // eslint-disable-line react-hooks/exhaustive-deps
+  }).sort(([a, la], [b, lb]) => cmpBySize({ code: a, name: la[0]?.bomDescription }, { code: b, name: lb[0]?.bomDescription })), [outs, Q, status, sel, needed, routes, routeIssues]); // eslint-disable-line react-hooks/exhaustive-deps
   const missingRows = useMemo(() => missingBom.filter((p) => !Q || p.partNumber.toUpperCase().includes(Q) || (p.description || "").toUpperCase().includes(Q)), [missingBom, Q]);
   const mlRows = useMemo(() => ml.filter((m) => !Q || m.partNumber.toUpperCase().includes(Q) || m.parentBoms.some((d) => d.output.partNumber.toUpperCase().includes(Q))), [ml, Q]);
   const ready = [...outs.entries()].filter(([pn, l]) => needed.has(pn) && (allowed(l).length === 1 || validSel(pn, l))).length;
