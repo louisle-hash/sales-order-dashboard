@@ -172,9 +172,10 @@ function DemandTab({ data }: { data: FlowData }) {
         <select value={group} onChange={(e) => setGroup(e.target.value)}><option value="all">{V("Tất cả nhóm", "All groups")}</option>{groupsAll.map((g) => <option key={g} value={g}>{g}</option>)}</select>
         <label className="mrp-check"><input type="checkbox" checked={noSup} onChange={(e) => setNoSup(e.target.checked)} />{V(`Chưa có NCC (${data.mats.filter((m) => m.noSupplier).length})`, `No supplier (${data.mats.filter((m) => m.noSupplier).length})`)}</label>
         <small className="mrp-note">{V(`${rows.length} mã NVL`, `${rows.length} materials`)}</small>
+        <small className="mrp-note">{V("Từng tháng làm tròn lên khi hiển thị; cột Tổng làm tròn một lần nên có thể nhỏ hơn tổng các tháng.", "Each month is rounded up for display; Total is rounded once, so it can be less than the sum of the months.")}</small>
       </div>
       <div className="demand-table-scroll">
-        <table>
+        <table className="mrp-demand-table">
           <thead><tr><th>{V("Nhóm", "Group")}</th><th>{V("Mã NVL", "Material")}</th><th>UOM</th>{H.map((m) => <th key={m} className="forecast">{mHead(m)}</th>)}<th className="num">{V("Tổng", "Total")}</th></tr></thead>
           <tbody>
             {grouped.flatMap(([g, ms]) => {
