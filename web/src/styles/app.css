@@ -11977,3 +11977,17 @@ tr.forecast-product-subtotal:hover .fc-group-retire, .forecast-product-subtotal 
 @media (max-width: 900px) { .mrp-step { min-width: 132px; } .mrp-ws-head { flex-direction: column; } }
 .mrp-card strong .mrp-tag.red { margin: 0 0 0 6px; }
 .mrp-stale { margin: 0; }
+/* MPS: Forecast | Tồn kho | Cần SX under each month */
+.mrp-card th.mrp-mhead { text-align: center; border-left: 2px solid #d8e0e8; }
+.mrp-card tr.mrp-subhead th { font-size: 11px; font-weight: 600; color: #627d98; white-space: nowrap; padding-top: 2px; padding-bottom: 4px; }
+.mrp-card th.forecast, .mrp-card td.forecast { border-left: 2px solid #edf1f4; }
+.mrp-card .mrp-subhead th.forecast, .mrp-card td.num.forecast { border-left: 2px solid #d8e0e8; }
+.mrp-card td.num.forecast { color: #334e68; }
+.mrp-card td.num.stockUsed, .mrp-card .mrp-subhead th.stockUsed { color: #0f766e; background: #f3faf9; }
+.mrp-card td.num.mps, .mrp-card .mrp-subhead th.mps { background: #f2f6fb; }
+.mrp-card td.num.tot { font-weight: 700; }
+.mrp-legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #486581; }
+.mrp-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 8px; }
+.mrp-legend i.fc { background: #fff; border: 1px solid #9fb3c8; }
+.mrp-legend i.st { background: #ccebe7; }
+.mrp-legend i.mps { background: #cfdcec; }

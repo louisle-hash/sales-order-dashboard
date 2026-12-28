@@ -3,7 +3,7 @@
 // Steps 1–4 are computed here from the latest MRP run (lib/mrpFlow.ts); calculation, purchase order and supplier
 // policy are the supply/ module screens (planModule.js) mounted in their tab.
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Boxes, Calculator, ChevronDown, ChevronRight, ClipboardList, Factory, FileSpreadsheet, Layers, PackageMinus, RefreshCw, Search, Send, Settings2, TrendingUp, TriangleAlert } from "lucide-react";
+import { ArrowRight, Boxes, Calculator, ChevronDown, ChevronRight, Factory, FileSpreadsheet, Layers, PackageMinus, RefreshCw, Search, Send, Settings2, TrendingUp, TriangleAlert } from "lucide-react";
 import PlanPage from "../plan/PlanPage";
 import { isEn, monShort } from "../../lib/i18n";
 import { loadFlow, sum, type FgRow, type FlowData, type MatRow } from "../../lib/mrpFlow";
@@ -13,7 +13,12 @@ type Tab = "mps" | "demand" | "calc" | "po" | "policy" | "import";
 const PLAN_ROUTE: Partial<Record<Tab, string>> = { calc: "chay-mrp", po: "ke-hoach-ncc", policy: "lead-time", import: "nap-du-lieu" };
 const TABS: Tab[] = ["mps", "demand", "calc", "po", "policy", "import"];
 const OLD: Record<string, Tab> = { "ke-hoach-ncc": "po", "chay-mrp": "calc", "lead-time": "policy", "nap-du-lieu": "import", demand: "demand" };
-const tabFromHash = (): Tab => { const h = location.hash.replace(/^#\/?/, "").split("?")[0], t = h.split("/")[1] as Tab; return OLD[h] || (TABS.includes(t) ? t : "mps"); };
+// Louis 2026-12-28 06:09: MPS and Purchase Order are their own menu items (#/mps under Forecast, #/purchase-order after Ongoing);
+// #/mrp keeps material demand, calculation, supplier policy and Excel import. All three share this header and flow stepper.
+export type WsPage = "mrp" | "mps" | "purchase-order";
+const PAGE_TAB: Record<WsPage, Tab | null> = { mrp: null, mps: "mps", "purchase-order": "po" };
+const TAB_PAGE: Partial<Record<Tab, WsPage>> = { mps: "mps", po: "purchase-order" };
+const tabFromHash = (): Tab => { const h = location.hash.replace(/^#\/?/, "").split("?")[0], [p, s] = h.split("/"); const fixed = PAGE_TAB[p as WsPage]; if (fixed) return fixed; const t = s as Tab; return OLD[h] || (TABS.includes(t) && !TAB_PAGE[t] ? t : "demand"); };
 const nf = (d: number) => new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: d });
 const q0 = (v: number) => (v ? nf(Math.abs(v) < 10 ? 1 : 0).format(v) : "");
 const qd = (v: number) => (v ? nf(Math.abs(v) < 1 ? 4 : Math.abs(v) < 100 ? 2 : 0).format(v) : "");
@@ -21,7 +26,7 @@ const mHead = (m: string) => (isEn() ? `${monShort(Number(m.slice(5, 7)))} ${m.s
 const dmy = (d: string) => d.split("-").reverse().join("/");
 const ROUTE: Record<string, [string, string]> = { as_make: ["Tự SX tại AS", "Made at AS"], havas_btp: ["BTP Havas", "Havas BTP"], havas_set: ["Bộ Havas", "Havas set"], "": ["Theo BOM", "Per BOM"] };
 
-export default function MrpWorkspace() {
+export default function MrpWorkspace({ page = "mrp" }: { page?: WsPage }) {
   const [tab, setTabState] = useState<Tab>(tabFromHash);
   const [data, setData] = useState<FlowData | null>(null), [loading, setLoading] = useState(true), [err, setErr] = useState("");
   const [reload, setReload] = useState(0);
@@ -32,7 +37,7 @@ export default function MrpWorkspace() {
     return () => { alive = false; };
   }, [reload]);
   useEffect(() => { const f = () => setReload((r) => r + 1); addEventListener("planning-data-changed", f); addEventListener("plan-run-finished", f); return () => { removeEventListener("planning-data-changed", f); removeEventListener("plan-run-finished", f); }; }, []);
-  const setTab = (t: Tab) => { if (t === tab) return; setTabState(t); history.pushState(null, "", `#/mrp/${t}`); }; // U140: Back returns to the previous tab
+  const setTab = (t: Tab) => { if (t === tab) return; const other = TAB_PAGE[t]; if (other || page !== "mrp") { location.hash = other ? `#/${other}` : `#/mrp/${t}`; return; } setTabState(t); history.pushState(null, "", `#/mrp/${t}`); }; // U140: Back returns to the previous tab
 
   const k = useMemo(() => {
     if (!data) return null;
@@ -51,8 +56,8 @@ export default function MrpWorkspace() {
     <div className="mrp-ws">
       <section className="mrp-ws-head">
         <div>
-          <span>{V("HOẠCH ĐỊNH CUNG ỨNG · MRP", "SUPPLY PLANNING · MRP")}</span>
-          <h2>{V("MRP: từ forecast đến đơn đặt hàng", "MRP: from forecast to purchase order")}</h2>
+          <span>{V("HOẠCH ĐỊNH CUNG ỨNG", "SUPPLY PLANNING")}{page === "mps" ? " · MPS" : page === "purchase-order" ? " · PURCHASE ORDER" : " · MRP"}</span>
+          <h2>{page === "mps" ? V("MPS: thành phẩm cần sản xuất / đặt hàng", "MPS: finished goods to make / order") : page === "purchase-order" ? V("Purchase Order: gửi PO + forecast cho NCC", "Purchase order: send PO + forecast to suppliers") : V("MRP: nhu cầu NVL và tính toán đặt hàng", "MRP: material demand and order calculation")}</h2>
           <p>{data ? V(`Theo lần chạy MRP ngày ${dmy(data.runDate)}${data.versionName ? ` · Forecast ${data.versionName}` : ""}. Chạy lại MRP ở bước Tính toán khi forecast, tồn kho, PO hoặc BOM thay đổi.`, `From the MRP run of ${dmy(data.runDate)}${data.versionName ? ` · forecast ${data.versionName}` : ""}. Re-run MRP in the Calculation step when forecast, stock, POs or BOMs change.`) : V("Forecast thành phẩm − tồn thành phẩm = MPS; MPS × BOM = nhu cầu NVL; trừ tồn và PO đang về = lượng cần đặt.", "FG forecast − FG stock = MPS; MPS × BOM = material demand; minus stock and POs on the way = quantity to order.")}</p>
         </div>
         <button type="button" className="secondary" onClick={() => setReload((r) => r + 1)} disabled={loading}><RefreshCw className={loading ? "spin" : ""} />{V("Tải lại", "Reload")}</button>
@@ -70,14 +75,14 @@ export default function MrpWorkspace() {
           );
         })}
       </nav>
-      <nav className="mrp-tabs" role="tablist">
-        {([["mps", ClipboardList, "1. MPS", "1. MPS"], ["demand", Layers, "2. Nhu cầu NVL", "2. Material demand"], ["calc", Calculator, "3. Tính toán MRP", "3. MRP calculation"], ["po", Send, "4. Purchase Order", "4. Purchase order"]] as const).map(([t, Icon, vi, en]) => (
+      {page === "mrp" ? <nav className="mrp-tabs" role="tablist">
+        {([["demand", Layers, "Nhu cầu NVL", "Material demand"], ["calc", Calculator, "Tính toán MRP", "MRP calculation"]] as const).map(([t, Icon, vi, en]) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}><Icon />{V(vi, en)}</button>
         ))}
         <span className="mrp-tabs-gap" />
         <button type="button" role="tab" aria-selected={tab === "policy"} className={`minor ${tab === "policy" ? "active" : ""}`} onClick={() => setTab("policy")}><Settings2 />{V("Lead time & chính sách NCC", "Lead time & supplier policy")}</button>
         <button type="button" role="tab" aria-selected={tab === "import"} className={`minor ${tab === "import" ? "active" : ""}`} onClick={() => setTab("import")}><FileSpreadsheet />{V("Nạp Excel", "Excel import")}</button>
-      </nav>
+      </nav> : null}
       {data?.stale.length && !PLAN_ROUTE[tab] ? (
         <div className="mrp-warn mrp-stale"><TriangleAlert /><span>{V(`${data.stale.map((s) => ({ bom: "BOM", route: "phương thức sản xuất", stock: "tồn kho" }[s])).join(", ")} đã đổi sau lần chạy MRP ngày ${dmy(data.runDate)}. Số MPS / nhu cầu dưới đây dùng dữ liệu mới nhất, còn bước Tính toán vẫn theo lần chạy cũ: hãy chạy lại MRP.`, `${data.stale.map((s) => ({ bom: "BOM", route: "production route", stock: "stock" }[s])).join(", ")} changed after the MRP run of ${dmy(data.runDate)}. MPS / demand below use the latest data while the calculation still follows the old run: re-run MRP.`)}</span><a href="#/mrp/calc" onClick={(e) => { e.preventDefault(); setTab("calc"); }}>{V("Chạy lại MRP", "Re-run MRP")}</a></div>
       ) : null}
@@ -94,19 +99,22 @@ export default function MrpWorkspace() {
   );
 }
 
+type Measure = "forecast" | "stockUsed" | "mps";
+const SUB: [Measure, string, string][] = [["forecast", "Forecast", "Forecast"], ["stockUsed", "Tồn kho", "Stock"], ["mps", "Cần SX", "To produce"]];
+
 function MpsTab({ data }: { data: FlowData }) {
-  const [q, setQ] = useState(""), [route, setRoute] = useState("all"), [measure, setMeasure] = useState<"mps" | "forecast" | "stockUsed">("mps"), [onlyMps, setOnlyMps] = useState(false);
+  const [q, setQ] = useState(""), [route, setRoute] = useState("all"), [onlyMps, setOnlyMps] = useState(false);
   const Q = q.trim().toUpperCase();
   const rows = data.fg.filter((f) => (route === "all" || f.route === route) && (!onlyMps || f.mps.some((x) => x > 0)) && (!Q || `${f.code} ${f.name} ${f.collection}`.toUpperCase().includes(Q)));
   const groups = useMemo(() => { const m = new Map<string, FgRow[]>(); for (const f of rows) { const k = f.collection || V("Chưa có collection", "No collection"); m.set(k, [...(m.get(k) || []), f]); } return [...m]; }, [rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const H = data.months;
+  // Louis 2026-12-28 06:11: every month shows Forecast, stock used and quantity to produce side by side (no toggle).
+  const cells = (get: (k2: Measure, i: number) => number) => [...H.map((_, i) => i), -1].flatMap((i) => SUB.map(([k2]) => { const v = get(k2, i); return <td key={`${i}-${k2}`} className={`num ${k2}${k2 === "mps" && v > 0 ? " mrp-mps" : ""}${i < 0 ? " tot" : ""}`}>{q0(v)}</td>; }));
   return (
     <section className="demand-table-card mrp-card">
       <header>
         <div><span>{V("BƯỚC 1–3 · LỊCH SẢN XUẤT / ĐẶT HÀNG THÀNH PHẨM", "STEPS 1–3 · MASTER PRODUCTION SCHEDULE")}</span><h3>{V("MPS = Forecast − tồn thành phẩm (tồn dùng trước cho tháng sớm nhất)", "MPS = forecast − FG stock (stock used for the earliest months first)")}</h3></div>
-        <div className="mrp-seg">
-          {([["mps", "MPS", "MPS"], ["forecast", "Forecast", "Forecast"], ["stockUsed", "Tồn TP dùng", "FG stock used"]] as const).map(([k2, vi, en]) => <button key={k2} type="button" className={measure === k2 ? "active" : ""} onClick={() => setMeasure(k2)}>{V(vi, en)}</button>)}
-        </div>
+        <div className="mrp-legend"><i className="fc" />Forecast<i className="st" />{V("Tồn kho", "Stock")}<i className="mps" />{V("Cần sản xuất", "To produce")}</div>
       </header>
       <div className="mrp-filters">
         <label className="demand-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={V("Tìm thành phẩm, collection…", "Search item, collection…")} /></label>
@@ -119,24 +127,25 @@ function MpsTab({ data }: { data: FlowData }) {
       </div>
       <div className="demand-table-scroll">
         <table>
-          <thead><tr><th>{V("Thành phẩm", "Finished good")}</th><th>{V("Phương thức", "Route")}</th><th className="num">{V("Tồn TP", "FG stock")}</th>{H.map((m) => <th key={m} className="forecast">{mHead(m)}</th>)}<th className="num">{V("Tổng", "Total")}</th></tr></thead>
+          <thead><tr><th>{V("Thành phẩm", "Finished good")}</th><th>{V("Phương thức", "Route")}</th><th className="num">{V("Tồn TP", "FG stock")}</th>{[...H, ""].map((m) => <th key={m || "t"} colSpan={3} className="mrp-mhead">{m ? mHead(m) : V("Tổng", "Total")}</th>)}</tr>
+            <tr className="mrp-subhead"><th /><th /><th />{[...H, ""].flatMap((m) => SUB.map(([k2, vi, en]) => <th key={`${m}-${k2}`} className={`num ${k2}`}>{V(vi, en)}</th>))}</tr></thead>
           <tbody>
             {groups.flatMap(([g, fs]) => {
-              const tot = H.map((_, i) => sum(fs.map((f) => f[measure][i])));
+              const tot = (k2: Measure) => H.map((_, i) => sum(fs.map((f) => f[k2][i])));
+              const T = { forecast: tot("forecast"), stockUsed: tot("stockUsed"), mps: tot("mps") };
               return [
-                <tr key={`g-${g}`} className="demand-group-row"><td colSpan={2}><strong>{g}</strong><small>{fs.length} {V("mã", "items")}</small></td><td className="num">{q0(sum(fs.map((f) => f.stock)))}</td>{tot.map((t, i) => <td key={i}>{q0(t)}</td>)}<td>{q0(sum(tot))}</td></tr>,
+                <tr key={`g-${g}`} className="demand-group-row"><td colSpan={2}><strong>{g}</strong><small>{fs.length} {V("mã", "items")}</small></td><td className="num">{q0(sum(fs.map((f) => f.stock)))}</td>{cells((k2, i) => (i < 0 ? sum(T[k2]) : T[k2][i]))}</tr>,
                 ...fs.map((f) => (
                   <tr key={f.itemId}>
                     <td><span className="mrp-fg"><strong>{f.code}</strong><small>{f.name}</small>{!f.hasBom ? <em className="mrp-tag red">{V("Chưa có BOM", "No BOM")}</em> : null}</span></td>
                     <td><span className={`mrp-route ${f.route || "none"}`}>{V(...ROUTE[f.route])}</span></td>
                     <td className="num">{q0(f.stock)}</td>
-                    {f[measure].map((v, i) => <td key={i} className={measure === "mps" && v > 0 ? "mrp-mps" : ""} title={`${V("Forecast", "Forecast")} ${q0(f.forecast[i]) || 0} · ${V("tồn dùng", "stock used")} ${q0(f.stockUsed[i]) || 0} · MPS ${q0(f.mps[i]) || 0}`}>{q0(v)}</td>)}
-                    <td><strong>{q0(sum(f[measure]))}</strong></td>
+                    {cells((k2, i) => (i < 0 ? sum(f[k2]) : f[k2][i]))}
                   </tr>
                 )),
               ];
             })}
-            {!rows.length ? <tr><td colSpan={H.length + 4} className="mz-empty">{V("Không có thành phẩm khớp bộ lọc.", "No finished good matches the filter.")}</td></tr> : null}
+            {!rows.length ? <tr><td colSpan={3 * H.length + 6} className="mz-empty">{V("Không có thành phẩm khớp bộ lọc.", "No finished good matches the filter.")}</td></tr> : null}
           </tbody>
         </table>
       </div>
