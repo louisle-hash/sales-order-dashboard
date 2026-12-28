@@ -76,8 +76,8 @@ export default function PartDrill({ line, salesRows, parts, settings, plan, onCl
             <ResponsiveContainer width="100%" height={280}>
               <ComposedChart data={v.series} margin={{ top: 16, right: 12, left: 0, bottom: 4 }}>
                 <CartesianGrid vertical={false} stroke="#e4eaf0" />
-                <XAxis dataKey="month" tick={{ fontSize: 10 }} tickFormatter={(m: string) => m.replace("-", "/").slice(2)} />
-                <YAxis tickFormatter={(t) => num1.format(Number(t || 0))} tick={{ fontSize: 10 }} />
+                <XAxis dataKey="month" tick={{ fontSize: 12 }} tickFormatter={(m: string) => m.replace("-", "/").slice(2)} />
+                <YAxis tickFormatter={(t) => num1.format(Number(t || 0))} tick={{ fontSize: 12 }} />
                 <Tooltip contentStyle={tooltipStyle} labelFormatter={(m) => (m === plan.runningMonth ? `${m} * (${en ? "month to date" : "tháng đang chạy"})` : String(m))} formatter={(val, k, item) => (k === "forecast" && (item?.payload as { actual?: number | null })?.actual != null ? [null, null] : [num1.format(Number(val ?? 0)), k === "actual" ? (en ? "Actual" : "Thực tế") : "Forecast"]) as [string, string]} />
                 {plan.runningMonth ? <ReferenceLine x={plan.runningMonth} stroke="#d97706" strokeDasharray="5 5" /> : null}
                 <Line isAnimationActive={false} type="monotoneX" dataKey="actual" stroke="#1b4d7a" strokeWidth={2.5} connectNulls={false}

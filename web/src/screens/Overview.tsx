@@ -71,8 +71,8 @@ export default function Overview({ rows, priorRows, mappings }: { rows: SalesRow
           <ResponsiveContainer width="100%" height={310}>
             <ComposedChart data={monthly}>
               <CartesianGrid vertical={false} stroke="#e5ebf0" />
-              <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-              <YAxis tickFormatter={shortMoney} tick={{ fontSize: 11 }} />
+              <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+              <YAxis tickFormatter={shortMoney} tick={{ fontSize: 12 }} />
               <Tooltip
                 content={({ active, label, payload }) => {
                   const y = active && payload?.[0]?.payload;

@@ -3,16 +3,16 @@
 // Steps 1–4 are computed here from the latest MRP run (lib/mrpFlow.ts); calculation, purchase order and supplier
 // policy are the supply/ module screens (planModule.js) mounted in their tab.
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Calculator, Factory, FileSpreadsheet, Layers, PackageMinus, RefreshCw, Search, Send, Settings2, TrendingUp, TriangleAlert } from "lucide-react";
+import { ArrowRight, Boxes, Calculator, Factory, FileSpreadsheet, Layers, PackageMinus, RefreshCw, Search, Send, Settings2, TrendingUp, TriangleAlert } from "lucide-react";
 import PlanPage from "../plan/PlanPage";
 import MrpGrid, { RunMrpBar } from "./MrpGrid";
 import { isEn, monShort } from "../../lib/i18n";
 import { loadFlow, sum, type FgRow, type FlowData } from "../../lib/mrpFlow";
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
-type Tab = "mps" | "demand" | "calc" | "po" | "policy" | "import";
+type Tab = "mps" | "demand" | "btp" | "calc" | "po" | "policy" | "import";
 const PLAN_ROUTE: Partial<Record<Tab, string>> = { po: "ke-hoach-ncc", policy: "lead-time", import: "nap-du-lieu" };
-const TABS: Tab[] = ["mps", "demand", "calc", "po", "policy", "import"];
+const TABS: Tab[] = ["mps", "demand", "btp", "calc", "po", "policy", "import"];
 const OLD: Record<string, Tab> = { "ke-hoach-ncc": "po", "chay-mrp": "demand", "lead-time": "policy", "nap-du-lieu": "import", demand: "demand" };
 // Louis 2026-12-28 06:09: MPS and Purchase Order are their own menu items (#/mps under Forecast, #/purchase-order after Ongoing);
 // #/mrp keeps material demand, calculation, supplier policy and Excel import. All three share this header and flow stepper.
@@ -76,7 +76,7 @@ export default function MrpWorkspace({ page = "mrp" }: { page?: WsPage }) {
         })}
       </nav>
       {page === "mrp" ? <nav className="mrp-tabs" role="tablist">
-        {([["demand", Layers, "Nhu cầu NVL & tính toán MRP", "Material demand & MRP calculation"]] as const).map(([t, Icon, vi, en]) => (
+        {([["demand", Layers, "Đặt NCC chung (theo mã NVL)", "General suppliers (per material)"], ["btp", Boxes, "Đặt BTP Havas (theo bộ nệm)", "Havas BTP (per mattress set)"]] as const).map(([t, Icon, vi, en]) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}><Icon />{V(vi, en)}</button>
         ))}
         <span className="mrp-tabs-gap" />
@@ -93,7 +93,7 @@ export default function MrpWorkspace({ page = "mrp" }: { page?: WsPage }) {
           {!loading && !data && !err ? <div className="demand-empty"><Calculator /><strong>{V("Chưa có lần chạy MRP hoàn tất", "No completed MRP run yet")}</strong><span>{V("Bấm Chạy MRP để tính.", "Press Run MRP to calculate.")}</span><RunMrpBar onRan={() => setReload((r) => r + 1)} /></div> : null}
           {data && tab === "mps" ? <MpsTab data={data} /> : null}
           {data && tab === "demand" && data.noBom.length ? <div className="mrp-warn"><TriangleAlert /><span>{V(`${data.noBom.length} thành phẩm có MPS nhưng chưa có BOM nên chưa tính được NVL: `, `${data.noBom.length} FG with MPS have no BOM, so their materials are not counted: `)}{data.noBom.slice(0, 8).map((f) => f.code).join(", ")}{data.noBom.length > 8 ? "…" : ""}</span><a href="#/bom">{V("Mở BOM", "Open BOM")}</a></div> : null}
-          {data && tab === "demand" ? <MrpGrid data={data} onRan={() => setReload((r) => r + 1)} /> : null}
+          {data && (tab === "demand" || tab === "btp") ? <MrpGrid key={tab} scope={tab === "btp" ? "btp" : "general"} data={data} onRan={() => setReload((r) => r + 1)} /> : null}
         </>
       )}
     </div>

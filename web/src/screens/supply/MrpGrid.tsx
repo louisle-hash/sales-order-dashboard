@@ -32,7 +32,10 @@ const ROWS: { k: Key; vi: string; en: string; tip: [string, string]; total: "sum
 const DEFAULT: Key[] = ["opening", "receipts", "gross", "before", "planned", "orderBy", "end"];
 const PAGE = 60;
 
-export default function MrpGrid({ data, onRan }: { data: FlowData; onRan: () => void }) {
+export default function MrpGrid({ data, onRan, scope = "general" }: { data: FlowData; onRan: () => void; scope?: "general" | "btp" }) {
+  // Louis 2026-12-28 09:48: Havas BTP sets (ordered per mattress) and general suppliers (ordered per material) are separate screens.
+  const btp = scope === "btp";
+  const pool = useMemo(() => data.recs.filter((r) => r.isSet === btp), [data.recs, btp]);
   const H = data.months;
   const [shown, setShown] = useState<Key[]>(() => { try { const v = JSON.parse(localStorage.getItem("mrp-grid-rows") || "null"); return Array.isArray(v) && v.length ? v : DEFAULT; } catch { return DEFAULT; } });
   const [q, setQ] = useState(""), [by, setBy] = useState<"supplier" | "group">("supplier"), [pick, setPick] = useState("all");
@@ -44,17 +47,17 @@ export default function MrpGrid({ data, onRan }: { data: FlowData; onRan: () => 
 
   const matById = useMemo(() => new Map<string, MatRow>(data.mats.map((m) => [m.itemId, m])), [data.mats]);
   // Materials with demand but no supplier are skipped by the MRP run: list them at the end with their MPS × BOM demand only.
-  const orphans = useMemo(() => data.mats.filter((m) => m.noSupplier), [data.mats]);
+  const orphans = useMemo(() => (btp ? [] : data.mats.filter((m) => m.noSupplier)), [data.mats, btp]);
   const keyOf = (r: { supplier: string; group: string }) => (by === "supplier" ? r.supplier || V("Chưa có NCC", "No supplier") : r.group || "—");
-  const choices = useMemo(() => [...new Set([...data.recs.map(keyOf), ...(orphans.length && by === "supplier" ? [V("Chưa có NCC", "No supplier")] : orphans.map((m) => m.group || "—"))])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [data.recs, orphans, by]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choices = useMemo(() => [...new Set([...pool.map(keyOf), ...(orphans.length && by === "supplier" ? [V("Chưa có NCC", "No supplier")] : orphans.map((m) => m.group || "—"))])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [pool, orphans, by]); // eslint-disable-line react-hooks/exhaustive-deps
   const Q = q.trim().toUpperCase();
   // U150: a finished-good code finds the materials in its BOM
   const fgCodes = (id: string) => (matById.get(id)?.pegs || []).map((p) => p.fgCode).join(" ");
   const hit = (code: string, name: string, extra: string) => !Q || `${code} ${name} ${extra}`.toUpperCase().includes(Q);
-  const recs = noSup ? [] : data.recs.filter((r) => (pick === "all" || keyOf(r) === pick) && (!onlyOrder || r.planned.some((v) => v > 0)) && hit(r.code, r.name, `${r.supplier} ${r.group} ${fgCodes(r.itemId)}`));
+  const recs = noSup ? [] : pool.filter((r) => (pick === "all" || keyOf(r) === pick) && (!onlyOrder || r.planned.some((v) => v > 0)) && hit(r.code, r.name, `${r.supplier} ${r.group} ${fgCodes(r.itemId)}`));
   const orph = onlyOrder ? [] : orphans.filter((m) => (pick === "all" || (by === "supplier" ? V("Chưa có NCC", "No supplier") : m.group || "—") === pick) && hit(m.code, m.name, `${m.group} ${fgCodes(m.itemId)}`));
   const groups = useMemo(() => { const g = new Map<string, MrpRec[]>(); for (const r of recs) { const k = keyOf(r); g.set(k, [...(g.get(k) || []), r]); } return [...g]; }, [recs]); // eslint-disable-line react-hooks/exhaustive-deps
-  const toOrder = data.recs.filter((r) => r.planned.some((v) => v > 0)).length, today = todayIso();
+  const toOrder = pool.filter((r) => r.planned.some((v) => v > 0)).length, today = todayIso();
 
   const cell = (r: MrpRec, k: Key, i: number) => {
     if (k === "orderBy") { const d = r.orderBy[i]; return <td key={i} className={`mg-date ${d && d < today ? "late" : ""}`} title={d ? `${d.split("-").reverse().join("/")}${d < today ? V(" · đã quá hạn", " · overdue") : ""}` : undefined}>{dm(d)}</td>; }
@@ -73,6 +76,7 @@ export default function MrpGrid({ data, onRan }: { data: FlowData; onRan: () => 
     return (
       <tr className="demand-detail-row"><td colSpan={span}>
         <StockChart r={r} months={H} />
+        {btp ? <SetParts parts={data.setComps[r.itemId] || []} planned={sum(r.planned)} /> : null}
         <div className="demand-pegging">
           <header><div><span>{V("NGUỒN TẠO NHU CẦU (MPS × BOM HIỆN TẠI)", "WHERE THE DEMAND COMES FROM (CURRENT MPS × BOM)")}</span><strong>{m ? V(`${m.pegs.length} thành phẩm dùng mã này`, `${m.pegs.length} finished goods use this material`) : V("Không có thành phẩm nào trong MPS dùng mã này (nhu cầu có thể từ đơn hàng mở hoặc bộ Havas).", "No finished good in the MPS uses this material (demand may come from open orders or a Havas set).")}</strong></div></header>
           {m ? <div><table>
@@ -88,7 +92,9 @@ export default function MrpGrid({ data, onRan }: { data: FlowData; onRan: () => 
   return (
     <section className="demand-table-card mrp-card mrp-grid-card">
       <header>
-        <div><span>{V("NHU CẦU NVL & TÍNH TOÁN MRP", "MATERIAL DEMAND & MRP CALCULATION")}</span><h3>{V(`${data.recs.length} mã NVL có nhu cầu · ${toOrder} mã cần đặt`, `${data.recs.length} materials with demand · ${toOrder} to order`)}</h3></div>
+        <div>{btp
+          ? <><span>{V("ĐẶT BÁN THÀNH PHẨM (BTP) TỪ HAVAS · THEO BỘ NỆM", "HAVAS SEMI-FINISHED (BTP) ORDERS · PER MATTRESS SET")}</span><h3>{V(`${pool.length} bộ nệm có nhu cầu · ${toOrder} bộ cần đặt`, `${pool.length} mattress sets with demand · ${toOrder} to order`)}</h3></>
+          : <><span>{V("ĐẶT HÀNG NCC CHUNG · THEO MÃ NVL", "GENERAL SUPPLIER ORDERS · PER MATERIAL")}</span><h3>{V(`${pool.length} mã NVL có nhu cầu · ${toOrder} mã cần đặt`, `${pool.length} materials with demand · ${toOrder} to order`)}</h3></>}</div>
         <RunMrpBar onRan={onRan} />
       </header>
       <div className="mg-rows" role="group" aria-label={V("Chọn mục hiển thị", "Rows to show")}>
@@ -102,12 +108,12 @@ export default function MrpGrid({ data, onRan }: { data: FlowData; onRan: () => 
         <select value={by} onChange={(e) => { setBy(e.target.value as "supplier" | "group"); setPick("all"); }}><option value="supplier">{V("Nhóm theo NCC", "Group by supplier")}</option><option value="group">{V("Nhóm theo nhóm hàng", "Group by part group")}</option></select>
         <select value={pick} onChange={(e) => setPick(e.target.value)}><option value="all">{by === "supplier" ? V("Tất cả NCC", "All suppliers") : V("Tất cả nhóm", "All groups")}</option>{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         <label className="mrp-check"><input type="checkbox" checked={onlyOrder} onChange={(e) => setOnlyOrder(e.target.checked)} />{V(`Chỉ mã cần đặt (${toOrder})`, `Only items to order (${toOrder})`)}</label>
-        <label className="mrp-check"><input type="checkbox" checked={noSup} onChange={(e) => setNoSup(e.target.checked)} />{V(`Chưa có NCC (${orphans.length})`, `No supplier (${orphans.length})`)}</label>
+        {btp ? null : <label className="mrp-check"><input type="checkbox" checked={noSup} onChange={(e) => setNoSup(e.target.checked)} />{V(`Chưa có NCC (${orphans.length})`, `No supplier (${orphans.length})`)}</label>}
         <small className="mrp-note">{V("Từng ô làm tròn lên khi hiển thị nên các dòng có thể lệch nhau 1–2 đơn vị. Ô nền xám = trong lead time (đã quá muộn để đặt thêm).", "Each cell is rounded up for display, so rows can differ by 1–2 units. Grey cells = inside the lead time (too late to order more).")} <span className="mg-key" />{V("PO kỳ này", "PO this cycle")}</small>
       </div>
       <div className="demand-table-scroll">
         <table className="mrp-grid-table">
-          <thead><tr><th>{V("Mã NVL", "Material")}</th><th>{V("Mục", "Row")}</th>{H.map((m) => <th key={m}>{mHead(m)}</th>)}<th>{V("Tổng", "Total")}</th></tr></thead>
+          <thead><tr><th>{btp ? V("Bộ nệm (BTP)", "Mattress set (BTP)") : V("Mã NVL", "Material")}</th><th>{V("Mục", "Row")}</th>{H.map((m) => <th key={m}>{mHead(m)}</th>)}<th>{V("Tổng", "Total")}</th></tr></thead>
           <tbody>
             {groups.map(([g, rs]) => {
               if (count >= limit) return null;
@@ -122,7 +128,7 @@ export default function MrpGrid({ data, onRan }: { data: FlowData; onRan: () => 
                       <Fragment key={`${r.itemId}|${r.supplierId}`}>
                         {rows.map((def, j) => (
                           <tr key={def.k} className={`mg-row mg-${def.k} ${j === 0 ? "mg-first" : ""}`}>
-                            {j === 0 ? <td rowSpan={rows.length} className="mg-item"><button type="button" className="demand-part-toggle" onClick={() => setOpen(isOpen ? "" : `${r.itemId}|${r.supplierId}`)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{r.code}{r.isSet ? <em className="mrp-tag">{V("bộ Havas", "Havas set")}</em> : null}</strong><small>{r.name}</small><small>{[r.uom, by === "group" ? r.supplier : r.group].filter(Boolean).join(" · ")}</small></span></button></td> : null}
+                            {j === 0 ? <td rowSpan={rows.length} className="mg-item"><button type="button" className="demand-part-toggle" onClick={() => setOpen(isOpen ? "" : `${r.itemId}|${r.supplierId}`)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{r.code}</strong><small>{r.name}</small><small>{[r.uom, by === "group" ? r.supplier : r.group].filter(Boolean).join(" · ")}</small></span></button></td> : null}
                             <td className="mg-label" title={V(...def.tip)}>{V(def.vi, def.en)}</td>
                             {H.map((_, i) => cell(r, def.k, i))}
                             <td className="mg-total">{total(r, def)}</td>
@@ -202,6 +208,20 @@ export function RunMrpBar({ onRan }: { onRan: () => void }) {
         </> : <small className="mrp-note">{V("Chỉ planner / admin được chạy MRP.", "Only planners / admins can run MRP.")}</small>}
       </div>
       {msg ? <small className="mg-runmsg">{msg}</small> : null}
+    </div>
+  );
+}
+
+/** BTP screen: the Havas set parts in one mattress set, and how many the planned sets need. */
+function SetParts({ parts, planned }: { parts: { code: string; name: string; uom: string; qty: number }[]; planned: number }) {
+  if (!parts.length) return null;
+  return (
+    <div className="demand-pegging mg-setparts">
+      <header><div><span>{V("CHI TIẾT BỘ BTP HAVAS", "HAVAS BTP SET CONTENTS")}</span><strong>{V(`${parts.length} chi tiết trong 1 bộ`, `${parts.length} parts per set`)}</strong></div></header>
+      <div><table>
+        <thead><tr><th>{V("Chi tiết", "Part")}</th><th>{V("SL / 1 bộ", "Qty per set")}</th><th>{V("Cho số bộ cần đặt", "For the sets to order")}</th></tr></thead>
+        <tbody>{parts.map((p) => <tr key={p.code}><td><strong>{p.code}</strong><small>{p.name}</small></td><td>{qd(p.qty)} {p.uom}</td><td><strong>{qn(p.qty * planned)} {p.uom}</strong></td></tr>)}</tbody>
+      </table></div>
     </div>
   );
 }
