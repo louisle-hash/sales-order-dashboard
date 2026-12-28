@@ -114,7 +114,7 @@ export async function loadFlow(force = false): Promise<FlowData | null> {
     if (!x) {
       const it = item.get(r.item_id) || {}, sp = supOf.get(r.supplier_id) || {}, z = () => H.map(() => 0);
       x = { itemId: r.item_id, code: it.item_code || "?", name: it.item_name || "", uom: it.base_uom || "", group: it.part_group || "", supplierId: r.supplier_id || "", supplier: sp.short_name || sp.supplier_name || sp.supplier_code || "", leadTime: n(sp.lead_time_days),
-        isSet: setRoots.has(r.item_id), inSet: setParts.has(r.item_id), opening: z(), receipts: z(), gross: z(), before: z(), safety: z(), net: z(), planned: z(), end: z(), prev: z(), orderBy: H.map(() => ""), zone: H.map(() => "") };
+        isSet: setRoots.has(r.item_id) || routeOf.get(it.normalized_part_number)?.route === "havas_btp", inSet: setParts.has(r.item_id), opening: z(), receipts: z(), gross: z(), before: z(), safety: z(), net: z(), planned: z(), end: z(), prev: z(), orderBy: H.map(() => ""), zone: H.map(() => "") };
       recMap.set(k, x);
     }
     x.receipts[i] += n(r.scheduled_receipts); x.gross[i] += n(r.gross_demand); x.before[i] += n(r.projected_before_plan);

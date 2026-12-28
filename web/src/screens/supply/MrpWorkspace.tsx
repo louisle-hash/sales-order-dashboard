@@ -54,21 +54,21 @@ export default function MrpWorkspace({ page = "mrp" }: { page?: WsPage }) {
   ];
   return (
     <div className="mrp-ws">
-      <section className="mrp-ws-head">
+      {PLAN_ROUTE[tab] ? null : <section className="mrp-ws-head">
         <div>
           <span>{V("HOẠCH ĐỊNH CUNG ỨNG", "SUPPLY PLANNING")}{page === "mps" ? " · MPS" : page === "purchase-order" ? " · PURCHASE ORDER" : " · MRP"}</span>
           <h2>{page === "mps" ? V("MPS: thành phẩm cần sản xuất / đặt hàng", "MPS: finished goods to make / order") : page === "purchase-order" ? V("Purchase Order: gửi PO + forecast cho NCC", "Purchase order: send PO + forecast to suppliers") : V("MRP: nhu cầu NVL và tính toán đặt hàng", "MRP: material demand and order calculation")}</h2>
           <p>{data ? V(`Theo lần chạy MRP ngày ${dmy(data.runDate)}${data.versionName ? ` · Forecast ${data.versionName}` : ""}. Chạy lại MRP ở bước Tính toán khi forecast, tồn kho, PO hoặc BOM thay đổi.`, `From the MRP run of ${dmy(data.runDate)}${data.versionName ? ` · forecast ${data.versionName}` : ""}. Re-run MRP in the Calculation step when forecast, stock, POs or BOMs change.`) : V("Forecast thành phẩm − tồn thành phẩm = MPS; MPS × BOM = nhu cầu NVL; trừ tồn và PO đang về = lượng cần đặt.", "FG forecast − FG stock = MPS; MPS × BOM = material demand; minus stock and POs on the way = quantity to order.")}</p>
         </div>
         <button type="button" className="secondary" onClick={() => setReload((r) => r + 1)} disabled={loading}><RefreshCw className={loading ? "spin" : ""} />{V("Tải lại", "Reload")}</button>
-      </section>
+      </section>}
       <nav className="mrp-flow" aria-label={V("Quy trình MRP", "MRP flow")}>
         {steps.map((s, i) => {
           const on = s.tab === tab;
           return (
             <Fragment key={i}>
               {i ? <ArrowRight className="mrp-flow-arrow" aria-hidden /> : null}
-              <button type="button" className={`mrp-step ${on ? "active" : ""} ${s.tone || ""}`} onClick={() => setTab(s.tab)}>
+              <button type="button" className={`mrp-step ${on ? "active" : ""} ${s.tone || ""}`} title={`${V(...s.label)}: ${s.value} · ${s.note}`} onClick={() => setTab(s.tab)}>
                 <s.icon /><span>{V(...s.label)}</span><strong>{s.value}</strong><small>{s.note}</small>
               </button>
             </Fragment>

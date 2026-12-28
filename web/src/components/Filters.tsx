@@ -86,7 +86,7 @@ export default function FilterBar({ rows, f, set, reset, locked }: { rows: Sales
         </label>
         <label className="check">
           <input type="checkbox" checked={f.includeFuture} onChange={(e) => set("includeFuture", e.target.checked)} />
-          <span>Bao gồm dữ liệu thực tế có ngày tương lai</span>
+          <span title="Bao gồm dữ liệu thực tế có ngày tương lai">Gồm dữ liệu ngày tương lai</span>
         </label>
       </div>
       <Timeline rows={rows} f={f} set={set} />

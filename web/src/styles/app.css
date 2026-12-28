@@ -79,7 +79,7 @@
 }
 .data-source-card header strong {
   color: #102f4a;
-  font-size: 17px;
+  font-size: 16px;
 }
 .data-source-card header span {
   overflow: hidden;
@@ -262,7 +262,7 @@
   font-weight: 700;
 }
 .account-panel > header h2 {
-  font-size: 22px;
+  font-size: 24px;
   margin: 5px 0 0;
 }
 .account-panel > header .icon {
@@ -361,7 +361,7 @@
   height: 36px;
 }
 .account-profile > strong {
-  font-size: 18px;
+  font-size: 20px;
 }
 .account-profile > span {
   font-size: 12px;
@@ -446,7 +446,7 @@
   letter-spacing: 0.14em;
 }
 .account-admin-hero h2 {
-  font-size: 27px;
+  font-size: 28px;
   letter-spacing: -0.04em;
   margin: 6px 0 4px;
 }
@@ -828,7 +828,7 @@
   border-radius: 14px;
   background: #fff;
   color: #163e6c;
-  font-size: 25px;
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.08em;
   margin-bottom: 36px;
@@ -1036,7 +1036,7 @@
     padding: 28px;
   }
   .login-brand h1 {
-    font-size: 27px;
+    font-size: 28px;
   }
   .login-brand > p {
     display: none;
@@ -1075,7 +1075,7 @@
 }
 .forecasting-hero h2 {
   margin: 6px 0 4px;
-  font-size: 27px;
+  font-size: 28px;
   letter-spacing: -0.04em;
 }
 .forecasting-hero p {
@@ -1176,7 +1176,7 @@
 .forecast-kpis strong {
   display: block;
   margin: 5px 0 3px;
-  font-size: 21px;
+  font-size: 20px;
   line-height: 1;
 }
 .forecast-kpis small {
@@ -1210,7 +1210,7 @@
   background: #f9fbfc;
   color: #173f6b;
   font:
-    700 10px Segoe UI,
+    700 14px Segoe UI,
     Arial,
     sans-serif;
 }
@@ -1654,7 +1654,7 @@
 }
 .bom-hero h2 {
   margin: 6px 0 5px;
-  font-size: 27px;
+  font-size: 28px;
   letter-spacing: -0.04em;
 }
 .bom-hero p {
@@ -1708,7 +1708,7 @@
   background: #fff;
   color: #173f6b;
   font:
-    800 10px Segoe UI,
+    800 14px Segoe UI,
     Arial,
     sans-serif;
   cursor: pointer;
@@ -1812,7 +1812,7 @@
   display: block;
   margin: 5px 0 2px;
   color: #173f6b;
-  font-size: 21px;
+  font-size: 20px;
 }
 .bom-kpis small {
   color: #8ba0b0;
@@ -1847,7 +1847,7 @@
   background: #fff;
   color: #526f86;
   font:
-    800 9px Segoe UI,
+    800 14px Segoe UI,
     Arial,
     sans-serif;
   cursor: pointer;
@@ -1879,7 +1879,7 @@
   background: #fff;
   color: #526f86;
   font:
-    800 8px Segoe UI,
+    800 14px Segoe UI,
     Arial,
     sans-serif;
   cursor: pointer;
@@ -1914,7 +1914,7 @@
   background: transparent;
   color: #173f6b;
   font:
-    600 10px Segoe UI,
+    600 14px Segoe UI,
     Arial,
     sans-serif;
 }
@@ -2033,7 +2033,7 @@
   background: #fff;
   color: #173f6b;
   font:
-    700 9px Segoe UI,
+    700 14px Segoe UI,
     Arial,
     sans-serif;
 }
@@ -2429,7 +2429,7 @@
 }
 .demand-hero h2 {
   margin: 5px 0 4px;
-  font-size: 25px;
+  font-size: 24px;
   letter-spacing: -0.04em;
 }
 .demand-hero p {
@@ -2582,7 +2582,7 @@
 .demand-kpis strong {
   display: block;
   margin: 3px 0 1px;
-  font-size: 18px;
+  font-size: 20px;
 }
 .demand-kpis small {
   color: #8499aa;
@@ -2620,7 +2620,7 @@
   background: transparent;
   color: #547087;
   font:
-    800 9px Segoe UI,
+    800 14px Segoe UI,
     Arial,
     sans-serif;
 }
@@ -2637,7 +2637,7 @@
   background: #f9fbfc;
   color: #173f6b;
   font:
-    700 9px Segoe UI,
+    700 14px Segoe UI,
     Arial,
     sans-serif;
 }
@@ -2662,7 +2662,7 @@
   background: transparent;
   color: #173f6b;
   font:
-    700 9px Segoe UI,
+    700 14px Segoe UI,
     Arial,
     sans-serif;
 }
@@ -3141,7 +3141,7 @@
   background: #f9fbfd;
   color: #173c61;
   font:
-    600 13px Segoe UI,
+    600 14px Segoe UI,
     sans-serif;
 }
 .live-mrp-parameters input,
@@ -3267,7 +3267,7 @@
 }
 .live-mrp-table-card > header h3 {
   margin: 4px 0 0;
-  font-size: 17px;
+  font-size: 16px;
 }
 .live-mrp-table-card > header > small {
   color: #648099;
@@ -3480,7 +3480,7 @@
   background: #fff;
   color: #123b5d;
   font:
-    700 12px Segoe UI,
+    700 14px Segoe UI,
     sans-serif;
   text-align: right;
 }
@@ -3777,7 +3777,7 @@
 }
 .inventory-hero h2 {
   margin: 5px 0 4px;
-  font-size: 25px;
+  font-size: 24px;
   letter-spacing: -0.035em;
 }
 .inventory-hero p {
@@ -3813,7 +3813,7 @@
 .inventory-period strong {
   margin: 2px 0;
   color: #fff;
-  font-size: 19px;
+  font-size: 20px;
 }
 .inventory-period span {
   max-width: 180px;
@@ -3863,7 +3863,7 @@
   background: #173f6b;
   color: #fff;
   font:
-    800 10px Segoe UI,
+    800 14px Segoe UI,
     Arial,
     sans-serif;
   cursor: pointer;
@@ -3965,7 +3965,7 @@
   display: block;
   margin: 5px 0 3px;
   color: #163e6c;
-  font-size: 21px;
+  font-size: 20px;
 }
 .inventory-kpis small {
   color: #8499aa;
@@ -4073,7 +4073,7 @@
   padding: 0 9px;
   color: #315779;
   font:
-    700 9px Segoe UI,
+    700 14px Segoe UI,
     Arial,
     sans-serif;
 }
@@ -4093,7 +4093,7 @@
   outline: 0;
   color: #315779;
   font:
-    600 9px Segoe UI,
+    600 14px Segoe UI,
     Arial,
     sans-serif;
 }
@@ -4309,7 +4309,7 @@
     padding: 17px;
   }
   .inventory-hero h2 {
-    font-size: 21px;
+    font-size: 20px;
   }
 }
 .supply-planning-page {
@@ -4948,7 +4948,7 @@
   background: transparent;
   color: #173f6b;
   font:
-    600 12px Segoe UI,
+    600 14px Segoe UI,
     Arial,
     sans-serif;
 }
@@ -5013,7 +5013,7 @@
 .po-kpi strong {
   display: block;
   margin: 4px 0 2px;
-  font-size: 22px;
+  font-size: 24px;
   line-height: 1;
   color: #173f6b;
 }
@@ -5096,7 +5096,7 @@
 .po-table-card h3,
 .price-trend-card h3 {
   margin: 3px 0 0;
-  font-size: 15px;
+  font-size: 16px;
 }
 .po-month-strip > div {
   display: flex;
@@ -5120,7 +5120,7 @@
 .po-month-strip article strong {
   display: block;
   margin: 4px 0;
-  font-size: 18px;
+  font-size: 20px;
 }
 .po-month-strip article small {
   color: #8199ac;
@@ -5321,7 +5321,7 @@
   background: #fff;
   color: #173f6b;
   font:
-    800 13px Segoe UI,
+    800 14px Segoe UI,
     Arial,
     sans-serif;
 }
@@ -5369,7 +5369,7 @@
   background: #f9fbfc;
   color: #173f6b;
   font:
-    700 11px Segoe UI,
+    700 14px Segoe UI,
     Arial,
     sans-serif;
 }
@@ -5565,7 +5565,7 @@
   background: transparent;
   color: #173f6b;
   font:
-    600 11px Segoe UI,
+    600 14px Segoe UI,
     Arial,
     sans-serif;
 }
@@ -5784,7 +5784,7 @@
   background: transparent;
   color: #173f6b;
   font:
-    800 10px Segoe UI,
+    800 12px Segoe UI,
     Arial,
     sans-serif;
   text-align: left;
@@ -5803,7 +5803,7 @@
   background: transparent;
   color: #fff;
   font:
-    800 8px Segoe UI,
+    800 12px Segoe UI,
     Arial,
     sans-serif;
   text-transform: uppercase;
@@ -5877,7 +5877,7 @@
 }
 .supplier-inside-header h2 {
   margin: 5px 0 2px;
-  font-size: 27px;
+  font-size: 28px;
   letter-spacing: -0.035em;
 }
 .supplier-inside-header p {
@@ -5963,7 +5963,7 @@
   background: #fff;
   color: #526d82;
   font:
-    800 10px Segoe UI,
+    800 14px Segoe UI,
     Arial,
     sans-serif;
   white-space: nowrap;
@@ -6027,7 +6027,7 @@
   background: #f8fafc;
   color: #173f6b;
   font:
-    700 9px Segoe UI,
+    700 14px Segoe UI,
     Arial,
     sans-serif;
 }
@@ -6270,7 +6270,7 @@
     padding: 14px 16px;
   }
   .supplier-inside-header h2 {
-    font-size: 21px;
+    font-size: 20px;
   }
   .supplier-inside-body {
     height: calc(100% - 88px);
@@ -6396,7 +6396,7 @@
 .forecast-formula-card h3 {
   margin: 0;
   color: var(--fs-navy);
-  font-size: 18px;
+  font-size: 20px;
 }
 .seasonality-actions {
   display: flex;
@@ -6412,7 +6412,7 @@
   padding: 0 12px;
   color: var(--fs-blue);
   font:
-    700 12px/1 Segoe UI,
+    700 14px/1 Segoe UI,
     Arial,
     sans-serif;
   background: #fff;
@@ -6682,7 +6682,7 @@
   font-size: 12px;
 }
 .forecast-example-numbers b {
-  font-size: 17px;
+  font-size: 16px;
 }
 .forecast-example-numbers i {
   color: #8aa0b2;
@@ -6731,7 +6731,7 @@
 .forecast-history-card > header h3 {
   margin: 4px 0 0;
   color: #173f6b;
-  font-size: 17px;
+  font-size: 16px;
 }
 .forecast-history-card > header p {
   margin: 5px 0 0;
@@ -6749,7 +6749,7 @@
   background: #173f6b;
   color: #fff;
   font:
-    800 10px Segoe UI,
+    800 14px Segoe UI,
     Arial,
     sans-serif;
   white-space: nowrap;
@@ -6833,7 +6833,7 @@
   background: #fff;
   color: #173f6b;
   font:
-    700 10px Segoe UI,
+    700 14px Segoe UI,
     Arial,
     sans-serif;
 }
@@ -7070,7 +7070,7 @@
 }
 .ai-header h2 {
   margin: 2px 0 1px;
-  font-size: 19px;
+  font-size: 20px;
   line-height: 1.15;
   letter-spacing: -0.025em;
 }
@@ -7620,7 +7620,7 @@ button {
   border-radius: 99px;
   padding: 2px 6px;
   font:
-    10px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -7638,7 +7638,7 @@ button {
 .source-card span {
   display: block;
   font:
-    9px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -7660,7 +7660,7 @@ button {
 .source-card small {
   color: #829ab1;
   font:
-    10px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -7686,7 +7686,7 @@ main {
 }
 .eyebrow {
   font:
-    9px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -7697,7 +7697,7 @@ main {
   letter-spacing: 0.13em;
 }
 .topbar h1 {
-  font-size: 23px;
+  font-size: 24px;
   line-height: 1.1;
   margin: 5px 0 0;
   letter-spacing: -0.03em;
@@ -7770,7 +7770,7 @@ button svg {
 .recon-rail strong {
   margin-left: auto;
   font:
-    600 11px Segoe UI,
+    600 12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -7813,7 +7813,7 @@ button svg {
   border-radius: 99px;
   padding: 2px 7px;
   font:
-    10px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -7939,7 +7939,7 @@ button svg {
 .kpi strong {
   display: block;
   font:
-    600 clamp(17px, 1.35vw, 25px) "Segoe UI",
+    600 clamp(16px, 1.35vw, 25px) "Segoe UI",
     "Segoe UI Variable",
     system-ui,
     -apple-system,
@@ -8016,7 +8016,7 @@ button svg {
 }
 .rank-list > div > b {
   font:
-    10px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -8039,7 +8039,7 @@ button svg {
 }
 .rank-list > div > strong {
   font:
-    10px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -8076,7 +8076,7 @@ button svg {
 }
 .legend-list b {
   font:
-    10px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -8099,7 +8099,7 @@ button svg {
 }
 .brief-number span {
   font:
-    9px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -8160,7 +8160,7 @@ button svg {
 }
 .section-lead span {
   font:
-    9px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -8171,7 +8171,7 @@ button svg {
   letter-spacing: 0.13em;
 }
 .section-lead h2 {
-  font-size: 26px;
+  font-size: 28px;
   margin: 5px 0 3px;
   letter-spacing: -0.04em;
 }
@@ -8335,7 +8335,7 @@ button svg {
 }
 .quality-card small {
   font:
-    9px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -8470,7 +8470,7 @@ button svg {
     height: 72px;
   }
   .topbar h1 {
-    font-size: 18px;
+    font-size: 20px;
   }
   .top-actions .secondary {
     display: none;
@@ -8508,7 +8508,7 @@ button svg {
     padding: 12px;
   }
   .kpi strong {
-    font-size: 18px;
+    font-size: 20px;
   }
   .grid-2,
   .wide-left {
@@ -8519,7 +8519,7 @@ button svg {
     gap: 16px;
   }
   .section-lead h2 {
-    font-size: 21px;
+    font-size: 20px;
   }
   .section-lead p {
     display: none;
@@ -8627,7 +8627,7 @@ button svg {
     box-shadow: none !important;
   }
   .kpi strong {
-    font-size: 17px !important;
+    font-size: 16px !important;
     margin: 5px 0 !important;
   }
   .grid-2,
@@ -8774,7 +8774,7 @@ button svg {
 }
 .matrix-hero > div > span {
   font:
-    9px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -8867,7 +8867,7 @@ button svg {
 .matrix-legend b {
   margin-left: auto;
   font:
-    10px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -8922,7 +8922,7 @@ button svg {
 }
 .matrix-family span {
   font:
-    9px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -8971,7 +8971,7 @@ button svg {
 .matrix-product small {
   display: block;
   font:
-    9px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -9178,7 +9178,7 @@ button svg {
 .category-stats strong {
   display: block;
   font:
-    600 23px Segoe UI,
+    600 24px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -9217,7 +9217,7 @@ button svg {
 }
 .category-list b {
   font:
-    10px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -9483,7 +9483,7 @@ button svg {
 .security-grid strong {
   display: block;
   font:
-    600 11px Segoe UI,
+    600 12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -9547,7 +9547,7 @@ button svg {
   display: block;
   color: #627d98;
   font:
-    600 9px Segoe UI,
+    600 12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -9593,7 +9593,7 @@ button svg {
 .timeline-meta p b {
   color: #182052;
   font:
-    600 10px Segoe UI,
+    600 12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -9690,7 +9690,7 @@ button svg {
 .quick-periods > span {
   color: #526d82;
   font:
-    600 9px Segoe UI,
+    600 12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -9786,7 +9786,7 @@ button svg {
   background: transparent;
   color: #9fb3c8;
   font:
-    600 10px Segoe UI,
+    600 14px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -9817,7 +9817,7 @@ button svg {
 }
 .guide-hero span {
   font:
-    9px Segoe UI,
+    12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -9862,7 +9862,7 @@ button svg {
 }
 .guide-steps article > b {
   font:
-    600 19px Segoe UI,
+    600 20px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -9960,7 +9960,7 @@ button svg {
     padding: 20px;
   }
   .guide-hero h2 {
-    font-size: 23px;
+    font-size: 24px;
   }
   .guide-hero .primary {
     width: 100%;
@@ -10096,7 +10096,7 @@ button svg {
   background: #e8eef5;
   color: #315779;
   font:
-    700 8px Segoe UI,
+    700 12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -10173,7 +10173,7 @@ button svg {
   text-anchor: middle;
   fill: #102a43;
   font:
-    800 13px Segoe UI,
+    800 14px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -10190,7 +10190,7 @@ button svg {
   stroke: #102a43cc;
 }
 .usa-map-labels .state-code {
-  font-size: 15px;
+  font-size: 16px;
 }
 .usa-map-labels text.tiny {
   font-size: 12px;
@@ -10252,7 +10252,7 @@ button svg {
   background: #163e6c;
   color: #fff;
   font:
-    800 11px Segoe UI,
+    800 12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -10277,7 +10277,7 @@ button svg {
 }
 .usa-state-summary strong {
   font:
-    700 10px Segoe UI,
+    700 12px Segoe UI,
     Segoe UI Variable,
     system-ui,
     -apple-system,
@@ -10310,7 +10310,7 @@ button svg {
     font-size: 14px;
   }
   .usa-map-labels .state-code {
-    font-size: 15px;
+    font-size: 16px;
   }
   .usa-state-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -10370,7 +10370,7 @@ button svg {
 .industry-split > div strong {
   display: block;
   margin-top: 5px;
-  font-size: 15px;
+  font-size: 16px;
 }
 .industry-split article {
   border-left: 4px solid #2f6da1;
@@ -10384,7 +10384,7 @@ button svg {
 .industry-split article strong {
   display: block;
   margin: 3px 0;
-  font-size: 17px;
+  font-size: 16px;
 }
 .industry-split article span {
   font-size: 12px;
@@ -10558,7 +10558,7 @@ button svg {
 }
 .drilldown-header h2 {
   margin: 4px 0 2px;
-  font-size: 25px;
+  font-size: 24px;
   line-height: 1.15;
   letter-spacing: -0.035em;
   white-space: nowrap;
@@ -10669,7 +10669,7 @@ button svg {
   display: block;
   margin: 5px 0 3px;
   color: #102a43;
-  font-size: 18px;
+  font-size: 20px;
   font-variant-numeric: tabular-nums;
 }
 .forecast-summary small {
@@ -10753,7 +10753,7 @@ button svg {
 .drilldown-ranks article > b {
   color: #9fb3c8;
   font:
-    700 9px Segoe UI,
+    700 12px Segoe UI,
     system-ui;
 }
 .drilldown-ranks article > div {
@@ -10842,7 +10842,7 @@ button svg {
     grid-template-columns: 1fr;
   }
   .drilldown-header h2 {
-    font-size: 21px;
+    font-size: 20px;
   }
 }
 @media (max-width: 600px) {
@@ -11032,7 +11032,7 @@ button svg {
     padding: 20px;
   }
   .data-management-head h2 {
-    font-size: 23px;
+    font-size: 24px;
   }
   .data-management-tabs button {
     min-height: 54px;
@@ -11102,7 +11102,7 @@ button svg {
 .master-data-summary strong {
   margin-top: 5px;
   color: #fff;
-  font-size: 19px;
+  font-size: 20px;
   white-space: nowrap;
 }
 .master-data-summary .pending strong {
@@ -11181,7 +11181,7 @@ button svg {
     padding: 20px;
   }
   .master-data-hero h2 {
-    font-size: 23px;
+    font-size: 24px;
   }
   .master-data-summary {
     grid-template-columns: 1fr;
@@ -11300,7 +11300,7 @@ button svg {
   background: #fff;
   padding: 0 10px;
   font:
-    10px Segoe UI,
+    14px Segoe UI,
     Segoe UI Variable,
     system-ui,
     sans-serif;
@@ -11440,7 +11440,7 @@ button svg {
 }
 .master-edit-drawer > header h3 {
   margin: 6px 0 3px;
-  font-size: 19px;
+  font-size: 20px;
   overflow-wrap: anywhere;
 }
 .master-edit-drawer > header p {
@@ -11499,7 +11499,7 @@ button svg {
   background: #f9fbfc;
   color: #102a43;
   font:
-    600 11px Segoe UI,
+    600 14px Segoe UI,
     Segoe UI Variable,
     system-ui,
     sans-serif;
@@ -11774,7 +11774,7 @@ button svg {
 /* Forecast compact top (Louis 2026-12-27) */
 .forecast-compact-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
 .forecast-compact-head .fch-title { display: flex; align-items: center; gap: 6px; margin-right: 6px; }
-.forecast-compact-head h2 { margin: 0; font-size: 18px; color: #102a43; }
+.forecast-compact-head h2 { margin: 0; font-size: 20px; color: #102a43; }
 .fch-info { position: relative; display: inline-flex; color: #627d98; cursor: help; outline: none; }
 .fch-info svg { width: 16px; height: 16px; }
 .fch-tip { display: none; position: absolute; top: 24px; left: 0; z-index: 30; width: 460px; max-width: 80vw; padding: 10px 12px; border: 1px solid #d8e0e8; border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgba(16, 42, 67, .15); color: #334e68; font-size: 12px; line-height: 1.45; font-weight: 400; }
@@ -11930,7 +11930,7 @@ tr.forecast-product-subtotal:hover .fc-group-retire, .forecast-product-subtotal 
 .mrp-ws > * { min-width: 0; }
 .mrp-ws-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 18px 22px; border-radius: 14px; background: linear-gradient(120deg, #102a43 0%, #163e6c 60%, #2f6da1 100%); color: #fff; }
 .mrp-ws-head span { font-size: 12px; letter-spacing: .08em; font-weight: 700; color: #9fc3e7; }
-.mrp-ws-head h2 { margin: 4px 0 6px; font-size: 22px; color: #fff; }
+.mrp-ws-head h2 { margin: 4px 0 6px; font-size: 24px; color: #fff; }
 .mrp-ws-head p { margin: 0; max-width: 900px; color: #d9e6f2; font-size: 14px; line-height: 1.5; }
 .mrp-ws-head button { flex: none; display: inline-flex; gap: 6px; align-items: center; background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.3); }
 .mrp-ws-head button svg { width: 15px; height: 15px; }
@@ -11940,7 +11940,7 @@ tr.forecast-product-subtotal:hover .fc-group-retire, .forecast-product-subtotal 
 .mrp-step:hover { border-color: #9fb3c8; box-shadow: 0 4px 14px rgba(16,42,67,.08); transform: translateY(-1px); }
 .mrp-step svg { grid-area: i; width: 18px; height: 18px; color: #2f6da1; }
 .mrp-step span { grid-area: l; font-size: 12px; font-weight: 700; color: #486581; }
-.mrp-step strong { grid-area: v; font-size: 22px; color: #102a43; font-variant-numeric: tabular-nums; }
+.mrp-step strong { grid-area: v; font-size: 24px; color: #102a43; font-variant-numeric: tabular-nums; }
 .mrp-step small { grid-area: n; font-size: 12px; color: #627d98; }
 .mrp-step.active { border-color: #163e6c; box-shadow: 0 0 0 2px #163e6c inset; background: #f5f9fd; }
 .mrp-step.warn small { color: #b45309; }
@@ -12099,3 +12099,13 @@ tr.forecast-product-subtotal:hover .fc-group-retire, .forecast-product-subtotal 
 .mrp-grid-card .mg-run label { grid-auto-flow: column; align-items: center; gap: 6px; }
 .mg-rows { padding-top: 8px; }
 .mrp-filters { padding-top: 8px; padding-bottom: 8px; }
+/* U156: MPS header rows */
+.mrp-mps-table thead tr:first-child th { height: 28px; }
+.mrp-mps-table tr.mrp-subhead th { top: 28px; }
+/* U155: a clamped description opens in full on hover / focus; banners wrap below 1280px */
+:is(.guide-hero, .supply-hero, .matrix-hero, .master-data-hero, .bom-hero, .live-mrp-hero, .inventory-hero, .forecasting-hero, .forecast-settings-hero, .demand-hero, .account-admin-hero, .po-hero, .plan-module .hero, .mrp-ws-head) p:is(:hover, :focus) { -webkit-line-clamp: unset; display: block; }
+@media (max-width: 1280px) { .mrp-warn span { white-space: normal; } }
+.mg-nobtp { margin: 8px 16px; }
+/* U154: Ongoing / Purchasing source bar and strips tighter */
+.po-data-bar { padding-top: 6px; padding-bottom: 6px; margin-bottom: 8px; }
+.po-filter-bar { margin-bottom: 8px; }

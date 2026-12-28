@@ -77,13 +77,13 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
       <tr className="demand-detail-row"><td colSpan={span}>
         <StockChart r={r} months={H} />
         {btp ? <SetParts parts={data.setComps[r.itemId] || []} planned={sum(r.planned)} /> : null}
-        <div className="demand-pegging">
+        {btp ? null : <div className="demand-pegging">
           <header><div><span>{V("NGUỒN TẠO NHU CẦU (MPS × BOM HIỆN TẠI)", "WHERE THE DEMAND COMES FROM (CURRENT MPS × BOM)")}</span><strong>{m ? V(`${m.pegs.length} thành phẩm dùng mã này`, `${m.pegs.length} finished goods use this material`) : V("Không có thành phẩm nào trong MPS dùng mã này (nhu cầu có thể từ đơn hàng mở hoặc bộ Havas).", "No finished good in the MPS uses this material (demand may come from open orders or a Havas set).")}</strong></div></header>
           {m ? <div><table>
             <thead><tr><th>{V("Thành phẩm", "Finished good")}</th><th>{V("Định mức / 1 TP", "Qty per FG")}</th><th>{V("MPS (tổng)", "MPS (total)")}</th><th>{V("Nhu cầu NVL (tổng)", "Material demand (total)")}</th></tr></thead>
             <tbody>{[...m.pegs].sort((a, b) => sum(b.qty) - sum(a.qty)).map((p) => { const f = data.fg.find((x) => x.itemId === p.fgId); return <tr key={p.fgId}><td><strong>{p.fgCode}</strong><small>{f?.name}</small></td><td>{qd(p.qtyPer)} {m.uom}</td><td>{qn(f ? sum(f.mps) : 0)}</td><td><strong>{qn(sum(p.qty))} {m.uom}</strong></td></tr>; })}</tbody>
           </table></div> : null}
-        </div>
+        </div>}
       </td></tr>
     );
   };
@@ -104,10 +104,10 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
         <button type="button" className="mg-reset" onClick={() => setShown(DEFAULT)}>{V("Mặc định", "Default")}</button>
       </div>
       <div className="mrp-filters">
-        <label className="demand-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={V("Tìm NVL, NCC, nhóm…", "Search material, supplier, group…")} /></label>
+        <label className="demand-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={btp ? V("Tìm mã nệm, collection…", "Search mattress, collection…") : V("Tìm NVL, NCC, nhóm…", "Search material, supplier, group…")} /></label>
         <select value={by} onChange={(e) => { setBy(e.target.value as "supplier" | "group"); setPick("all"); }}><option value="supplier">{V("Nhóm theo NCC", "Group by supplier")}</option><option value="group">{V("Nhóm theo nhóm hàng", "Group by part group")}</option></select>
         <select value={pick} onChange={(e) => setPick(e.target.value)}><option value="all">{by === "supplier" ? V("Tất cả NCC", "All suppliers") : V("Tất cả nhóm", "All groups")}</option>{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-        <label className="mrp-check"><input type="checkbox" checked={onlyOrder} onChange={(e) => setOnlyOrder(e.target.checked)} />{V(`Chỉ mã cần đặt (${toOrder})`, `Only items to order (${toOrder})`)}</label>
+        <label className="mrp-check"><input type="checkbox" checked={onlyOrder} onChange={(e) => setOnlyOrder(e.target.checked)} />{btp ? V(`Chỉ bộ cần đặt (${toOrder})`, `Only sets to order (${toOrder})`) : V(`Chỉ mã cần đặt (${toOrder})`, `Only items to order (${toOrder})`)}</label>
         {btp ? null : <label className="mrp-check"><input type="checkbox" checked={noSup} onChange={(e) => setNoSup(e.target.checked)} />{V(`Chưa có NCC (${orphans.length})`, `No supplier (${orphans.length})`)}</label>}
         <small className="mrp-note">{V("Từng ô làm tròn lên khi hiển thị nên các dòng có thể lệch nhau 1–2 đơn vị. Ô nền xám = trong lead time (đã quá muộn để đặt thêm).", "Each cell is rounded up for display, so rows can differ by 1–2 units. Grey cells = inside the lead time (too late to order more).")} <span className="mg-key" />{V("PO kỳ này", "PO this cycle")}</small>
       </div>
@@ -214,7 +214,7 @@ export function RunMrpBar({ onRan }: { onRan: () => void }) {
 
 /** BTP screen: the Havas set parts in one mattress set, and how many the planned sets need. */
 function SetParts({ parts, planned }: { parts: { code: string; name: string; uom: string; qty: number }[]; planned: number }) {
-  if (!parts.length) return null;
+  if (!parts.length) return <div className="mrp-warn mg-nobtp"><TriangleAlert /><span>{V("Chưa có BOM BTP: nệm này đặt BTP Havas nhưng chưa có BOM chứa Cover / Foam Box Havas, nên chưa tách được chi tiết bộ. Bổ sung ở màn BOM.", "No BTP BOM: this mattress is ordered as Havas BTP but has no BOM with the Havas Cover / Foam Box, so the set contents are unknown. Add it on the BOM screen.")}</span><a href="#/bom">{V("Mở BOM", "Open BOM")}</a></div>;
   return (
     <div className="demand-pegging mg-setparts">
       <header><div><span>{V("CHI TIẾT BỘ BTP HAVAS", "HAVAS BTP SET CONTENTS")}</span><strong>{V(`${parts.length} chi tiết trong 1 bộ`, `${parts.length} parts per set`)}</strong></div></header>
