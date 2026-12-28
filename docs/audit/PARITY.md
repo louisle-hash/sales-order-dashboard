@@ -983,6 +983,22 @@ Không còn lỗi P1.
 - **U160 ĐÃ SỬA ở 1440 px** (407 → 378 px, đủ 4 ô). Còn P2 ở 1024 px: khung số liệu chỉ rộng 157 px nên 2 ô "Có lead time" và "Được Forecast" bị che (bản cũ ở bề rộng này cũng bị che).
 - **U154 ĐÓNG:** ở 1440 px mọi màn hình đo được đều gọn hơn bản cũ (bán hàng 362 → 346, Forecast 355 → 349, BOM 472 → 442, Tồn kho 510 → 507, Ongoing 901 → 894, MPS 521 → 403, MRP 735 → 576, PO 810 → 605). Ở 1024 px, bán hàng (+23), Forecast (+24) và Tồn kho (+17) cao hơn một ít do chữ lớn hơn phải xuống dòng; chấp nhận.
 
+### Lần 72: bản `5d09907` (giảm cỡ chữ 20%, thanh công cụ gọn cho bảng MRP)
+
+Dữ liệu giả lập được đổi sang tên hàng và tên NCC dài như thật, vì các lần trước dùng tên ngắn nên không thấy lỗi chữ bị che. Kiểm tra mọi bảng ở 1440, 1024 và 390 px, tiếng Việt và tiếng Anh, trước và sau khi cuộn ngang.
+
+- **Đạt:** bảng MRP (cả 2 thẻ): tên hàng xuống dòng, nhãn các mục hiện đủ, cột ghim đúng vị trí khi cuộn; số trong các ô vẫn khớp. Bảng MRP bắt đầu cao hơn hẳn: 735 → 367 px ở 1440, 877 → 434 ở 1024. Mọi màn hình đo được đều gọn hơn bản cũ. Menu "Hiện mục" mở và chọn được bằng bàn phím.
+- Cỡ chữ nhỏ nhất nay là 10 px, theo yêu cầu giảm 20%.
+
+| Mã | Mức | Nội dung | Trạng thái |
+|---|---|---|---|
+| U161 | P1 | Bảng MPS: tên hàng dài làm cột đầu rộng khoảng 349 px, nhưng các cột ghim sau vẫn ở vị trí cũ (khoảng 130 px), nên khi cuộn ngang thì "Phương thức" và "Tồn TP" che tên hàng | MỞ |
+| U162 | P2 | Bảng MRP: khi cuộn ngang, tên NCC ở dòng nhóm trôi mất | MỞ |
+| U163 | P2 | Menu "Hiện mục": ở 1024 và 390 px bị mép phải của khung cắt; phím Esc và bấm ra ngoài không đóng menu | MỞ |
+| U164 | P2 | Thanh công cụ MRP vẫn chiếm 2 dòng (87 px) ở 1440 px: ô chọn NCC nở theo tên dài nhất (328 px), nút Chạy MRP vẫn cao 40 px | MỞ |
+| U165 | P1 | Master Data ở 390 px: cả trang bị tràn ngang 103 px (69 px tiếng Anh), do `min-width: max-content` của khung số liệu | MỞ |
+| U166 | P2 | Lead time & chính sách: tên NCC dài lấn 24–28 px sang cột bên ở 1024 và 390 px; MPS cắt tên dài mà không có `title` | MỞ |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
