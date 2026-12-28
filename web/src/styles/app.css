@@ -12147,3 +12147,26 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
   .mg-itembox { width: 98px; }
   .mrp-card table.mrp-grid-table tbody tr.mg-row:not(.demand-group-row):not(.demand-detail-row) > td.mg-label { width: 92px; min-width: 92px; white-space: normal; }
 }
+/* MRP grid toolbar: one compact row (Louis 10:41) */
+.mg-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 10px; border-bottom: 1px solid #edf1f4; }
+.mg-toolbar .mg-title { margin: 0 6px 0 0; font-size: 13px; font-weight: 700; color: #102a43; white-space: nowrap; }
+.mg-toolbar .demand-search { min-width: 200px; height: 28px; }
+.mg-toolbar .demand-search input { height: 26px; }
+.mg-toolbar select, .mg-toolbar input[type="date"] { height: 28px; border: 1px solid #d8e0e8; border-radius: 6px; padding: 0 6px; font: inherit; font-size: 11px; }
+.mg-toolbar .mrp-check { font-size: 11px; white-space: nowrap; }
+.mg-gap { flex: 1; }
+.mg-rowpick { position: relative; }
+.mg-rowpick summary { list-style: none; cursor: pointer; height: 28px; display: inline-flex; align-items: center; padding: 0 10px; border: 1px solid #c9d6e2; border-radius: 6px; font-size: 11px; font-weight: 600; color: #163e6c; background: #fff; white-space: nowrap; }
+.mg-rowpick summary::-webkit-details-marker { display: none; }
+.mg-rowpick summary::after { content: "▾"; margin-left: 6px; }
+.mg-rowmenu { position: absolute; z-index: 20; top: 32px; left: 0; display: grid; gap: 4px; min-width: 200px; padding: 8px 10px; background: #fff; border: 1px solid #c9d6e2; border-radius: 8px; box-shadow: 0 8px 24px rgba(16, 42, 67, .14); }
+.mg-rowmenu label { display: flex; gap: 6px; align-items: center; font-size: 11px; color: #334e68; white-space: nowrap; cursor: pointer; }
+.mg-rowmenu > div { display: flex; gap: 6px; margin-top: 4px; }
+.mg-rowmenu .mg-reset { padding: 3px 8px; border: 1px dashed #c9d6e2; border-radius: 6px; background: none; color: #2f6da1; font: inherit; font-size: 11px; cursor: pointer; }
+.mg-info { display: inline-flex; color: #627d98; cursor: help; }
+.mg-info svg { width: 15px; height: 15px; }
+.mg-badge { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 999px; background: #fff7ed; color: #92400e; font-size: 10px; font-weight: 700; white-space: nowrap; text-decoration: none; cursor: help; }
+.mg-badge svg { width: 12px; height: 12px; }
+.mrp-grid-card .mg-run { display: flex; align-items: center; gap: 6px; }
+.mrp-grid-card .mg-run button { height: 28px; padding: 0 12px; font-size: 11px; }
+.mg-runmsg { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #163e6c; font-size: 10px; }
