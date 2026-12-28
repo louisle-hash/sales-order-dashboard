@@ -76,7 +76,7 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
 const PLAN_PAGES = new Set(["tong-quan", "forecast"]);
 // Old links to screens that left the menu land on their replacement.
 const MOVED: Record<string, string> = { supplyOverview: "tong-quan", forecasting: "forecast", planOverview: "tong-quan", planForecast: "forecast",
-  demand: "mrp/demand", "chay-mrp": "mrp/calc", planRun: "mrp/calc", "ke-hoach-ncc": "purchase-order", planSupplier: "purchase-order", "mrp/po": "purchase-order", "mrp/mps": "mps", "lead-time": "mrp/policy", planLeadTime: "mrp/policy", "nap-du-lieu": "mrp/import", planImport: "mrp/import" };
+  demand: "mrp/demand", "chay-mrp": "mrp/demand", planRun: "mrp/demand", "mrp/calc": "mrp/demand", "ke-hoach-ncc": "purchase-order", planSupplier: "purchase-order", "mrp/po": "purchase-order", "mrp/mps": "mps", "lead-time": "mrp/policy", planLeadTime: "mrp/policy", "nap-du-lieu": "mrp/import", planImport: "mrp/import" };
 const ALL = SECTIONS.flatMap((s) => s.items);
 const SALES_PAGES = new Set(SECTIONS[0].items.map((p) => p.id));
 

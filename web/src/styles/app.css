@@ -12014,3 +12014,42 @@ tr.forecast-product-subtotal:hover .fc-group-retire, .forecast-product-subtotal 
   .mrp-card table.mrp-demand-table thead th:nth-child(2) { position: sticky; left: 0; z-index: 8; width: 150px; min-width: 150px; }
   .mrp-card table.mrp-demand-table tbody tr:not(.demand-group-row):not(.demand-detail-row) > td:nth-child(2) { position: sticky; left: 0; z-index: 3; width: 150px; min-width: 150px; }
 }
+/* MRP grid: material demand + MRP calculation (Louis 2026-12-28 06:41) */
+.mrp-grid-card .mg-run { display: flex; align-items: flex-end; gap: 8px; }
+.mrp-grid-card .mg-run label { display: grid; gap: 2px; font-size: 11px; color: #627d98; }
+.mrp-grid-card .mg-run input { height: 34px; border: 1px solid #d8e0e8; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px; }
+.mrp-grid-card .mg-run button { display: inline-flex; align-items: center; gap: 6px; height: 34px; }
+.mrp-grid-card .mg-run button svg { width: 15px; height: 15px; }
+.mg-msg { margin: 10px 16px 0; background: #eef4fb; color: #163e6c; }
+.mg-rows { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 16px 0; }
+.mg-rows small { color: #627d98; font-size: 12px; margin-right: 2px; }
+.mg-rows button { padding: 5px 11px; border: 1px solid #c9d6e2; border-radius: 999px; background: #fff; color: #486581; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.mg-rows button.on { background: #163e6c; border-color: #163e6c; color: #fff; }
+.mg-rows button.mg-reset { border-style: dashed; background: none; color: #2f6da1; }
+/* the generic demand-table pins columns 1–3 by position; the grid pins by class instead (rows after the first have no item cell) */
+.mrp-card table.mrp-grid-table tbody tr.mg-row > td { position: static; left: auto; width: 70px; min-width: 70px; background: transparent; font-variant-numeric: tabular-nums; }
+.mrp-card table.mrp-grid-table tbody tr.mg-row > td.mg-item { position: sticky; left: 0; z-index: 3; width: 190px; min-width: 190px; max-width: 190px; background: #fff; text-align: left; vertical-align: top; border-right: 1px solid #c9d6e2; }
+.mrp-card table.mrp-grid-table tbody tr.mg-row > td.mg-item small { display: block; color: #627d98; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mrp-card table.mrp-grid-table tbody tr.mg-row > td.mg-label { position: sticky; left: 190px; z-index: 3; width: 140px; min-width: 140px; background: #f8fafc; color: #486581; font-size: 11.5px; font-weight: 600; text-align: left; white-space: nowrap; }
+.mrp-card table.mrp-grid-table thead th:first-child { width: 190px; min-width: 190px; }
+.mrp-card table.mrp-grid-table thead th:nth-child(2) { left: 190px; width: 140px; min-width: 140px; }
+.mrp-card table.mrp-grid-table thead th:nth-child(3) { left: auto; z-index: 5; width: 70px; min-width: 70px; }
+.mrp-grid-table tr.mg-first > td { border-top: 2px solid #c9d6e2; }
+.mrp-card table.mrp-grid-table tbody tr.mg-row > td.mg-in { color: #0f766e; font-weight: 700; }
+.mrp-card table.mrp-grid-table tbody tr.mg-row > td.mg-short { color: #b42318; font-weight: 700; background: #fef3f2; }
+.mrp-card table.mrp-grid-table tbody tr.mg-row > td.mg-order { color: #fff; background: #2f6da1; font-weight: 800; }
+.mrp-card table.mrp-grid-table tbody tr.mg-row > td.mg-locked:not(.mg-order):not(.mg-short) { background: #f1f4f7; }
+.mrp-card table.mrp-grid-table tbody tr.mg-row > td.mg-date { font-size: 11.5px; color: #163e6c; font-weight: 700; }
+.mrp-card table.mrp-grid-table tbody tr.mg-row > td.mg-date.late { color: #b42318; }
+.mrp-card table.mrp-grid-table tbody tr.mg-row > td.mg-total { font-weight: 800; background: #f8fafc; }
+.mrp-card table.mrp-grid-table tbody tr.mg-end > td:not(.mg-item):not(.mg-label) { color: #102a43; font-weight: 700; }
+.mrp-grid-table tr.mg-orphans strong { display: inline-flex; align-items: center; gap: 6px; color: #b42318; }
+.mrp-grid-table tr.mg-orphans svg { width: 14px; height: 14px; }
+.mg-orphan { display: flex; flex-direction: column; padding-left: 22px; }
+.mg-more { display: flex; justify-content: center; padding: 12px; }
+@media (max-width: 900px) {
+  .mrp-card table.mrp-grid-table tbody tr.mg-row > td.mg-label { position: static; }
+  .mrp-card table.mrp-grid-table tbody tr.mg-row > td.mg-item { width: 130px; min-width: 130px; max-width: 130px; }
+  .mrp-card table.mrp-grid-table thead th:nth-child(2) { position: sticky; left: auto; }
+  .mrp-grid-card > header { flex-direction: column; align-items: stretch; }
+}

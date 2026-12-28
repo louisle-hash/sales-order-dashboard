@@ -1,0 +1,167 @@
+// MRP grid (Louis 2026-12-28 06:41): material demand and the MRP calculation on one screen.
+// Each material shows its MRP record month by month: opening stock, receipts on the way, demand, stock before ordering,
+// safety stock, net requirement, quantity to order (planned receipt), order-by date and closing stock. Buttons on top
+// choose which rows to show. Numbers come from the latest MRP run (mrp_item_month); "Chạy MRP" re-runs it here.
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { ChevronDown, ChevronRight, Play, Search, TriangleAlert } from "lucide-react";
+import { isEn, monShort } from "../../lib/i18n";
+import { sum, type FlowData, type MatRow, type MrpRec } from "../../lib/mrpFlow";
+import { canRunMrp, runMrpNow } from "../plan/planModule.js";
+
+const V = (vi: string, en: string) => (isEn() ? en : vi);
+const nf = () => new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 0 });
+const qn = (v: number) => (Math.abs(v) < 1e-9 ? "" : nf().format(v < 0 ? -Math.ceil(-v - 1e-9) : Math.ceil(v - 1e-9))); // whole units, rounded up (Louis)
+const qd = (v: number) => new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 4 }).format(v);
+const mHead = (m: string) => (isEn() ? `${monShort(Number(m.slice(5, 7)))} ${m.slice(2, 4)}` : `T${Number(m.slice(5, 7))}/${m.slice(2, 4)}`);
+const dm = (d: string) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "");
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+type Key = "opening" | "receipts" | "gross" | "before" | "safety" | "net" | "planned" | "orderBy" | "end";
+const ROWS: { k: Key; vi: string; en: string; tip: [string, string]; total: "sum" | "first" | "last" | "none" }[] = [
+  { k: "opening", vi: "Tồn đầu kỳ", en: "Opening stock", tip: ["Tồn đầu tháng (tháng đầu = tồn kho hiện tại)", "Stock at the start of the month (first month = current stock)"], total: "first" },
+  { k: "receipts", vi: "Hàng đang về", en: "On the way", tip: ["PO đang mở dự kiến về trong tháng", "Open POs due in the month"], total: "sum" },
+  { k: "gross", vi: "Nhu cầu", en: "Demand", tip: ["Nhu cầu gộp = MPS × BOM (+ đơn hàng mở)", "Gross demand = MPS × BOM (+ open orders)"], total: "sum" },
+  { k: "before", vi: "Tồn trước khi đặt", en: "Stock before ordering", tip: ["Tồn đầu kỳ + hàng đang về − nhu cầu; số âm là thiếu", "Opening + on the way − demand; negative means short"], total: "none" },
+  { k: "safety", vi: "Tồn an toàn", en: "Safety stock", tip: ["Mức tồn tối thiểu cần giữ", "Minimum stock to keep"], total: "none" },
+  { k: "net", vi: "Nhu cầu thuần", en: "Net requirement", tip: ["Lượng thiếu cần bù (sau tồn và hàng đang về)", "Shortfall to cover after stock and receipts"], total: "sum" },
+  { k: "planned", vi: "Cần đặt (nhận về)", en: "To order (receipt)", tip: ["Lượng đặt hàng cần về trong tháng, đã áp MOQ / bội số", "Order quantity to arrive in the month, after MOQ / multiples"], total: "sum" },
+  { k: "orderBy", vi: "Ngày phải đặt", en: "Order by", tip: ["Hạn đặt hàng = ngày cần hàng − lead time NCC", "Order-by date = need date − supplier lead time"], total: "none" },
+  { k: "end", vi: "Tồn cuối kỳ", en: "Closing stock", tip: ["Tồn cuối tháng sau khi nhận hàng đã đặt", "Stock at month end after planned receipts"], total: "last" },
+];
+const DEFAULT: Key[] = ["opening", "receipts", "gross", "before", "planned", "orderBy", "end"];
+const PAGE = 60;
+
+export default function MrpGrid({ data, onRan }: { data: FlowData; onRan: () => void }) {
+  const H = data.months;
+  const [shown, setShown] = useState<Key[]>(() => { try { const v = JSON.parse(localStorage.getItem("mrp-grid-rows") || "null"); return Array.isArray(v) && v.length ? v : DEFAULT; } catch { return DEFAULT; } });
+  const [q, setQ] = useState(""), [by, setBy] = useState<"supplier" | "group">("supplier"), [pick, setPick] = useState("all");
+  const [onlyOrder, setOnlyOrder] = useState(false), [noSup, setNoSup] = useState(false), [open, setOpen] = useState(""), [limit, setLimit] = useState(PAGE);
+  const [canRun, setCanRun] = useState(false), [runDate, setRunDate] = useState(todayIso()), [running, setRunning] = useState(false), [msg, setMsg] = useState("");
+  useEffect(() => { void canRunMrp().then(setCanRun).catch(() => setCanRun(false)); }, []);
+  useEffect(() => { localStorage.setItem("mrp-grid-rows", JSON.stringify(shown)); }, [shown]);
+  useEffect(() => setLimit(PAGE), [q, by, pick, onlyOrder, noSup]);
+  const rows = ROWS.filter((r) => shown.includes(r.k));
+  const toggle = (k: Key) => setShown((s) => (s.includes(k) ? (s.length > 1 ? s.filter((x) => x !== k) : s) : ROWS.map((r) => r.k).filter((x) => x === k || s.includes(x))));
+
+  const matById = useMemo(() => new Map<string, MatRow>(data.mats.map((m) => [m.itemId, m])), [data.mats]);
+  // Materials with demand but no supplier are skipped by the MRP run: list them at the end with their MPS × BOM demand only.
+  const orphans = useMemo(() => data.mats.filter((m) => m.noSupplier), [data.mats]);
+  const keyOf = (r: { supplier: string; group: string }) => (by === "supplier" ? r.supplier || V("Chưa có NCC", "No supplier") : r.group || "—");
+  const choices = useMemo(() => [...new Set([...data.recs.map(keyOf), ...(orphans.length && by === "supplier" ? [V("Chưa có NCC", "No supplier")] : orphans.map((m) => m.group || "—"))])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [data.recs, orphans, by]); // eslint-disable-line react-hooks/exhaustive-deps
+  const Q = q.trim().toUpperCase();
+  const hit = (code: string, name: string, extra: string) => !Q || `${code} ${name} ${extra}`.toUpperCase().includes(Q);
+  const recs = noSup ? [] : data.recs.filter((r) => (pick === "all" || keyOf(r) === pick) && (!onlyOrder || r.planned.some((v) => v > 0)) && hit(r.code, r.name, `${r.supplier} ${r.group}`));
+  const orph = onlyOrder ? [] : orphans.filter((m) => (pick === "all" || (by === "supplier" ? V("Chưa có NCC", "No supplier") : m.group || "—") === pick) && hit(m.code, m.name, m.group));
+  const groups = useMemo(() => { const g = new Map<string, MrpRec[]>(); for (const r of recs) { const k = keyOf(r); g.set(k, [...(g.get(k) || []), r]); } return [...g]; }, [recs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toOrder = data.recs.filter((r) => r.planned.some((v) => v > 0)).length, today = todayIso();
+
+  const run = async () => {
+    setRunning(true); setMsg(V("Đang chạy MRP… (khoảng 1 phút)", "Running MRP… (about a minute)"));
+    try { await runMrpNow(runDate); setMsg(V("Đã chạy xong MRP.", "MRP run finished.")); onRan(); }
+    catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
+    finally { setRunning(false); }
+  };
+  const cell = (r: MrpRec, k: Key, i: number) => {
+    if (k === "orderBy") { const d = r.orderBy[i]; return <td key={i} className={`mg-date ${d && d < today ? "late" : ""}`} title={d ? `${d.split("-").reverse().join("/")}${d < today ? V(" · đã quá hạn", " · overdue") : ""}` : undefined}>{dm(d)}</td>; }
+    const v = r[k][i];
+    const cls = k === "planned" && v > 0 ? "mg-order" : k === "before" && v < -1e-9 ? "mg-short" : k === "receipts" && v > 0 ? "mg-in" : "";
+    return <td key={i} className={`${cls} ${r.zone[i] === "locked" ? "mg-locked" : ""}`}>{qn(v)}</td>;
+  };
+  const total = (r: MrpRec, def: (typeof ROWS)[number]) => {
+    if (def.total === "none" || def.k === "orderBy") return "";
+    const a = r[def.k] as number[];
+    return qn(def.total === "sum" ? sum(a) : def.total === "first" ? a[0] : a[a.length - 1]);
+  };
+  const peg = (id: string, span: number) => {
+    const m = matById.get(id);
+    return (
+      <tr className="demand-detail-row"><td colSpan={span}>
+        <div className="demand-pegging">
+          <header><div><span>{V("NGUỒN TẠO NHU CẦU (MPS × BOM HIỆN TẠI)", "WHERE THE DEMAND COMES FROM (CURRENT MPS × BOM)")}</span><strong>{m ? V(`${m.pegs.length} thành phẩm dùng mã này`, `${m.pegs.length} finished goods use this material`) : V("Không có thành phẩm nào trong MPS dùng mã này (nhu cầu có thể từ đơn hàng mở hoặc bộ Havas).", "No finished good in the MPS uses this material (demand may come from open orders or a Havas set).")}</strong></div></header>
+          {m ? <div><table>
+            <thead><tr><th>{V("Thành phẩm", "Finished good")}</th><th>{V("Định mức / 1 TP", "Qty per FG")}</th><th>{V("MPS (tổng)", "MPS (total)")}</th><th>{V("Nhu cầu NVL (tổng)", "Material demand (total)")}</th></tr></thead>
+            <tbody>{[...m.pegs].sort((a, b) => sum(b.qty) - sum(a.qty)).map((p) => { const f = data.fg.find((x) => x.itemId === p.fgId); return <tr key={p.fgId}><td><strong>{p.fgCode}</strong><small>{f?.name}</small></td><td>{qd(p.qtyPer)} {m.uom}</td><td>{qn(f ? sum(f.mps) : 0)}</td><td><strong>{qn(sum(p.qty))} {m.uom}</strong></td></tr>; })}</tbody>
+          </table></div> : null}
+        </div>
+      </td></tr>
+    );
+  };
+  const span = H.length + 3;
+  let count = 0;
+  return (
+    <section className="demand-table-card mrp-card mrp-grid-card">
+      <header>
+        <div><span>{V("NHU CẦU NVL & TÍNH TOÁN MRP", "MATERIAL DEMAND & MRP CALCULATION")}</span><h3>{V(`${data.recs.length} mã NVL có nhu cầu · ${toOrder} mã cần đặt`, `${data.recs.length} materials with demand · ${toOrder} to order`)}</h3></div>
+        <div className="mg-run">
+          {canRun ? <>
+            <label>{V("Ngày chạy", "Run date")}<input type="date" value={runDate} onChange={(e) => setRunDate(e.target.value)} disabled={running} /></label>
+            <button type="button" className="primary" onClick={run} disabled={running}><Play />{running ? V("Đang chạy…", "Running…") : V("Chạy MRP", "Run MRP")}</button>
+          </> : <small className="mrp-note">{V("Chỉ planner / admin được chạy MRP.", "Only planners / admins can run MRP.")}</small>}
+        </div>
+      </header>
+      {msg ? <div className="mrp-warn mg-msg"><span>{msg}</span></div> : null}
+      <div className="mg-rows" role="group" aria-label={V("Chọn mục hiển thị", "Rows to show")}>
+        <small>{V("Hiện các mục:", "Show:")}</small>
+        {ROWS.map((r) => <button key={r.k} type="button" aria-pressed={shown.includes(r.k)} className={shown.includes(r.k) ? "on" : ""} title={V(...r.tip)} onClick={() => toggle(r.k)}>{V(r.vi, r.en)}</button>)}
+        <button type="button" className="mg-reset" onClick={() => setShown(ROWS.map((r) => r.k))}>{V("Tất cả", "All")}</button>
+        <button type="button" className="mg-reset" onClick={() => setShown(DEFAULT)}>{V("Mặc định", "Default")}</button>
+      </div>
+      <div className="mrp-filters">
+        <label className="demand-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={V("Tìm NVL, NCC, nhóm…", "Search material, supplier, group…")} /></label>
+        <select value={by} onChange={(e) => { setBy(e.target.value as "supplier" | "group"); setPick("all"); }}><option value="supplier">{V("Nhóm theo NCC", "Group by supplier")}</option><option value="group">{V("Nhóm theo nhóm hàng", "Group by part group")}</option></select>
+        <select value={pick} onChange={(e) => setPick(e.target.value)}><option value="all">{by === "supplier" ? V("Tất cả NCC", "All suppliers") : V("Tất cả nhóm", "All groups")}</option>{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+        <label className="mrp-check"><input type="checkbox" checked={onlyOrder} onChange={(e) => setOnlyOrder(e.target.checked)} />{V(`Chỉ mã cần đặt (${toOrder})`, `Only items to order (${toOrder})`)}</label>
+        <label className="mrp-check"><input type="checkbox" checked={noSup} onChange={(e) => setNoSup(e.target.checked)} />{V(`Chưa có NCC (${orphans.length})`, `No supplier (${orphans.length})`)}</label>
+        <small className="mrp-note">{V("Số làm tròn lên khi hiển thị. Ô nền xám = trong lead time (đã quá muộn để đặt thêm).", "Numbers are rounded up for display. Grey cells = inside the lead time (too late to order more).")}</small>
+      </div>
+      <div className="demand-table-scroll">
+        <table className="mrp-grid-table">
+          <thead><tr><th>{V("Mã NVL", "Material")}</th><th>{V("Mục", "Row")}</th>{H.map((m) => <th key={m}>{mHead(m)}</th>)}<th>{V("Tổng", "Total")}</th></tr></thead>
+          <tbody>
+            {groups.map(([g, rs]) => {
+              if (count >= limit) return null;
+              const sp = rs[0];
+              return (
+                <Fragment key={g}>
+                  <tr className="demand-group-row"><td colSpan={span}><strong>{g}</strong><small>{rs.length} {V("mã", "items")}{by === "supplier" && sp.leadTime ? ` · lead time ${sp.leadTime} ${V("ngày", "days")}` : ""} · {rs.filter((r) => r.planned.some((v) => v > 0)).length} {V("cần đặt", "to order")}</small></td></tr>
+                  {rs.map((r) => {
+                    if (count++ >= limit) return null;
+                    const isOpen = open === `${r.itemId}|${r.supplierId}`;
+                    return (
+                      <Fragment key={`${r.itemId}|${r.supplierId}`}>
+                        {rows.map((def, j) => (
+                          <tr key={def.k} className={`mg-row mg-${def.k} ${j === 0 ? "mg-first" : ""}`}>
+                            {j === 0 ? <td rowSpan={rows.length} className="mg-item"><button type="button" className="demand-part-toggle" onClick={() => setOpen(isOpen ? "" : `${r.itemId}|${r.supplierId}`)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{r.code}{r.isSet ? <em className="mrp-tag">{V("bộ Havas", "Havas set")}</em> : null}</strong><small>{r.name}</small><small>{[r.uom, by === "group" ? r.supplier : r.group].filter(Boolean).join(" · ")}</small></span></button></td> : null}
+                            <td className="mg-label" title={V(...def.tip)}>{V(def.vi, def.en)}</td>
+                            {H.map((_, i) => cell(r, def.k, i))}
+                            <td className="mg-total">{total(r, def)}</td>
+                          </tr>
+                        ))}
+                        {isOpen ? peg(r.itemId, span) : null}
+                      </Fragment>
+                    );
+                  })}
+                </Fragment>
+              );
+            })}
+            {orph.length && count < limit ? (
+              <>
+                <tr className="demand-group-row mg-orphans"><td colSpan={span}><strong><TriangleAlert />{V("Chưa có NCC: MRP bỏ qua các mã này", "No supplier: MRP skips these")}</strong><small>{V("Chỉ có nhu cầu (MPS × BOM). Khai báo NCC ở tab Lead time & chính sách NCC rồi chạy lại MRP.", "Demand only (MPS × BOM). Set a supplier in Lead time & supplier policy, then re-run MRP.")}</small></td></tr>
+                {orph.slice(0, Math.max(0, limit - count)).map((m) => (
+                  <tr key={m.itemId} className="mg-row mg-first">
+                    <td className="mg-item"><span className="mg-orphan"><strong>{m.code}</strong><small>{m.name}</small><small>{[m.uom, m.group].filter(Boolean).join(" · ")}</small></span></td>
+                    <td className="mg-label">{V("Nhu cầu", "Demand")}</td>
+                    {m.demand.map((v, i) => <td key={i}>{qn(v)}</td>)}
+                    <td className="mg-total">{qn(sum(m.demand))}</td>
+                  </tr>
+                ))}
+              </>
+            ) : null}
+            {!recs.length && !orph.length ? <tr><td colSpan={span} className="mz-empty">{V("Không có NVL khớp bộ lọc.", "No material matches the filter.")}</td></tr> : null}
+          </tbody>
+        </table>
+      </div>
+      {recs.length + orph.length > limit ? <div className="mg-more"><button type="button" className="secondary" onClick={() => setLimit((l) => l + PAGE * 2)}>{V(`Xem thêm (${recs.length + orph.length - limit} mã nữa)`, `Show more (${recs.length + orph.length - limit} more)`)}</button></div> : null}
+    </section>
+  );
+}
