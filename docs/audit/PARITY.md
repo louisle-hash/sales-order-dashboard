@@ -1032,9 +1032,13 @@ Dữ liệu giả lập được đổi sang tên hàng và tên NCC dài như t
 
 | Mã | Mức | Nội dung | Trạng thái |
 |---|---|---|---|
-| U166 (phần còn lại) | P2 | Bảng chính sách theo mã ở Lead time: cột NCC (không phải cột đầu) vẫn lấn 24 px khi tên dài, ở 1024 px | MỞ |
-| U176 | P2 | Tải lại trang rồi đang đứng ở ô chọn NCC khi kiểm tra xong: màn hình không vẽ lại, ô PO, Xuất Excel và Chốt vẫn bị khóa tới khi đổi màn hoặc bấm Tải lại | MỞ |
-| U177 | P2 | Kế hoạch đọc thiếu một phần vẫn giữ dấu "đã mới nhất" trong bộ nhớ, nên quay lại màn không đọc lại; chỉ tải lại trang mới hết | MỞ |
+| U166 (phần còn lại) | P2 | Bảng chính sách theo mã ở Lead time: cột NCC (không phải cột đầu) vẫn lấn 24 px khi tên dài, ở 1024 px | ĐÃ SỬA (4d852d1) |
+| U176 | P2 | Tải lại trang rồi đang đứng ở ô chọn NCC khi kiểm tra xong: màn hình không vẽ lại, ô PO, Xuất Excel và Chốt vẫn bị khóa tới khi đổi màn hoặc bấm Tải lại | ĐÃ SỬA (4d852d1) |
+| U177 | P2 | Kế hoạch đọc thiếu một phần vẫn giữ dấu "đã mới nhất" trong bộ nhớ, nên quay lại màn không đọc lại; chỉ tải lại trang mới hết | ĐÃ SỬA (4d852d1) |
+
+### Lần 76: bản `4d852d1`
+
+U166 (phần còn lại), U176, U177 đã sửa (`cache4.js`, `u16.js`). Không còn lỗi P1/P2 đang mở. Việc tiếp theo: khi có lần chạy MRP mới thì kiểm tra lại kế hoạch Havas (chỉ đọc).
 
 ## 8. Chưa kiểm tra được
 
