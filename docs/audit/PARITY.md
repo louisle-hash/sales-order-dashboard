@@ -839,6 +839,21 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 - Đọc dữ liệu thật với phương thức vừa chọn: 13 nệm được đánh dấu BOM BTP thiếu Cover hoặc Foam Box, 1 nệm thiếu BOM BTP, không mã nào chọn AS mà thiếu BOM AS.
 - U130, U132 đóng. Chưa có lần chạy MRP thật nào trên 0.8.1.
 
+### Lần 61: màn MRP gộp (`d9b89a1`)
+
+- Chạy thử trên dữ liệu giả lập (VI, EN, 1280 px, điện thoại, người chỉ xem): link cũ về đúng thẻ, nút chạy MRP, bảng kế hoạch, xuất Excel, tiếng Anh và bề rộng trang đều đạt; MPS và nhu cầu vật tư đúng với số tính tay.
+- Người không có quyền MRP không thấy màn này và được đưa về màn khác.
+- Đối chiếu với lần chạy MRP thật (chỉ đọc): 151 trong 167 vật tư ngoài bộ Havas có ở cả hai bên bị lệch, xem U136.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U136 | P1 | MỞ (engine, CSDL) | Máy tính MRP không trừ tồn thành phẩm cho nệm AS tự làm, nên nhu cầu vật tư cao hơn MPS × BOM và kế hoạch đặt dư vật tư; bộ Havas thì có trừ |
+| U137 | P2 | MỞ (giao diện) | Thẻ Nhu cầu NVL dùng BOM, phương thức, tồn hiện tại với forecast của lần chạy cũ, không nhắc chạy lại MRP |
+| U138 | P2 | MỞ (giao diện) | Dòng tổng của nhóm cộng các đơn vị tính khác nhau |
+| U139 | P2 | MỞ (giao diện) | Quyền "Nhu cầu vật tư" còn trong màn tài khoản nhưng không mở được màn nào |
+| U140 | P2 | MỞ (giao diện) | Nút Quay lại của trình duyệt không về thẻ trước |
+| U141 | P2 | MỞ (giao diện) | Vật tư chưa có NCC không được đánh dấu ở thẻ Nhu cầu NVL, dù bước tính MRP bỏ qua các mã này |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
