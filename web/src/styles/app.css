@@ -12006,3 +12006,11 @@ tr.forecast-product-subtotal:hover .fc-group-retire, .forecast-product-subtotal 
 .mrp-legend i.fc { background: #fff; border: 1px solid #9fb3c8; }
 .mrp-legend i.st { background: #ccebe7; }
 .mrp-legend i.mps { background: #cfdcec; }
+/* U145: on small screens the material code (2nd column) is the pinned one in Nhu cầu NVL */
+@media (max-width: 900px) {
+  .mrp-demand-table th:first-child,
+  .mrp-demand-table tbody tr:not(.demand-group-row):not(.demand-detail-row) > td:first-child { position: static; }
+  .mrp-demand-table thead th:first-child { position: sticky; left: auto; }
+  .mrp-demand-table thead th:nth-child(2) { position: sticky; left: 0; z-index: 8; }
+  .mrp-demand-table tbody tr:not(.demand-group-row):not(.demand-detail-row) > td:nth-child(2) { position: sticky; left: 0; z-index: 3; width: 150px; min-width: 150px; }
+}
