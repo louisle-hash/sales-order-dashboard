@@ -109,7 +109,7 @@ function MpsTab({ data }: { data: FlowData }) {
   const groups = useMemo(() => { const m = new Map<string, FgRow[]>(); for (const f of rows) { const k = f.collection || V("Chưa có collection", "No collection"); m.set(k, [...(m.get(k) || []), f]); } return [...m]; }, [rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const H = data.months;
   // Louis 2026-12-28 06:11: every month shows Forecast, stock used and quantity to produce side by side (no toggle).
-  const cells = (get: (k2: Measure, i: number) => number) => [...H.map((_, i) => i), -1].flatMap((i) => SUB.map(([k2]) => { const v = get(k2, i); return <td key={`${i}-${k2}`} className={`num ${k2}${k2 === "mps" && v > 0 ? " mrp-mps" : ""}${i < 0 ? " tot" : ""}`}>{q0(v)}</td>; }));
+  const cells = (get: (k2: Measure, i: number) => number) => [...H.map((_, i) => i), -1].flatMap((i) => SUB.map(([k2]) => { const v = get(k2, i); return <td key={`${i}-${k2}`} className={`num mrp-${k2}${k2 === "mps" && v > 0 ? " mrp-pos" : ""}${i < 0 ? " tot" : ""}`}>{q0(v)}</td>; }));
   return (
     <section className="demand-table-card mrp-card">
       <header>
@@ -126,9 +126,9 @@ function MpsTab({ data }: { data: FlowData }) {
         {data.firstFrac < 1 ? <small className="mrp-note">{V(`Tháng ${mHead(H[0])} chỉ tính ${Math.round(data.firstFrac * 100)}% forecast (số ngày còn lại từ ngày chạy), giống MRP.`, `${mHead(H[0])} counts ${Math.round(data.firstFrac * 100)}% of its forecast (days left from the run date), like MRP.`)}</small> : null}
       </div>
       <div className="demand-table-scroll">
-        <table>
+        <table className="mrp-mps-table">
           <thead><tr><th>{V("Thành phẩm", "Finished good")}</th><th>{V("Phương thức", "Route")}</th><th className="num">{V("Tồn TP", "FG stock")}</th>{[...H, ""].map((m) => <th key={m || "t"} colSpan={3} className="mrp-mhead">{m ? mHead(m) : V("Tổng", "Total")}</th>)}</tr>
-            <tr className="mrp-subhead"><th /><th /><th />{[...H, ""].flatMap((m) => SUB.map(([k2, vi, en]) => <th key={`${m}-${k2}`} className={`num ${k2}`}>{V(vi, en)}</th>))}</tr></thead>
+            <tr className="mrp-subhead"><th /><th /><th />{[...H, ""].flatMap((m) => SUB.map(([k2, vi, en]) => <th key={`${m}-${k2}`} className={`num mrp-${k2}`}>{V(vi, en)}</th>))}</tr></thead>
           <tbody>
             {groups.flatMap(([g, fs]) => {
               const tot = (k2: Measure) => H.map((_, i) => sum(fs.map((f) => f[k2][i])));
