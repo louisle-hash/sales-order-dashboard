@@ -221,7 +221,9 @@ export interface MrpInput {
   settings: MrpSettings;
   suppliers: SupplierDefaults[];
   policies: SupplierItemPolicy[]; // the preferred supplier per item is planned
-  forecast: { itemCode: string; month: Month; qty: number }[]; // approved forecast (after BOM explosion for materials)
+  /** approved forecast (after BOM explosion for materials). prorated = month-0 qty already covers only the rest of the
+   * run month (exploded from the MPS), so runMrp does not prorate it again. */
+  forecast: { itemCode: string; month: Month; qty: number; prorated?: boolean }[];
   forecastAccuracy?: ForecastAccuracy[];
   openSales?: OpenSalesDemand[];
   inventory: InventoryPosition[];

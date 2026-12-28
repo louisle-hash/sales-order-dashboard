@@ -60,10 +60,10 @@ export function applyBundles(input: MrpInput): MrpInput {
   // net demand per mattress per month after its own stock
   const need = new Map<string, number[]>();
   for (const d of defs) {
-    let fg = Math.max(0, stock.get(d.rootCode) ?? 0);
+    let fg = Math.max(0, Math.floor((stock.get(d.rootCode) ?? 0) + EPS));
     need.set(d.rootCode, months.map((m) => {
       let f = fcBy.get(`${d.rootCode}|${m}`) ?? 0;
-      if (m === runMonth) f *= firstFrac;
+      if (m === runMonth) f = Math.ceil(f * firstFrac - EPS); // Louis 2026-12-28: whole units
       const o = soBy.get(`${d.rootCode}|${m}`) ?? 0;
       let g = rule === "max" ? Math.max(f, o) : f + o;
       const use = Math.min(fg, g);
@@ -163,7 +163,7 @@ export function applyBundles(input: MrpInput): MrpInput {
   // ---- demand and policies ----
   const forecast = input.forecast.filter((f) => !compSup.has(f.itemCode) && !rootSet.has(f.itemCode));
   for (const f of input.makeForecast ?? []) if (rootSet.has(f.itemCode)) forecast.push(f);
-  for (const [item, arr] of partNeed) arr.forEach((q, mi) => q > EPS && forecast.push({ itemCode: item, month: months[mi], qty: Math.round(q * 1e4) / 1e4 }));
+  for (const [item, arr] of partNeed) arr.forEach((q, mi) => q > EPS && forecast.push({ itemCode: item, month: months[mi], qty: Math.round(q * 1e4) / 1e4, prorated: true }));
   const partPol = new Map<string, SupplierItemPolicy>();
   for (const p of input.policies) if (isPart(p.itemCode, p.supplierCode)) partPol.set(p.itemCode, p);
   const policies = input.policies.filter(

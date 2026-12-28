@@ -122,7 +122,7 @@ test("MRP netting: no orders in locked zone, PO month covers backlog, forecast a
   const by = Object.fromEntries(r.items[0].months.map((m) => [m.month, m]));
   assert.equal(by["2026-12"].zone, "locked");
   assert.equal(by["2026-12"].plannedReceipt, 0);
-  assert.ok(Math.abs(by["2027-03"].projectedEnd - 11.2903) < 1e-3);
+  assert.equal(by["2027-03"].projectedEnd, 11); // run-month forecast rounded up to whole units (Louis 2026-12-28)
   assert.ok(r.alerts.some((a) => a.type === "expedite" && a.month === "2027-01" && a.severity === "low"));
   assert.equal(by["2027-04"].zone, "firm");
   assert.equal(by["2027-04"].plannedReceipt, 110);
@@ -499,4 +499,18 @@ test("U136: components exploded from MPS = FG demand net of FG stock (earliest m
   // stock smaller than the prorated run month: Jan remainder prorated only once
   const r2 = runMrp(toMrpInput({ ...{ parameters: { runDate: "2027-01-16", horizonMonths: 3 } }, supplierDefaults: [{ supplier_code: "ALDA", supplier_name: "Alda", lead_time_days: 30 }], supplierItemPolicy: [{ supplier_code: "ALDA", item_code: "SPRING", is_preferred: true }], inventory: [{ item_code: "MAT-Q", on_hand_qty: 6 }], openPurchases: [], previousPlan: [], forecastDemand: months.map((m) => ({ item_code: "MAT-Q", month: m, qty: 31, demand_type: "independent", is_make: true, bom_status: "ok" })), bomExplosion: [{ root_item_code: "MAT-Q", component_item_code: "SPRING", qty_per_root: 1 }] }));
   assert.deepEqual(r2.items.find((i) => i.itemCode === "SPRING")!.months.map((m) => m.grossDemand), [10, 31, 31]);
+});
+
+test("whole units (Louis 2026-12-28): prorated run-month FG forecast rounded up, FG stock down, components not re-prorated", async () => {
+  const { toMrpInput } = await import("../src/loader.ts");
+  const { runMrp } = await import("../src/mrp.ts");
+  const r = runMrp(toMrpInput({
+    parameters: { runDate: "2027-01-28", horizonMonths: 2 }, // 4 of 31 days left: 10 × 4/31 = 1.29 → 2
+    supplierDefaults: [{ supplier_code: "ALDA", supplier_name: "Alda", lead_time_days: 30 }],
+    supplierItemPolicy: [{ supplier_code: "ALDA", item_code: "GLUE", is_preferred: true }],
+    inventory: [{ item_code: "MAT-Q", on_hand_qty: 0.6 }], openPurchases: [], previousPlan: [],
+    forecastDemand: ["2027-01", "2027-02"].map((m) => ({ item_code: "MAT-Q", month: m, qty: 10, demand_type: "independent", is_make: true, bom_status: "ok" })),
+    bomExplosion: [{ root_item_code: "MAT-Q", component_item_code: "GLUE", qty_per_root: 2.5 }],
+  }));
+  assert.deepEqual(r.items.find((i) => i.itemCode === "GLUE")!.months.map((m) => m.grossDemand), [5, 25]);
 });
