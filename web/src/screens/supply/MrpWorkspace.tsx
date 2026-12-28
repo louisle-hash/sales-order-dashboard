@@ -20,7 +20,7 @@ const PAGE_TAB: Record<WsPage, Tab | null> = { mrp: null, mps: "mps", "purchase-
 const TAB_PAGE: Partial<Record<Tab, WsPage>> = { mps: "mps", po: "purchase-order" };
 const tabFromHash = (): Tab => { const h = location.hash.replace(/^#\/?/, "").split("?")[0], [p, s] = h.split("/"); const fixed = PAGE_TAB[p as WsPage]; if (fixed) return fixed; const t = s as Tab; return OLD[h] || (TABS.includes(t) && !TAB_PAGE[t] ? t : "demand"); };
 const nf = (d: number) => new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: d });
-const q0 = (v: number) => (v ? nf(Math.abs(v) < 10 ? 1 : 0).format(v) : "");
+const q0 = (v: number) => (v ? nf(0).format(Math.ceil(v - 1e-9)) : ""); // whole units, rounded up (Louis 2026-12-28)
 const qd = (v: number) => (v ? nf(Math.abs(v) < 1 ? 4 : Math.abs(v) < 100 ? 2 : 0).format(v) : "");
 const mHead = (m: string) => (isEn() ? `${monShort(Number(m.slice(5, 7)))} ${m.slice(2, 4)}` : `T${Number(m.slice(5, 7))}/${m.slice(2, 4)}`);
 const dmy = (d: string) => d.split("-").reverse().join("/");
@@ -180,7 +180,7 @@ function DemandTab({ data }: { data: FlowData }) {
             {grouped.flatMap(([g, ms]) => {
               const tot = H.map((_, i) => sum(ms.map((m) => m.demand[i]))), uoms = new Set(ms.map((m) => m.uom)), one = uoms.size === 1; // U138: never add yd to ea
               return [
-                <tr key={`g-${g}`} className="demand-group-row"><td colSpan={2}><strong>{g}</strong><small>{ms.length} {V("mã", "items")}</small></td><td>{one ? [...uoms][0] : <small title={[...uoms].join(", ")}>{V("nhiều ĐVT", "mixed UOM")}</small>}</td>{tot.map((t, i) => <td key={i}>{one ? qd(t) : ""}</td>)}<td>{one ? qd(sum(tot)) : ""}</td></tr>,
+                <tr key={`g-${g}`} className="demand-group-row"><td colSpan={2}><strong>{g}</strong><small>{ms.length} {V("mã", "items")}</small></td><td>{one ? [...uoms][0] : <small title={[...uoms].join(", ")}>{V("nhiều ĐVT", "mixed UOM")}</small>}</td>{tot.map((t, i) => <td key={i}>{one ? q0(t) : ""}</td>)}<td>{one ? q0(sum(tot)) : ""}</td></tr>,
                 ...ms.flatMap((m) => {
                   const isOpen = open === m.itemId;
                   return [
@@ -188,8 +188,8 @@ function DemandTab({ data }: { data: FlowData }) {
                       <td>{m.group}</td>
                       <td><button type="button" className="demand-part-toggle" onClick={() => setOpen(isOpen ? "" : m.itemId)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{m.code}{m.inSet ? <em className="mrp-tag">{V("trong bộ Havas", "in Havas set")}</em> : null}{m.noSupplier ? <em className="mrp-tag red" title={V("Chưa có NCC nên bước Tính toán MRP bỏ qua mã này. Khai báo NCC ở tab Lead time & chính sách NCC.", "No supplier, so the MRP calculation skips it. Set one in Lead time & supplier policy.")}>{V("Chưa có NCC", "No supplier")}</em> : null}</strong><small>{m.name}</small></span></button></td>
                       <td>{m.uom}</td>
-                      {m.demand.map((v, i) => <td key={i} className="forecast">{qd(v)}</td>)}
-                      <td><strong>{qd(sum(m.demand))}</strong></td>
+                      {m.demand.map((v, i) => <td key={i} className="forecast">{q0(v)}</td>)}
+                      <td><strong>{q0(sum(m.demand))}</strong></td>
                     </tr>,
                     isOpen ? (
                       <tr key={`${m.itemId}-d`} className="demand-detail-row"><td colSpan={H.length + 4}>
@@ -197,7 +197,7 @@ function DemandTab({ data }: { data: FlowData }) {
                           <header><div><span>{V("NGUỒN TẠO NHU CẦU", "WHERE THE DEMAND COMES FROM")}</span><strong>{V(`${m.pegs.length} thành phẩm dùng mã này`, `${m.pegs.length} finished goods use this material`)}</strong></div></header>
                           <div><table>
                             <thead><tr><th>{V("Thành phẩm", "Finished good")}</th><th>{V("Định mức / 1 TP", "Qty per FG")}</th><th>{V("MPS (tổng)", "MPS (total)")}</th><th>{V("Nhu cầu NVL (tổng)", "Material demand (total)")}</th></tr></thead>
-                            <tbody>{[...m.pegs].sort((a, b) => sum(b.qty) - sum(a.qty)).map((p) => { const f = data.fg.find((x) => x.itemId === p.fgId); return <tr key={p.fgId}><td><strong>{p.fgCode}</strong><small>{f?.name}</small></td><td>{qd(p.qtyPer)} {m.uom}</td><td>{q0(f ? sum(f.mps) : 0)}</td><td><strong>{qd(sum(p.qty))} {m.uom}</strong></td></tr>; })}</tbody>
+                            <tbody>{[...m.pegs].sort((a, b) => sum(b.qty) - sum(a.qty)).map((p) => { const f = data.fg.find((x) => x.itemId === p.fgId); return <tr key={p.fgId}><td><strong>{p.fgCode}</strong><small>{f?.name}</small></td><td>{qd(p.qtyPer)} {m.uom}</td><td>{q0(f ? sum(f.mps) : 0)}</td><td><strong>{q0(sum(p.qty))} {m.uom}</strong></td></tr>; })}</tbody>
                           </table></div>
                         </div>
                       </td></tr>

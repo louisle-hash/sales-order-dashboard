@@ -67,10 +67,12 @@ export async function loadFlow(force = false): Promise<FlowData | null> {
   // 1–3: forecast per FG, − FG stock (used first, month by month) = MPS.
   const fcBy = new Map<string, number[]>();
   for (const f of fc) { const i = idx.get(ym(f.demand_month)); if (i == null || !f.item_id) continue; const a = fcBy.get(f.item_id) || H.map(() => 0); a[i] += n(f.final_qty) * (i === 0 ? firstFrac : 1); fcBy.set(f.item_id, a); }
+  // Louis 2026-12-28 06:15: quantities are whole units, rounded UP (the prorated run month gives decimals).
+  for (const a of fcBy.values()) a.forEach((q, i) => { a[i] = Math.ceil(q - 1e-9); });
   const fg: FgRow[] = [];
   for (const [id, a] of fcBy) {
     const it = item.get(id); if (!it || !a.some((q) => q > 0)) continue;
-    let s = stockOf.get(id) || 0; const used: number[] = [], mps: number[] = [];
+    let s = Math.floor(stockOf.get(id) || 0); const used: number[] = [], mps: number[] = [];
     for (const q of a) { const u = Math.min(s, q); s -= u; used.push(u); mps.push(q - u); }
     const r = routeOf.get(it.normalized_part_number);
     fg.push({ itemId: id, code: it.item_code, name: it.item_name || "", uom: it.base_uom || "", collection: r?.collection || "", route: setRoots.has(id) ? "havas_set" : r?.route || "", forecast: a, stock: stockOf.get(id) || 0, stockUsed: used, mps, hasBom: comps.has(id) });
