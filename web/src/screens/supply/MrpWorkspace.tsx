@@ -99,19 +99,22 @@ export default function MrpWorkspace({ page = "mrp" }: { page?: WsPage }) {
   );
 }
 
+type Measure = "forecast" | "stockUsed" | "mps";
+const SUB: [Measure, string, string][] = [["forecast", "Forecast", "Forecast"], ["stockUsed", "Tồn kho", "Stock"], ["mps", "Cần SX", "To produce"]];
+
 function MpsTab({ data }: { data: FlowData }) {
-  const [q, setQ] = useState(""), [route, setRoute] = useState("all"), [measure, setMeasure] = useState<"mps" | "forecast" | "stockUsed">("mps"), [onlyMps, setOnlyMps] = useState(false);
+  const [q, setQ] = useState(""), [route, setRoute] = useState("all"), [onlyMps, setOnlyMps] = useState(false);
   const Q = q.trim().toUpperCase();
   const rows = data.fg.filter((f) => (route === "all" || f.route === route) && (!onlyMps || f.mps.some((x) => x > 0)) && (!Q || `${f.code} ${f.name} ${f.collection}`.toUpperCase().includes(Q)));
   const groups = useMemo(() => { const m = new Map<string, FgRow[]>(); for (const f of rows) { const k = f.collection || V("Chưa có collection", "No collection"); m.set(k, [...(m.get(k) || []), f]); } return [...m]; }, [rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const H = data.months;
+  // Louis 2026-12-28 06:11: every month shows Forecast, stock used and quantity to produce side by side (no toggle).
+  const cells = (get: (k2: Measure, i: number) => number) => [...H.map((_, i) => i), -1].flatMap((i) => SUB.map(([k2]) => { const v = get(k2, i); return <td key={`${i}-${k2}`} className={`num ${k2}${k2 === "mps" && v > 0 ? " mrp-mps" : ""}${i < 0 ? " tot" : ""}`}>{q0(v)}</td>; }));
   return (
     <section className="demand-table-card mrp-card">
       <header>
         <div><span>{V("BƯỚC 1–3 · LỊCH SẢN XUẤT / ĐẶT HÀNG THÀNH PHẨM", "STEPS 1–3 · MASTER PRODUCTION SCHEDULE")}</span><h3>{V("MPS = Forecast − tồn thành phẩm (tồn dùng trước cho tháng sớm nhất)", "MPS = forecast − FG stock (stock used for the earliest months first)")}</h3></div>
-        <div className="mrp-seg">
-          {([["mps", "MPS", "MPS"], ["forecast", "Forecast", "Forecast"], ["stockUsed", "Tồn TP dùng", "FG stock used"]] as const).map(([k2, vi, en]) => <button key={k2} type="button" className={measure === k2 ? "active" : ""} onClick={() => setMeasure(k2)}>{V(vi, en)}</button>)}
-        </div>
+        <div className="mrp-legend"><i className="fc" />Forecast<i className="st" />{V("Tồn kho", "Stock")}<i className="mps" />{V("Cần sản xuất", "To produce")}</div>
       </header>
       <div className="mrp-filters">
         <label className="demand-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={V("Tìm thành phẩm, collection…", "Search item, collection…")} /></label>
@@ -124,24 +127,25 @@ function MpsTab({ data }: { data: FlowData }) {
       </div>
       <div className="demand-table-scroll">
         <table>
-          <thead><tr><th>{V("Thành phẩm", "Finished good")}</th><th>{V("Phương thức", "Route")}</th><th className="num">{V("Tồn TP", "FG stock")}</th>{H.map((m) => <th key={m} className="forecast">{mHead(m)}</th>)}<th className="num">{V("Tổng", "Total")}</th></tr></thead>
+          <thead><tr><th>{V("Thành phẩm", "Finished good")}</th><th>{V("Phương thức", "Route")}</th><th className="num">{V("Tồn TP", "FG stock")}</th>{[...H, ""].map((m) => <th key={m || "t"} colSpan={3} className="mrp-mhead">{m ? mHead(m) : V("Tổng", "Total")}</th>)}</tr>
+            <tr className="mrp-subhead"><th /><th /><th />{[...H, ""].flatMap((m) => SUB.map(([k2, vi, en]) => <th key={`${m}-${k2}`} className={`num ${k2}`}>{V(vi, en)}</th>))}</tr></thead>
           <tbody>
             {groups.flatMap(([g, fs]) => {
-              const tot = H.map((_, i) => sum(fs.map((f) => f[measure][i])));
+              const tot = (k2: Measure) => H.map((_, i) => sum(fs.map((f) => f[k2][i])));
+              const T = { forecast: tot("forecast"), stockUsed: tot("stockUsed"), mps: tot("mps") };
               return [
-                <tr key={`g-${g}`} className="demand-group-row"><td colSpan={2}><strong>{g}</strong><small>{fs.length} {V("mã", "items")}</small></td><td className="num">{q0(sum(fs.map((f) => f.stock)))}</td>{tot.map((t, i) => <td key={i}>{q0(t)}</td>)}<td>{q0(sum(tot))}</td></tr>,
+                <tr key={`g-${g}`} className="demand-group-row"><td colSpan={2}><strong>{g}</strong><small>{fs.length} {V("mã", "items")}</small></td><td className="num">{q0(sum(fs.map((f) => f.stock)))}</td>{cells((k2, i) => (i < 0 ? sum(T[k2]) : T[k2][i]))}</tr>,
                 ...fs.map((f) => (
                   <tr key={f.itemId}>
                     <td><span className="mrp-fg"><strong>{f.code}</strong><small>{f.name}</small>{!f.hasBom ? <em className="mrp-tag red">{V("Chưa có BOM", "No BOM")}</em> : null}</span></td>
                     <td><span className={`mrp-route ${f.route || "none"}`}>{V(...ROUTE[f.route])}</span></td>
                     <td className="num">{q0(f.stock)}</td>
-                    {f[measure].map((v, i) => <td key={i} className={measure === "mps" && v > 0 ? "mrp-mps" : ""} title={`${V("Forecast", "Forecast")} ${q0(f.forecast[i]) || 0} · ${V("tồn dùng", "stock used")} ${q0(f.stockUsed[i]) || 0} · MPS ${q0(f.mps[i]) || 0}`}>{q0(v)}</td>)}
-                    <td><strong>{q0(sum(f[measure]))}</strong></td>
+                    {cells((k2, i) => (i < 0 ? sum(f[k2]) : f[k2][i]))}
                   </tr>
                 )),
               ];
             })}
-            {!rows.length ? <tr><td colSpan={H.length + 4} className="mz-empty">{V("Không có thành phẩm khớp bộ lọc.", "No finished good matches the filter.")}</td></tr> : null}
+            {!rows.length ? <tr><td colSpan={3 * H.length + 6} className="mz-empty">{V("Không có thành phẩm khớp bộ lọc.", "No finished good matches the filter.")}</td></tr> : null}
           </tbody>
         </table>
       </div>
