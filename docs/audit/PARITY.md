@@ -887,6 +887,19 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 - Cả hai đạt trên dữ liệu giả lập (điện thoại VI và EN, máy tính). Không còn lỗi P1/P2 đang mở.
 - Còn chờ: đối chiếu lần chạy MRP thật đầu tiên trên engine 0.9.x.
 
+### Lần 66: gộp Tính toán MRP vào bảng Nhu cầu NVL (`78bf546`)
+
+- Đạt trên dữ liệu giả lập: 13.650 ô và cột Tổng khớp số tính riêng, bật/tắt từng mục, tải thêm, bộ lọc, nút chạy MRP, chặn chạy trùng, người chỉ xem, tiếng Anh, link cũ.
+- Dữ liệu thật (chỉ đọc): tồn cuối tháng trước = tồn đầu tháng sau ở cả 16.428 bước.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U147 | P1 | MỞ (giao diện) | Từ dòng thứ 2 của mỗi mã, hai tháng đầu bị ghim nhầm: cuộn ngang thì mất tên mục và che các tháng khác, chưa cuộn thì lệch cột |
+| U148 | P2 | MỞ (giao diện) | Khi chưa có lần chạy MRP hoàn tất thì không có nút Chạy MRP |
+| U149 | P2 | MỞ (giao diện) | Mất biểu đồ tồn dự kiến theo mã, đánh dấu tháng PO kỳ này, số kỳ trước, phần cài đặt tồn an toàn |
+| U150 | P2 | MỞ (giao diện) | Tìm mã nệm không còn ra vật tư của nệm đó |
+| U151 | P2 | MỞ (giao diện) | Mỗi dòng làm tròn riêng nên cộng trừ các dòng có thể lệch 1-2 đơn vị, chưa có ghi chú |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
