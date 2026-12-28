@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import {
   AlertTriangle, Boxes, BriefcaseBusiness, CircleDollarSign, Database, Earth, ExternalLink, Gauge, Layers, ListPlus, Lock, LogOut,
-  Download, Languages, Menu, PackageSearch, RefreshCw, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
+  Download, Languages, Menu, Factory, Send, PackageSearch, RefreshCw, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
   TriangleAlert,
 } from "lucide-react";
 import Login, { LanguageButtons } from "./components/Login";
@@ -52,12 +52,15 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
       { id: "forecast", vi: "Forecast & phê duyệt", icon: TrendingUp, ready: true, acc: "forecasting" },
       // Louis 2026-12-27: warnings are a tab of "Forecast & phê duyệt" (not in the menu); #/forecast-alerts opens that tab
       { id: "forecast-alerts", vi: "Forecast & phê duyệt", icon: TriangleAlert, ready: true, acc: "forecasting", hidden: true },
+      // Louis 2026-12-28 06:09: MPS right under Forecast, Purchase Order after Ongoing (both used to be MRP tabs).
+      { id: "mps", vi: "MPS", icon: Factory, ready: true, acc: "mrp" },
       { id: "bom", vi: "BOM", icon: ListPlus, ready: true },
       // Louis 2026-12-28: one MRP screen for the whole flow (Forecast → MPS → material demand → MRP → Purchase Order).
       // It replaces Nhu cầu vật tư, Chạy MRP, Kế hoạch đặt hàng NCC, Lead time & chính sách NCC and Nạp dữ liệu MRP (Excel).
       { id: "mrp", vi: "MRP", icon: Layers, ready: true, acc: "mrp" },
       { id: "inventory", vi: "Tồn kho", icon: Boxes, ready: true },
       { id: "ongoing", vi: "Ongoing", icon: RefreshCw, ready: true },
+      { id: "purchase-order", vi: "Purchase Order", icon: Send, ready: true, acc: "mrp" },
       { id: "supplierPricing", vi: "Quản lý NCC", icon: CircleDollarSign, ready: true },
     ],
   },
@@ -73,7 +76,7 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
 const PLAN_PAGES = new Set(["tong-quan", "forecast"]);
 // Old links to screens that left the menu land on their replacement.
 const MOVED: Record<string, string> = { supplyOverview: "tong-quan", forecasting: "forecast", planOverview: "tong-quan", planForecast: "forecast",
-  demand: "mrp/demand", "chay-mrp": "mrp/calc", planRun: "mrp/calc", "ke-hoach-ncc": "mrp/po", planSupplier: "mrp/po", "lead-time": "mrp/policy", planLeadTime: "mrp/policy", "nap-du-lieu": "mrp/import", planImport: "mrp/import" };
+  demand: "mrp/demand", "chay-mrp": "mrp/calc", planRun: "mrp/calc", "ke-hoach-ncc": "purchase-order", planSupplier: "purchase-order", "mrp/po": "purchase-order", "mrp/mps": "mps", "lead-time": "mrp/policy", planLeadTime: "mrp/policy", "nap-du-lieu": "mrp/import", planImport: "mrp/import" };
 const ALL = SECTIONS.flatMap((s) => s.items);
 const SALES_PAGES = new Set(SECTIONS[0].items.map((p) => p.id));
 
@@ -268,8 +271,8 @@ export default function App() {
               ) : current.id === "forecast" || current.id === "forecast-alerts" ? (
                 // Louis 2026-12-27: the old app's Forecasting table only (rule forecast, category per row, Excel, Part analysis, "Duyệt cho MRP").
                 <SupplyArea page={current.id === "forecast-alerts" ? "forecastAlerts" : "forecasting"} access={access} salesRows={data?.sales.rows || null} onPartsChanged={refreshParts} />
-              ) : current.id === "mrp" ? (
-                <MrpWorkspace />
+              ) : current.id === "mrp" || current.id === "mps" || current.id === "purchase-order" ? (
+                <MrpWorkspace key={current.id} page={current.id} />
               ) : PLAN_PAGES.has(current.id) ? (
                 <PlanPage id={current.id} />
               ) : SUPPLY_READY.has(current.id) ? (
