@@ -189,7 +189,7 @@ function toast(t) { const e = $("toast"); if (!e) return; e.textContent = t; e.s
 function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x || 1))); const f = x / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
 
 /* ------------------------------------------------------------------ state */
-const S = { rev: 0, loadSeq: 0, session: null, profile: null, allowed: [], data: null, loading: false, err: null, sup: null, item: null, bundles: new Set() };
+const S = { keepRows: new Set(), checked: false, rev: 0, loadSeq: 0, session: null, profile: null, allowed: [], data: null, loading: false, err: null, sup: null, item: null, bundles: new Set() };
 const can = {
   edit: () => ["admin", "supply_admin", "planner"].includes(S.profile?.role_key),
   approve: () => ["admin", "supply_admin"].includes(S.profile?.role_key),
@@ -237,11 +237,11 @@ async function loadPlanning() {
   D.cycle = (D.run && D.run.planning_cycle_id && (await rest(`planning_cycle?select=*&id=eq.${D.run.planning_cycle_id}`))[0]) || cycles[0] || null;
   const jobs = [
     restAll("supplier_item_policy?select=id,supplier_id,item_id,is_preferred,lead_time_days_override,moq_qty,order_multiple,safety_stock_qty,unit_cbm,unit_cost,supplier_item_code,item:item_master(item_code,item_name)&order=supplier_id.asc,id.asc").then((x) => (D.policies = x)),
-    restAll("v_mrp_data_issues?select=issue_type,entity_code,message&issue_type=in.(bundle_without_pcs_per_bale,bundle_without_bale_width)&order=issue_type.asc,entity_code.asc").then((x) => (D.bundleIssues = x)).catch(() => (D.bundleIssues = [])), /* U104 */
-    (suppliers.some((x) => x.order_mode === "bundle") ? Promise.all([restAll("v_mrp_bundle_components?select=supplier_code,root_item_code,root_description&order=root_item_code.asc,component_item_code.asc"), restAll("item_master?select=id,item_code&order=id.asc")]).then(([c, it]) => { D.bundleRoots = c; D.itemIds = new Map(it.map((i) => [String(i.item_code).trim().toUpperCase(), i.id])); }) : Promise.resolve()).catch(() => { D.bundleRoots = null; }), /* U105 */
-    restAll("bundle_item_policy?select=supplier_id,item_id,moq_qty,pcs_per_bale,item:item_master(item_code,item_name)&order=supplier_id.asc,item_id.asc").then((x) => (D.bundlePol = x)).catch(() => (D.bundlePol = null)), /* Louis 2026-12-27: MOQ + sets per bale for bundle suppliers */
-    rest("v_mrp_data_issues?select=*&limit=200").then((x) => (D.issues = x)).catch(() => (D.issues = [])),
-    rest("forecast_version?select=id,version_name,status,start_month,end_month,algorithm_key,created_at,approved_at&order=created_at.desc&limit=30").then((x) => (D.versions = x)).catch(() => (D.versions = [])),
+    restAll("v_mrp_data_issues?select=issue_type,entity_code,message&issue_type=in.(bundle_without_pcs_per_bale,bundle_without_bale_width)&order=issue_type.asc,entity_code.asc").then((x) => (D.bundleIssues = x)).catch(() => (D.partial = true, D.bundleIssues = [])), /* U104 */
+    (suppliers.some((x) => x.order_mode === "bundle") ? Promise.all([restAll("v_mrp_bundle_components?select=supplier_code,root_item_code,root_description&order=root_item_code.asc,component_item_code.asc"), restAll("item_master?select=id,item_code&order=id.asc")]).then(([c, it]) => { D.bundleRoots = c; D.itemIds = new Map(it.map((i) => [String(i.item_code).trim().toUpperCase(), i.id])); }) : Promise.resolve()).catch(() => { D.partial = true; D.bundleRoots = null; }), /* U105 */
+    restAll("bundle_item_policy?select=supplier_id,item_id,moq_qty,pcs_per_bale,item:item_master(item_code,item_name)&order=supplier_id.asc,item_id.asc").then((x) => (D.bundlePol = x)).catch(() => (D.partial = true, D.bundlePol = null)), /* Louis 2026-12-27: MOQ + sets per bale for bundle suppliers */
+    rest("v_mrp_data_issues?select=*&limit=200").then((x) => (D.issues = x)).catch(() => (D.partial = true, D.issues = [])),
+    rest("forecast_version?select=id,version_name,status,start_month,end_month,algorithm_key,created_at,approved_at&order=created_at.desc&limit=30").then((x) => (D.versions = x)).catch(() => (D.partial = true, D.versions = [])),
   ];
   if (D.run) {
     const rid = D.run.id;
@@ -544,7 +544,7 @@ function renderDetail() {
 function planItems(p) {
   const items = new Map();
   for (const l of p.lines || []) { if (!items.has(l.item_id)) items.set(l.item_id, { l, cells: {} }); items.get(l.item_id).cells[ym(l.month)] = l; }
-  const all = [...items.values()], shown = all.filter(({ cells }) => Object.values(cells).some((c) => qtyOf(c) > 0));
+  const all = [...items.values()], shown = all.filter(({ l, cells }) => S.keepRows.has(String(l.item_id)) || Object.values(cells).some((c) => qtyOf(c) > 0 || Number(c.previous_qty) > 0)); /* U169: a cut to 0 vs last cycle stays visible; U168: a row edited to 0 stays until reload */
   shown.sort((a, b) => cmpBySize({ code: a.l.item?.item_code || "", name: a.l.item?.item_name || a.l.description || "" }, { code: b.l.item?.item_code || "", name: b.l.item?.item_name || b.l.description || "" }));
   return { list: shown, hidden: all.length - shown.length };
 }
@@ -563,7 +563,7 @@ function vPlan() {
   if (!P.plans.length) return hero("KẾ HOẠCH ĐẶT HÀNG NCC", "Chưa có kế hoạch đặt hàng cho kỳ này", "Kế hoạch cho từng NCC được tạo tự động sau mỗi lần chạy MRP.") + fresh + emptyRun();
   const p = P.plans.find((x) => x.supplier_id === S.sup) || P.plans.find(planHasOrder) || P.plans[0]; S.sup = p.supplier_id;
   const f = firmOf(p), st = deadline(p), months = planMonths(p), tot = planTotals(p), ft = tot.find((t) => t.zone === "firm") || { qty: 0, val: 0, cbm: 0, cont: 0 };
-  const editable = p.status === "draft" && can.edit();
+  const editable = p.status === "draft" && can.edit() && S.checked; /* U171: no edits on the browser copy before it is checked */
   const { list: itemList, hidden } = planItems(p), items = new Map(itemList.map((x) => [x.l.item_id, x]));
   const opens = Array.isArray(p.open_purchases) ? p.open_purchases : [];
   const bt = (p.lines || []).some((l) => l.components) ? bundleTotals(p, months) : null, btMiss = bt ? Math.max(0, ...bt.map((t) => t.missing)) : 0;
@@ -571,8 +571,8 @@ function vPlan() {
   return `<section class="po-bar">
     <div class="po-bar-top"><label class="po-sup"><small>${V("Nhà cung cấp", "Supplier")}</small>${supSelect(P, p.supplier_id)}</label>
       <div class="po-title" title="${esc(how)}"><b>${f ? `PO ${mlabL(f.month)} · ${n0(ft.qty)} ${V("sản phẩm", "units")}` : V("Kỳ này không có PO", "No PO this cycle")}</b><span>${esc(p.doc_no)} · ${V("lần", "rev.")} ${esc(p.revision)}</span></div>
-      <div class="dl-act"><span class="pill ${st.cls}">${ic(st.ico)}${st.txt}</span><span class="pill gray">${stLabel(p.status)}</span><button class="secondary" id="xl">${ic("down")}Xuất Excel</button>
-    ${can.approve() && p.status === "draft" ? `<button class="secondary" id="lock">${ic("lock")}Chốt kế hoạch</button>` : ""}
+      <div class="dl-act"><span class="pill ${st.cls}">${ic(st.ico)}${st.txt}</span><span class="pill gray">${stLabel(p.status)}</span><button class="secondary" id="xl"${S.checked ? "" : ` disabled title="${V("Đang kiểm tra dữ liệu mới nhất…", "Checking for the latest data…")}"`}>${ic("down")}Xuất Excel</button>
+    ${can.approve() && p.status === "draft" && S.checked ? `<button class="secondary" id="lock">${ic("lock")}Chốt kế hoạch</button>` : ""}
     ${can.approve() && p.status === "locked" ? `<button class="secondary" id="unlock">Mở lại</button><button class="primary" id="sent">${ic("send")}Đánh dấu đã gửi NCC</button>` : ""}</div></div>
     <div class="po-kpis"><div><small>${V("Hạn đặt PO", "Order by")}</small><b class="${st.k === "over" ? "bad" : st.k === "soon" ? "warn" : ""}">${f ? dmy(f.orderByDate) : "—"}</b></div><div><small>${V("Hàng về kho", "Arrives")}</small><b>${f ? dmy(f.arrivalDate) : "—"}</b></div><div><small>Lead time</small><b>${days(esc(p.supplier?.lead_time_days))}</b></div><div><small>${V("Giá trị PO", "PO value")}</small><b>${ft.val ? usd(ft.val) : V("Chưa có giá", "No price")}</b></div><div><small>${V("Thể tích PO", "PO volume")}</small><b>${ft.cbm ? `${ft.cbm.toFixed(1)} m³ · ${ft.cont.toFixed(2)} cont` : V("Chưa có m³", "No m³")}</b></div><div><small>${V("Mã cần đặt", "Items to order")}</small><b>${n0(itemList.length)}</b></div></div>
   </section>
@@ -900,7 +900,8 @@ async function onChange(e) {
     if (el.dataset.line) {
       const v = Math.max(0, Math.round(Number(el.value) || 0));
       await rest(`supplier_order_plan_line?id=eq.${encodeURIComponent(el.dataset.line)}`, { method: "PATCH", body: { final_qty: v, updated_at: new Date().toISOString() }, headers: { Prefer: "return=minimal" } });
-      const p = D().plans.find((x) => x.supplier_id === S.sup); const l = p.lines.find((x) => String(x.id) === el.dataset.line); if (l) l.final_qty = v;
+      const p = D().plans.find((x) => x.supplier_id === S.sup); const l = p.lines.find((x) => String(x.id) === el.dataset.line); if (l) { l.final_qty = v; S.keepRows.add(String(l.item_id)); }
+      S.rev++; try { writeStored("plan", "", S.data); } catch { /* memory only */ } /* U171: the browser copy never shows a qty older than what was saved */
       toast("Đã lưu số lượng PO."); route();
     }
     if (el.dataset.omode) {
@@ -1004,8 +1005,8 @@ async function loadAll() {
     if (!S.profile) await loadProfile();
     const [fresh, plan, stamp] = await Promise.all([loadFreshness(), loadPlanning(), planStamp(true)]);
     if (my !== S.loadSeq) return; /* a newer load started: keep its result */
-    S.data = { fresh, plan }; S.loadedAt = Date.now(); S.stamp = stamp;
-    try { writeStored("plan", stamp, S.data); } catch { /* not storable: memory only */ }
+    S.data = { fresh, plan }; S.loadedAt = Date.now(); S.stamp = stamp; S.checked = true; S.keepRows = new Set();
+    try { if (!S.data.plan?.partial) writeStored("plan", stamp, S.data); } catch { /* not storable: memory only */ }
     srcNote();
   } catch (e) { if (my !== S.loadSeq) return; S.err = friendly(e); }
   route();
@@ -1019,16 +1020,16 @@ async function refreshQuiet(force = false) {
   const r0 = S.rev, seq = S.loadSeq;
   try {
     const stamp = await planStamp(force);
-    if (!force && stamp && stamp === S.stamp) return; /* nothing changed: keep what is shown */
+    if (!force && stamp && stamp === S.stamp) { if (!S.checked) { S.checked = true; if (HOST && HOST.isConnected) route(); } return; } /* nothing changed: keep what is shown */
     const [fresh, plan] = await Promise.all([loadFreshness(), loadPlanning()]);
     if (!S.data || S.rev !== r0 || S.loadSeq !== seq) return; /* U117/U118: something was saved or reloaded meanwhile: drop this older read */
-    S.data = { ...S.data, fresh, plan }; S.loadedAt = Date.now(); S.stamp = stamp;
-    try { writeStored("plan", stamp, S.data); } catch { /* memory only */ }
+    S.data = { ...S.data, fresh, plan }; S.loadedAt = Date.now(); S.stamp = stamp; S.checked = true; S.keepRows = new Set();
+    try { if (!S.data.plan?.partial) writeStored("plan", stamp, S.data); } catch { /* memory only */ }
     srcNote();
     const a = document.activeElement, v = $("view");
     if (!(v && a && v.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) route();
     window.dispatchEvent(new CustomEvent("plan-data-loaded"));
-  } catch (e) { /* keep showing the loaded data */ } finally { S.loading = false; setChecking(false); }
+  } catch (e) { if (force || !S.checked) toast(V(`Không kiểm tra được dữ liệu mới (${friendly(e)}). Đang hiện bản đã tải trước đó.`, `Could not check for new data (${friendly(e)}). Showing the data loaded earlier.`)); } finally { S.loading = false; setChecking(false); }
 }
 function setChecking(on) { const b = HOST && HOST.isConnected ? $("planReload") : null; if (b) { b.textContent = on ? V("Đang kiểm tra…", "Checking…") : V("Tải lại", "Reload"); b.disabled = !!on; } }
 export const PLAN_TITLES = TITLES;
@@ -1065,7 +1066,7 @@ async function ensureData() {
   try { e = await readStored("plan"); } catch { e = null; }
   if (e && e.data && !S.data) {
     try { if (!S.profile) await loadProfile(); } catch { /* shown read-only until the profile loads */ }
-    S.data = e.data; S.stamp = e.stamp; S.loadedAt = 0; S.loading = false;
+    S.data = e.data; S.stamp = e.stamp; S.loadedAt = 0; S.loading = false; S.checked = false;
     if (HOST && HOST.isConnected) { srcNote(); route(); }
     window.dispatchEvent(new CustomEvent("plan-data-loaded"));
     await refreshQuiet();

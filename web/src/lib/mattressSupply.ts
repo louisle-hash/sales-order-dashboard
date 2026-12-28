@@ -10,7 +10,7 @@
 // Every mattress lists its whole BOM: set parts plus the other materials (U121).
 import { rest, restAll } from "./supabase";
 import { cmpBySize } from "./supplyCommon";
-import { cachedLoad, peekCached } from "./dataCache";
+import { cachedLoad, peekCached, type LoadCtx } from "./dataCache";
 
 export type Status = "short" | "excess" | "ok" | "none" | "nobom";
 export interface Po { poNumber: string; qty: number; eta: string | null; overdue: boolean }
@@ -25,10 +25,10 @@ export interface MattressData { runId: string; runDate: string; excessMonths: nu
 const n = (v: unknown) => Number(v) || 0;
 const ym = (d: unknown) => String(d || "").slice(0, 7);
 /* Louis 2026-12-28: cached across screens/app restarts, reloaded only when a marker changed */
-const DEPS = ["mrp_run", "inventory_import_id", "bom_imports", "bom_mrp_selections", "suppliers", "supplier_item_policy", "planning_settings", "purchase_order_imports", "item_master_n"];
+const DEPS = ["bom_header", "production_route", "production_route_item", "mrp_run", "inventory_import_id", "bom_imports", "bom_mrp_selections", "suppliers", "supplier_item_policy", "planning_settings", "purchase_order_imports", "item_master_n"];
 export const peekMattress = () => peekCached<MattressData | null>(`mattress|${new Date().toLocaleDateString("sv")}`);
 export function loadMattressSupply(force = false): Promise<MattressData | null> { return cachedLoad(`mattress|${new Date().toLocaleDateString("sv")}`, DEPS, loadRaw, { force }); }
-async function loadRaw(): Promise<MattressData | null> {
+async function loadRaw({ soft }: LoadCtx): Promise<MattressData | null> {
   const run = (await rest<any[]>("mrp_run?select=id,run_date,completed_at,forecast_version_id&status=in.(completed,approved)&order=created_at.desc&limit=1"))[0];
   if (!run) return null;
   const [months, items, sups, fc, inv, bx, bundle, open, settings] = await Promise.all([
@@ -40,7 +40,7 @@ async function loadRaw(): Promise<MattressData | null> {
     restAll<any>("v_bom_explosion?select=root_item_id,component_item_id,qty_per_root&order=root_item_id.asc,component_item_id.asc"),
     restAll<any>("v_mrp_bundle_components?select=supplier_code,root_item_code,component_item_code,qty_per_root&order=root_item_code.asc,component_item_code.asc"),
     restAll<any>("v_mrp_open_purchases?select=item_code,po_number,open_qty,eta_date&order=item_code.asc,eta_date.asc"),
-    rest<any[]>("planning_settings?select=excess_cover_months,need_day&limit=1").then((r) => r[0]).catch(() => null),
+    rest<any[]>("planning_settings?select=excess_cover_months,need_day&limit=1").then((r) => r[0]).catch(soft(null)),
   ]); // U126: a failed read fails the whole tab (shown as an error, never cached as "no BOM")
   const excessMonths = settings?.excess_cover_months != null ? n(settings.excess_cover_months) : 3;
   const needDay = n(settings?.need_day) || 7;

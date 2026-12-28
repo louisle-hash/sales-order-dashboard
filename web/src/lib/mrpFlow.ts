@@ -4,7 +4,7 @@
 // stock (v_mrp_inventory_position) and the run's planned receipts.
 import { rest, restAll } from "./supabase";
 import { cmpBySize } from "./supplyCommon";
-import { cachedLoad, peekCached, storedCached } from "./dataCache";
+import { cachedLoad, peekCached, storedCached, type LoadCtx } from "./dataCache";
 
 export interface FgRow {
   itemId: string; code: string; name: string; uom: string; collection: string; route: "as_make" | "havas_btp" | "havas_set" | "";
@@ -32,15 +32,15 @@ export interface FlowData {
 const n = (v: unknown) => Number(v) || 0;
 const ym = (d: unknown) => String(d || "").slice(0, 7);
 /* Louis 2026-12-28: cached across screens and app restarts; reloaded only when one of these markers changed. */
-const FLOW_DEPS = ["mrp_run", "mrp_alert", "inventory_import_id", "bom_imports", "bom_mrp_selections", "production_route", "production_route_item", "suppliers", "supplier_item_policy", "part_group_default_supplier", "part_master_imports", "item_master_n"];
+const FLOW_DEPS = ["bom_header", "mrp_run", "mrp_alert", "inventory_import_id", "bom_imports", "bom_mrp_selections", "production_route", "production_route_item", "suppliers", "supplier_item_policy", "part_group_default_supplier", "part_master_imports", "item_master_n"];
 export const peekFlow = () => peekCached<FlowData | null>(`flow|${new Date().toLocaleDateString("sv")}`);
 export const storedFlow = () => storedCached<FlowData | null>(`flow|${new Date().toLocaleDateString("sv")}`);
 export function loadFlow(force = false): Promise<FlowData | null> { return cachedLoad(`flow|${new Date().toLocaleDateString("sv")}`, FLOW_DEPS, loadFlowRaw, { force }); }
 
-async function loadFlowRaw(): Promise<FlowData | null> {
+async function loadFlowRaw({ soft }: LoadCtx): Promise<FlowData | null> {
   const run = (await rest<any[]>("mrp_run?select=id,run_date,status,completed_at,started_at,created_at,inventory_import_id,forecast_version_id&status=in.(completed,approved)&order=created_at.desc&limit=1"))[0];
   if (!run) return null;
-  const latest = (path: string, col: string) => rest<any[]>(`${path}?select=${col}&${col}=not.is.null&order=${col}.desc&limit=1`).then((r) => String(r[0]?.[col] || "")).catch(() => "");
+  const latest = (path: string, col: string) => rest<any[]>(`${path}?select=${col}&${col}=not.is.null&order=${col}.desc&limit=1`).then((r) => String(r[0]?.[col] || "")).catch(soft(""));
   const [months, items, fc, ver, inv, bx, bundle, routes, alerts, changed, sups] = await Promise.all([
     restAll<any>(`mrp_item_month?select=item_id,supplier_id,month,zone,order_by_date,gross_demand,scheduled_receipts,projected_before_plan,net_requirement,planned_receipt,projected_end,safety_stock,previous_qty&mrp_run_id=eq.${run.id}&order=month.asc,id.asc`),
     restAll<any>("item_master?select=id,item_code,item_name,base_uom,part_group,normalized_part_number&order=id.asc"),
@@ -50,10 +50,10 @@ async function loadFlowRaw(): Promise<FlowData | null> {
     restAll<any>("v_bom_explosion?select=root_item_id,component_item_id,qty_per_root&order=root_item_id.asc,component_item_id.asc"),
     restAll<any>("v_mrp_bundle_components?select=root_item_code,component_item_code,qty_per_root&order=root_item_code.asc,component_item_code.asc"),
     restAll<any>("v_part_production_route?select=normalized_part_number,collection,route&order=normalized_part_number.asc"),
-    rest<any[]>(`mrp_alert?select=id&mrp_run_id=eq.${run.id}&is_resolved=eq.false&limit=5000`).then((r) => r.length).catch(() => 0),
+    rest<any[]>(`mrp_alert?select=id&mrp_run_id=eq.${run.id}&is_resolved=eq.false&limit=5000`).then((r) => r.length).catch(soft(0)),
     Promise.all([latest("bom_imports", "imported_at"), latest("bom_mrp_selections", "updated_at"), latest("production_route", "updated_at"), latest("production_route_item", "updated_at"),
-      rest<any[]>("v_latest_inventory_import?select=id,imported_at&limit=1").then((r) => r[0]).catch(() => null)]),
-    rest<any[]>("suppliers?select=id,supplier_code,supplier_name,short_name,lead_time_days&limit=2000").catch(() => []),
+      rest<any[]>("v_latest_inventory_import?select=id,imported_at&limit=1").then((r) => r[0]).catch(soft(null))]),
+    rest<any[]>("suppliers?select=id,supplier_code,supplier_name,short_name,lead_time_days&limit=2000").catch(soft([])),
   ]);
   // U137: the MPS / demand steps use today's BOM, routes and stock with the run's forecast; say so when those changed after the run.
   const runAt = Date.parse(run.started_at || run.created_at || "") || 0, after = (t: string) => !!t && Date.parse(t) > runAt;
