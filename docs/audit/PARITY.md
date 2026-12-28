@@ -894,11 +894,17 @@ Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng c
 
 | Mã | Mức | Trạng thái | Nội dung |
 |---|---|---|---|
-| U147 | P1 | MỞ (giao diện) | Từ dòng thứ 2 của mỗi mã, hai tháng đầu bị ghim nhầm: cuộn ngang thì mất tên mục và che các tháng khác, chưa cuộn thì lệch cột |
-| U148 | P2 | MỞ (giao diện) | Khi chưa có lần chạy MRP hoàn tất thì không có nút Chạy MRP |
-| U149 | P2 | MỞ (giao diện) | Mất biểu đồ tồn dự kiến theo mã, đánh dấu tháng PO kỳ này, số kỳ trước, phần cài đặt tồn an toàn |
-| U150 | P2 | MỞ (giao diện) | Tìm mã nệm không còn ra vật tư của nệm đó |
-| U151 | P2 | MỞ (giao diện) | Mỗi dòng làm tròn riêng nên cộng trừ các dòng có thể lệch 1-2 đơn vị, chưa có ghi chú |
+| U147 | P1 | ĐÃ SỬA (Lần 67) | Từ dòng thứ 2 của mỗi mã, hai tháng đầu bị ghim nhầm: cuộn ngang thì mất tên mục và che các tháng khác, chưa cuộn thì lệch cột |
+| U148 | P2 | ĐÃ SỬA (Lần 67) | Khi chưa có lần chạy MRP hoàn tất thì không có nút Chạy MRP |
+| U149 | P2 | ĐÃ SỬA (Lần 67) | Mất biểu đồ tồn dự kiến theo mã, đánh dấu tháng PO kỳ này, số kỳ trước, phần cài đặt tồn an toàn |
+| U150 | P2 | ĐÃ SỬA (Lần 67) | Tìm mã nệm không còn ra vật tư của nệm đó |
+| U151 | P2 | ĐÃ SỬA (Lần 67) | Mỗi dòng làm tròn riêng nên cộng trừ các dòng có thể lệch 1-2 đơn vị, chưa có ghi chú |
+
+### Lần 67: kiểm tra lại U147-U151 (`a1d2901`)
+
+- Cả năm mục đạt trên dữ liệu giả lập: cột tháng thẳng hàng với tiêu đề ở mọi dòng, tên mục luôn hiện khi cuộn (cả điện thoại), 13.650 ô và cột Tổng vẫn khớp. Không còn lỗi P1/P2 đang mở.
+- Phần cài đặt tồn an toàn không đưa sang bảng mới vì bản cập nhật cơ sở dữ liệu của phần này chưa áp dụng.
+- Còn chờ: đối chiếu lần chạy MRP thật đầu tiên trên engine 0.9.x.
 
 ## 8. Chưa kiểm tra được
 
