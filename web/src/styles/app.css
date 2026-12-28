@@ -12131,3 +12131,5 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 .master-data-summary { grid-template-columns: repeat(4, auto); }
 .master-data-summary > div { padding-left: 10px; padding-right: 10px; }
 .master-data-summary .pending strong { font-size: 20px; }
+.master-data-summary { min-width: max-content; }
+.master-data-hero { flex-wrap: wrap; }
