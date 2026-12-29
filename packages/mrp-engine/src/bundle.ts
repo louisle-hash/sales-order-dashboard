@@ -114,6 +114,8 @@ export function applyBundles(input: MrpInput): MrpInput {
     }));
   }
 
+  const totalNeed = new Map<string, number>([...need].map(([r, n]) => [r, n.reduce((a, b) => a + b, 0)]));
+
   // ---- representative part per set (Louis 2026-12-29) ----
   // The shell stands for the whole set: QPAD and Cover are the same shell (Louis 15:04 UTC: the sewing changed and the
   // BOM was not updated), so ALL QPAD/Cover parts of a set count together as one pool (Foundation Cover for foundations).
@@ -142,6 +144,20 @@ export function applyBundles(input: MrpInput): MrpInput {
       for (const c of rp) if (!physToKey.has(c.itemCode)) physToKey.set(c.itemCode, c.itemCode);
       repOf.set(d.rootCode, rp);
     }
+  }
+  // QPAD-X and Cover-X are the same shell even when the BOM lists only one of them (QA U209): the twin found by name
+  // in stock or on an open PO of the bundle supplier joins the same pool.
+  const twinOf = (code: string) => (/^Q-?PAD-/i.test(code) ? code.replace(/^Q-?PAD-/i, "Cover-") : /^COVER-/i.test(code) ? code.replace(/^COVER-/i, "QPAD-") : null);
+  const seen = new Map<string, string>(); // upper-case code → real code, for stock and bundle-supplier POs
+  for (const i of input.inventory) seen.set(i.itemCode.toUpperCase(), i.itemCode);
+  for (const po of input.openPurchases) if (bundleSup.has(po.supplierCode)) seen.set(po.itemCode.toUpperCase(), po.itemCode);
+  for (const [item, k] of [...physToKey]) {
+    if (!k.startsWith("SHELL:")) continue;
+    const t = twinOf(item);
+    const real = t ? seen.get(t.toUpperCase()) : undefined;
+    if (!real || physToKey.has(real)) continue;
+    physToKey.set(real, k);
+    if (!compSup.has(real)) compSup.set(real, compSup.get(item)!);
   }
   for (const [item, k] of physToKey) members.set(k, [...(members.get(k) ?? []), item].sort());
   const repItems = new Set<string>(physToKey.keys()); // physical parts that count as sets
@@ -229,6 +245,37 @@ export function applyBundles(input: MrpInput): MrpInput {
       n[mi - 1] = 0;
     }
     allocate(mi, pool, (d, kits) => { covered.get(d.rootCode)![mi] += kits; });
+    // QA U205: a pool used by one set only belongs to that set in full, even beyond this month's need
+    for (const d of defs) {
+      const ks = keysOf(d);
+      if (!ks.length || !d.components.length || !ks.every((c) => users.get(c.itemCode)!.length === 1)) continue;
+      const fit = Math.floor(Math.min(...ks.map((c) => (pool.get(c.itemCode) ?? 0) / c.qtyPer)) + EPS);
+      if (fit <= 0) continue;
+      for (const c of ks) pool.set(c.itemCode, (pool.get(c.itemCode) ?? 0) - fit * c.qtyPer);
+      covered.get(d.rootCode)![mi] += fit;
+    }
+  }
+  // shared shells left after the horizon: split among their sets by total forecast, in the last arrival month
+  for (const [k, q] of pool) {
+    const us = (users.get(k) ?? []).filter((d) => keysOf(d).length === 1 && d.components.length > 0);
+    if (us.length < 2 || q < EPS) continue;
+    const per = keysOf(us[0])[0].qtyPer;
+    let kits = Math.floor(q / per + EPS);
+    if (kits <= 0) continue;
+    const a = arrivals.get(k);
+    const lastMi = a && a.size ? Math.max(...a.keys()) : 0;
+    const w = us.map((d) => totalNeed.get(d.rootCode) ?? 0);
+    const tw = w.reduce((x, y) => x + y, 0);
+    if (tw <= 0) continue;
+    const give = us.map((_, i) => Math.floor((kits * w[i]) / tw + EPS));
+    let rest = kits - give.reduce((x, y) => x + y, 0);
+    for (const i of w.map((_, i) => i).sort((x, y) => w[y] - w[x])) { if (rest <= 0) break; give[i]++; rest--; }
+    us.forEach((d, i) => {
+      const g = give[i];
+      if (g <= 0) return;
+      pool.set(k, (pool.get(k) ?? 0) - g * keysOf(d)[0].qtyPer);
+      if (a && a.size) covered.get(d.rootCode)![lastMi] += g; else addOpening(d, g);
+    });
   }
 
   for (const d of defs) {

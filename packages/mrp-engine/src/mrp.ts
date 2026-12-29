@@ -271,7 +271,7 @@ export function runMrp(input: MrpInput): MrpResult {
     let sigma: number | null = null;
     if (isSet) {
       const a = acc.get(itemCode);
-      sigma = a && a.monthsTested > 0 ? Math.sqrt(a.errorStdDev ** 2 + a.bias ** 2) : null; // RMSE, like the Excel
+      sigma = a && a.monthsTested > 0 ? a.errorStdDev : null; // already the RMSE incl. bias (QA U204), like the Excel
       policy.safetyStockQty = setSafetyStock(sigma, policy.leadTimeDays + policy.bufferDays, grossArr.slice(1));
     }
     const opening = inv.get(itemCode) ?? 0;
@@ -289,16 +289,9 @@ export function runMrp(input: MrpInput): MrpResult {
       let net = 0;
       let planned = 0;
       if (d.zone !== "locked" && before < policy.safetyStockQty) {
-        let skip = false;
-        if (isSet && before >= 0) {
-          // 3.5-month rule: seen from the order month, stock + supply already last long enough → no order yet
-          const oi = Math.max(0, months.indexOf(monthOf(d.orderByDate)));
-          let supply = startOf[oi];
-          for (let k = oi; k <= mi; k++) supply += schedArr[k];
-          for (let k = oi; k < mi; k++) supply += plannedArr[k];
-          const cv = coverMonths(supply, grossArr.slice(oi));
-          skip = cv === null || cv > SET_RULES.noOrderCoverMonths;
-        }
+        // 3.5-month no-order rule (decided 2026-12-29, QA U206): it only holds while projected stock stays at or above
+        // safety stock up to the arrival month. Here stock falls below safety stock, so the set is ordered anyway.
+        const skip = false;
         if (!skip) {
           net = policy.safetyStockQty - before;
           planned = lotSize(net, policy.moqQty, policy.orderMultiple);

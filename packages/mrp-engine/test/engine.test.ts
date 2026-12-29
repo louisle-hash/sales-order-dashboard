@@ -286,7 +286,10 @@ test("bundle: part stock and shared part POs go to mattresses by need (U90/U91)"
   // U90: 500 covers + 500 foams in stock cover the 180 sets of demand → nothing ordered, 320 parts left
   const r1 = runMrp(mk([{ itemCode: "COVER", onHandQty: 500 }, { itemCode: "FOAM", onHandQty: 500 }], []));
   assert.equal(ordered(r1), 0);
-  assert.equal(r1.items.find((i) => i.itemCode === "COVER")!.openingAvailable, 320);
+  // QA U205: the 320 shells left over belong to the sets (split by forecast: A 60 → +106, B 120 → +214), not to a part line
+  assert.equal(r1.items.find((i) => i.itemCode === "COVER"), undefined);
+  assert.equal(r1.items.find((i) => i.itemCode === "A")!.openingAvailable, 60 + 106);
+  assert.equal(r1.items.find((i) => i.itemCode === "B")!.openingAvailable, 120 + 214);
   // U91: PO of 180 shared sets in Dec → A gets 60, B 120 (by need), Z (no demand) nothing
   const r2 = runMrp(mk([], [{ itemCode: "COVER", supplierCode: "HAVAS", poNumber: "P", openQty: 180, etaDate: "2026-12-05" }, { itemCode: "FOAM", supplierCode: "HAVAS", poNumber: "P", openQty: 180, etaDate: "2026-12-05" }]));
   const rec = (c: string) => r2.items.find((i) => i.itemCode === c)!.months.reduce((a, m) => a + m.scheduledReceipts, 0);
@@ -543,13 +546,34 @@ test("Havas set representative (Louis 2026-12-29): QPAD else Cover; its stock ad
   // Louis 15:04 UTC: QPAD and Cover are the same shell → both count together (one set needs one shell)
   const q = runMrp(mk([{ itemCode: "Cover-ECO-T", onHandQty: 70 }, { itemCode: "QPAD-ECO-T", onHandQty: 5 }], [...comps, { itemCode: "QPAD-ECO-T", qtyPer: 1 }]));
   assert.equal(q.items.find((i) => i.itemCode === "ECO-T")!.openingAvailable, 75);
-  // ARIA PLUSH 12" KING case: 0 QPAD, 42 Covers on hand + 42 Covers on a PO → 42 opening sets + 42 arriving
-  const k = runMrp({ ...mk([{ itemCode: "Cover-AP-K", onHandQty: 42 }], [{ itemCode: "QPAD-AP-K", qtyPer: 1 }, { itemCode: "Cover-AP-K", qtyPer: 1 }]),
+  // ARIA PLUSH 12" KING case, real BOM shape (QA U209): BOM has only QPAD + Foam Box; the twin Cover (same name) has
+  // 42 on hand + 42 on a PO → found by name, 42 opening sets + 42 arriving
+  const k = runMrp({ ...mk([{ itemCode: "Cover-AP-K", onHandQty: 42 }], [{ itemCode: "QPAD-AP-K", qtyPer: 1 }, { itemCode: "FOAM BOX AP-K", qtyPer: 1 }]),
     makeForecast: ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"].map((m) => ({ itemCode: "ECO-T", month: m, qty: 30 })),
     openPurchases: [{ itemCode: "Cover-AP-K", supplierCode: "HAVAS", poNumber: "ASHT-896", openQty: 42, etaDate: "2027-02-06" }] });
   const ak = k.items.find((i) => i.itemCode === "ECO-T")!;
   assert.equal(ak.openingAvailable, 42);
   assert.equal(ak.months.reduce((a, m) => a + m.scheduledReceipts, 0), 42);
+  assert.ok(!k.items.some((i) => i.itemCode === "Cover-AP-K"));
+});
+
+test("QA U205: shell POs beyond a month's need still reach the set (aria.mjs: 30 stock, 120 overdue, 10 a month)", () => {
+  const months = ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08", "2027-09", "2027-10", "2027-11", "2027-12"];
+  const r = runMrp({
+    settings: { runDate: "2026-12-01", cycle: "2026-12", cycleDays: 30, horizonMonths: 13, needDay: 7, demandRule: "max", backorders: true, excessCoverMonths: 3 },
+    suppliers: [{ ...HAVAS, leadTimeDays: 90, orderMode: "bundle" }],
+    policies: [{ supplierCode: "HAVAS", itemCode: "Cover-AR" }],
+    forecast: [],
+    makeForecast: months.map((m) => ({ itemCode: "AR", month: m, qty: 10 })),
+    bundles: [{ supplierCode: "HAVAS", rootCode: "AR", components: [{ itemCode: "Cover-AR", qtyPer: 1 }], moqQty: 50 }],
+    salesHistory: ["2026-08", "2026-09", "2026-10", "2026-11"].map((m) => ({ itemCode: "AR", month: m, qty: 10 })),
+    inventory: [{ itemCode: "Cover-AR", onHandQty: 30 }],
+    openPurchases: [{ itemCode: "Cover-AR", supplierCode: "HAVAS", poNumber: "P", openQty: 120, etaDate: "2026-11-01" }],
+  });
+  const it = r.items.find((i) => i.itemCode === "AR")!;
+  assert.equal(it.months[0].scheduledReceipts, 120); // the whole overdue PO in the run month
+  assert.equal(it.months.find((m) => m.month === "2027-03")!.projectedEnd, 150 - 40); // stock no longer drops to 0
+  assert.equal(it.packing!.plan!.level, "excess");
 });
 
 test("Havas set variant B (Louis 2026-12-29): SS Z95% capped 1 month, MOQ multiples, ETA+5/day-20, 3.5-month rule, Max warns only", () => {
@@ -571,7 +595,8 @@ test("Havas set variant B (Louis 2026-12-29): SS Z95% capped 1 month, MOQ multip
   const it = r.items.find((i) => i.itemCode === "ECO11-T")!;
   assert.equal(it.policy.safetyStockQty, 14); // min(1.645 × 9.33 × √3 = 26.6, 1 × avg forecast of the next 3 full months Feb–Apr = 13.7)
   const planned = Object.fromEntries(it.months.filter((m) => m.plannedReceipt > 0).map((m) => [m.month, m.plannedReceipt]));
-  assert.deepEqual(planned, { "2027-04": 90, "2027-09": 90 }); // same as the dry run (variant B table)
+  // dry run had 09; since QA U206 safety stock triggers the order (stock would drop below 14 in 08)
+  assert.deepEqual(planned, { "2027-04": 90, "2027-08": 90 });
   assert.equal(it.months.find((m) => m.month === "2027-03")!.projectedEnd, -8); // short before any order can arrive, carried
   const plan = it.packing!.plan!;
   assert.equal(plan.maxStock, 48);
@@ -583,8 +608,8 @@ test("Havas set variant B (Louis 2026-12-29): SS Z95% capped 1 month, MOQ multip
   // ETA + 5 days, from the 20th on → next month
   const r2 = runMrp({ ...input, openPurchases: [{ itemCode: "Cover-ECO11-T", supplierCode: "HAVAS", poNumber: "P", openQty: 30, etaDate: "2027-02-16" }] });
   const m2 = r2.items.find((i) => i.itemCode === "ECO11-T")!.months;
-  // ETA 16/02 + 5 = 21/02 → counted in March; the 30 covers become sets by need from March on (8 in March)
+  // ETA 16/02 + 5 = 21/02 → counted in March; the whole PO arrives in March (only this set uses the cover, QA U205)
   assert.equal(m2.find((m) => m.month === "2027-02")!.scheduledReceipts, 0);
-  assert.equal(m2.find((m) => m.month === "2027-03")!.scheduledReceipts, 8);
+  assert.equal(m2.find((m) => m.month === "2027-03")!.scheduledReceipts, 30);
   assert.equal(m2.reduce((a, m) => a + m.scheduledReceipts, 0), 30);
 });

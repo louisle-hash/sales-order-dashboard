@@ -12211,3 +12211,5 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 .mrp-card table.mrp-grid-table td.mg-in-new { background: #e3eef8; color: #1d4f80; font-weight: 700; }
 .mrp-card table.mrp-grid-table td.mg-neg { color: #b42318; }
 .mrp-card table.mrp-grid-table td.mg-pos { color: #1f7a46; }
+.mg-level { height: auto; min-height: 20px; padding: 2px 8px; line-height: 1.3; white-space: normal; }
+.mrp-grid-card .mg-toolbar .mg-badge { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
