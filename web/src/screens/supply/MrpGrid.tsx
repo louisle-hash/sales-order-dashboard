@@ -7,7 +7,7 @@ import { ChevronDown, ChevronRight, Info, Play, Search, TriangleAlert } from "lu
 import { isEn, monShort } from "../../lib/i18n";
 import { sum, type FlowData, type MatRow, type MrpRec, type SetPlan } from "../../lib/mrpFlow";
 import { cmpBySize } from "../../lib/supplyCommon";
-import { canRunMrp, runMrpNow } from "../plan/planModule.js";
+import { canRunMrp, runMrpNow, setMsgText } from "../plan/planModule.js";
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
 const nf = () => new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 0 });
@@ -27,8 +27,8 @@ const BTP_ROWS: RowDef[] = [
   { k: "receipts", vi: "Hàng đang về", en: "On the way", tip: ["PO Cover/Qpad đang mở, đổi thành bộ, tính vào tháng hàng về (ETA + 5 ngày; từ ngày 20 tính sang tháng sau)", "Open Cover/QPAD POs as sets, in the arrival month (ETA + 5 days; from the 20th it counts next month)"], total: "sum" },
   { k: "planned", vi: "Hàng về theo đơn mới", en: "Arriving from new orders", tip: ["Số bộ cần về trong tháng từ các đơn sẽ đặt (đã làm tròn theo MOQ)", "Sets that must arrive in the month from new orders (whole MOQs)"], total: "sum" },
   { k: "forecast", vi: "Forecast bán", en: "Sales forecast", tip: ["Forecast bán của nệm trong tháng", "Sales forecast of the mattress for the month"], total: "sum" },
-  { k: "actual", vi: "Bán thực tế", en: "Actual sales", tip: ["Số bán thực tế trong tháng (tháng đang chạy là số đến hôm nay)", "Actual sales in the month (the running month is to date)"], total: "sum" },
-  { k: "diff", vi: "Chênh lệch (thực tế − forecast)", en: "Difference (actual − forecast)", tip: ["Bán thực tế trừ forecast, chỉ ở tháng đã có số bán", "Actual minus forecast, only in months with sales"], total: "sum" },
+  { k: "actual", vi: "Bán thực tế", en: "Actual sales", tip: ["Số bán thực tế của tháng đã kết thúc; tháng đang chạy để trống", "Actual sales of complete months; the running month is left blank"], total: "sum" },
+  { k: "diff", vi: "Chênh lệch (thực tế − forecast)", en: "Difference (actual − forecast)", tip: ["Bán thực tế trừ forecast, chỉ ở tháng đã kết thúc", "Actual minus forecast, complete months only"], total: "sum" },
   { k: "end", vi: "Tồn cuối kỳ", en: "Closing stock", tip: ["Tồn cuối tháng sau khi nhận hàng; số âm là thiếu, dồn sang tháng sau", "Stock at month end after receipts; negative is a shortfall carried over"], total: "last" },
   { k: "order", vi: "Số cần đặt", en: "To order", tip: ["Đặt ở tháng = tháng hàng về − lead time (ô viền cam = PO kỳ này)", "Placed in the month = arrival month − lead time (orange outline = PO this cycle)"], total: "sum" },
 ];
@@ -95,8 +95,8 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
   const series = (r: MrpRec, k: Key): number[] => {
     if (k === "max") return H.map(() => (r.plan?.maxStock == null ? NaN : Number(r.plan.maxStock)));
     if (k === "forecast") return r.forecast;
-    if (k === "actual") return H.map((m, i) => (m <= nowYm ? r.actual[i] : NaN));
-    if (k === "diff") return H.map((m, i) => (m <= nowYm ? r.actual[i] - r.forecast[i] : NaN));
+    if (k === "actual") return H.map((m, i) => (m < nowYm ? r.actual[i] : NaN)); /* U210: complete months only */
+    if (k === "diff") return H.map((m, i) => (m < nowYm ? r.actual[i] - r.forecast[i] : NaN));
     if (k === "order") return orderOf(r).q;
     return r[k as "opening"] as number[];
   };
@@ -156,7 +156,7 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
         <span className="mg-info" tabIndex={0} title={V("Từng ô làm tròn lên khi hiển thị nên các dòng có thể lệch nhau 1–2 đơn vị. Ô nền xám = trong lead time (đã quá muộn để đặt thêm). Viền cam = PO kỳ này.", "Each cell is rounded up for display, so rows can differ by 1–2 units. Grey cells = inside the lead time. Orange outline = PO this cycle.")}><Info /></span>
         <span className="mg-gap" />
         {!btp && data.noBom.length ? <a className="mg-badge" href="#/bom" title={data.noBom.map((f) => f.code).join(", ")}><TriangleAlert />{V(`${data.noBom.length} TP chưa có BOM`, `${data.noBom.length} FG without BOM`)}</a> : null}
-        {data.stale.length ? <span className="mg-badge" title={V(`${data.stale.map((x) => ({ bom: "BOM", route: "phương thức sản xuất", stock: "tồn kho" }[x])).join(", ")} đã đổi sau lần chạy MRP ngày ${data.runDate.split("-").reverse().join("/")}. Hãy chạy lại MRP.`, `${data.stale.join(", ")} changed after the MRP run of ${data.runDate}. Re-run MRP.`)}><TriangleAlert />{V("Cần chạy lại", "Re-run needed")}</span> : null}
+        {data.stale.length ? <span className="mg-badge" title={V(`${data.stale.map((x) => ({ bom: "BOM", route: "phương thức sản xuất", stock: "tồn kho", settings: "cài đặt MRP" }[x] || x)).join(", ")} đã đổi sau lần chạy MRP ngày ${data.runDate.split("-").reverse().join("/")}. Hãy chạy lại MRP.`, `${data.stale.join(", ")} changed after the MRP run of ${data.runDate}. Re-run MRP.`)}><TriangleAlert />{V("Cần chạy lại", "Re-run needed")}</span> : null}
         <RunMrpBar onRan={onRan} />
       </div>
       <div className="demand-table-scroll">
@@ -244,7 +244,7 @@ function SetPanel({ r }: { r: MrpRec }) {
   const lv = LEVEL[p.level || "ok"] || LEVEL.ok, arr = p.orderNowArrival ? String(p.orderNowArrival).slice(0, 7) : "";
   return (
     <div className="mg-setpanel">
-      <span className={`mg-level ${lv[2]}`} title={p.message || ""}>{V(lv[0], lv[1])}</span>
+      <span className={`mg-level ${lv[2]}`} title={setMsgText(p.message || "")}>{V(lv[0], lv[1])}</span>
       <dl>
         <dt>{V("Số tháng bán hết (tồn + hàng đang về)", "Months of cover (stock + on the way)")}</dt><dd>{p.monthsOfCover == null ? V("Quá kỳ kế hoạch", "Beyond the horizon") : new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }).format(p.monthsOfCover)}</dd>
         <dt>MOQ</dt><dd>{r.moq ? qn(r.moq) : "—"}</dd>
@@ -252,7 +252,7 @@ function SetPanel({ r }: { r: MrpRec }) {
         <dt>{V("Tháng hàng về", "Arrival month")}</dt><dd>{arr ? mHead(arr) : "—"}</dd>
         {p.shortBeforeArrival ? <><dt>{V("Thiếu trước khi hàng về", "Short before arrival")}</dt><dd className="bad">{qn(p.shortBeforeArrival)}</dd></> : null}
       </dl>
-      {p.message ? <p className="mg-sp-msg">{p.message}</p> : null}
+      {p.message ? <p className="mg-sp-msg">{setMsgText(p.message)}</p> : null}
     </div>
   );
 }

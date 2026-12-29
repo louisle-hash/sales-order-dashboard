@@ -154,7 +154,17 @@ const ALERT_EN = [
   [/^(.+?): hết hàng từ tháng (.+?) \(thiếu tối đa (.+?)\); đặt mới phải mất (.+?) ngày\. Cần expedite PO đang về hoặc điều chuyển hàng\.$/, "$1: out of stock from $2 (short up to $3); a new order takes $4 days. Expedite open POs or transfer stock."],
   [/^(.+?): tồn dự kiến xuống (.+?) \(dưới tồn an toàn (.+?)\) từ tháng (.+?), (.+?) tháng chưa kịp đặt mới\. Chưa hết hàng; theo dõi hoặc kéo sớm PO đang về\.$/, "$1: projected stock falls to $2 (below safety stock $3) from $4, $5 months before a new order can arrive. Not out of stock yet; monitor or pull open POs forward."],
 ];
-const alertText = (m) => { const t = String(m ?? "").replace(/(\d{4})-(\d{2})(?!-)/g, (x, y, mm) => mlabL(`${y}-${mm}`)); if (!isEn()) return t; for (const [re, en] of ALERT_EN) if (re.test(t)) return t.replace(re, en);
+/* U208/U211: Havas set plan messages (engine 0.11.0 mrp.ts setPlanSummary), translated part by part */
+const SET_EN = [
+  [/THIẾU (\d+) bộ trước khi hàng mới về - đẩy nhanh hàng trên biển/g, "SHORT $1 sets before the new goods arrive - expedite goods at sea"],
+  [/ĐẶT (\d+) bộ \(về ([^)]+)\)/g, "ORDER $1 sets (arriving $2)"],
+  [/ - MOQ làm vượt tồn tối đa, cần duyệt/g, " - the MOQ goes over the maximum stock, needs review"],
+  [/DƯ (\d+) bộ - tồn cuối kỳ (\S+) vượt tồn tối đa, KHÔNG ĐẶT/g, "EXCESS $1 sets - closing stock $2 is over the maximum stock, DO NOT ORDER"],
+  [/Dưới tồn an toàn nhưng tồn \+ hàng về còn đủ bán hơn (\d+) tháng - chưa đặt/g, "Below safety stock, but stock + arrivals still cover more than $1 months - not ordering yet"],
+  [/Đủ hàng - không cần đặt/g, "Enough stock - no order needed"],
+];
+export const setMsgText = (t) => { const x = String(t ?? ""); return isEn() ? SET_EN.reduce((a, [re, en]) => a.replace(re, en), x) : x; };
+const alertText = (m) => { const t = String(m ?? "").replace(/(\d{4})-(\d{2})(?!-)/g, (x, y, mm) => mlabL(`${y}-${mm}`)); if (!isEn()) return t; for (const [re, en] of ALERT_EN) if (re.test(t)) return t.replace(re, en); if (SET_EN.some(([re]) => { re.lastIndex = 0; return re.test(t); })) return setMsgText(t);
   // unknown shape: translate the common phrases so no Vietnamese is left in the middle of English text
   return [["hết hàng", "out of stock"], ["tồn an toàn", "safety stock"], ["tồn dự kiến", "projected stock"], ["chưa khai báo leadtime", "has no lead time"], ["từ tháng", "from"], ["tháng", "month"], ["Mã ", "Item "], ["thiếu", "short"]]
     .reduce((x, [vi, en]) => x.split(vi).join(en), t); };
