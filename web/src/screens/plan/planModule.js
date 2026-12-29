@@ -614,7 +614,7 @@ async function exportGroupXlsx() {
   const ms = [...new Set(list.flatMap((x) => planMonths(x.p).map((m) => m.month)))].sort();
   const aoa = [["Item group", S.poGroup], ["Note", "Each supplier has its own firm PO month (column 'PO month'); quantities in later months are forecast. Cells of the PO month are marked with *"], [], ["Supplier", "PO month", "Order by", "Item", "Description", "Supplier item code", "MOQ", ...ms]];
   for (const x of list.sort((a, b) => String(a.p.supplier?.supplier_name).localeCompare(String(b.p.supplier?.supplier_name)))) { const f = firmOf(x.p);
-    aoa.push([x.p.supplier?.supplier_name || "", f ? f.month : "-", f ? f.orderByDate : "-", x.l.item?.item_code || "", x.l.item?.item_name || x.l.description || "", x.l.supplier_item_code || "", Number(x.l.moq_qty) || 0, ...ms.map((m) => { const c = x.cells[m]; if (!c) return ""; return c.zone === "firm" ? `${qtyOf(c)} *` : qtyOf(c); })]); }
+    aoa.push([x.p.supplier?.supplier_name || "", f ? f.month : "-", f ? f.orderByDate : "-", x.l.item?.item_code || "", x.l.item?.item_name || x.l.description || "", x.l.supplier_item_code || "", Number(x.l.moq_qty) || 0, ...ms.map((m) => { const c = x.cells[m]; if (!c) return ""; return c.zone === "firm" ? { t: "n", v: qtyOf(c), z: '#,##0" *"' } : qtyOf(c); })]); } /* U183: PO cells stay numeric; the star is a number format */
   const wb = X.utils.book_new(), ws = X.utils.aoa_to_sheet(aoa); ws["!cols"] = [{ wch: 26 }, { wch: 10 }, { wch: 11 }, { wch: 30 }, { wch: 34 }, { wch: 16 }, { wch: 8 }, ...ms.map(() => ({ wch: 12 }))];
   X.utils.book_append_sheet(wb, ws, "Group plan"); X.writeFile(wb, `PO-nhom-${String(S.poGroup).replace(/[\\/:*?"<>|\s]+/g, "_")}.xlsx`); /* U182: keep Vietnamese letters */
 }
@@ -1040,10 +1040,10 @@ function route() {
   if (!S.data) { v.innerHTML = `<div class="loading"><div class="spin"></div>Đang tải dữ liệu từ Supabase…</div>`; return; }
   try {
     renderRail();
-    const g0 = v.querySelector(".po-grid"), keep = g0 && S.lastRoute === r ? { t: g0.scrollTop, l: g0.scrollLeft, key: `${S.poBy}|${S.sup}|${S.poGroup}|${S.poSupGrp}` } : null; /* U178 */
+    const g0 = v.querySelector(".po-grid"), keep = g0 && S.lastRoute === r ? { t: g0.scrollTop, l: g0.scrollLeft, key: S.gridKey } : null; /* U178/U184: key of the grid as it was drawn */
     v.innerHTML = { "tong-quan": vOverview, "chay-mrp": vMrp, "ke-hoach-ncc": vPlan, "lead-time": vLt, forecast: vForecast, "nap-du-lieu": vImport }[r]();
     S.lastRoute = r;
-    const g1 = v.querySelector(".po-grid"); if (g1 && keep && keep.key === `${S.poBy}|${S.sup}|${S.poGroup}|${S.poSupGrp}`) { g1.scrollTop = keep.t; g1.scrollLeft = keep.l; }
+    const nk = `${S.poBy}|${S.sup}|${S.poGroup}|${S.poSupGrp}`, g1 = v.querySelector(".po-grid"); if (g1 && keep && keep.key === nk) { g1.scrollTop = keep.t; g1.scrollLeft = keep.l; } S.gridKey = nk;
     if (r === "tong-quan" && D().installed) drawOverviewChart();
     if (r === "chay-mrp" && D().installed && D().run) renderDetail();
   } catch (e) {
