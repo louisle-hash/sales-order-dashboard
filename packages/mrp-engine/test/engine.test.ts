@@ -576,6 +576,24 @@ test("QA U205: shell POs beyond a month's need still reach the set (aria.mjs: 30
   assert.equal(it.packing!.plan!.level, "excess");
 });
 
+test("QA U213: a shell shared with a set that sells nothing behaves like an unshared one (shared87.mjs)", () => {
+  const months = ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08", "2027-09", "2027-10", "2027-11", "2027-12"];
+  const mk = (shared: boolean): MrpInput => ({
+    settings: { runDate: "2026-12-01", cycle: "2026-12", cycleDays: 30, horizonMonths: 13, needDay: 7, demandRule: "max", backorders: true, excessCoverMonths: 3 },
+    suppliers: [{ ...HAVAS, leadTimeDays: 90, orderMode: "bundle" }],
+    policies: [{ supplierCode: "HAVAS", itemCode: "Cover-S" }],
+    forecast: [],
+    makeForecast: months.flatMap((m) => [{ itemCode: "S1", month: m, qty: 20 }, ...(shared ? [{ itemCode: "S2", month: m, qty: 0 }] : [])]),
+    bundles: (shared ? ["S1", "S2"] : ["S1"]).map((r) => ({ supplierCode: "HAVAS", rootCode: r, components: [{ itemCode: "Cover-S", qtyPer: 1 }] })),
+    inventory: [{ itemCode: "Cover-S", onHandQty: 60 }],
+    openPurchases: [{ itemCode: "Cover-S", supplierCode: "HAVAS", poNumber: "P", openQty: 120, etaDate: "2026-11-01" }],
+  });
+  const orders = (r: ReturnType<typeof runMrp>) => Object.fromEntries(r.items.find((i) => i.itemCode === "S1")!.months.filter((m) => m.plannedReceipt > 0).map((m) => [m.month, m.plannedReceipt]));
+  const alone = orders(runMrp(mk(false)));
+  assert.deepEqual(orders(runMrp(mk(true))), alone);
+  assert.equal(Object.keys(alone)[0], "2027-08");
+});
+
 test("Havas set variant B (Louis 2026-12-29): SS Z95% capped 1 month, MOQ multiples, ETA+5/day-20, 3.5-month rule, Max warns only", () => {
   const months = ["2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08", "2027-09", "2027-10", "2027-11", "2027-12"];
   const fc = [11, 12, 16, 13, 15, 13, 14, 15, 17, 14, 14, 12]; // ECOFLEX 11" Twin dry run shown to Louis
