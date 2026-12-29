@@ -115,6 +115,7 @@ export function applyBundles(input: MrpInput): MrpInput {
   }
 
   const totalNeed = new Map<string, number>([...need].map(([r, n]) => [r, n.reduce((a, b) => a + b, 0)]));
+  const needOrig = new Map<string, number[]>([...need].map(([r, n]) => [r, [...n]]));
 
   // ---- representative part per set (Louis 2026-12-29) ----
   // The shell stands for the whole set: QPAD and Cover are the same shell (Louis 15:04 UTC: the sewing changed and the
@@ -233,7 +234,28 @@ export function applyBundles(input: MrpInput): MrpInput {
     for (const c of ks) stockPool.set(c.itemCode, (stockPool.get(c.itemCode) ?? 0) - extra * c.qtyPer);
     addOpening(d, extra);
   }
-  for (const [item, q] of stockPool) if (q > EPS) pool.set(item, q); // shared leftovers can still meet later backlog
+  // a shell shared by several sets: whole kits split among them in proportion to forecast (helper below)
+  const splitShared = (from: Map<string, number>, weightOf: (d: BundleDef) => number, record: (d: BundleDef, kits: number) => void) => {
+    for (const [k, q] of from) {
+      const us = (users.get(k) ?? []).filter((d) => keysOf(d).length === 1 && d.components.length > 0);
+      if (us.length < 2 || q < EPS) continue;
+      const per = keysOf(us[0])[0].qtyPer;
+      const kits = Math.floor(q / per + EPS);
+      const w = us.map(weightOf);
+      const tw = w.reduce((x, y) => x + y, 0);
+      if (kits <= 0 || tw <= 0) continue;
+      const give = us.map((_, i) => Math.floor((kits * w[i]) / tw + EPS));
+      let rest = kits - give.reduce((x, y) => x + y, 0);
+      for (const i of w.map((_, i2) => i2).sort((x, y) => w[y] - w[x])) { if (rest <= 0) break; if (w[i] > 0) { give[i]++; rest--; } }
+      us.forEach((d, i) => {
+        if (give[i] <= 0) return;
+        from.set(k, (from.get(k) ?? 0) - give[i] * keysOf(d)[0].qtyPer);
+        record(d, give[i]);
+      });
+    }
+  };
+  splitShared(stockPool, (d) => totalNeed.get(d.rootCode) ?? 0, addOpening);
+  for (const [item, q] of stockPool) if (q > EPS) pool.set(item, q); // left: shells no set forecasts
 
   // 2) representative-part POs → sets arriving in their month (backlog first)
   const covered = new Map<string, number[]>(defs.map((d) => [d.rootCode, months.map(() => 0)]));
@@ -254,30 +276,9 @@ export function applyBundles(input: MrpInput): MrpInput {
       for (const c of ks) pool.set(c.itemCode, (pool.get(c.itemCode) ?? 0) - fit * c.qtyPer);
       covered.get(d.rootCode)![mi] += fit;
     }
+    // QA U213: a shared shell arriving this month is split among its sets at once, by forecast from this month on
+    splitShared(pool, (d) => needOrig.get(d.rootCode)!.slice(mi).reduce((a, b) => a + b, 0), (d, kits) => { covered.get(d.rootCode)![mi] += kits; });
   }
-  // shared shells left after the horizon: split among their sets by total forecast, in the last arrival month
-  for (const [k, q] of pool) {
-    const us = (users.get(k) ?? []).filter((d) => keysOf(d).length === 1 && d.components.length > 0);
-    if (us.length < 2 || q < EPS) continue;
-    const per = keysOf(us[0])[0].qtyPer;
-    let kits = Math.floor(q / per + EPS);
-    if (kits <= 0) continue;
-    const a = arrivals.get(k);
-    const lastMi = a && a.size ? Math.max(...a.keys()) : 0;
-    const w = us.map((d) => totalNeed.get(d.rootCode) ?? 0);
-    const tw = w.reduce((x, y) => x + y, 0);
-    if (tw <= 0) continue;
-    const give = us.map((_, i) => Math.floor((kits * w[i]) / tw + EPS));
-    let rest = kits - give.reduce((x, y) => x + y, 0);
-    for (const i of w.map((_, i) => i).sort((x, y) => w[y] - w[x])) { if (rest <= 0) break; give[i]++; rest--; }
-    us.forEach((d, i) => {
-      const g = give[i];
-      if (g <= 0) return;
-      pool.set(k, (pool.get(k) ?? 0) - g * keysOf(d)[0].qtyPer);
-      if (a && a.size) covered.get(d.rootCode)![lastMi] += g; else addOpening(d, g);
-    });
-  }
-
   for (const d of defs) {
     covered.get(d.rootCode)!.forEach((q, mi) => {
       if (q > 0) openPurchases.push({ itemCode: d.rootCode, supplierCode: d.supplierCode, poNumber: BUNDLE_PART_SUPPLY, openQty: q, etaDate: mi === 0 ? s.runDate : `${months[mi]}-01`, nettingOnly: true });

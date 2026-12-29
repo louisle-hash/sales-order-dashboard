@@ -12213,3 +12213,45 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 .mrp-card table.mrp-grid-table td.mg-pos { color: #1f7a46; }
 .mg-level { height: auto; min-height: 20px; padding: 2px 8px; line-height: 1.3; white-space: normal; }
 .mrp-grid-card .mg-toolbar .mg-badge { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* U212 */
+.mrp-grid-card .mg-toolbar .demand-search { min-width: 150px; width: 150px; }
+.mrp-grid-card .mg-toolbar select { max-width: 150px; }
+.mrp-grid-card .mg-toolbar .mg-run input[type="date"] { width: 118px; }
+/* Havas BTP layout (Louis 2026-12-29 "format lại cho khoa học, nổi những chỗ cần chú ý") */
+.btp-levels { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid #e3e9ef; background: #fbfcfd; }
+.btp-levels button { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border: 1px solid #d3dce6; border-radius: 999px; background: #fff; color: #334e68; font-size: 10px; font-weight: 600; cursor: pointer; }
+.btp-levels button b { font-variant-numeric: tabular-nums; color: #102a43; }
+.btp-levels button i { width: 8px; height: 8px; border-radius: 50%; background: #9fb3c8; }
+.btp-levels button.red i { background: #d92d20; } .btp-levels button.blue i { background: #2f6da1; } .btp-levels button.orange i { background: #e07b00; } .btp-levels button.yellow i { background: #d4a106; }
+.btp-levels button.on { background: #143753; border-color: #143753; color: #fff; } .btp-levels button.on b { color: #fff; }
+.btp-levels button:focus-visible { outline: 2px solid #2f6da1; outline-offset: 2px; }
+.btp-legend { margin-left: auto; display: inline-flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; font-size: 10px; color: #627d98; }
+.btp-legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: -6px; vertical-align: -1px; }
+.btp-legend .lg-short { background: #fbd5d1; } .btp-legend .lg-low { background: #fde9c8; } .btp-legend .lg-over { background: #fbf0b4; } .btp-legend .lg-in { background: #d6efdc; } .btp-legend .lg-ord { background: #2f6da1; }
+.mrp-card table.mrp-grid-table th.btp-now { background: #b45309 !important; box-shadow: inset 0 -3px 0 #f59e0b !important; }
+.mrp-card table.mrp-grid-table th.btp-now small { display: block; font-weight: 500; opacity: .85; }
+/* block header bar per mattress */
+.mrp-card table.mrp-grid-table tr.btp-head > td { background: #143753 !important; color: #fff !important; padding: 6px 10px; border-top: 6px solid #fff !important; }
+.mrp-card table.mrp-grid-table tr.btp-head .mg-stick { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mrp-card table.mrp-grid-table tr.btp-head strong { font-size: 13px; letter-spacing: .01em; }
+.mrp-card table.mrp-grid-table tr.btp-head small { color: #bcccdc !important; font-size: 11px; }
+.mrp-card table.mrp-grid-table tr.btp-head em { font-style: normal; font-size: 11px; color: #e6edf3 !important; font-weight: 600; }
+.mrp-card table.mrp-grid-table tr.btp-head.red > td { box-shadow: inset 4px 0 0 #f04438 !important; }
+.mrp-card table.mrp-grid-table tr.btp-head.orange > td { box-shadow: inset 4px 0 0 #f79009 !important; }
+.mrp-card table.mrp-grid-table tr.btp-head.blue > td { box-shadow: inset 4px 0 0 #53b1fd !important; }
+.mrp-card table.mrp-grid-table tr.btp-head.yellow > td { box-shadow: inset 4px 0 0 #fac515 !important; }
+/* row groups: policy (muted) / supply / sales / result (strong) */
+.mrp-card table.mrp-grid-table tr.btp-gstart > td:not(.mg-item) { border-top: 2px solid #c9d6e2 !important; }
+.mrp-card table.mrp-grid-table tr.btp-g-policy > td:not(.mg-item):not(.mg-label) { color: #829ab1 !important; }
+.mrp-card table.mrp-grid-table tr.btp-g-policy > td.mg-label { color: #829ab1 !important; }
+.mrp-card table.mrp-grid-table tr.btp-g-sales > td:not(.mg-item):not(.mg-label) { background: #fafbfc !important; }
+.mrp-card table.mrp-grid-table tr.btp-g-result > td.mg-label { color: #102a43 !important; font-weight: 700; }
+.mrp-card table.mrp-grid-table tr.mg-end > td.btp-okend { font-weight: 700; color: #102a43 !important; }
+.mrp-card table.mrp-grid-table tr.mg-end > td.mg-short { background: #fbd5d1 !important; color: #b42318 !important; font-weight: 700; }
+.mrp-card table.mrp-grid-table tr.mg-end > td.btp-low { background: #fde9c8 !important; color: #93370d !important; font-weight: 700; }
+.mrp-card table.mrp-grid-table tr.mg-end > td.btp-over { background: #fbf0b4 !important; color: #713b12 !important; font-weight: 700; }
+.mrp-card table.mrp-grid-table td.mg-in-new { background: #d6efdc !important; color: #14532d !important; font-weight: 700; }
+.mrp-card table.mrp-grid-table tr.mg-receipts > td.mg-in { background: #eef8f1 !important; color: #1f7a46 !important; font-weight: 600; }
+@media (max-width: 600px) { .btp-legend { margin-left: 0; } .mrp-card table.mrp-grid-table tr.btp-head em { display: block; width: 100%; } }
+.mrp-card .mg-itembox small.btp-more { color: #2f6da1 !important; font-weight: 600; }
+@media (max-width: 600px) { .mrp-card table.mrp-grid-table tr.btp-head .mg-stick { max-width: calc(100vw - 60px); white-space: normal; } }

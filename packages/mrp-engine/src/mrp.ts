@@ -439,7 +439,7 @@ export function setPlanSummary(
     parts.push(`DƯ ${Math.round(af0 - maxStock)} bộ - tồn cuối kỳ ${mm(arr!.month)} vượt tồn tối đa, KHÔNG ĐẶT`);
     level = "excess";
   } else if (af0 != null && af0 < ss - EPS) {
-    parts.push(`Dưới tồn an toàn nhưng tồn + hàng về còn đủ bán hơn ${SET_RULES.noOrderCoverMonths} tháng - chưa đặt`);
+    parts.push(`Dưới tồn an toàn nhưng chưa tới kỳ đặt (đơn kỳ sau sẽ bù)`);
     level = "below_ss_covered";
   } else parts.push("Đủ hàng - không cần đặt");
   if (early < -EPS) level = "short_before_arrival";
