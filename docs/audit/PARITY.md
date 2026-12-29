@@ -1040,6 +1040,19 @@ Dữ liệu giả lập được đổi sang tên hàng và tên NCC dài như t
 
 U166 (phần còn lại), U176, U177 đã sửa (`cache4.js`, `u16.js`). Không còn lỗi P1/P2 đang mở. Việc tiếp theo: khi có lần chạy MRP mới thì kiểm tra lại kế hoạch Havas (chỉ đọc).
 
+### Lần 77: bản `d51e70f` (Purchase Order theo nhóm hàng, giao diện như bảng MRP)
+
+- **Đạt:** tổng từng nhóm = cộng các dòng; xem theo nhóm = kế hoạch gốc ở cả 4 nhóm thử; Excel nhóm = màn hình, đúng thứ tự; sửa số ở chế độ nhóm lưu đúng dòng của đúng NCC và hiện đúng ở chế độ NCC; kế hoạch đã chốt không sửa được; dòng tiêu đề và cột mã hàng đứng yên khi cuộn; tiếng Anh đủ; trang không tràn ngang ở 1440, 1024, 390 px.
+- Script: `po2.js` (48 mã, 4 nhóm, 2 NCC lead time khác nhau, tên dài).
+
+| Mã | Mức | Nội dung | Trạng thái |
+|---|---|---|---|
+| U178 | P1 | Sửa một ô PO xong thì bảng nhảy về đầu (khung cuộn được vẽ lại), phải cuộn lại để sửa dòng tiếp theo | MỞ |
+| U179 | P1 | Dòng nhóm và dòng tổng: ô ghim gộp 3 cột rộng 360–420 px trong khi cột ghim chỉ 200–260 px, nên khi cuộn ngang che mất tổng của khoảng 2 tháng; ở 390 px không xem được tổng tháng nào | MỞ |
+| U180 | P2 | Lọc nhóm hàng ở chế độ NCC: "Mã cần đặt" theo nhóm nhưng giá trị, thể tích, tổng và Excel vẫn là cả NCC, còn ghi chú nói Excel lấy đúng số đang hiển thị | MỞ |
+| U181 | P2 | 390 px: cột ghim chiếm 200/337 px (bảng MRP dùng 110), phần đầu cao 408 px, ô "Tháng" bị cắt | MỞ |
+| U182 | P2 | Excel nhóm không phân biệt tháng nào là PO cam kết, tháng nào là forecast; tên file mất dấu thành `PO-nhom-Ch_a_c_nh_m` | MỞ |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
