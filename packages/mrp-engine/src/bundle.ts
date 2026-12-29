@@ -20,12 +20,55 @@
 //  - MOQ per set = declared per finished product, else the supplier's bundle default (Louis: 50);
 //  - packing for the container estimate: sets per Cover/Qpad bale (declared), bale width by size;
 //  - unit cost / CBM of a set = Σ part cost × qty per mattress, when every part has one.
+//  - Louis variant B (2026-12-29), applied in runMrp to set lines: safety stock = ROUNDUP(MIN(1.645 × forecast RMSE ×
+//    √(LT months), 1 × average forecast of the next ceil(LT) months)); orders in whole MOQs (1 MOQ = 1 bale, used as
+//    sets per bale when undeclared); PO receipt month = ETA + 5 days, from the 20th the next month; no order while not
+//    short if stock + supply, seen from the order month, last > 3.5 months; Max = actual sales of the last 4 complete
+//    months, warning only ("cần duyệt"); shortages carry as backlog; status level + months of cover in packing.plan.
 // Other suppliers are untouched.
 
 import { addMonths, daysInMonth, monthOf, monthRange } from "./dates.ts";
 import type { BundleDef, MrpInput, OpenPurchaseLine, SupplierDefaults, SupplierItemPolicy } from "./types.ts";
 
 const EPS = 1e-9;
+
+/** Louis variant B (2026-12-29) for sets of bundle-mode suppliers. */
+export const SET_RULES = {
+  serviceZ: 1.645, // 95 %
+  ssCapMonths: 1, // safety stock at most 1 month of forecast
+  noOrderCoverMonths: 3.5, // stock + supply lasting longer than this → no order while not short
+  maxHistoryMonths: 4, // Max = actual sales of the last 4 complete months (warning only)
+  receiveDays: 5, // warehouse receipt = ETA + 5 days
+  cutoffDay: 20, // received on/after the 20th → counted in the next month
+};
+
+/** Month a PO is counted in (Louis's Excel): ETA + 5 days, from the 20th on it moves to the next month; overdue = run month. */
+export function receiptMonth(eta: string, runDate: string): string {
+  if (eta < runDate) return monthOf(runDate);
+  const d = new Date(Date.UTC(Number(eta.slice(0, 4)), Number(eta.slice(5, 7)) - 1, Number(eta.slice(8, 10)) + SET_RULES.receiveDays));
+  const m = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  return d.getUTCDate() >= SET_RULES.cutoffDay ? addMonths(m, 1) : m;
+}
+
+/** Safety stock of a set: ROUNDUP(MIN(Z × σ × √(LT months), cap × avg forecast of the next ceil(LT) months)); σ unknown → cap. */
+export function setSafetyStock(sigma: number | null, leadTimeDays: number, nextForecast: number[]): number {
+  const L = leadTimeDays / 30;
+  const n = Math.max(1, Math.ceil(L - EPS));
+  const fc = nextForecast.slice(0, n);
+  const cap = SET_RULES.ssCapMonths * (fc.length ? fc.reduce((a, b) => a + b, 0) / fc.length : 0);
+  const stat = sigma == null ? Infinity : SET_RULES.serviceZ * sigma * Math.sqrt(L);
+  return Math.max(0, Math.ceil(Math.min(stat, cap) - EPS));
+}
+
+/** Months a supply lasts against demand (fractional, Louis's Excel); null when it lasts past the list. */
+export function coverMonths(supply: number, demand: number[]): number | null {
+  let used = 0;
+  for (let k = 0; k < demand.length; k++) {
+    if (used + demand[k] > supply + EPS) return k + (demand[k] > 0 ? Math.max(0, supply - used) / demand[k] : 0);
+    used += demand[k];
+  }
+  return null;
+}
 export const BUNDLE_PART_SUPPLY = "Linh kiện tồn/đang về quy đổi ra bộ";
 
 export function applyBundles(input: MrpInput): MrpInput {
@@ -89,7 +132,7 @@ export function applyBundles(input: MrpInput): MrpInput {
   const openPurchases: OpenPurchaseLine[] = [];
   for (const po of input.openPurchases) {
     if (bundleSup.has(po.supplierCode) && repItems.has(po.itemCode) && isPart(po.itemCode, po.supplierCode) && po.openQty > 0) {
-      const mi = po.etaDate < s.runDate ? 0 : months.indexOf(monthOf(po.etaDate));
+      const mi = months.indexOf(receiptMonth(po.etaDate, s.runDate)); // ETA + 5 days, day-20 rule
       if (mi < 0) {
         openPurchases.push({ ...po, displayOnly: true });
         continue; // beyond the horizon
@@ -236,14 +279,15 @@ function bundlePolicy(d: BundleDef, partPol: Map<string, SupplierItemPolicy>, su
     description: d.description ?? d.rootCode,
     uom: "bộ",
     moqQty: d.moqQty ?? sup.bundleDefaultMoq ?? null,
-    orderMultiple: null,
+    orderMultiple: d.moqQty ?? sup.bundleDefaultMoq ?? null, // Louis variant B: whole MOQs (1 MOQ = 1 bale)
     safetyStock: null,
     unitCost: sum((p) => p.unitCost),
     unitCbm: sum((p) => p.unitCbm),
     isPreferred: true,
     components: d.components,
     packing: {
-      pcsPerBale: d.pcsPerBale ?? null,
+      pcsPerBale: d.pcsPerBale ?? d.moqQty ?? null,
+      pcsPerBaleFromMoq: d.pcsPerBale == null && d.moqQty != null,
       baleWidthMm: baleWidthMm(d.rootCode),
       balesPerContainer: balesPerContainer(baleWidthMm(d.rootCode), sup),
       moqDefaulted: d.moqQty == null,

@@ -40,6 +40,8 @@ export interface DbRows {
    * When given, dependent demand is exploded here from the MPS (FG demand net of FG stock, U136) instead of
    * taking the dependent rows of mrp_forecast_demand (which explode the gross forecast). */
   bomExplosion?: Row[];
+  /** v_mrp_sales_monthly: actual shipped qty per item and month (set Max stock) */
+  salesMonthly?: Row[];
 }
 
 export function safetyStockFromRow(r: Row): SafetyStockPolicy | null {
@@ -214,7 +216,8 @@ export function toMrpInput(rows: DbRows): MrpInput {
   const bundles = [...bundleMap.values()];
   if (useMps) forecast.push(...explodeMps(rows, settings, inventory, openSales));
 
-  return { settings, suppliers, policies, forecast, makeForecast, bundles, forecastAccuracy, openSales, inventory, openPurchases, previousPlan, bomIssues };
+  const salesHistory = (rows.salesMonthly ?? []).map((r) => ({ itemCode: str(r.item_code), month: str(r.month).slice(0, 7), qty: num(r.qty) }));
+  return { settings, suppliers, policies, forecast, makeForecast, bundles, forecastAccuracy, openSales, inventory, openPurchases, previousPlan, bomIssues, salesHistory };
 }
 
 /** Open POs without ETA are dropped by the loader; report them so the planner can fix the data. */
