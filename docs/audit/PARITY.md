@@ -1160,7 +1160,7 @@ Thử bằng `packing.plan` tự tạo, đủ 6 mức cảnh báo; VI, EN, 1280 
 | U209 | P1 | QPAD và Cover được gộp chỉ khi cả hai nằm trong cùng BOM. Dữ liệu thật: 0 bộ có cả hai, nên quy tắc không có tác dụng. ARIA PLUSH 12" KING chỉ có QPAD trong BOM, tồn và PO của Cover cùng tên vẫn không được tính | ĐÃ SỬA, đang chạy (`mrp-run` v15, engine 0.11.3) |
 | U210 | P1 | "Bán thực tế" tháng đang chạy luôn là 0 và "Chênh lệch" luôn bằng âm forecast: `v_mrp_sales_monthly` chỉ có các tháng đã trọn. Forecast tháng đó lại chỉ là phần còn lại của tháng, nên hai số không so được | ĐÃ SỬA (dfe4940): tháng đang chạy để trống; phần còn lại xem U215 |
 | U211 | P2 | EN: câu cảnh báo của bộ vẫn là tiếng Việt (cùng nguồn với U208) | ĐÃ SỬA (691248b, ec11f07) |
-| U212 | P2 | 1440 px VI: thanh công cụ của tab Đặt BTP Havas xuống 2 dòng khi có nhãn "Cần chạy lại"; 390 px: nhãn "Đặt hàng - cần duyệt" 2 dòng bị tràn khỏi khung | 390 px ĐÃ SỬA (dfe4940); 1440 px VẪN MỞ sau 691248b |
+| U212 | P2 | 1440 px VI: thanh công cụ của tab Đặt BTP Havas xuống 2 dòng khi có nhãn "Cần chạy lại"; 390 px: nhãn "Đặt hàng - cần duyệt" 2 dòng bị tràn khỏi khung | ĐÃ SỬA (5725c38) |
 
 ### Lần 87: bản `dfe4940` và engine 0.11.2 (`43629f4`)
 
@@ -1184,10 +1184,23 @@ Thử bằng `packing.plan` tự tạo, đủ 6 mức cảnh báo; VI, EN, 1280 
 
 | Mã | Mức | Lỗi | Trạng thái |
 |---|---|---|---|
-| U216 | P1 | Tab Đặt BTP Havas: tên nệm chỉ còn nằm trên thanh tiêu đề, mà thanh này không ghim khi cuộn ngang. Cuộn 400 px là mất tên (390 px mất cả mức cảnh báo và câu cần làm), không biết số liệu của nệm nào. `position: sticky; left` của `.mg-stick` chỉ áp dụng cho `tr.demand-group-row` | MỞ |
-| U217 | P2 | Phần dùng chung còn dư không được chia khi mọi bộ trong nhóm đã đủ tồn thành phẩm cho cả kỳ: `splitShared` lấy trọng số là nhu cầu sau khi trừ tồn riêng, bằng 0 thì bỏ qua. Không ảnh hưởng số đặt, nhưng tồn của bộ và mức "Dư" bị thấp | MỞ |
-| U218 | P1 | Chạy MRP bị lỗi trên hệ thống thật: lần chạy 2026-12-29 15:14 UTC dừng với "v_mrp_sales_monthly: canceling statement due to statement timeout" (giới hạn 8 giây của người dùng đăng nhập). View đọc lại toàn bộ dòng bán hàng dạng JSON ở mỗi trang và chạy cùng lúc với 11 truy vấn khác; chạy riêng bằng quyền quản trị mất khoảng 1,5 giây. v15 vẫn dùng cách đọc này | MỞ |
-| U219 | P2 | "Bán thực tế" và "Chênh lệch" luôn trống ngay sau khi chạy MRP, vì bảng bắt đầu từ tháng chạy và tháng đó để trống. Hai dòng chỉ có số khi sang tháng mà chưa chạy lại | MỞ |
+| U216 | P1 | Tab Đặt BTP Havas: tên nệm chỉ còn nằm trên thanh tiêu đề, mà thanh này không ghim khi cuộn ngang. Cuộn 400 px là mất tên (390 px mất cả mức cảnh báo và câu cần làm), không biết số liệu của nệm nào. `position: sticky; left` của `.mg-stick` chỉ áp dụng cho `tr.demand-group-row` | ĐÃ SỬA (5725c38) |
+| U217 | P2 | Phần dùng chung còn dư không được chia khi mọi bộ trong nhóm đã đủ tồn thành phẩm cho cả kỳ: `splitShared` lấy trọng số là nhu cầu sau khi trừ tồn riêng, bằng 0 thì bỏ qua. Không ảnh hưởng số đặt, nhưng tồn của bộ và mức "Dư" bị thấp | ĐÃ SỬA (c657901), đang chạy (`mrp-run` v16) |
+| U218 | P1 | Chạy MRP bị lỗi trên hệ thống thật: lần chạy 2026-12-29 15:14 UTC dừng với "v_mrp_sales_monthly: canceling statement due to statement timeout" (giới hạn 8 giây của người dùng đăng nhập). View đọc lại toàn bộ dòng bán hàng dạng JSON ở mỗi trang và chạy cùng lúc với 11 truy vấn khác; chạy riêng bằng quyền quản trị mất khoảng 1,5 giây. v15 vẫn dùng cách đọc này | ĐÃ SỬA (d73578d, c657901), đang chạy; chờ lần chạy MRP thật đầu tiên để xác nhận |
+| U219 | P2 | "Bán thực tế" và "Chênh lệch" luôn trống ngay sau khi chạy MRP, vì bảng bắt đầu từ tháng chạy và tháng đó để trống. Hai dòng chỉ có số khi sang tháng mà chưa chạy lại | ĐÃ SỬA (5725c38): khung của bộ có số bán bình quân 4 tháng gần nhất |
+
+### Lần 89: bản `97e56dd` và engine 0.11.4 (`c657901`)
+
+- `mrp-run` v16 đang chạy trùng hoàn toàn với mã nguồn 0.11.4. 42 test của engine đạt; 2 × 3.000 tình huống bộ có vỏ riêng và 3.000 tình huống dùng chung: không sai lệch, không còn phần dùng chung bị bỏ sót.
+- `v_mrp_sales_monthly` trên hệ thống thật: 9 ms (quyền quản trị), trước đây khoảng 1.500 ms. Trước khi đổi, cách tính mới cho đúng 1.630 dòng, 0 sai lệch so với view cũ. Quyền đọc theo nhân viên bán hàng giữ như bảng gốc. Chưa đo bằng tài khoản đăng nhập thật và chưa có lần chạy MRP thật nào sau khi sửa.
+- Tab Đặt BTP Havas: tên nệm luôn thấy khi cuộn ngang ở 1440, 1280 và 390 px; thanh công cụ một dòng ở 1440 và 1280 px.
+
+| Mã | Mức | Lỗi | Trạng thái |
+|---|---|---|---|
+| U220 | P2 | Bảng `mrp_sales_monthly` chỉ khớp mã hàng lúc nạp file bán hàng. Mã được thêm vào danh mục sau đó sẽ không có số bán (tồn tối đa, bán thực tế) cho tới lần nạp bán hàng kế tiếp; view cũ khớp lại mỗi lần đọc | MỞ |
+| U221 | P2 | Bước tổng hợp chạy ngay trong lệnh hoàn tất nạp bán hàng, cùng giới hạn 8 giây với bước gộp lịch sử. Riêng phép tính tổng hợp mất khoảng 2,2 giây (đo bằng lệnh đọc). Nếu quá giờ thì cả lần nạp bị lỗi. Chưa thấy xảy ra | MỞ |
+| U222 | P2 | Khi không đọc được số bán, MRP vẫn chạy tiếp không có tồn tối đa, nhưng màn hình không báo (`salesHistoryError` không được dùng ở web), nên người dùng không biết thiếu cảnh báo vượt tồn tối đa | MỞ |
+| U223 | P2 | "Forecast TB/tháng (4 tháng tới)" bỏ các tháng bằng 0 khỏi bình quân, còn "Bán thực tế TB/tháng" thì tính cả tháng 0, nên chênh lệch bị lệch với mã bán không đều | MỞ |
 
 ## 8. Chưa kiểm tra được
 
