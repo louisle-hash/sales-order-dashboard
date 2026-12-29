@@ -9,14 +9,12 @@
 //  - each finished product whose selected BOM holds parts of that supplier becomes one planned line
 //    (item = the finished product, demand = its forecast / open orders), so netting happens in mattresses;
 //  - the BOM-exploded demand of those parts is dropped (the bundle already carries it);
-//  - part supply (part stock + open part POs, which Fishbowl keeps per part) is pooled per part and
-//    given to the mattresses BY NEED (U90/U91): mattress stock is used first, then month by month,
-//    earliest month first, the pool covers the remaining mattress demand; when parts are short in a
-//    month they are shared in proportion to demand. A set is limited by its whole-unit parts
-//    (qty per mattress ≥ 1). Covered sets become receipts of the mattress; only the rest is ordered.
-//    Parts the demand never uses stay on the plan as part lines (opening = what is left over);
-//    when the whole-unit parts cover a set but a fractional part (qty < 1, e.g. foam block) is short,
-//    the missing part qty is planned as a part line (U94);
+//  - Louis 2026-12-29: one REPRESENTATIVE part stands for the set: the QPAD if the set has one, else the Cover
+//    (mattress or foundation cover); a set without a cover falls back to its whole-unit parts. Stock of that
+//    part counts as sets in the mattress's OPENING stock (with FG stock), given by need when shared; its open
+//    POs become sets arriving in their month (backlog first). Other set parts (Foam Box...) neither limit
+//    nor add sets and are not ordered separately; their own stock/POs stay visible as part lines.
+//    (Replaces U90/U91 pooling over all whole-unit parts and the U94 fractional-part lines.)
 //  - the real part POs stay on the plan (Open POs sheet, overdue alerts) but are netted only through
 //    the converted sets (U95);
 //  - MOQ per set = declared per finished product, else the supplier's bundle default (Louis: 50);
@@ -73,13 +71,24 @@ export function applyBundles(input: MrpInput): MrpInput {
     }));
   }
 
-  // ---- part pool: stock now + PO arrivals by month ----
+  // ---- representative part per set (Louis 2026-12-29) ----
+  // The Cover stands for the whole set; a mattress with a QPAD uses the QPAD; a foundation its Foundation Cover.
+  // A set without any cover (e.g. a BTP BOM holding only a Foam Box) falls back to its whole-unit parts.
+  const repOf = new Map<string, BundleDef["components"]>();
+  for (const d of defs) repOf.set(d.rootCode, representativeParts(d.components));
+  const repItems = new Set<string>();
+  for (const r of repOf.values()) for (const c of r) repItems.add(c.itemCode);
+  const keysOf = (d: BundleDef) => repOf.get(d.rootCode)!;
+
+  // ---- representative-part pool: stock now + PO arrivals by month ----
+  // Other set parts (Foam Box...) neither limit nor add sets: their stock and POs stay on the plan as part lines.
+  const stockPool = new Map<string, number>();
   const pool = new Map<string, number>();
   const arrivals = new Map<string, Map<number, number>>(); // part → month index → qty
-  for (const [item, q] of stock) if (isPart(item) && q > 0) pool.set(item, q);
+  for (const [item, q] of stock) if (repItems.has(item) && q > 0) stockPool.set(item, q);
   const openPurchases: OpenPurchaseLine[] = [];
   for (const po of input.openPurchases) {
-    if (bundleSup.has(po.supplierCode) && isPart(po.itemCode, po.supplierCode) && po.openQty > 0) {
+    if (bundleSup.has(po.supplierCode) && repItems.has(po.itemCode) && isPart(po.itemCode, po.supplierCode) && po.openQty > 0) {
       const mi = po.etaDate < s.runDate ? 0 : months.indexOf(monthOf(po.etaDate));
       if (mi < 0) {
         openPurchases.push({ ...po, displayOnly: true });
@@ -92,45 +101,18 @@ export function applyBundles(input: MrpInput): MrpInput {
     } else openPurchases.push(po);
   }
 
-  const covered = new Map<string, number[]>(defs.map((d) => [d.rootCode, months.map(() => 0)]));
-  const keysOf = (d: BundleDef) => {
-    const whole = d.components.filter((c) => c.qtyPer >= 1 - EPS);
-    return whole.length ? whole : d.components;
-  };
-  // U94: a set covered by its whole-unit parts may still lack a fractional part (foam block, glue...):
-  // the missing quantity is planned as a part line of the supplier, so it is never silently dropped.
-  const partNeed = new Map<string, number[]>();
-  const take = (d: BundleDef, kits: number, mi: number) => {
-    const keys = new Set(keysOf(d).map((c) => c.itemCode));
-    for (const c of d.components) {
-      const want = kits * c.qtyPer;
-      const have = pool.get(c.itemCode) ?? 0;
-      if (have > 0) pool.set(c.itemCode, Math.max(0, have - want));
-      if (!keys.has(c.itemCode) && want > have + EPS) {
-        const arr = partNeed.get(c.itemCode) ?? months.map(() => 0);
-        arr[mi] += want - Math.max(0, have);
-        partNeed.set(c.itemCode, arr);
-      }
-    }
-  };
-  for (let mi = 0; mi < months.length; mi++) {
-    for (const [item, a] of arrivals) if (a.has(mi)) pool.set(item, (pool.get(item) ?? 0) + a.get(mi)!);
-    if (mi > 0 && s.backorders !== false) for (const d of defs) {
-      const n = need.get(d.rootCode)!;
-      n[mi] += n[mi - 1]; // unmet earlier demand is a backlog that later supply covers first
-      n[mi - 1] = 0;
-    }
-    const wanting = defs.filter((d) => d.components.length > 0 && need.get(d.rootCode)![mi] > EPS && keysOf(d).every((c) => (pool.get(c.itemCode) ?? 0) > EPS));
-    if (!wanting.length) continue;
-    // proportional share: scale each part's demand down to what the pool holds
+  // allocate one month: sets wanting supply share the pool by need (proportional, then top-up)
+  const allocate = (mi: number, from: Map<string, number>, record: (d: BundleDef, kits: number) => void) => {
+    const wanting = defs.filter((d) => d.components.length > 0 && need.get(d.rootCode)![mi] > EPS && keysOf(d).every((c) => (from.get(c.itemCode) ?? 0) > EPS));
+    if (!wanting.length) return;
     const req = new Map<string, number>();
     for (const d of wanting) for (const c of keysOf(d)) req.set(c.itemCode, (req.get(c.itemCode) ?? 0) + Math.ceil(need.get(d.rootCode)![mi] - EPS) * c.qtyPer);
     const scale = new Map<string, number>();
-    for (const [item, r] of req) scale.set(item, Math.min(1, (pool.get(item) ?? 0) / r));
+    for (const [item, r] of req) scale.set(item, Math.min(1, (from.get(item) ?? 0) / r));
     const give = (d: BundleDef, kits: number) => {
       if (kits <= 0) return;
-      take(d, kits, mi);
-      covered.get(d.rootCode)![mi] += kits;
+      for (const c of keysOf(d)) from.set(c.itemCode, Math.max(0, (from.get(c.itemCode) ?? 0) - kits * c.qtyPer));
+      record(d, kits);
       need.get(d.rootCode)![mi] = Math.max(0, need.get(d.rootCode)![mi] - kits);
     };
     for (const d of wanting) {
@@ -138,41 +120,82 @@ export function applyBundles(input: MrpInput): MrpInput {
       const f = Math.min(...keysOf(d).map((c) => scale.get(c.itemCode) ?? 0));
       give(d, Math.min(n, Math.floor(n * f + EPS)));
     }
-    // top-up with what rounding left, largest remaining need first
-    for (const d of [...wanting].sort((a, b) => need.get(b.rootCode)![mi] - need.get(a.rootCode)![mi])) {
+    for (const d of [...wanting].sort((x, y) => need.get(y.rootCode)![mi] - need.get(x.rootCode)![mi])) {
       const n = Math.ceil(need.get(d.rootCode)![mi] - EPS);
       if (n <= 0) continue;
-      const fit = Math.floor(Math.min(...keysOf(d).map((c) => (pool.get(c.itemCode) ?? 0) / c.qtyPer)) + EPS);
+      const fit = Math.floor(Math.min(...keysOf(d).map((c) => (from.get(c.itemCode) ?? 0) / c.qtyPer)) + EPS);
       give(d, Math.min(n, fit));
     }
+  };
+
+  // 1) representative-part STOCK = sets in the mattress's opening stock, given by need, earliest month first
+  const openingSets = new Map<string, number>();
+  const addOpening = (d: BundleDef, kits: number) => openingSets.set(d.rootCode, (openingSets.get(d.rootCode) ?? 0) + kits);
+  for (let mi = 0; mi < months.length; mi++) allocate(mi, stockPool, addOpening);
+  // a representative part used by one set only: the rest of its stock is that set's stock too
+  const users = new Map<string, BundleDef[]>();
+  for (const d of defs) for (const c of keysOf(d)) users.set(c.itemCode, [...(users.get(c.itemCode) ?? []), d]);
+  for (const d of defs) {
+    const ks = keysOf(d);
+    if (!ks.length || !ks.every((c) => users.get(c.itemCode)!.length === 1)) continue;
+    const extra = Math.floor(Math.min(...ks.map((c) => (stockPool.get(c.itemCode) ?? 0) / c.qtyPer)) + EPS);
+    if (extra <= 0) continue;
+    for (const c of ks) stockPool.set(c.itemCode, (stockPool.get(c.itemCode) ?? 0) - extra * c.qtyPer);
+    addOpening(d, extra);
+  }
+  for (const [item, q] of stockPool) if (q > EPS) pool.set(item, q); // shared leftovers can still meet later backlog
+
+  // 2) representative-part POs → sets arriving in their month (backlog first)
+  const covered = new Map<string, number[]>(defs.map((d) => [d.rootCode, months.map(() => 0)]));
+  for (let mi = 0; mi < months.length; mi++) {
+    for (const [item, a] of arrivals) if (a.has(mi)) pool.set(item, (pool.get(item) ?? 0) + a.get(mi)!);
+    if (mi > 0 && s.backorders !== false) for (const d of defs) {
+      const n = need.get(d.rootCode)!;
+      n[mi] += n[mi - 1]; // unmet earlier demand is a backlog that later supply covers first
+      n[mi - 1] = 0;
+    }
+    allocate(mi, pool, (d, kits) => { covered.get(d.rootCode)![mi] += kits; });
   }
 
-  // covered sets → receipts of the mattress in that month
   for (const d of defs) {
     covered.get(d.rootCode)!.forEach((q, mi) => {
       if (q > 0) openPurchases.push({ itemCode: d.rootCode, supplierCode: d.supplierCode, poNumber: BUNDLE_PART_SUPPLY, openQty: q, etaDate: mi === 0 ? s.runDate : `${months[mi]}-01`, nettingOnly: true });
     });
   }
 
-  // parts left in the pool stay visible as part lines (opening = leftover); part stock itself is replaced
+  // representative parts left over stay visible as part lines; other set parts keep their own stock and POs
   const leftover = new Map<string, number>();
   for (const [item, q] of pool) if (q > EPS) leftover.set(item, Math.round(q * 1e4) / 1e4);
-  const inventory = input.inventory.filter((i) => !isPart(i.itemCode));
+  const inventory = input.inventory.filter((i) => !repItems.has(i.itemCode));
   for (const [item, q] of leftover) inventory.push({ itemCode: item, onHandQty: q });
+  for (const [root, q] of openingSets) if (q > 0) inventory.push({ itemCode: root, onHandQty: q });
+  const visible = new Set<string>(leftover.keys());
+  for (const i of inventory) if (isPart(i.itemCode) && !repItems.has(i.itemCode) && i.onHandQty > EPS) visible.add(i.itemCode);
+  for (const po of openPurchases) if (!po.displayOnly && !po.nettingOnly && isPart(po.itemCode, po.supplierCode)) visible.add(po.itemCode);
 
   // ---- demand and policies ----
   const forecast = input.forecast.filter((f) => !compSup.has(f.itemCode) && !rootSet.has(f.itemCode));
   for (const f of input.makeForecast ?? []) if (rootSet.has(f.itemCode)) forecast.push(f);
-  for (const [item, arr] of partNeed) arr.forEach((q, mi) => q > EPS && forecast.push({ itemCode: item, month: months[mi], qty: Math.round(q * 1e4) / 1e4, prorated: true }));
   const partPol = new Map<string, SupplierItemPolicy>();
   for (const p of input.policies) if (isPart(p.itemCode, p.supplierCode)) partPol.set(p.itemCode, p);
   const policies = input.policies.filter(
-    (p) => !(isPart(p.itemCode, p.supplierCode) && !leftover.has(p.itemCode) && !partNeed.has(p.itemCode)) && !rootSet.has(p.itemCode),
+    (p) => !(isPart(p.itemCode, p.supplierCode) && !visible.has(p.itemCode)) && !rootSet.has(p.itemCode),
   );
   const supBy = new Map(input.suppliers.map((x) => [x.supplierCode, x]));
   for (const d of defs) policies.push(bundlePolicy(d, partPol, supBy.get(d.supplierCode)!));
 
   return { ...input, forecast, openPurchases, policies, inventory };
+}
+
+/** Representative part of a set (Louis 2026-12-29): QPAD if present, else the (mattress or foundation) Cover;
+ *  a set without a cover falls back to its whole-unit parts (qty per set ≥ 1), else all parts. */
+export function representativeParts(components: BundleDef["components"]): BundleDef["components"] {
+  if (!components.length) return [];
+  const pickOne = (re: RegExp) => components.filter((c) => re.test(c.itemCode)).sort((a, b) => b.qtyPer - a.qtyPer || (a.itemCode < b.itemCode ? -1 : 1))[0];
+  const rep = pickOne(/Q-?PAD/i) ?? pickOne(/^COVER\b/i) ?? pickOne(/COVER/i);
+  if (rep) return [rep];
+  const whole = components.filter((c) => c.qtyPer >= 1 - EPS);
+  return whole.length ? whole : components;
 }
 
 /** Bale width along the container length by mattress size (Louis 2026-12-27); other sizes are not declared. */
