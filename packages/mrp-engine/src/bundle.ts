@@ -9,8 +9,8 @@
 //  - each finished product whose selected BOM holds parts of that supplier becomes one planned line
 //    (item = the finished product, demand = its forecast / open orders), so netting happens in mattresses;
 //  - the BOM-exploded demand of those parts is dropped (the bundle already carries it);
-//  - Louis 2026-12-29: one REPRESENTATIVE part stands for the set: the QPAD if the set has one, else the Cover
-//    (mattress or foundation cover); a set without a cover falls back to its whole-unit parts. Stock of that
+//  - Louis 2026-12-29: the SHELL stands for the set: all QPAD and Cover parts of the set count together (same shell,
+//    15:04 UTC), mattress or foundation cover; a set without a cover falls back to its whole-unit parts. Stock of that
 //    part counts as sets in the mattress's OPENING stock (with FG stock), given by need when shared; its open
 //    POs become sets arriving in their month (backlog first). Other set parts (Foam Box...) neither limit
 //    nor add sets and are not ordered separately; their own stock/POs stay visible as part lines.
@@ -115,20 +115,49 @@ export function applyBundles(input: MrpInput): MrpInput {
   }
 
   // ---- representative part per set (Louis 2026-12-29) ----
-  // The Cover stands for the whole set; a mattress with a QPAD uses the QPAD; a foundation its Foundation Cover.
-  // A set without any cover (e.g. a BTP BOM holding only a Foam Box) falls back to its whole-unit parts.
+  // The shell stands for the whole set: QPAD and Cover are the same shell (Louis 15:04 UTC: the sewing changed and the
+  // BOM was not updated), so ALL QPAD/Cover parts of a set count together as one pool (Foundation Cover for foundations).
+  // Shell parts that appear together in any set are merged into one group. A set without any shell (e.g. a BTP BOM
+  // holding only a Foam Box) falls back to its whole-unit parts.
+  const ufParent = new Map<string, string>();
+  const find = (x: string): string => { const p = ufParent.get(x) ?? x; if (p === x) return x; const r = find(p); ufParent.set(x, r); return r; };
+  const union = (a: string, b: string) => { const ra = find(a), rb = find(b); if (ra !== rb) ufParent.set(ra < rb ? rb : ra, ra < rb ? ra : rb); };
+  const shellsOf = new Map<string, BundleDef["components"]>();
+  for (const d of defs) {
+    const sh = shellParts(d.components);
+    shellsOf.set(d.rootCode, sh);
+    for (const c of sh) { if (!ufParent.has(c.itemCode)) ufParent.set(c.itemCode, c.itemCode); union(sh[0].itemCode, c.itemCode); }
+  }
+  const physToKey = new Map<string, string>(); // physical part → pool key
+  const members = new Map<string, string[]>(); // pool key → physical parts
   const repOf = new Map<string, BundleDef["components"]>();
-  for (const d of defs) repOf.set(d.rootCode, representativeParts(d.components));
-  const repItems = new Set<string>();
-  for (const r of repOf.values()) for (const c of r) repItems.add(c.itemCode);
+  for (const d of defs) {
+    const sh = shellsOf.get(d.rootCode)!;
+    if (sh.length) {
+      const k = `SHELL:${find(sh[0].itemCode)}`;
+      for (const c of sh) physToKey.set(c.itemCode, k);
+      repOf.set(d.rootCode, [{ itemCode: k, qtyPer: Math.max(...sh.map((c) => c.qtyPer)) }]);
+    } else {
+      const rp = representativeParts(d.components);
+      for (const c of rp) if (!physToKey.has(c.itemCode)) physToKey.set(c.itemCode, c.itemCode);
+      repOf.set(d.rootCode, rp);
+    }
+  }
+  for (const [item, k] of physToKey) members.set(k, [...(members.get(k) ?? []), item].sort());
+  const repItems = new Set<string>(physToKey.keys()); // physical parts that count as sets
   const keysOf = (d: BundleDef) => repOf.get(d.rootCode)!;
 
   // ---- representative-part pool: stock now + PO arrivals by month ----
   // Other set parts (Foam Box...) neither limit nor add sets: their stock and POs stay on the plan as part lines.
   const stockPool = new Map<string, number>();
   const pool = new Map<string, number>();
-  const arrivals = new Map<string, Map<number, number>>(); // part → month index → qty
-  for (const [item, q] of stock) if (repItems.has(item) && q > 0) stockPool.set(item, q);
+  const arrivals = new Map<string, Map<number, number>>(); // pool key → month index → qty
+  const supplied = new Map<string, number>(); // physical part → stock + POs counted (to give leftovers back)
+  for (const [item, q] of stock) if (repItems.has(item) && q > 0) {
+    const k = physToKey.get(item)!;
+    stockPool.set(k, (stockPool.get(k) ?? 0) + q);
+    supplied.set(item, (supplied.get(item) ?? 0) + q);
+  }
   const openPurchases: OpenPurchaseLine[] = [];
   for (const po of input.openPurchases) {
     if (bundleSup.has(po.supplierCode) && repItems.has(po.itemCode) && isPart(po.itemCode, po.supplierCode) && po.openQty > 0) {
@@ -137,9 +166,11 @@ export function applyBundles(input: MrpInput): MrpInput {
         openPurchases.push({ ...po, displayOnly: true });
         continue; // beyond the horizon
       }
-      const a = arrivals.get(po.itemCode) ?? new Map<number, number>();
+      const k = physToKey.get(po.itemCode)!;
+      const a = arrivals.get(k) ?? new Map<number, number>();
       a.set(mi, (a.get(mi) ?? 0) + po.openQty);
-      arrivals.set(po.itemCode, a);
+      arrivals.set(k, a);
+      supplied.set(po.itemCode, (supplied.get(po.itemCode) ?? 0) + po.openQty);
       openPurchases.push({ ...po, displayOnly: true }); // U95: the real PO stays on the plan and keeps its overdue check
     } else openPurchases.push(po);
   }
@@ -207,8 +238,17 @@ export function applyBundles(input: MrpInput): MrpInput {
   }
 
   // representative parts left over stay visible as part lines; other set parts keep their own stock and POs
+  // a pool left over goes back to its physical parts in proportion to what each supplied
   const leftover = new Map<string, number>();
-  for (const [item, q] of pool) if (q > EPS) leftover.set(item, Math.round(q * 1e4) / 1e4);
+  for (const [k, q] of pool) {
+    if (q <= EPS) continue;
+    const ms = members.get(k) ?? [k];
+    const tot = ms.reduce((a, m) => a + (supplied.get(m) ?? 0), 0);
+    for (const m of ms) {
+      const share = tot > 0 ? (q * (supplied.get(m) ?? 0)) / tot : q / ms.length;
+      if (share > EPS) leftover.set(m, Math.round(share * 1e4) / 1e4);
+    }
+  }
   const inventory = input.inventory.filter((i) => !repItems.has(i.itemCode));
   for (const [item, q] of leftover) inventory.push({ itemCode: item, onHandQty: q });
   for (const [root, q] of openingSets) if (q > 0) inventory.push({ itemCode: root, onHandQty: q });
@@ -228,6 +268,11 @@ export function applyBundles(input: MrpInput): MrpInput {
   for (const d of defs) policies.push(bundlePolicy(d, partPol, supBy.get(d.supplierCode)!));
 
   return { ...input, forecast, openPurchases, policies, inventory };
+}
+
+/** Shell parts of a set (Louis 2026-12-29 15:04 UTC): every QPAD and every Cover (mattress or foundation) — the same shell. */
+export function shellParts(components: BundleDef["components"]): BundleDef["components"] {
+  return components.filter((c) => /Q-?PAD|COVER/i.test(c.itemCode));
 }
 
 /** Representative part of a set (Louis 2026-12-29): QPAD if present, else the (mattress or foundation) Cover;
