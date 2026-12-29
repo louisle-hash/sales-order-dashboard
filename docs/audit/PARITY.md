@@ -1047,11 +1047,21 @@ U166 (phần còn lại), U176, U177 đã sửa (`cache4.js`, `u16.js`). Không 
 
 | Mã | Mức | Nội dung | Trạng thái |
 |---|---|---|---|
-| U178 | P1 | Sửa một ô PO xong thì bảng nhảy về đầu (khung cuộn được vẽ lại), phải cuộn lại để sửa dòng tiếp theo | MỞ |
-| U179 | P1 | Dòng nhóm và dòng tổng: ô ghim gộp 3 cột rộng 360–420 px trong khi cột ghim chỉ 200–260 px, nên khi cuộn ngang che mất tổng của khoảng 2 tháng; ở 390 px không xem được tổng tháng nào | MỞ |
-| U180 | P2 | Lọc nhóm hàng ở chế độ NCC: "Mã cần đặt" theo nhóm nhưng giá trị, thể tích, tổng và Excel vẫn là cả NCC, còn ghi chú nói Excel lấy đúng số đang hiển thị | MỞ |
-| U181 | P2 | 390 px: cột ghim chiếm 200/337 px (bảng MRP dùng 110), phần đầu cao 408 px, ô "Tháng" bị cắt | MỞ |
-| U182 | P2 | Excel nhóm không phân biệt tháng nào là PO cam kết, tháng nào là forecast; tên file mất dấu thành `PO-nhom-Ch_a_c_nh_m` | MỞ |
+| U178 | P1 | Sửa một ô PO xong thì bảng nhảy về đầu (khung cuộn được vẽ lại), phải cuộn lại để sửa dòng tiếp theo | ĐÃ SỬA (a9256ea) |
+| U179 | P1 | Dòng nhóm và dòng tổng: ô ghim gộp 3 cột rộng 360–420 px trong khi cột ghim chỉ 200–260 px, nên khi cuộn ngang che mất tổng của khoảng 2 tháng; ở 390 px không xem được tổng tháng nào | ĐÃ SỬA (a9256ea) |
+| U180 | P2 | Lọc nhóm hàng ở chế độ NCC: "Mã cần đặt" theo nhóm nhưng giá trị, thể tích, tổng và Excel vẫn là cả NCC, còn ghi chú nói Excel lấy đúng số đang hiển thị | ĐÃ SỬA (a9256ea) |
+| U181 | P2 | 390 px: cột ghim chiếm 200/337 px (bảng MRP dùng 110), phần đầu cao 408 px, ô "Tháng" bị cắt | ĐÃ SỬA (a9256ea), nhãn NCC xem U185 |
+| U182 | P2 | Excel nhóm không phân biệt tháng nào là PO cam kết, tháng nào là forecast; tên file mất dấu thành `PO-nhom-Ch_a_c_nh_m` | ĐÃ SỬA (a9256ea), nhưng gây ra U183 |
+
+### Lần 78: bản `a9256ea` (sửa U178–U182)
+
+Số trên màn hình vẫn đúng ở mọi nhóm và mọi bề rộng; tên file giữ dấu tiếng Việt.
+
+| Mã | Mức | Nội dung | Trạng thái |
+|---|---|---|---|
+| U183 | P1 | Excel nhóm: ô PO được ghi thành chữ (`162 *`), nên hàm SUM và PivotTable bỏ qua toàn bộ số PO, tổng bị thiếu | MỞ |
+| U184 | P2 | Đổi nhóm hàng hoặc NCC vẫn giữ vị trí cuộn cũ, nên mở nhóm mới ở giữa bảng: khóa so sánh được tính sau khi lựa chọn đã đổi | MỞ |
+| U185 | P2 | 390 px: ở dòng NCC, tên bị ép thành từng mẩu chữ và nhãn hạn đặt lấn 11–36 px ra ngoài cột ghim | MỞ |
 
 ## 8. Chưa kiểm tra được
 
