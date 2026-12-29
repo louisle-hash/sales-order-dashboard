@@ -996,7 +996,7 @@ async function onChange(e) {
       await rest(`supplier_order_plan_line?id=eq.${encodeURIComponent(el.dataset.line)}`, { method: "PATCH", body: { final_qty: v, updated_at: new Date().toISOString() }, headers: { Prefer: "return=minimal" } });
       let l = null; for (const q of D().plans) { l = (q.lines || []).find((x) => String(x.id) === el.dataset.line); if (l) break; } /* the group view edits lines of any supplier */ if (l) { l.final_qty = v; S.keepRows.add(String(l.item_id)); }
       S.rev++; try { writeStored("plan", "", S.data); } catch { /* memory only */ } /* U171: the browser copy never shows a qty older than what was saved */
-      S.poQDirty = false; toast("Đã lưu số lượng PO."); const nx = document.activeElement?.dataset?.line; route(); if (nx) { const n = $("view")?.querySelector(`.po-in[data-line="${CSS.escape(nx)}"]`); if (n) { n.focus(); try { n.select(); } catch { /* ignore */ } } }
+      S.poQDirty = false; toast("Đã lưu số lượng PO."); route();
     }
     if (el.dataset.omode) {
       const mode = el.checked ? "bundle" : "component", s = D().suppliers.find((x) => x.id === el.dataset.omode);
@@ -1062,6 +1062,7 @@ document.addEventListener("mousemove", (e) => {
 /* ------------------------------------------------------------------ mounted inside the React app (web/src/screens/plan/PlanPage.tsx) */
 let ROUTE = "tong-quan", HOST = null;
 function route() {
+  { const a = document.activeElement, v = HOST && HOST.querySelector("#view"); if (a && a.classList && a.classList.contains("po-in") && v && v.contains(a)) { S.poQDirty = true; return; } } /* U193: never redraw under a PO cell being typed in; redraw on leaving the PO cells */
   const r = TITLES[ROUTE] ? ROUTE : "tong-quan";
   const v = $("view");
   if (!v) return;

@@ -260,3 +260,13 @@
 .plan-module .po-card .mrp-grid-table>thead>tr>th:first-child,.plan-module .po-card .mrp-grid-table>tbody>tr.mg-row>td.mg-item{width:100px!important;min-width:100px!important;max-width:100px!important}
 .plan-module .po-card .mrp-grid-table>thead>tr>th:nth-child(2),.plan-module .po-card .mrp-grid-table>tbody>tr.mg-row>td.mg-label{left:99px!important;width:66px!important;min-width:66px!important;max-width:66px!important;white-space:normal}
 .plan-module .po-card .mg-toolbar .demand-search{width:100%;min-width:0}}
+/* U194/U195 */
+.plan-module .po-card .mrp-grid-table>thead>tr>th{z-index:5}
+.plan-module .po-card .mrp-grid-table>thead>tr>th:nth-child(2){z-index:8}
+.plan-module .po-card .mrp-grid-table>thead>tr>th:first-child{z-index:9}
+.plan-module .po-card td.mg-item .mg-itembox strong,.plan-module .po-card td.mg-item .mg-itembox small{overflow-wrap:anywhere}
+.plan-module .po-card .mg-toolbar .demand-search{min-width:150px;width:150px}
+.plan-module .po-card .po-supsel select{max-width:180px}
+.plan-module .po-card .mg-toolbar .secondary,.plan-module .po-card .mg-toolbar .primary{padding:0 8px}
+.plan-module .po-card .mg-toolbar .mg-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.plan-module .po-card .mg-toolbar .mrp-check{white-space:nowrap}
