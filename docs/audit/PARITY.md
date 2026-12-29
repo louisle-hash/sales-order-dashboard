@@ -1071,6 +1071,20 @@ Số trên màn hình vẫn đúng ở mọi nhóm và mọi bề rộng; tên f
 
 Không còn lỗi P1/P2 nào mở (U49 là giới hạn đã biết).
 
+### Lần 80: bản `1d1769b` (màn Purchase Order dùng chung kiểu bảng với MRP)
+
+Đạt: số đặt, kỳ trước, tổng dòng và tổng tháng khớp kế hoạch ở cả hai cách xem, 3 bề rộng, VI và EN; Excel NCC và Excel nhóm khớp; ô PO lưu đúng dòng kèm `updated_at`; vị trí cuộn giữ sau khi sửa; số linh kiện của bộ đúng; nút Chốt / Mở lại / Đã gửi gọi đúng hàm (dữ liệu giả lập); con trỏ ô tìm kiếm giữ đúng chỗ.
+
+| Mã | Mức | Nội dung | Trạng thái |
+|---|---|---|---|
+| U186 | P1 | Mở linh kiện của bộ rồi cuộn: hàng tháng của bảng con dính lên đầu và che hàng tháng chính. Hai hàng lệch nhau 139 px (hơn 1 cột), nên số đặt bị đọc nhầm sang tháng khác | MỞ |
+| U187 | P1 | Gõ tìm kiếm rồi bấm vào ô PO trong vòng 250 ms: bảng vẽ lại giữa lúc đang gõ, gõ 1250 nhưng lưu 1 và vẫn báo đã lưu. Hiếm gặp nhưng làm sai số PO | MỞ |
+| U188 | P1 | Nút "Đánh dấu đã gửi NCC" nay ghi "Đã gửi NCC", đọc như nhãn trạng thái; bấm một lần là khóa kế hoạch, không hỏi lại và không mở lại được | MỞ |
+| U189 | P2 | Ô tìm kiếm bị thay mới khi đang gõ dấu tiếng Việt (IME composition), có thể mất dấu | MỞ |
+| U190 | P2 | Đang tìm kiếm thì dòng "Tổng" vẫn là cả NCC mà không ghi chú (lọc nhóm thì có) | MỞ |
+| U191 | P2 | Sửa ô PO rồi nhấn Tab: mất con trỏ, không sang được ô PO kế tiếp | MỞ |
+| U192 | P2 | 390 px: hai cột ghim chiếm 202/364 px, chỉ thấy chưa đến 2 tháng, và hở khe giữa hai cột; 1440 px VI: thanh công cụ vẫn 2 dòng | MỞ |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
