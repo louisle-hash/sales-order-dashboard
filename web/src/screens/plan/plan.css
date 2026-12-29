@@ -188,37 +188,60 @@
 /* U166: tables are nowrap; the name column (first) may wrap so it never spills into the next column */
 .plan-module td:first-child:not(.num){white-space:normal;max-width:260px}
 .plan-module .pol-table td:nth-child(2){white-space:normal;max-width:220px;overflow-wrap:anywhere}
-/* Louis 2026-12-29: PO table styled like the MRP grid: grouped rows, sticky header and item column, view-by toggle */
-.plan-module .po-by{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;align-self:flex-end;height:32px}
-.plan-module .po-by button{border:0;background:#fff;padding:0 12px;font:inherit;font-size:11px;font-weight:600;color:#486581;cursor:pointer;min-height:0}
-.plan-module .po-by button+button{border-left:1px solid var(--line)}
-.plan-module .po-by button.on{background:var(--blue,#163e6c);color:#fff}
-.plan-module .po-grpf{min-width:180px}.plan-module .po-grpf select{max-width:240px}
-.plan-module .po-grid{max-height:calc(100vh - 260px);overflow:auto;border:1px solid var(--line);border-radius:8px}
-.plan-module .po-grid table{border-collapse:separate;border-spacing:0}
-.plan-module .po-grid thead th{position:sticky;top:0;z-index:3;background:#f4f7fa;border-bottom:1px solid #d8e0e8}
-.plan-module .po-grid thead th:first-child{left:0;z-index:4}
-.plan-module .po-grid tbody td:first-child{position:sticky;left:0;z-index:1;background:#fff;min-width:200px;max-width:260px;white-space:normal;box-shadow:1px 0 0 #edf1f4}
-.plan-module .po-grid td{border-bottom:1px solid #edf1f4}
-.plan-module .po-grid .po-code{display:inline;font-weight:700;color:#102a43}
-.plan-module .po-grid .po-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#627d98;font-size:10px;line-height:1.3;margin-top:2px;white-space:normal}
-.plan-module .po-grid tr.po-grp td{background:#eef4fa;border-top:1px solid #c9d6e2;border-bottom:1px solid #c9d6e2;font-weight:700;color:#163e6c}
-.plan-module .po-grid tr.po-grp td:first-child{background:#eef4fa;z-index:2}
-.plan-module .po-grid .po-stick{display:inline-flex;align-items:baseline;gap:8px;position:sticky;left:10px}
-.plan-module .po-grid .po-stick small{font-weight:500;color:#627d98;font-size:10px}
-.plan-module .po-grid tbody tr:not(.po-grp):not(.tot):hover td{background:#f8fbfd}
-.plan-module .po-grid tbody tr:not(.po-grp):not(.tot):hover td:first-child{background:#f8fbfd}
-.plan-module .po-filter-note{color:#b45309;font-weight:600}
-/* U181: phones: slimmer pinned item column and a compact bar */
-@media (max-width:600px){
-  .plan-module .po-grid tbody td:first-child,.plan-module .po-grid thead th:first-child{min-width:110px;max-width:130px}
-  .plan-module .po-bar{padding:8px 10px}
-  .plan-module .po-bar-top{gap:8px}
-  .plan-module .po-sup{min-width:0;flex:1 1 100%}.plan-module .po-sup select{max-width:none;width:100%}
-  .plan-module .po-title b{font-size:13px}
-  .plan-module .po-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .plan-module .po-kpis div{padding:0 8px;border-left:0}
-  .plan-module .po-kpis b{white-space:normal;font-size:12px}
-}
-/* U185: phones: group header label stacks (name, then the small line) inside the pinned column */
-@media (max-width:600px){.plan-module .po-grid .po-stick{flex-direction:column;align-items:flex-start;gap:2px;max-width:120px}.plan-module .po-grid .po-stick b{overflow-wrap:anywhere}.plan-module .po-grid .po-stick small{white-space:normal}.plan-module .po-grid .po-stick .pill{white-space:normal;max-width:110px}}
+/* Louis 2026-12-29 14:09: Purchase Order = the MRP grid (app.css .demand-table-card/.mrp-card/.mrp-grid-table).
+   The plan module's own table look (light header, 10px padding, uppercase) is switched off inside it. */
+.plan-module .po-card{margin-bottom:12px}
+.plan-module .po-card table{white-space:normal}
+.plan-module .po-card .mrp-grid-table th{position:sticky;top:0;padding:7px 4px;background:#143753;color:#fff;text-transform:none;letter-spacing:0;font-size:10px;font-weight:700;text-align:center;border-right:1px solid #456681;border-bottom:1px solid #456681;white-space:nowrap}
+.plan-module .po-card .mrp-grid-table th:first-child,.plan-module .po-card .mrp-grid-table th:nth-child(2){text-align:left}
+.plan-module .po-card .mrp-grid-table th small{display:block;margin-top:2px;color:#c6d5df;font-size:10px;font-weight:500}
+.plan-module .po-card .mrp-grid-table th.po-firm-h{background:#8a5a00;box-shadow:inset 0 -3px 0 #f59e0b}
+.plan-module .po-card .mrp-grid-table td{padding:6px 4px;border-right:1px solid #dce5ec;border-bottom:1px solid #dce5ec;color:#31516b}
+.plan-module .po-card tbody tr:hover{background:transparent}
+.plan-module .po-card .mrp-grid-table tbody tr.mg-row:hover>td:not(.mg-item):not(.mg-label):not(.mg-order){background:#f5f9fc}
+.plan-module .po-card .demand-table-scroll{max-height:calc(100vh - 250px)}
+.plan-module .po-card .po-meta{color:#829ab1 !important}
+/* order cell: blue like MRP "Cần đặt"; the PO-month input sits inside it */
+.plan-module .po-card .po-in{width:64px;height:24px;border:1px solid rgba(255,255,255,.55);border-radius:5px;background:rgba(255,255,255,.14);color:inherit;font:inherit;font-weight:800;text-align:center;padding:0 4px}
+.plan-module .po-card td:not(.mg-order) .po-in{border-color:#c9d6e2;background:#fff;color:#102a43}
+.plan-module .po-card .po-in:focus{outline:2px solid #f59e0b;outline-offset:1px;background:#fff;color:#102a43}
+.plan-module .po-card td.po-bad .po-in{border-color:#fca5a5;box-shadow:0 0 0 2px #fecaca}
+.plan-module .po-card .po-sub{display:block;font-size:10px;font-weight:600;line-height:1.2;margin-top:2px;opacity:.85}
+.plan-module .po-card .po-sub.up{color:#0f766e}.plan-module .po-card .po-sub.down{color:#b42318}
+.plan-module .po-card td.mg-order .po-sub{color:#e0ecf7}
+.plan-module .po-card td.po-prev{color:#829ab1}
+.plan-module .po-card tr.mg-prev>td.mg-label{color:#829ab1}
+.plan-module .po-card tr.po-tot>td{background:#f8fafc;font-weight:700;color:#102a43}
+.plan-module .po-card tr.po-tot>td.mg-item{background:#eef4fa}
+/* KPI strip under the toolbar: one quiet line */
+.plan-module .po-kpis-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:6px 12px;border-bottom:1px solid #e0e7ed;background:#fbfcfd}
+.plan-module .pok{display:inline-flex;align-items:baseline;gap:6px}
+.plan-module .pok small{font-size:10px;color:#627d98;font-weight:600}
+.plan-module .pok b{font-size:11px;color:#102a43;font-variant-numeric:tabular-nums}
+.plan-module .pok.bad b{color:#b42318}.plan-module .pok.warn b{color:#b45309}
+.plan-module .po-filter-note{color:#b45309;font-weight:600;font-size:10px}
+.plan-module .po-hidden{color:#829ab1;font-size:10px}
+.plan-module .po-note{margin:0;padding:8px 12px;border-top:1px solid #e0e7ed}
+.plan-module .po-card .mg-toolbar .pill{height:22px}
+.plan-module .po-card .mg-toolbar .secondary,.plan-module .po-card .mg-toolbar .primary{min-height:28px;height:28px;padding:0 10px;font-size:11px}
+.plan-module .po-card .mg-toolbar select{max-width:220px}
+.plan-module .po-card .po-supsel select{max-width:260px}
+/* set parts detail (like the MRP pegging table) */
+.plan-module .po-parts{padding:8px 12px 10px 24px;background:#f8fafc}
+.plan-module .po-parts table{width:auto;border-collapse:collapse;font-size:10px}
+.plan-module .po-parts th{position:static;background:#e7f0f6;color:#173f6b;text-transform:none;letter-spacing:0;padding:4px 8px;font-size:10px}
+.plan-module .po-parts td{padding:3px 8px;border-bottom:1px solid #e5ebf0;text-align:right}
+.plan-module .po-parts td:first-child{text-align:left}
+@media (max-width:600px){.plan-module .po-card .mg-toolbar select,.plan-module .po-card .po-supsel select{max-width:100%;flex:1 1 140px}.plan-module .po-kpis-line{gap:4px 12px}}
+.plan-module .pok{border:0;padding:0;background:none;border-radius:0;box-shadow:none;min-width:0}
+/* fixed pinned columns, as in the MRP grid (item 190 / row 120) */
+.plan-module .po-card .mrp-grid-table thead th:first-child{width:190px;min-width:190px;max-width:190px}
+.plan-module .po-card .mrp-grid-table thead th:nth-child(2){width:120px;min-width:120px;max-width:120px;position:sticky;left:190px;z-index:8}
+.plan-module .po-card .mrp-grid-table thead th:first-child{position:sticky;left:0;z-index:9}
+.plan-module .po-card .mrp-grid-table tbody tr.mg-row>td.mg-label{width:120px;min-width:120px;max-width:120px}
+.plan-module .po-card .mrp-grid-table{min-width:0}
+.plan-module .po-card .mg-toolbar #poBy{max-width:118px}
+.plan-module .po-card .po-supsel select{max-width:230px}
+.plan-module .po-card #poSupGrp,.plan-module .po-card #poGrp{max-width:170px}
+@media (max-width:600px){.plan-module .po-card .mrp-grid-table thead th:first-child{width:110px;min-width:110px;max-width:110px}.plan-module .po-card .mrp-grid-table thead th:nth-child(2){left:110px;width:92px;min-width:92px;max-width:92px}.plan-module .po-card .mrp-grid-table tbody tr.mg-row>td.mg-label{width:92px;min-width:92px;max-width:92px}}
+.plan-module .po-card .mrp-grid-table{width:max-content;min-width:100%}.plan-module .po-card .mrp-grid-table thead th:not(:first-child):not(:nth-child(2)){min-width:86px}
