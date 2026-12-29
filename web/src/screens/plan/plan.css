@@ -270,3 +270,11 @@
 .plan-module .po-card .mg-toolbar .secondary,.plan-module .po-card .mg-toolbar .primary{padding:0 8px}
 .plan-module .po-card .mg-toolbar .mg-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
 .plan-module .po-card .mg-toolbar .mrp-check{white-space:nowrap}
+.plan-module .po-card .po-in.po-unsaved{border-color:#dc2626!important;box-shadow:0 0 0 2px #fecaca;background:#fff5f5!important;color:#b42318!important}
+/* U195 rest */
+.plan-module .po-card td.mg-item .mg-itembox{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box}
+.plan-module .po-card .mg-toolbar .mg-title{max-width:160px}
+.plan-module .po-card .po-supsel select{max-width:160px}
+.plan-module .po-card #poSupGrp,.plan-module .po-card #poGrp{max-width:118px}
+.plan-module .po-card .mg-toolbar .demand-search{min-width:130px;width:130px}
+.plan-module .po-card .mg-toolbar #poBy{max-width:104px}

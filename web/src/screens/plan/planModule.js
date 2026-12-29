@@ -913,6 +913,12 @@ function missingPanel() {
 }
 
 /* ------------------------------------------------------------------ events */
+/** U196/U198: wait for PO cell saves still in flight; false when one failed. */
+async function poFlush() {
+  const ps = [...(S.poSaves?.values() || [])]; if (!ps.length) return true;
+  const r = await Promise.allSettled(ps); if (r.every((x) => x.status === "fulfilled")) return true;
+  toast(V("Có ô PO chưa lưu được. Kiểm tra lại số trước khi tiếp tục.", "A PO cell was not saved. Check it before going on.")); return false;
+}
 async function onClick(e) {
   const t = e.target.closest("button,[data-item],a[data-sup],a[data-jump]"); if (!t) return;
   if (t.dataset.sup) { S.sup = t.dataset.sup; return; }
@@ -937,10 +943,14 @@ async function onClick(e) {
       return;
     }
     if (t.id === "impWrite") { await importWrite(); return; }
+    if (t.id === "lock" && !(await poFlush())) return;
     if (t.id === "lock") { await guarded(t, () => rpc("lock_supplier_order_plan", { p_plan_id: plan().id })); toast("Đã chốt kế hoạch."); await loadAll(); }
     if (t.id === "unlock") { await guarded(t, () => rpc("unlock_supplier_order_plan", { p_plan_id: plan().id })); toast("Đã mở lại kế hoạch."); await loadAll(); }
+    if (t.id === "sent" && !(await poFlush())) return;
     if (t.id === "sent") { if (!confirm(V(`Đánh dấu kế hoạch của ${plan().supplier?.supplier_name || "NCC"} là ĐÃ GỬI NCC? Sau bước này kế hoạch bị khoá hẳn, không mở lại được.`, `Mark the plan of ${plan().supplier?.supplier_name || "this supplier"} as SENT? The plan is then locked for good and cannot be reopened.`))) return; await guarded(t, () => rpc("mark_supplier_order_plan_sent", { p_plan_id: plan().id })); toast("Đã đánh dấu gửi NCC. Kế hoạch được khoá."); await loadAll(); }
+    if (t.id === "xl" && !(await poFlush())) return;
     if (t.id === "xl") await guarded(t, () => exportXlsx(plan()));
+    if (t.id === "xlGrp" && !(await poFlush())) return;
     if (t.id === "xlGrp") await guarded(t, () => exportGroupXlsx());
     if (t.id === "runBtn") {
       const d = $("f-run").value || todayLocal();
@@ -992,9 +1002,19 @@ async function onChange(e) {
   if (el.id === "ltOnlyMissing") { S.ltOnlyMissing = el.checked; route(); return; }
     if (el.id === "fcSearch") { S.fcSearch = el.value; route(); return; }
     if (el.dataset.line) {
-      const v = Math.max(0, Math.round(Number(el.value) || 0));
-      await rest(`supplier_order_plan_line?id=eq.${encodeURIComponent(el.dataset.line)}`, { method: "PATCH", body: { final_qty: v, updated_at: new Date().toISOString() }, headers: { Prefer: "return=minimal" } });
-      let l = null; for (const q of D().plans) { l = (q.lines || []).find((x) => String(x.id) === el.dataset.line); if (l) break; } /* the group view edits lines of any supplier */ if (l) { l.final_qty = v; S.keepRows.add(String(l.item_id)); }
+      const v = Math.max(0, Math.round(Number(el.value) || 0)), id = el.dataset.line;
+      let l = null; for (const q of D().plans) { l = (q.lines || []).find((x) => String(x.id) === id); if (l) break; } /* the group view edits lines of any supplier */
+      const pr = rest(`supplier_order_plan_line?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", body: { final_qty: v, updated_at: new Date().toISOString() }, headers: { Prefer: "return=minimal" } });
+      S.poSaves = S.poSaves || new Map(); S.poSaves.set(id, pr); /* U196/U198: Excel, Chốt and Gửi wait for this */
+      try { await pr; } catch (err) {
+        if (S.poSaves.get(id) === pr) S.poSaves.delete(id);
+        const old = l ? qtyOf(l) : 0; /* U197: put the saved number back and say so */
+        const cur = $("view")?.querySelector(`.po-in[data-line="${CSS.escape(id)}"]`) || el;
+        cur.value = String(old); cur.classList.add("po-unsaved"); cur.title = V(`Chưa lưu được (${friendly(err)}). Đã trả về số đã lưu: ${n0(old)}. Nhập lại để thử lại.`, `Not saved (${friendly(err)}). Back to the saved number ${n0(old)}. Type again to retry.`);
+        toast(V(`Chưa lưu được số PO, đã trả về ${n0(old)}. ${friendly(err)}`, `PO quantity not saved, back to ${n0(old)}. ${friendly(err)}`)); return;
+      }
+      if (S.poSaves.get(id) === pr) S.poSaves.delete(id);
+      if (l) { l.final_qty = v; S.keepRows.add(String(l.item_id)); }
       S.rev++; try { writeStored("plan", "", S.data); } catch { /* memory only */ } /* U171: the browser copy never shows a qty older than what was saved */
       S.poQDirty = false; toast("Đã lưu số lượng PO."); route();
     }
@@ -1148,7 +1168,7 @@ export function mountPlan(host, id) {
     v.addEventListener("compositionend", (e) => { if (e.target.id !== "poQ") return; S.poQ = e.target.value; clearTimeout(S.poQt); S.poQt = setTimeout(poQRun, 250); }); /* U189: Vietnamese IME */
     v.addEventListener("focusin", (e) => { if (e.target.classList?.contains("po-in") && S.poQt) { clearTimeout(S.poQt); S.poQt = 0; S.poQDirty = true; } });
     v.addEventListener("focusout", (e) => { if (!S.poQDirty || !e.target.classList?.contains("po-in")) return; setTimeout(() => { const a = document.activeElement; if (S.poQDirty && !(a && a.classList?.contains("po-in"))) { S.poQDirty = false; route(); } }, 400); });
-    v.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset && e.target.dataset.item) e.target.click(); });
+    v.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset && e.target.dataset.item) e.target.click(); if (e.key === "Enter" && e.target.classList?.contains("po-in")) { e.preventDefault(); const all = [...$("view").querySelectorAll(".po-in")], i = all.indexOf(e.target); e.target.blur(); if (all[i + 1]) all[i + 1].focus(); } }); /* U199: Enter saves and moves on */
   }
   const sess = readSession();
   if (!S.session || !sess || S.session.user.id !== sess.user.id) { S.session = sess; S.profile = null; S.data = null; }
