@@ -2222,5 +2222,7 @@
 "^(.+?)\\ mã$",
 "$1 items"
 ]
-]
+],
+"Tự chọn kỳ mới nhất; giữ mọi location trong file, MRP chỉ cộng các kho được duyệt (WC-Stock, WC-Receiving, WC-Material, MNX-Stock).": "Picks the latest period; keeps every location in the file, MRP adds only the counted ones (WC-Stock, WC-Receiving, WC-Material, MNX-Stock).",
+"Location ngoài phạm vi MRP": "Locations outside MRP"
 }

@@ -23,7 +23,7 @@ export interface FlowData {
   runId: string; runDate: string; runStatus: string; versionName: string; months: string[]; firstFrac: number;
   fg: FgRow[]; mats: MatRow[]; noBom: FgRow[];
   plannedItems: number; plannedSuppliers: number; alerts: number;
-  /** inputs changed after the run (U137): "bom" | "route" | "stock" */
+  /** inputs changed after the run (U137): "bom" | "route" | "stock" | "settings" */
   stale: string[];
   recs: MrpRec[];
   /** Havas BTP set mattress → its set parts (qty per mattress) */
@@ -32,7 +32,7 @@ export interface FlowData {
 const n = (v: unknown) => Number(v) || 0;
 const ym = (d: unknown) => String(d || "").slice(0, 7);
 /* Louis 2026-12-28: cached across screens and app restarts; reloaded only when one of these markers changed. */
-const FLOW_DEPS = ["bom_header", "mrp_run", "mrp_alert", "inventory_import_id", "bom_imports", "bom_mrp_selections", "production_route", "production_route_item", "suppliers", "supplier_item_policy", "part_group_default_supplier", "part_master_imports", "item_master_n"];
+const FLOW_DEPS = ["bom_header", "mrp_run", "mrp_alert", "inventory_import_id", "bom_imports", "bom_mrp_selections", "production_route", "production_route_item", "suppliers", "supplier_item_policy", "part_group_default_supplier", "part_master_imports", "item_master_n", "planning_settings"];
 export const peekFlow = () => peekCached<FlowData | null>(`flow|${new Date().toLocaleDateString("sv")}`);
 export const storedFlow = () => storedCached<FlowData | null>(`flow|${new Date().toLocaleDateString("sv")}`);
 export function loadFlow(force = false): Promise<FlowData | null> { return cachedLoad(`flow|${new Date().toLocaleDateString("sv")}`, FLOW_DEPS, loadFlowRaw, { force }); }
@@ -52,16 +52,17 @@ async function loadFlowRaw({ soft }: LoadCtx): Promise<FlowData | null> {
     restAll<any>("v_part_production_route?select=normalized_part_number,collection,route&order=normalized_part_number.asc"),
     rest<any[]>(`mrp_alert?select=id&mrp_run_id=eq.${run.id}&is_resolved=eq.false&limit=5000`).then((r) => r.length).catch(soft(0)),
     Promise.all([latest("bom_imports", "imported_at"), latest("bom_mrp_selections", "updated_at"), latest("production_route", "updated_at"), latest("production_route_item", "updated_at"),
-      rest<any[]>("v_latest_inventory_import?select=id,imported_at&limit=1").then((r) => r[0]).catch(soft(null))]),
+      rest<any[]>("v_latest_inventory_import?select=id,imported_at&limit=1").then((r) => r[0]).catch(soft(null)), latest("planning_settings", "updated_at")]),
     rest<any[]>("suppliers?select=id,supplier_code,supplier_name,short_name,lead_time_days&limit=2000").catch(soft([])),
   ]);
   // U137: the MPS / demand steps use today's BOM, routes and stock with the run's forecast; say so when those changed after the run.
   const runAt = Date.parse(run.started_at || run.created_at || "") || 0, after = (t: string) => !!t && Date.parse(t) > runAt;
-  const [bomAt, selAt, rAt, riAt, invNow] = changed;
+  const [bomAt, selAt, rAt, riAt, invNow, setAt] = changed;
   const stale: string[] = [];
   if (after(bomAt) || after(selAt)) stale.push("bom");
   if (after(rAt) || after(riAt)) stale.push("route");
   if (invNow && ((run.inventory_import_id && invNow.id !== run.inventory_import_id) || (!run.inventory_import_id && after(invNow.imported_at)))) stale.push("stock");
+  if (after(setAt)) stale.push("settings"); /* U202: e.g. the counted stock locations */
   const withSupplier = new Set<string>(months.filter((m) => m.supplier_id).map((m) => m.item_id));
   const runDate = String(run.run_date || "").slice(0, 10), runMonth = ym(runDate);
   const H = [...new Set<string>(months.map((m) => ym(m.month)))].filter((m) => m >= runMonth).sort();

@@ -280,3 +280,8 @@
 .plan-module .po-card .mg-toolbar #poBy{max-width:104px}
 .plan-module .po-card .mg-toolbar .mg-gap{flex:1 1 0;min-width:0;margin:0}
 .plan-module .po-card .mg-toolbar .demand-search{min-width:120px;width:120px}
+/* U203: EN text is longer */
+.plan-module .po-card .mg-toolbar .pill{padding:0 7px}
+.plan-module .po-card .mg-toolbar #poBy{max-width:96px}
+.plan-module .po-card .po-supsel select{max-width:150px}
+.plan-module .po-card .mg-toolbar .mrp-check{font-size:10px}
