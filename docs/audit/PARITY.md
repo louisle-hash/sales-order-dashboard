@@ -1148,6 +1148,20 @@ Không còn lỗi P1. U49 là giới hạn đã biết.
 | U207 | P2 | Nhãn "Cần chạy lại" trên bảng MRP thiếu tên "cài đặt MRP" trong chú thích (`MrpGrid.tsx`) | MỞ |
 | U208 | P2 | EN: các câu cảnh báo mới của bộ Havas chưa có trong `ALERT_EN` | MỞ |
 
+### Lần 86: bản `5d76383` (màn Đặt BTP Havas theo cách B) và engine 0.11.1 (`5e98303`)
+
+Thử bằng `packing.plan` tự tạo, đủ 6 mức cảnh báo; VI, EN, 1280 px, 390 px. Chưa có lần chạy MRP thật.
+
+- 10 dòng của mỗi bộ, tên đầy đủ, đúng với dữ liệu; "Số cần đặt" nằm đúng tháng phải đặt, viền cam đúng ô PO kỳ này; ô chọn dòng lưu riêng. Khung bên trái đủ mức cảnh báo, số tháng bán hết, MOQ, số cần đặt, tháng hàng về. Không tràn trang, chữ nhỏ nhất 10 px.
+- Engine 0.11.1: chạy lại 3.000 tình huống của lần 85, kết quả không đổi (U204–U206 vẫn mở).
+
+| Mã | Mức | Lỗi | Trạng thái |
+|---|---|---|---|
+| U209 | P1 | QPAD và Cover được gộp chỉ khi cả hai nằm trong cùng BOM. Dữ liệu thật: 0 bộ có cả hai, nên quy tắc không có tác dụng. ARIA PLUSH 12" KING chỉ có QPAD trong BOM, tồn và PO của Cover cùng tên vẫn không được tính | MỞ |
+| U210 | P1 | "Bán thực tế" tháng đang chạy luôn là 0 và "Chênh lệch" luôn bằng âm forecast: `v_mrp_sales_monthly` chỉ có các tháng đã trọn. Forecast tháng đó lại chỉ là phần còn lại của tháng, nên hai số không so được | MỞ |
+| U211 | P2 | EN: câu cảnh báo của bộ vẫn là tiếng Việt (cùng nguồn với U208) | MỞ |
+| U212 | P2 | 1440 px VI: thanh công cụ của tab Đặt BTP Havas xuống 2 dòng khi có nhãn "Cần chạy lại"; 390 px: nhãn "Đặt hàng - cần duyệt" 2 dòng bị tràn khỏi khung | MỞ |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
