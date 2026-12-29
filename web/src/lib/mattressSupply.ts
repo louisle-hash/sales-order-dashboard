@@ -94,19 +94,23 @@ async function loadRaw({ soft }: LoadCtx): Promise<MattressData | null> {
     const status: Status = total <= 0 ? "none" : first >= 0 && first <= lastLocked ? "short" : (first < 0 ? H.length - 1 > lastLocked + excessMonths : first > lastLocked + excessMonths + 1) ? "excess" : "ok";
     return { status, firstShort: first >= 0 ? H[first] : null, coverTo: first < 0 ? H[H.length - 1] || null : first > 0 ? H[first - 1] : null, avg: H.length ? total / H.length : 0 };
   };
+  const idByUpper = new Map<string, string>(items.map((i) => [String(i.item_code).toUpperCase(), i.id]));
+  const twinId = (code: string) => { const t = /^Q-?PAD-/i.test(code) ? code.replace(/^Q-?PAD-/i, "Cover-") : /^COVER-/i.test(code) ? code.replace(/^COVER-/i, "QPAD-") : null; return t ? idByUpper.get(t.toUpperCase()) || null : null; };
   const coverCache = new Map<string, Cover | null>();
   const coverOf = (id: string): Cover | null => {
     if (coverCache.has(id)) return coverCache.get(id)!;
     const it = item.get(id);
     if (!it) { coverCache.set(id, null); return null; }
-    const pos = posOf.get(it.item_code) || [];
+    /* engine 0.11.3 (Louis 15:04): QPAD-X and Cover-X are the same shell; a set part's twin pools its stock, POs and demand */
+    const tw = setSup.has(id) ? twinId(it.item_code) : null, ids = tw && tw !== id ? [id, tw] : [id];
+    const pos = ids.flatMap((x) => posOf.get(item.get(x)?.item_code) || []);
     const onTheWay = pos.reduce((a, p) => a + p.qty, 0);
-    const stock = stockOf.get(id) || 0;
+    const stock = ids.reduce((a, x) => a + (stockOf.get(x) || 0), 0);
     let c: Cover;
     if (setSup.has(id)) {
       // Set part: demand = Σ mattress forecast (net of FG stock) × qty per mattress; receipts = its own POs by ETA.
       const dem = H.map(() => 0), rec = H.map(() => 0);
-      for (const [r, m] of comps) { const e = m.get(id); const f = fcNet.get(r); if (e && f) f.forEach((q, i) => { dem[i] += q * e.qty; }); }
+      for (const [r, m] of comps) { const e = m.get(id) || (ids[1] ? m.get(ids[1]) : undefined); const f = fcNet.get(r); if (e && f) f.forEach((q, i) => { dem[i] += q * e.qty; }); }
       for (const p of pos) { const i = p.overdue || !p.eta ? 0 : idx.get(ym(p.eta)); if (i != null) rec[i] += p.qty; }
       const s = setSup.get(id);
       const j = judge(stock, rec, dem, lockedByLt(n(s?.lead_time_days)));
