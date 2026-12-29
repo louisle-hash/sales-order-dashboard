@@ -208,3 +208,15 @@
 .plan-module .po-grid .po-stick small{font-weight:500;color:#627d98;font-size:10px}
 .plan-module .po-grid tbody tr:not(.po-grp):not(.tot):hover td{background:#f8fbfd}
 .plan-module .po-grid tbody tr:not(.po-grp):not(.tot):hover td:first-child{background:#f8fbfd}
+.plan-module .po-filter-note{color:#b45309;font-weight:600}
+/* U181: phones: slimmer pinned item column and a compact bar */
+@media (max-width:600px){
+  .plan-module .po-grid tbody td:first-child,.plan-module .po-grid thead th:first-child{min-width:110px;max-width:130px}
+  .plan-module .po-bar{padding:8px 10px}
+  .plan-module .po-bar-top{gap:8px}
+  .plan-module .po-sup{min-width:0;flex:1 1 100%}.plan-module .po-sup select{max-width:none;width:100%}
+  .plan-module .po-title b{font-size:13px}
+  .plan-module .po-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .plan-module .po-kpis div{padding:0 8px;border-left:0}
+  .plan-module .po-kpis b{white-space:normal;font-size:12px}
+}
