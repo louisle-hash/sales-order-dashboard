@@ -1142,11 +1142,11 @@ Không còn lỗi P1. U49 là giới hạn đã biết.
 
 | Mã | Mức | Lỗi | Trạng thái |
 |---|---|---|---|
-| U204 | P1 | Tồn an toàn của bộ cộng bias hai lần: `error_std_dev` đã là RMSE (`forecast.ts`, `backtestForecast`), `mrp.ts` lại tính √(error_std_dev² + bias²). Dữ liệu thật: 2 trên 59 bộ có số quá cao | MỞ |
-| U205 | P1 | PO Cover vượt nhu cầu không vào tồn của bộ: `applyBundles` chỉ đưa hàng về đúng bằng nhu cầu từng tháng. Tồn cuối kỳ và tháng về bị sai, bộ đang dư bị báo "Dưới tồn an toàn" (ví dụ tự tạo: có 150 bộ, bán 10 bộ/tháng, không báo Dư) | MỞ |
-| U206 | P1 | Tồn an toàn không bao giờ kích hoạt đơn: lead time 90 ngày thì tháng đặt đến tháng về là 4 tháng, nên hễ tồn dự kiến ≥ 0 là "đủ hơn 3,5 tháng" và bị chặn. 10.971 tháng dưới tồn an toàn, 0 tháng có đơn. Tồn an toàn chỉ làm tăng số lượng khi đã thiếu. Hai quy tắc trái nhau, cần người dùng chọn | MỞ |
-| U207 | P2 | Nhãn "Cần chạy lại" trên bảng MRP thiếu tên "cài đặt MRP" trong chú thích (`MrpGrid.tsx`) | MỞ |
-| U208 | P2 | EN: các câu cảnh báo mới của bộ Havas chưa có trong `ALERT_EN` | MỞ |
+| U204 | P1 | Tồn an toàn của bộ cộng bias hai lần: `error_std_dev` đã là RMSE (`forecast.ts`, `backtestForecast`), `mrp.ts` lại tính √(error_std_dev² + bias²). Dữ liệu thật: 2 trên 59 bộ có số quá cao | ĐÃ SỬA trong mã (43629f4), chờ deploy 0.11.2 |
+| U205 | P1 | PO Cover vượt nhu cầu không vào tồn của bộ: `applyBundles` chỉ đưa hàng về đúng bằng nhu cầu từng tháng. Tồn cuối kỳ và tháng về bị sai, bộ đang dư bị báo "Dưới tồn an toàn" (ví dụ tự tạo: có 150 bộ, bán 10 bộ/tháng, không báo Dư) | ĐÃ SỬA trong mã (43629f4) khi vỏ chỉ dùng cho một bộ; vỏ dùng chung xem U213 |
+| U206 | P1 | Tồn an toàn không bao giờ kích hoạt đơn: lead time 90 ngày thì tháng đặt đến tháng về là 4 tháng, nên hễ tồn dự kiến ≥ 0 là "đủ hơn 3,5 tháng" và bị chặn. 10.971 tháng dưới tồn an toàn, 0 tháng có đơn. Tồn an toàn chỉ làm tăng số lượng khi đã thiếu. Hai quy tắc trái nhau, cần người dùng chọn | ĐÃ SỬA trong mã (43629f4): tồn dưới mức an toàn thì vẫn đặt |
+| U207 | P2 | Nhãn "Cần chạy lại" trên bảng MRP thiếu tên "cài đặt MRP" trong chú thích (`MrpGrid.tsx`) | ĐÃ SỬA (dfe4940) |
+| U208 | P2 | EN: các câu cảnh báo mới của bộ Havas chưa có trong `ALERT_EN` | ĐÃ SỬA (dfe4940), trừ một câu, xem U211 |
 
 ### Lần 86: bản `5d76383` (màn Đặt BTP Havas theo cách B) và engine 0.11.1 (`5e98303`)
 
@@ -1157,10 +1157,21 @@ Thử bằng `packing.plan` tự tạo, đủ 6 mức cảnh báo; VI, EN, 1280 
 
 | Mã | Mức | Lỗi | Trạng thái |
 |---|---|---|---|
-| U209 | P1 | QPAD và Cover được gộp chỉ khi cả hai nằm trong cùng BOM. Dữ liệu thật: 0 bộ có cả hai, nên quy tắc không có tác dụng. ARIA PLUSH 12" KING chỉ có QPAD trong BOM, tồn và PO của Cover cùng tên vẫn không được tính | MỞ |
-| U210 | P1 | "Bán thực tế" tháng đang chạy luôn là 0 và "Chênh lệch" luôn bằng âm forecast: `v_mrp_sales_monthly` chỉ có các tháng đã trọn. Forecast tháng đó lại chỉ là phần còn lại của tháng, nên hai số không so được | MỞ |
-| U211 | P2 | EN: câu cảnh báo của bộ vẫn là tiếng Việt (cùng nguồn với U208) | MỞ |
-| U212 | P2 | 1440 px VI: thanh công cụ của tab Đặt BTP Havas xuống 2 dòng khi có nhãn "Cần chạy lại"; 390 px: nhãn "Đặt hàng - cần duyệt" 2 dòng bị tràn khỏi khung | MỞ |
+| U209 | P1 | QPAD và Cover được gộp chỉ khi cả hai nằm trong cùng BOM. Dữ liệu thật: 0 bộ có cả hai, nên quy tắc không có tác dụng. ARIA PLUSH 12" KING chỉ có QPAD trong BOM, tồn và PO của Cover cùng tên vẫn không được tính | ĐÃ SỬA trong mã (43629f4), chờ deploy 0.11.2 |
+| U210 | P1 | "Bán thực tế" tháng đang chạy luôn là 0 và "Chênh lệch" luôn bằng âm forecast: `v_mrp_sales_monthly` chỉ có các tháng đã trọn. Forecast tháng đó lại chỉ là phần còn lại của tháng, nên hai số không so được | ĐÃ SỬA (dfe4940): tháng đang chạy để trống; phần còn lại xem U215 |
+| U211 | P2 | EN: câu cảnh báo của bộ vẫn là tiếng Việt (cùng nguồn với U208) | CÒN 1 CÂU: "còn đủ bán hơn 3.5 tháng" không dịch vì mẫu chỉ nhận số nguyên |
+| U212 | P2 | 1440 px VI: thanh công cụ của tab Đặt BTP Havas xuống 2 dòng khi có nhãn "Cần chạy lại"; 390 px: nhãn "Đặt hàng - cần duyệt" 2 dòng bị tràn khỏi khung | 390 px ĐÃ SỬA (dfe4940); 1440 px MỞ |
+
+### Lần 87: bản `dfe4940` và engine 0.11.2 (`43629f4`)
+
+- Engine 0.11.2, tính độc lập 2 × 3.000 tình huống (có và không có bias, một nửa có QPAD trong BOM nhưng tồn và PO nằm ở Cover cùng tên): số đặt, tồn an toàn và tồn cuối kỳ khớp hết. 40 test của engine đạt.
+- Khi kiểm tra, `mrp-run` đang chạy vẫn là v14, cập nhật trước commit 0.11.2.
+
+| Mã | Mức | Lỗi | Trạng thái |
+|---|---|---|---|
+| U213 | P1 | Vỏ hoặc Foam Box dùng chung cho nhiều bộ: PO về chỉ được chia theo nhu cầu bán từng tháng, phần dư không nằm trong tồn nên tồn dự kiến về 0, dưới tồn an toàn, và app đặt sớm. Ví dụ tự tạo: cùng số tồn, PO và nhu cầu, bộ riêng đặt lần đầu cho tháng 08/2027, bộ dùng chung đặt ngay cho 04/2027. Dữ liệu thật: ARIA MEDIUM 12" QUEEN (chung Cover với TWIN XL) và các bộ PRESIDENTIAL 2.0 chung Foam Box | MỞ |
+| U214 | P2 | Mức "Dưới tồn an toàn nhưng còn đủ bán" vẫn hiện "chưa đặt" với lý do 3,5 tháng khi tháng về đầu tiên chưa tới kỳ đặt, dù quy tắc đó không còn chặn đơn | MỞ |
+| U215 | P2 | Khi tháng chạy MRP đã kết thúc: "Chênh lệch" lấy bán cả tháng trừ forecast chỉ của những ngày còn lại sau ngày chạy | MỞ |
 
 ## 8. Chưa kiểm tra được
 
