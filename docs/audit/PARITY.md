@@ -1077,13 +1077,23 @@ Không còn lỗi P1/P2 nào mở (U49 là giới hạn đã biết).
 
 | Mã | Mức | Nội dung | Trạng thái |
 |---|---|---|---|
-| U186 | P1 | Mở linh kiện của bộ rồi cuộn: hàng tháng của bảng con dính lên đầu và che hàng tháng chính. Hai hàng lệch nhau 139 px (hơn 1 cột), nên số đặt bị đọc nhầm sang tháng khác | MỞ |
-| U187 | P1 | Gõ tìm kiếm rồi bấm vào ô PO trong vòng 250 ms: bảng vẽ lại giữa lúc đang gõ, gõ 1250 nhưng lưu 1 và vẫn báo đã lưu. Hiếm gặp nhưng làm sai số PO | MỞ |
-| U188 | P1 | Nút "Đánh dấu đã gửi NCC" nay ghi "Đã gửi NCC", đọc như nhãn trạng thái; bấm một lần là khóa kế hoạch, không hỏi lại và không mở lại được | MỞ |
-| U189 | P2 | Ô tìm kiếm bị thay mới khi đang gõ dấu tiếng Việt (IME composition), có thể mất dấu | MỞ |
-| U190 | P2 | Đang tìm kiếm thì dòng "Tổng" vẫn là cả NCC mà không ghi chú (lọc nhóm thì có) | MỞ |
-| U191 | P2 | Sửa ô PO rồi nhấn Tab: mất con trỏ, không sang được ô PO kế tiếp | MỞ |
-| U192 | P2 | 390 px: hai cột ghim chiếm 202/364 px, chỉ thấy chưa đến 2 tháng, và hở khe giữa hai cột; 1440 px VI: thanh công cụ vẫn 2 dòng | MỞ |
+| U186 | P1 | Mở linh kiện của bộ rồi cuộn: hàng tháng của bảng con dính lên đầu và che hàng tháng chính. Hai hàng lệch nhau 139 px (hơn 1 cột), nên số đặt bị đọc nhầm sang tháng khác | ĐÃ SỬA (31e6ff1) |
+| U187 | P1 | Gõ tìm kiếm rồi bấm vào ô PO trong vòng 250 ms: bảng vẽ lại giữa lúc đang gõ, gõ 1250 nhưng lưu 1 và vẫn báo đã lưu. Hiếm gặp nhưng làm sai số PO | ĐÃ SỬA (31e6ff1) |
+| U188 | P1 | Nút "Đánh dấu đã gửi NCC" nay ghi "Đã gửi NCC", đọc như nhãn trạng thái; bấm một lần là khóa kế hoạch, không hỏi lại và không mở lại được | ĐÃ SỬA (31e6ff1) |
+| U189 | P2 | Ô tìm kiếm bị thay mới khi đang gõ dấu tiếng Việt (IME composition), có thể mất dấu | ĐÃ SỬA (31e6ff1) |
+| U190 | P2 | Đang tìm kiếm thì dòng "Tổng" vẫn là cả NCC mà không ghi chú (lọc nhóm thì có) | ĐÃ SỬA (31e6ff1) |
+| U191 | P2 | Sửa ô PO rồi nhấn Tab: mất con trỏ, không sang được ô PO kế tiếp | ĐÃ SỬA (31e6ff1) |
+| U192 | P2 | 390 px: hai cột ghim chiếm 202/364 px, chỉ thấy chưa đến 2 tháng, và hở khe giữa hai cột; 1440 px VI: thanh công cụ vẫn 2 dòng | ĐÃ SỬA PHẦN LỚN (31e6ff1), còn lại xem U195 |
+
+### Lần 81: bản `31e6ff1` (sửa U186–U192)
+
+Số liệu, Excel, bộ linh kiện (nay thẳng cột tháng), tìm kiếm, hộp xác nhận "Đánh dấu đã gửi" đều đạt ở 3 bề rộng, VI và EN (dữ liệu giả lập).
+
+| Mã | Mức | Nội dung | Trạng thái |
+|---|---|---|---|
+| U193 | P1 | Sửa liên tiếp nhiều ô PO: khi ô trước lưu xong, bảng vẽ lại giữa lúc đang gõ ô sau. Số gõ dở bị lưu, các chữ số còn lại ghi đè lên. Thử với thời gian lưu 100–450 ms: gõ 320 và 330 nhưng lưu 0 hoặc 30, app vẫn báo đã lưu. Bản trước cũng vẽ lại sau khi lưu; các lần kiểm tra trước chỉ sửa từng ô nên chưa phát hiện | MỞ |
+| U194 | P2 | Cuộn bảng: dòng tên nhóm đè lên hàng tháng (ô tháng z-index 1, dòng nhóm 4; bên MRP ô tháng là 5) | MỞ |
+| U195 | P2 | 390 px: tên mã bị cắt 2–4 px ở mép cột; 1440 px VI, xem theo NCC: thanh công cụ vẫn 2 dòng | MỞ |
 
 ## 8. Chưa kiểm tra được
 
