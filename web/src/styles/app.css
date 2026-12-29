@@ -12255,3 +12255,7 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 @media (max-width: 600px) { .btp-legend { margin-left: 0; } .mrp-card table.mrp-grid-table tr.btp-head em { display: block; width: 100%; } }
 .mrp-card .mg-itembox small.btp-more { color: #2f6da1 !important; font-weight: 600; }
 @media (max-width: 600px) { .mrp-card table.mrp-grid-table tr.btp-head .mg-stick { max-width: calc(100vw - 60px); white-space: normal; } }
+/* U216: the mattress bar stays readable while scrolling sideways */
+.mrp-card table.mrp-grid-table tr.btp-head .mg-stick { position: sticky; left: 10px; max-width: min(1100px, calc(100vw - 120px)); white-space: normal; }
+/* U212 */
+@media (max-width: 1599px) { .btp-legend { display: none; } }

@@ -115,6 +115,7 @@ export function applyBundles(input: MrpInput): MrpInput {
   }
 
   const totalNeed = new Map<string, number>([...need].map(([r, n]) => [r, n.reduce((a, b) => a + b, 0)]));
+  const grossFc = (d: BundleDef) => months.reduce((a, m) => a + (fcBy.get(`${d.rootCode}|${m}`) ?? 0), 0);
   const needOrig = new Map<string, number[]>([...need].map(([r, n]) => [r, [...n]]));
 
   // ---- representative part per set (Louis 2026-12-29) ----
@@ -241,8 +242,9 @@ export function applyBundles(input: MrpInput): MrpInput {
       if (us.length < 2 || q < EPS) continue;
       const per = keysOf(us[0])[0].qtyPer;
       const kits = Math.floor(q / per + EPS);
-      const w = us.map(weightOf);
-      const tw = w.reduce((x, y) => x + y, 0);
+      let w = us.map(weightOf);
+      let tw = w.reduce((x, y) => x + y, 0);
+      if (tw <= 0) { w = us.map(grossFc); tw = w.reduce((x, y) => x + y, 0); } // QA U217: all covered by own stock → by forecast
       if (kits <= 0 || tw <= 0) continue;
       const give = us.map((_, i) => Math.floor((kits * w[i]) / tw + EPS));
       let rest = kits - give.reduce((x, y) => x + y, 0);

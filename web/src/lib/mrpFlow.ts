@@ -20,6 +20,8 @@ export interface MrpRec {
   orderBy: string[]; zone: string[];
   /** Havas BTP (Louis 2026-12-29, variant B): sales forecast, actual sales, and the engine's plan note for the set */
   forecast: number[]; actual: number[]; plan?: SetPlan; moq?: number;
+  /** U219: actual sales of the last 4 complete months before the run month (oldest first) */
+  recent?: { month: string; qty: number }[];
 }
 /** supplier_order_plan_line.packing.plan (engine 0.11.0) */
 export interface SetPlan {
@@ -65,9 +67,10 @@ async function loadFlowRaw({ soft }: LoadCtx): Promise<FlowData | null> {
   ]);
   /* Havas BTP (variant B): the engine's per-set plan note + MOQ, and actual sales per month */
   const firstMonth = ym(String(run.run_date || "").slice(0, 10));
+  const back4 = (m: string) => { const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 - 4, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
   const [planLines, sales] = await Promise.all([
     rest<any[]>(`supplier_order_plan?select=id&mrp_run_id=eq.${run.id}`).then((ps) => (ps.length ? restAll<any>(`supplier_order_plan_line?select=item_id,moq_qty,packing&plan_id=in.(${ps.map((x) => x.id).join(",")})&packing->plan=not.is.null&order=id.asc`) : [])).catch(soft([] as any[])),
-    firstMonth ? restAll<any>(`v_mrp_sales_monthly?select=item_code,month,qty&month=gte.${firstMonth}-01&order=item_code.asc,month.asc`).catch(soft([] as any[])) : Promise.resolve([] as any[]),
+    firstMonth ? restAll<any>(`v_mrp_sales_monthly?select=item_code,month,qty&month=gte.${back4(firstMonth)}-01&order=item_code.asc,month.asc`).catch(soft([] as any[])) : Promise.resolve([] as any[]),
   ]);
   // U137: the MPS / demand steps use today's BOM, routes and stock with the run's forecast; say so when those changed after the run.
   const runAt = Date.parse(run.started_at || run.created_at || "") || 0, after = (t: string) => !!t && Date.parse(t) > runAt;
@@ -143,8 +146,9 @@ async function loadFlowRaw({ soft }: LoadCtx): Promise<FlowData | null> {
     x.zone[i] = r.zone || ""; x.forecast[i] += n(r.forecast_qty);
   }
   const planOf = new Map<string, any>(); for (const l of planLines) if (!planOf.has(l.item_id)) planOf.set(l.item_id, l);
-  const salesOf = new Map<string, number[]>(); for (const r of sales) { const i = idx.get(ym(r.month)); if (i == null) continue; const a = salesOf.get(r.item_code) || H.map(() => 0); a[i] += n(r.qty); salesOf.set(r.item_code, a); }
-  for (const x of recMap.values()) { const l = planOf.get(x.itemId); if (l) { x.plan = l.packing?.plan || undefined; x.moq = n(l.moq_qty) || undefined; } const a = salesOf.get(x.code); if (a) x.actual = a; }
+  const recentOf = new Map<string, Map<string, number>>(); const p4 = firstMonth ? back4(firstMonth) : "";
+  const salesOf = new Map<string, number[]>(); for (const r of sales) { const mo = ym(r.month); if (mo >= p4 && mo < firstMonth) { const mm = recentOf.get(r.item_code) || new Map(); mm.set(mo, (mm.get(mo) || 0) + n(r.qty)); recentOf.set(r.item_code, mm); continue; } const i = idx.get(mo); if (i == null) continue; const a = salesOf.get(r.item_code) || H.map(() => 0); a[i] += n(r.qty); salesOf.set(r.item_code, a); }
+  for (const x of recMap.values()) { const l = planOf.get(x.itemId); if (l) { x.plan = l.packing?.plan || undefined; x.moq = n(l.moq_qty) || undefined; } const a = salesOf.get(x.code); if (a) x.actual = a; if (x.isSet && p4) { const mm = recentOf.get(x.code); x.recent = [0, 1, 2, 3].map((k) => { const d = new Date(Date.UTC(Number(p4.slice(0, 4)), Number(p4.slice(5, 7)) - 1 + k, 1)); const mo = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; return { month: mo, qty: mm?.get(mo) || 0 }; }); } }
   const recs = [...recMap.values()].filter((x) => [x.gross, x.receipts, x.planned].some((a) => a.some((v) => v > 0)))
     .sort((a, b) => a.supplier.localeCompare(b.supplier) || (a.group || "~").localeCompare(b.group || "~", undefined, { numeric: true }) || cmpBySize(a, b));
   const data: FlowData = {
