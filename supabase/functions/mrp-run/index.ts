@@ -7,7 +7,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { runMrp } from "../../../packages/mrp-engine/src/index.ts";
 import { openPurchasesWithoutEta, toMrpInput } from "../../../packages/mrp-engine/src/loader.ts";
 
-const ENGINE_VERSION = "mrp-engine@0.11.3";
+const ENGINE_VERSION = "mrp-engine@0.11.4";
 const PAGE = 1000; // PostgREST max rows per request
 
 const cors = {
@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
     const { data: run, error: runErr } = await sb.from("mrp_run").select("parameters, forecast_version_id").eq("id", runId).single();
     if (runErr) throw new Error(runErr.message);
 
-    const [supplierDefaults, supplierItemPolicy, forecastDemand, accuracy, inventory, openPurchases, previousPlan, openSales, bundleComponents, bundlePolicy, bomExplosion, salesMonthly] = await Promise.all([
+    const [supplierDefaults, supplierItemPolicy, forecastDemand, accuracy, inventory, openPurchases, previousPlan, openSales, bundleComponents, bundlePolicy, bomExplosion] = await Promise.all([
       fetchAll(sb, "v_mrp_supplier_defaults", ["supplier_id"]),
       fetchAll(sb, "v_mrp_supplier_item_policy", ["policy_id"]),
       rpcAll(sb, "mrp_forecast_demand", { p_forecast_version_id: run.forecast_version_id }, ["item_id", "month", "demand_type", "qty", "bom_status"]),
@@ -89,9 +89,17 @@ Deno.serve(async (req) => {
       // U136: selected BOMs exploded per root, so components follow the MPS (FG forecast − FG stock)
       fetchAll(sb, "v_mrp_bom_explosion", ["root_item_code", "component_item_code"]),
       // Havas set Max stock (Louis variant B): actual sales of the last complete months
-      fetchAll(sb, "v_mrp_sales_monthly", ["item_code", "month"]),
     ]);
 
+    // actual sales feed only the Havas "Tồn tối đa" warning: read them alone, after the rest (QA U218, 8 s role limit),
+    // and if the read fails the run goes on without Max instead of failing
+    let salesMonthly: Record<string, unknown>[] = [];
+    let salesHistoryError: string | null = null;
+    try {
+      salesMonthly = await fetchAll(sb, "v_mrp_sales_monthly", ["item_code", "month"]);
+    } catch (e) {
+      salesHistoryError = e instanceof Error ? e.message : String(e);
+    }
     const input = toMrpInput({
       parameters: run.parameters as Record<string, unknown>,
       supplierDefaults,
@@ -124,6 +132,7 @@ Deno.serve(async (req) => {
       highAlerts: result.alerts.filter((a) => a.severity === "high").length,
       supplierPlans: result.supplierPlans.length,
       openPosWithoutEta: openPurchasesWithoutEta(openPurchases).length,
+      salesHistoryError,
       saved,
     });
   } catch (e) {
