@@ -220,3 +220,5 @@
   .plan-module .po-kpis div{padding:0 8px;border-left:0}
   .plan-module .po-kpis b{white-space:normal;font-size:12px}
 }
+/* U185: phones: group header label stacks (name, then the small line) inside the pinned column */
+@media (max-width:600px){.plan-module .po-grid .po-stick{flex-direction:column;align-items:flex-start;gap:2px;max-width:120px}.plan-module .po-grid .po-stick b{overflow-wrap:anywhere}.plan-module .po-grid .po-stick small{white-space:normal}.plan-module .po-grid .po-stick .pill{white-space:normal;max-width:110px}}
