@@ -1197,10 +1197,17 @@ Thử bằng `packing.plan` tự tạo, đủ 6 mức cảnh báo; VI, EN, 1280 
 
 | Mã | Mức | Lỗi | Trạng thái |
 |---|---|---|---|
-| U220 | P2 | Bảng `mrp_sales_monthly` chỉ khớp mã hàng lúc nạp file bán hàng. Mã được thêm vào danh mục sau đó sẽ không có số bán (tồn tối đa, bán thực tế) cho tới lần nạp bán hàng kế tiếp; view cũ khớp lại mỗi lần đọc | MỞ |
-| U221 | P2 | Bước tổng hợp chạy ngay trong lệnh hoàn tất nạp bán hàng, cùng giới hạn 8 giây với bước gộp lịch sử. Riêng phép tính tổng hợp mất khoảng 2,2 giây (đo bằng lệnh đọc). Nếu quá giờ thì cả lần nạp bị lỗi. Chưa thấy xảy ra | MỞ |
-| U222 | P2 | Khi không đọc được số bán, MRP vẫn chạy tiếp không có tồn tối đa, nhưng màn hình không báo (`salesHistoryError` không được dùng ở web), nên người dùng không biết thiếu cảnh báo vượt tồn tối đa | MỞ |
-| U223 | P2 | "Forecast TB/tháng (4 tháng tới)" bỏ các tháng bằng 0 khỏi bình quân, còn "Bán thực tế TB/tháng" thì tính cả tháng 0, nên chênh lệch bị lệch với mã bán không đều | MỞ |
+| U220 | P2 | Bảng `mrp_sales_monthly` chỉ khớp mã hàng lúc nạp file bán hàng. Mã được thêm vào danh mục sau đó sẽ không có số bán (tồn tối đa, bán thực tế) cho tới lần nạp bán hàng kế tiếp; view cũ khớp lại mỗi lần đọc | ĐÃ SỬA trong mã (096336a), migration chưa áp dụng |
+| U221 | P2 | Bước tổng hợp chạy ngay trong lệnh hoàn tất nạp bán hàng, cùng giới hạn 8 giây với bước gộp lịch sử. Riêng phép tính tổng hợp mất khoảng 2,2 giây (đo bằng lệnh đọc). Nếu quá giờ thì cả lần nạp bị lỗi. Chưa thấy xảy ra | ĐÃ SỬA trong mã (096336a), migration chưa áp dụng |
+| U222 | P2 | Khi không đọc được số bán, MRP vẫn chạy tiếp không có tồn tối đa, nhưng màn hình không báo (`salesHistoryError` không được dùng ở web), nên người dùng không biết thiếu cảnh báo vượt tồn tối đa | ĐÃ SỬA (6c65d37) |
+| U223 | P2 | "Forecast TB/tháng (4 tháng tới)" bỏ các tháng bằng 0 khỏi bình quân, còn "Bán thực tế TB/tháng" thì tính cả tháng 0, nên chênh lệch bị lệch với mã bán không đều | ĐÃ SỬA trong mã (6c65d37) |
+
+### Lần 90: bản `6c65d37` và migration `20261229173000` (`096336a`)
+
+- U222: giả lập lần chạy MRP không đọc được số bán, màn hình hiện cảnh báo đỏ đủ câu ở VI, EN, 1440, 1280 và 390 px; lần chạy bình thường vẫn báo như cũ.
+- U223: đọc mã, bình quân forecast chia đủ 4 tháng. Dữ liệu thử có forecast đều nên không thử riêng tháng 0.
+- U220, U221: đọc mã, cách sửa hợp lý (lỗi tổng hợp không làm hỏng lần nạp; mỗi lần chạy MRP làm mới bảng nếu danh mục có mã mới hơn). Khi kiểm tra, migration chưa có trên hệ thống thật.
+- Không có lỗi mới.
 
 ## 8. Chưa kiểm tra được
 
