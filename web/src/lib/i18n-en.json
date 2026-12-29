@@ -415,7 +415,7 @@
 "Qty × Cost trong 4 kho": "Qty × Cost across 4 locations",
 "KHỚP MASTER DATA": "MASTER DATA MATCH",
 "DÒNG BỊ LOẠI": "EXCLUDED ROWS",
-"Location ngoài phạm vi MRP": "Locations outside MRP scope",
+"Location ngoài phạm vi MRP": "Locations outside MRP",
 "GIÁ TRỊ TỒN THEO LOCATION": "VALUE BY LOCATION",
 "Phân bổ tồn kho đang được tính": "Included inventory distribution",
 "Giá trị tồn": "Inventory value",
@@ -1379,7 +1379,8 @@
 "Hệ số tháng dự báo": "Forecast month factor",
 "3.68 → làm tròn lên": "3.68 → rounded up",
 "Sản phẩm không mapping: nếu tháng chốt không có bán, hệ thống dùng bình quân tối đa 3 tháng có bán gần nhất (mỗi tháng đã chia hệ số của nó). Hệ số bằng 0 hoặc trống được tính là 1. Sản phẩm có mapping: baseline lấy bình quân 3 tháng gần nhất của sản phẩm lịch sử; tỷ trọng và ASP được ghép theo đúng size. Nếu YTD chưa có dữ liệu, tỷ trọng chuyển sang 12 tháng gần nhất; nếu vẫn chưa có, chia đều cho các Part trong Product Model.": "Without a mapping, a zero cutoff month falls back to the average of up to three latest positive months (each divided by its own factor). A factor of 0 or blank counts as 1. With a mapping, baseline uses the history product's latest 3-month average while mix and ASP are matched by size. If YTD has no history, mix falls back to trailing 12 months; if still unavailable, it is split equally across Product Model parts.",
-"(Actual tháng chốt của Product Model ÷ hệ số mùa vụ tháng chốt) × tỷ trọng Part/size lũy kế × hệ số mùa vụ tháng dự báo. Sản phẩm mới có thể dùng lịch sử của Product Model thay thế đã cài đặt.": "(Latest Product Model actual ÷ cutoff month seasonality factor) × cumulative Part/size mix × forecast month seasonality factor. New products may use a configured replacement Product Model as history."
+"(Actual tháng chốt của Product Model ÷ hệ số mùa vụ tháng chốt) × tỷ trọng Part/size lũy kế × hệ số mùa vụ tháng dự báo. Sản phẩm mới có thể dùng lịch sử của Product Model thay thế đã cài đặt.": "(Latest Product Model actual ÷ cutoff month seasonality factor) × cumulative Part/size mix × forecast month seasonality factor. New products may use a configured replacement Product Model as history.",
+"Tự chọn kỳ mới nhất; giữ mọi location trong file, MRP chỉ cộng các kho được duyệt (WC-Stock, WC-Receiving, WC-Material, MNX-Stock).": "Picks the latest period; keeps every location in the file, MRP adds only the counted ones (WC-Stock, WC-Receiving, WC-Material, MNX-Stock)."
 },
 "patterns": [
 [
@@ -2222,7 +2223,5 @@
 "^(.+?)\\ mã$",
 "$1 items"
 ]
-],
-"Tự chọn kỳ mới nhất; giữ mọi location trong file, MRP chỉ cộng các kho được duyệt (WC-Stock, WC-Receiving, WC-Material, MNX-Stock).": "Picks the latest period; keeps every location in the file, MRP adds only the counted ones (WC-Stock, WC-Receiving, WC-Material, MNX-Stock).",
-"Location ngoài phạm vi MRP": "Locations outside MRP"
+]
 }
