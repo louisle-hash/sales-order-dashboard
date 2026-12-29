@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { backtestForecast, buildForecast, lotSize, runMrp, scheduleMonth } from "../src/index.ts";
+import { representativeParts } from "../src/bundle.ts";
 import type { MrpInput, SupplierDefaults } from "../src/index.ts";
 
 const HAVAS: SupplierDefaults = { supplierCode: "HAVAS", supplierName: "Havas", leadTimeDays: 100, containerCbm: 68 };
@@ -248,15 +249,16 @@ test("bundle supplier: planned per mattress, part demand dropped, part POs turne
   const r = runMrp(input);
   const codes = r.items.map((i) => i.itemCode);
   assert.ok(codes.includes("MAT-Q") && codes.includes("MAT-K") && codes.includes("TICK"));
-  assert.ok(!codes.includes("FOAM-Q") && !codes.includes("COVER-K"));
-  // U94: the 12 sets covered by covers + foams still need 12 × 0.05 glue, planned as a part line
-  assert.equal(r.items.find((i) => i.itemCode === "GLUE")!.months.find((m) => m.month === "2027-03")!.forecastQty, 0.6);
-  // P9 (Mar): 15 covers + 24 foams (2 per set) → 12 sets in March (backlog from Dec–Feb first); 3 covers left over
+  assert.ok(!codes.includes("COVER-K") && !codes.includes("GLUE"));
+  // Louis 2026-12-29: the Cover stands for the set. P9 (Mar): 15 covers → 15 sets in March (backlog Dec–Feb first);
+  // the 24 foams of P9 neither limit nor add sets and stay on the plan as their own PO, with no demand → nothing ordered
   const mq = r.items.find((i) => i.itemCode === "MAT-Q")!;
-  assert.equal(mq.months.find((m) => m.month === "2027-03")!.scheduledReceipts, 12);
+  assert.equal(mq.months.find((m) => m.month === "2027-03")!.scheduledReceipts, 15);
   assert.equal(mq.months.find((m) => m.month === "2027-04")!.scheduledReceipts, 0);
   assert.equal(mq.policy.unitCost, 20 + 60 + 0.5);
-  assert.equal(r.items.find((i) => i.itemCode === "COVER-Q")!.openingAvailable, 3);
+  const foam = r.items.find((i) => i.itemCode === "FOAM-Q")!;
+  assert.equal(foam.months.find((m) => m.month === "2027-03")!.scheduledReceipts, 24);
+  assert.equal(foam.months.reduce((a, m) => a + m.plannedReceipt, 0), 0);
   const plan = r.supplierPlans.find((p) => p.supplierCode === "HAVAS")!;
   const line = plan.lines.find((l) => l.itemCode === "MAT-Q")!;
   assert.equal(line.uom, "bộ");
@@ -292,10 +294,10 @@ test("bundle: part stock and shared part POs go to mattresses by need (U90/U91)"
   assert.equal(rec("B"), 120);
   assert.equal(rec("Z"), 0);
   assert.equal(ordered(r2), 0);
-  // short pool is shared in proportion: 30 sets for a 30-set month → A 10, B 20
-  const r3 = runMrp(mk([{ itemCode: "COVER", onHandQty: 30 }, { itemCode: "FOAM", onHandQty: 30 }], []));
-  assert.equal(r3.items.find((i) => i.itemCode === "A")!.months[0].scheduledReceipts, 10);
-  assert.equal(r3.items.find((i) => i.itemCode === "B")!.months[0].scheduledReceipts, 20);
+  // short stock is shared in proportion: 30 covers for a 30-set month → A 10, B 20, in the opening stock (Louis 2026-12-29)
+  const r3 = runMrp(mk([{ itemCode: "COVER", onHandQty: 30 }], []));
+  assert.equal(r3.items.find((i) => i.itemCode === "A")!.openingAvailable, 10);
+  assert.equal(r3.items.find((i) => i.itemCode === "B")!.openingAvailable, 20);
 });
 
 test("bundle: real part POs stay on the plan, MOQ default and container estimate (U95, Louis MOQ/bales)", () => {
@@ -513,4 +515,30 @@ test("whole units (Louis 2026-12-28): prorated run-month FG forecast rounded up,
     bomExplosion: [{ root_item_code: "MAT-Q", component_item_code: "GLUE", qty_per_root: 2.5 }],
   }));
   assert.deepEqual(r.items.find((i) => i.itemCode === "GLUE")!.months.map((m) => m.grossDemand), [5, 25]);
+});
+
+test("Havas set representative (Louis 2026-12-29): QPAD else Cover; its stock adds to FG opening stock; other parts do not limit", () => {
+  const mk = (inventory: MrpInput["inventory"], comps: { itemCode: string; qtyPer: number }[]): MrpInput => ({
+    settings: { runDate: "2026-12-01", cycle: "2026-12", cycleDays: 30, horizonMonths: 6, needDay: 7, demandRule: "max", backorders: true, excessCoverMonths: 3 },
+    suppliers: [{ ...HAVAS, leadTimeDays: 90, orderMode: "bundle" }],
+    policies: comps.map((c) => ({ supplierCode: "HAVAS", itemCode: c.itemCode })),
+    forecast: [],
+    makeForecast: ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"].map((m) => ({ itemCode: "ECO-T", month: m, qty: 30 })),
+    bundles: [{ supplierCode: "HAVAS", rootCode: "ECO-T", components: comps }],
+    inventory, openPurchases: [],
+  });
+  assert.deepEqual(representativeParts([{ itemCode: "FOAM BOX X", qtyPer: 1 }, { itemCode: "Cover-X", qtyPer: 1 }, { itemCode: "QPAD-X", qtyPer: 1 }]).map((c) => c.itemCode), ["QPAD-X"]);
+  assert.deepEqual(representativeParts([{ itemCode: "FOAM BOX X", qtyPer: 1 }, { itemCode: "Cover-X", qtyPer: 1 }]).map((c) => c.itemCode), ["Cover-X"]);
+  assert.deepEqual(representativeParts([{ itemCode: "Foundation Cover (Black)-Group B-FULL", qtyPer: 1 }]).map((c) => c.itemCode), ["Foundation Cover (Black)-Group B-FULL"]);
+  assert.deepEqual(representativeParts([{ itemCode: "FOAM BOX D43", qtyPer: 1 }]).map((c) => c.itemCode), ["FOAM BOX D43"]);
+  const comps = [{ itemCode: "Cover-ECO-T", qtyPer: 1 }, { itemCode: "FOAM BOX ECO-T", qtyPer: 1 }];
+  // 20 FG + 70 covers (no foam box) → opening 90 sets, like Louis's Excel CS; the whole cover stock counts (used by this set only)
+  const r = runMrp(mk([{ itemCode: "ECO-T", onHandQty: 20 }, { itemCode: "Cover-ECO-T", onHandQty: 70 }], comps));
+  const eco = r.items.find((i) => i.itemCode === "ECO-T")!;
+  assert.equal(eco.openingAvailable, 90);
+  assert.equal(eco.months[0].projectedEnd, 60);
+  assert.ok(!r.items.some((i) => i.itemCode === "Cover-ECO-T"));
+  // with a QPAD in the set, covers in stock do not count, QPADs do
+  const q = runMrp(mk([{ itemCode: "Cover-ECO-T", onHandQty: 70 }, { itemCode: "QPAD-ECO-T", onHandQty: 5 }], [...comps, { itemCode: "QPAD-ECO-T", qtyPer: 1 }]));
+  assert.equal(q.items.find((i) => i.itemCode === "ECO-T")!.openingAvailable, 5);
 });

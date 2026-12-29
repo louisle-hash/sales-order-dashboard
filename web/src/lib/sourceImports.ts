@@ -126,8 +126,9 @@ export async function uploadPart(fileName: string, parsed: { rows: PartParsed[];
 }
 
 // ---------- Inventory (latest period, six approved locations) ----------
-export const INVENTORY_LOCATIONS = ["WC-Stock", "WC-Receiving", "WC-Production", "WC-Shipping", "WC-Material", "MNX-Production"];
+export const INVENTORY_LOCATIONS = ["WC-Stock", "WC-Receiving", "WC-Material", "MNX-Stock"]; // Louis 2026-12-29: only these 4 count as stock
 const LOC = new Map(INVENTORY_LOCATIONS.map((l) => [l.toLowerCase(), l]));
+const locRank = (l: string) => { const i = INVENTORY_LOCATIONS.findIndex((x) => x.toLowerCase() === l.toLowerCase()); return i < 0 ? 99 : i; };
 const numOrNull = (v: Cell) => { const t = Number(typeof v === "string" ? v.replace(/[$,\s]/g, "") : v); return Number.isFinite(t) ? t : null; };
 export const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export async function parseInventoryFile(file: File) {
@@ -154,19 +155,21 @@ export async function parseInventoryFile(file: File) {
   if (!hasPeriod && col.has("Date")) { const c = new Map<string, number>(); for (const r of aoa.slice(1)) { const d = usDate(r[col.get("Date")!]); if (d) c.set(d, (c.get(d) || 0) + 1); } dateHint = [...c].sort((a, b) => b[1] - a[1])[0]?.[0] || ""; }
   const latest = Math.max(...lines.map((l) => l.year * 100 + l.month)), year = Math.trunc(latest / 100), month = latest % 100;
   const period = lines.filter((l) => l.year === year && l.month === month);
-  const used = period.flatMap((l) => { const loc = LOC.get(l.location.toLowerCase()); return loc ? [{ ...l, location: loc }] : []; });
-  if (!used.length) throw new Error(hasPeriod ? `Kỳ tồn kho mới nhất ${year}-${String(month).padStart(2, "0")} không có dòng nào ở các location được duyệt.` : "File tồn kho không có dòng nào ở các location được duyệt.");
+  /* Louis 2026-12-29: keep EVERY location in the payload (planning_settings.inventory_locations decides what counts, case-insensitive);
+     the item quantity/value only adds the counted ones (default INVENTORY_LOCATIONS). */
+  const used = period.map((l) => ({ ...l, location: LOC.get(l.location.toLowerCase()) || l.location || "(Blank)" }));
+  if (!used.some((l) => LOC.has(l.location.toLowerCase()))) throw new Error(hasPeriod ? `Kỳ tồn kho mới nhất ${year}-${String(month).padStart(2, "0")} không có dòng nào ở các location được duyệt.` : "File tồn kho không có dòng nào ở các location được duyệt.");
   const items = new Map<string, any>();
   for (const l of used) {
     const n = normPart(l.partNumber), k = `${n}\u0000${l.uom}`, v = l.quantity * l.cost;
     const it = items.get(k) || { partNumber: l.partNumber, normalizedPartNumber: n, description: l.description, uom: l.uom, quantity: 0, unitCost: 0, value: 0, cost: 0, locs: new Map() };
-    it.quantity += l.quantity; it.value += v; it.cost += v;
+    if (LOC.has(l.location.toLowerCase())) { it.quantity += l.quantity; it.value += v; it.cost += v; }
     if (!it.description && l.description) it.description = l.description;
     const lc = it.locs.get(l.location) || { location: l.location, quantity: 0, value: 0 };
     lc.quantity += l.quantity; lc.value += v; it.locs.set(l.location, lc);
     items.set(k, it);
   }
-  const list = [...items.values()].map(({ cost, locs, ...it }) => ({ ...it, unitCost: it.quantity ? cost / it.quantity : 0, locations: INVENTORY_LOCATIONS.flatMap((l) => (locs.get(l) ? [locs.get(l)] : [])) }))
+  const list = [...items.values()].map(({ cost, locs, ...it }) => ({ ...it, unitCost: it.quantity ? cost / it.quantity : 0, locations: [...locs.values()].sort((a: any, b: any) => locRank(a.location) - locRank(b.location) || a.location.localeCompare(b.location)) }))
     .sort((a, b) => a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true }));
   const locations = INVENTORY_LOCATIONS.map((loc) => {
     const rs = used.filter((l) => l.location === loc), q: Record<string, number> = {};
@@ -176,7 +179,7 @@ export async function parseInventoryFile(file: File) {
   const ex = new Map<string, { location: string; rowCount: number; value: number }>();
   period.forEach((l) => { if (LOC.has(l.location.toLowerCase())) return; const e = ex.get(l.location) || { location: l.location || "(Blank)", rowCount: 0, value: 0 }; e.rowCount++; e.value += l.quantity * l.cost; ex.set(l.location, e); });
   return {
-    year, month, needsDate: !hasPeriod, dateHint, snapshotDate: hasPeriod ? [new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10), localToday()].sort()[0] : "", /* U107: month-end, never after today */ rawPeriodRowCount: period.length, includedRowCount: used.length, excludedRowCount: period.length - used.length,
+    year, month, needsDate: !hasPeriod, dateHint, snapshotDate: hasPeriod ? [new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10), localToday()].sort()[0] : "", /* U107: month-end, never after today */ rawPeriodRowCount: period.length, includedRowCount: used.filter((l) => LOC.has(l.location.toLowerCase())).length, excludedRowCount: period.length - used.filter((l) => LOC.has(l.location.toLowerCase())).length,
     totalValue: list.reduce((a, i) => a + i.value, 0), items: list, locations,
     excludedLocations: [...ex.values()].sort((a, b) => b.rowCount - a.rowCount || a.location.localeCompare(b.location)),
   };

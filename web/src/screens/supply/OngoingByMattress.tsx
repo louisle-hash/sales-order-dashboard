@@ -86,7 +86,7 @@ export default function OngoingByMattress() {
                             <tbody>
                               {r.components.map((c) => (
                                 <tr key={c.itemId}>
-                                  <td><b>{c.code}</b><small>{c.inSet ? <span className="mz-tag">{V("trong bộ", "in set")}</span> : null}{c.name}{c.sharedBy > 1 ? V(` · dùng chung ${c.sharedBy} nệm`, ` · shared by ${c.sharedBy} mattresses`) : ""}{c.supplier ? ` · ${c.supplier}` : ""}</small></td>
+                                  <td><b>{c.code}</b><small>{c.rep ? <span className="mz-tag">{V("đại diện bộ", "set reference")}</span> : c.notCounted ? <span className="mz-tag" title={V("Linh kiện trong bộ Havas, không tính thiếu/dư: bộ tính theo Cover/QPAD", "Havas set part, not counted: the set follows its Cover/QPAD")}>{V("trong bộ · không tính", "in set · not counted")}</span> : c.inSet ? <span className="mz-tag">{V("trong bộ", "in set")}</span> : null}{c.name}{c.sharedBy > 1 ? V(` · dùng chung ${c.sharedBy} nệm`, ` · shared by ${c.sharedBy} mattresses`) : ""}{c.supplier ? ` · ${c.supplier}` : ""}</small></td>
                                   <td className="num">{q4.format(c.qtyPer)}</td>
                                   <td className="num">{q1.format(c.avgDemand)}</td>
                                   <td className="num">{q0.format(c.stock)}</td>
