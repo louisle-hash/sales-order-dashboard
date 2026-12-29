@@ -582,7 +582,7 @@ function poRow(x, months, editable, span) {
     return `<td class="po-prev">${pv ? n0(pv) : "0"}${d ? `<span class="po-sub ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${n0(d)}</span>` : ""}</td>`; }).join("");
   const r1 = `<tr class="mg-row mg-first mg-planned">${item}<td class="mg-label">${V("Số đặt", "Order qty")}</td>${qtyCells}<td class="mg-total">${tq ? n0(tq) : ""}</td></tr>`;
   const r2 = prev ? `<tr class="mg-row mg-prev"><td class="mg-label" title="${V("Số đã gửi NCC kỳ trước; dòng nhỏ = chênh lệch so với kỳ này", "Sent to the supplier last cycle; small line = change vs now")}">${V("Kỳ trước", "Last cycle")}</td>${prevCells}<td class="mg-total">${tp ? n0(tp) : ""}</td></tr>` : "";
-  const det = open ? `<tr class="demand-detail-row"><td colspan="${span}"><div class="po-parts"><table><thead><tr><th>${V("Linh kiện", "Part")}</th><th>${V("SL / bộ", "Qty / set")}</th>${months.map((m) => `<th>${mHd(m.month)}</th>`).join("")}</tr></thead><tbody>${comps.map((k) => `<tr><td>${esc(k.itemCode)}</td><td>${nDec(k.qtyPer, 4)}</td>${months.map((m) => { const c = cells[m.month], q = c ? compQty(c, k.qtyPer) : 0; return `<td>${q ? nDec(q, 2) : ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div></td></tr>` : "";
+  const det = open ? comps.map((k) => `<tr class="mg-row po-part-row"><td class="mg-item"><div class="mg-itembox"><small class="po-part-code">↳ ${esc(k.itemCode)}</small></div></td><td class="mg-label">${nDec(k.qtyPer, 4)} / ${V("bộ", "set")}</td>${months.map((m) => { const c = cells[m.month], q = c ? compQty(c, k.qtyPer) : 0; return `<td>${q ? nDec(q, 2) : ""}</td>`; }).join("")}<td class="mg-total"></td></tr>`).join("") : "";
   return r1 + r2 + det;
 }
 function poGroupRow(label, sub, span) { return `<tr class="demand-group-row"><td colspan="${span}"><span class="mg-stick"><strong>${label}</strong><small>${sub}</small></span></td></tr>`; }
@@ -668,9 +668,9 @@ function vPlan() {
   return `<section class="demand-table-card mrp-card mrp-grid-card po-card">
     ${poToolbar(`${f ? `PO ${mlabL(f.month)} · ${n0(ft.qty)} ${V("sp", "units")}` : V("Kỳ này không có PO", "No PO this cycle")}`,
       `<span class="po-supsel">${supSelect(P, p.supplier_id)}</span>${grpSelect(supGroups, S.poSupGrp, "poSupGrp", V("Tất cả nhóm", "All groups"))}`,
-      `<span class="pill ${st.cls}">${ic(st.ico)}${st.txt}</span><span class="pill gray">${stLabel(p.status)}</span><button class="secondary" id="xl"${S.checked ? "" : ` disabled title="${V("Đang kiểm tra dữ liệu mới nhất…", "Checking for the latest data…")}"`}>${ic("down")}Excel</button>${can.approve() && p.status === "draft" && S.checked ? `<button class="secondary" id="lock">${ic("lock")}${V("Chốt", "Lock")}</button>` : ""}${can.approve() && p.status === "locked" ? `<button class="secondary" id="unlock">${V("Mở lại", "Reopen")}</button><button class="primary" id="sent">${ic("send")}${V("Đã gửi NCC", "Mark sent")}</button>` : ""}`)}
+      `<span class="pill ${st.cls}">${ic(st.ico)}${st.txt}</span><span class="pill gray">${stLabel(p.status)}</span><button class="secondary" id="xl"${S.checked ? "" : ` disabled title="${V("Đang kiểm tra dữ liệu mới nhất…", "Checking for the latest data…")}"`}>${ic("down")}Excel</button>${can.approve() && p.status === "draft" && S.checked ? `<button class="secondary" id="lock">${ic("lock")}${V("Chốt", "Lock")}</button>` : ""}${can.approve() && p.status === "locked" ? `<button class="secondary" id="unlock">${V("Mở lại", "Reopen")}</button><button class="primary" id="sent">${ic("send")}${V("Đánh dấu đã gửi", "Mark as sent")}</button>` : ""}`)}
     <div class="po-kpis-line" title="${esc(how)}">${kpi(V("Hạn đặt PO", "Order by"), f ? dmy(f.orderByDate) : "—", st.k === "over" ? "bad" : st.k === "soon" ? "warn" : "")}${kpi(V("Hàng về", "Arrives"), f ? dmy(f.arrivalDate) : "—")}${kpi("Lead time", days(esc(p.supplier?.lead_time_days)))}${kpi(V("Giá trị PO", "PO value"), ft.val ? usd(ft.val) : V("chưa có giá", "no price"))}${kpi(V("Thể tích PO", "PO volume"), ft.cbm ? `${ft.cbm.toFixed(1)} m³ · ${ft.cont.toFixed(2)} cont` : "—")}${kpi(V("Mã cần đặt", "Items"), n0(allItems.length))}${kpi(esc(p.doc_no || ""), `${V("lần", "rev.")} ${esc(p.revision)}`)}
-      ${S.poSupGrp ? `<span class="po-filter-note">${V(`Đang lọc “${esc(S.poSupGrp)}”: tổng, chỉ số và Excel vẫn là cả NCC.`, `Filtered to “${esc(S.poSupGrp)}”: totals, figures and Excel cover the whole supplier.`)}</span>` : hidden ? `<span class="po-hidden">${V(`Ẩn ${n0(hidden)} mã không có kế hoạch`, `${n0(hidden)} items with nothing planned hidden`)}</span>` : ""}</div>
+      ${S.poSupGrp || (S.poQ || "").trim() ? `<span class="po-filter-note">${V(`Đang lọc “${esc(S.poSupGrp || S.poQ.trim())}”: tổng, chỉ số và Excel vẫn là cả NCC.`, `Filtered to “${esc(S.poSupGrp || S.poQ.trim())}”: totals, figures and Excel cover the whole supplier.`)}</span>` : hidden ? `<span class="po-hidden">${V(`Ẩn ${n0(hidden)} mã không có kế hoạch`, `${n0(hidden)} items with nothing planned hidden`)}</span>` : ""}</div>
     <div class="demand-table-scroll po-grid"><table class="mrp-grid-table">${poHead(months, true)}<tbody>
     ${itemList.length ? poBody(itemList, months, editable, span) : `<tr><td colspan="${span}" class="mz-empty">${S.poQ ? V("Không có mã nào khớp.", "Nothing matches.") : V("NCC này không có mã nào cần đặt trong kỳ kế hoạch.", "This supplier has nothing to order in the plan horizon.")}</td></tr>`}
     ${tots}
@@ -939,7 +939,7 @@ async function onClick(e) {
     if (t.id === "impWrite") { await importWrite(); return; }
     if (t.id === "lock") { await guarded(t, () => rpc("lock_supplier_order_plan", { p_plan_id: plan().id })); toast("Đã chốt kế hoạch."); await loadAll(); }
     if (t.id === "unlock") { await guarded(t, () => rpc("unlock_supplier_order_plan", { p_plan_id: plan().id })); toast("Đã mở lại kế hoạch."); await loadAll(); }
-    if (t.id === "sent") { await guarded(t, () => rpc("mark_supplier_order_plan_sent", { p_plan_id: plan().id })); toast("Đã đánh dấu gửi NCC. Kế hoạch được khoá."); await loadAll(); }
+    if (t.id === "sent") { if (!confirm(V(`Đánh dấu kế hoạch của ${plan().supplier?.supplier_name || "NCC"} là ĐÃ GỬI NCC? Sau bước này kế hoạch bị khoá hẳn, không mở lại được.`, `Mark the plan of ${plan().supplier?.supplier_name || "this supplier"} as SENT? The plan is then locked for good and cannot be reopened.`))) return; await guarded(t, () => rpc("mark_supplier_order_plan_sent", { p_plan_id: plan().id })); toast("Đã đánh dấu gửi NCC. Kế hoạch được khoá."); await loadAll(); }
     if (t.id === "xl") await guarded(t, () => exportXlsx(plan()));
     if (t.id === "xlGrp") await guarded(t, () => exportGroupXlsx());
     if (t.id === "runBtn") {
@@ -996,7 +996,7 @@ async function onChange(e) {
       await rest(`supplier_order_plan_line?id=eq.${encodeURIComponent(el.dataset.line)}`, { method: "PATCH", body: { final_qty: v, updated_at: new Date().toISOString() }, headers: { Prefer: "return=minimal" } });
       let l = null; for (const q of D().plans) { l = (q.lines || []).find((x) => String(x.id) === el.dataset.line); if (l) break; } /* the group view edits lines of any supplier */ if (l) { l.final_qty = v; S.keepRows.add(String(l.item_id)); }
       S.rev++; try { writeStored("plan", "", S.data); } catch { /* memory only */ } /* U171: the browser copy never shows a qty older than what was saved */
-      toast("Đã lưu số lượng PO."); route();
+      S.poQDirty = false; toast("Đã lưu số lượng PO."); const nx = document.activeElement?.dataset?.line; route(); if (nx) { const n = $("view")?.querySelector(`.po-in[data-line="${CSS.escape(nx)}"]`); if (n) { n.focus(); try { n.select(); } catch { /* ignore */ } } }
     }
     if (el.dataset.omode) {
       const mode = el.checked ? "bundle" : "component", s = D().suppliers.find((x) => x.id === el.dataset.omode);
@@ -1142,7 +1142,11 @@ export function mountPlan(host, id) {
     const v = $("view");
     v.addEventListener("click", onClick);
     v.addEventListener("change", onChange);
-    v.addEventListener("input", (e) => { if (e.target.id !== "poQ") return; S.poQ = e.target.value; clearTimeout(S.poQt); S.poQt = setTimeout(() => { const pos = e.target.selectionStart; route(); const n = $("view")?.querySelector("#poQ"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch { /* ignore */ } } }, 250); });
+    const poQRun = () => { clearTimeout(S.poQt); S.poQt = 0; const cur = $("view")?.querySelector("#poQ"); if (!cur || document.activeElement !== cur) { S.poQDirty = true; return; } /* U187: never redraw while the user is in a PO cell */ S.poQDirty = false; const pos = cur.selectionStart; route(); const n = $("view")?.querySelector("#poQ"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch { /* ignore */ } } };
+    v.addEventListener("input", (e) => { if (e.target.id !== "poQ" || e.isComposing) return; S.poQ = e.target.value; clearTimeout(S.poQt); S.poQt = setTimeout(poQRun, 250); });
+    v.addEventListener("compositionend", (e) => { if (e.target.id !== "poQ") return; S.poQ = e.target.value; clearTimeout(S.poQt); S.poQt = setTimeout(poQRun, 250); }); /* U189: Vietnamese IME */
+    v.addEventListener("focusin", (e) => { if (e.target.classList?.contains("po-in") && S.poQt) { clearTimeout(S.poQt); S.poQt = 0; S.poQDirty = true; } });
+    v.addEventListener("focusout", (e) => { if (!S.poQDirty || !e.target.classList?.contains("po-in")) return; setTimeout(() => { const a = document.activeElement; if (S.poQDirty && !(a && a.classList?.contains("po-in"))) { S.poQDirty = false; route(); } }, 400); });
     v.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset && e.target.dataset.item) e.target.click(); });
   }
   const sess = readSession();
