@@ -12,13 +12,16 @@ import { cachedLoad, peekCached } from "../../lib/dataCache";
 
 interface InvLoc { location: string; quantity: number; value: number }
 export interface InvItem { partNumber: string; normalizedPartNumber: string; description: string; uom: string; quantity: number; value: number; locations: InvLoc[] }
-export interface InvSnap { fileName: string; year: number; month: number; snapshotDate?: string; includedRowCount: number; excludedRowCount: number; totalValue: number; locations: { location: string; value: number; partCount: number }[]; items: InvItem[] }
+export interface InvSnap { counted?: string[]; fileName: string; year: number; month: number; snapshotDate?: string; includedRowCount: number; excludedRowCount: number; totalValue: number; locations: { location: string; value: number; partCount: number }[]; items: InvItem[] }
 
 const invRowsCache = new Map<string, InvItem[]>();
 /* Louis 2026-12-28: kept across screens / app restarts; reloaded only when the latest stock import changes */
 export const peekInventory = () => peekCached<InvSnap | null>("inventory");
-export function loadInventory(force = false): Promise<InvSnap | null> { return cachedLoad("inventory", ["inventory_import_id", "item_master_n"], loadInventoryRaw, { force }); }
+export function loadInventory(force = false): Promise<InvSnap | null> { return cachedLoad("inventory", ["inventory_import_id", "item_master_n", "planning_settings"], loadInventoryRaw, { force }); }
 async function loadInventoryRaw(): Promise<InvSnap | null> {
+  /* Louis 2026-12-29: only the locations in planning_settings.inventory_locations count (same list as MRP), case-insensitive */
+  const counted: string[] = await api<any[]>("/rest/v1/planning_settings?select=inventory_locations&limit=1").then((x) => (Array.isArray(x.data?.[0]?.inventory_locations) && x.data![0].inventory_locations.length ? x.data![0].inventory_locations : INVENTORY_LOCATIONS)).catch(() => INVENTORY_LOCATIONS);
+  const isIn = (l: string) => counted.some((c) => c.toLowerCase() === String(l || "").toLowerCase());
   /* U110: the same stock as MRP — v_latest_inventory_import (latest snapshot_date), then the older ones as fallback */
   const SEL = "id,file_name,snapshot_year,snapshot_month,snapshot_date,included_row_count,excluded_row_count,item_count,total_value,summary,imported_at";
   const top = await api<any[]>("/rest/v1/v_latest_inventory_import?select=id").then((x) => x.data?.[0]?.id as string | undefined).catch(() => undefined);
@@ -29,10 +32,11 @@ async function loadInventoryRaw(): Promise<InvSnap | null> {
     if (!a.id || n <= 0) continue;
     const hit = invRowsCache.get(a.id);
     const rows = hit ? hit.map((payload) => ({ payload })) : await restAll<{ payload: InvItem }>(`inventory_import_rows?select=source_row,payload&import_id=eq.${encodeURIComponent(a.id)}&order=source_row.asc`, n);
-    const items = rows.map((x) => x.payload).filter((x) => x?.partNumber);
-    if (items.length !== n) continue;
-    invRowsCache.set(a.id, items); /* rows of one import never change (Speed) */
-    return { fileName: a.file_name, year: Number(a.snapshot_year), month: Number(a.snapshot_month), snapshotDate: a.snapshot_date ? String(a.snapshot_date).slice(0, 10) : undefined, includedRowCount: Number(a.included_row_count) || 0, excludedRowCount: Number(a.excluded_row_count) || 0, totalValue: Number(a.total_value) || 0, locations: Array.isArray(a.summary?.locations) ? a.summary.locations : [], items };
+    const raw = rows.map((x) => x.payload).filter((x) => x?.partNumber);
+    if (raw.length !== n) continue;
+    invRowsCache.set(a.id, raw); /* rows of one import never change (Speed) */
+    const items = raw.map((it) => { const ls = (it.locations || []).filter((l) => isIn(l.location)); return { ...it, locations: ls, quantity: ls.reduce((s2, l) => s2 + (Number(l.quantity) || 0), 0), value: ls.reduce((s2, l) => s2 + (Number(l.value) || 0), 0) }; }).filter((it) => it.locations.length);
+    return { fileName: a.file_name, year: Number(a.snapshot_year), month: Number(a.snapshot_month), snapshotDate: a.snapshot_date ? String(a.snapshot_date).slice(0, 10) : undefined, includedRowCount: Number(a.included_row_count) || 0, excludedRowCount: Number(a.excluded_row_count) || 0, totalValue: items.reduce((s2, i) => s2 + i.value, 0), locations: counted.map((c) => { const ls = items.flatMap((i) => i.locations.filter((l) => l.location.toLowerCase() === c.toLowerCase())); return { location: c, value: ls.reduce((s2, l) => s2 + (Number(l.value) || 0), 0), partCount: ls.length }; }), items, counted };
   }
   return null;
 }
@@ -73,7 +77,7 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
   return (
     <div className="inventory-page">
       <section className="inventory-hero">
-        <div><span>KIỂM SOÁT TỒN KHO</span><h2>Tồn kho phục vụ MRP</h2><p>Tự động lấy kỳ mới nhất và chỉ cộng tồn trong sáu location đã được phê duyệt.</p></div>
+        <div><span>KIỂM SOÁT TỒN KHO</span><h2>Tồn kho phục vụ MRP</h2><p>Tự động lấy kỳ mới nhất và chỉ cộng tồn trong {(snap?.counted || INVENTORY_LOCATIONS).length} location đã được phê duyệt.</p></div>
         <div className="inventory-period"><Database /><div><small>KỲ TỒN ĐANG DÙNG</small><strong>{snap ? (snap.snapshotDate ? snap.snapshotDate.split("-").reverse().join("/") : `${String(snap.month).padStart(2, "0")}/${snap.year}`) : "—"}</strong><span>{snap?.fileName || (loading ? "Đang đọc dữ liệu" : "Chưa có snapshot trên Supabase")}</span></div></div>
       </section>
       <section className="inventory-source-bar">
@@ -88,11 +92,11 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
       <section className="inventory-rule">
         <CircleCheck />
         <div><strong>Location được tính</strong><span>Tồn đầu kỳ = tổng Qty theo Part Number + UOM tại kỳ mới nhất.</span></div>
-        <div className="inventory-location-chips">{INVENTORY_LOCATIONS.map((l) => <b key={l}>{l}</b>)}</div>
+        <div className="inventory-location-chips">{(snap?.counted || INVENTORY_LOCATIONS).map((l) => <b key={l}>{l}</b>)}</div>
       </section>
       <div className="inventory-kpis">
         <article className="blue"><span>PART CÓ TỒN</span><strong>{snap?.items.length.toLocaleString() || "—"}</strong><small>Gom theo Part Number + UOM</small></article>
-        <article className="green"><span>GIÁ TRỊ TỒN</span><strong>{snap ? short(snap.totalValue) : "—"}</strong><small>Qty × Cost trong 4 kho</small></article>
+        <article className="green"><span>GIÁ TRỊ TỒN</span><strong>{snap ? short(snap.totalValue) : "—"}</strong><small>Qty × Cost trong {(snap?.counted || INVENTORY_LOCATIONS).length} kho</small></article>
         <article><span>KHỚP MASTER DATA</span><strong>{snap ? matched.toLocaleString() : "—"}</strong><small>{snap?.items.length ? `${((matched / snap.items.length) * 100).toFixed(1)}%` : "—"}</small></article>
         <article className="amber"><span>DÒNG BỊ LOẠI</span><strong>{snap?.excludedRowCount.toLocaleString() || "—"}</strong><small>Location ngoài phạm vi MRP</small></article>
       </div>
@@ -122,7 +126,7 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
         <div className="inventory-filters">
           <label className="inventory-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm Part Number hoặc mô tả…" /></label>
           <select value={group} onChange={(e) => setGroup(e.target.value)}><option value="all">Tất cả CF-Part Group</option>{groups.map((g) => <option key={g}>{g}</option>)}</select>
-          <select value={loc} onChange={(e) => setLoc(e.target.value)}><option value="all">Tất cả location</option>{INVENTORY_LOCATIONS.map((l) => <option key={l}>{l}</option>)}</select>
+          <select value={loc} onChange={(e) => setLoc(e.target.value)}><option value="all">Tất cả location</option>{(snap?.counted || INVENTORY_LOCATIONS).map((l) => <option key={l}>{l}</option>)}</select>
           <select value={uom} onChange={(e) => setUom(e.target.value)}><option value="all">Tất cả UOM</option>{uoms.map((u) => <option key={u}>{u}</option>)}</select>
         </div>
         <div className="inventory-table-scroll">

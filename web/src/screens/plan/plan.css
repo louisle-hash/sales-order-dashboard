@@ -278,3 +278,5 @@
 .plan-module .po-card #poSupGrp,.plan-module .po-card #poGrp{max-width:118px}
 .plan-module .po-card .mg-toolbar .demand-search{min-width:130px;width:130px}
 .plan-module .po-card .mg-toolbar #poBy{max-width:104px}
+.plan-module .po-card .mg-toolbar .mg-gap{flex:1 1 0;min-width:0;margin:0}
+.plan-module .po-card .mg-toolbar .demand-search{min-width:120px;width:120px}
