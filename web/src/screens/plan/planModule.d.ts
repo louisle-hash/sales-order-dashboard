@@ -8,4 +8,4 @@ export function publishForecast(): Promise<{ forecastVersionId?: string; version
 export function approvedForecast(): Promise<{ id: string; version_name: string; status: string; start_month: string; end_month: string; approved_at: string | null; created_at: string } | null>;
 export function canRunMrp(): Promise<boolean>;
 export function runMrpNow(runDate?: string): Promise<void>;
-export function setMsgText(t: string): string;
+export function setMsgText(t: string, fallback?: string): string;

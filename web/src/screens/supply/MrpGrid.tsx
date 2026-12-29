@@ -95,8 +95,8 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
   const series = (r: MrpRec, k: Key): number[] => {
     if (k === "max") return H.map(() => (r.plan?.maxStock == null ? NaN : Number(r.plan.maxStock)));
     if (k === "forecast") return r.forecast;
-    if (k === "actual") return H.map((m, i) => (m < nowYm ? r.actual[i] : NaN)); /* U210: complete months only */
-    if (k === "diff") return H.map((m, i) => (m < nowYm ? r.actual[i] - r.forecast[i] : NaN));
+    if (k === "actual") return H.map((m, i) => (i > 0 && m < nowYm ? r.actual[i] : NaN)); /* U215: the run month forecast is only the days left */ /* U210: complete months only */
+    if (k === "diff") return H.map((m, i) => (i > 0 && m < nowYm ? r.actual[i] - r.forecast[i] : NaN));
     if (k === "order") return orderOf(r).q;
     return r[k as "opening"] as number[];
   };
@@ -244,7 +244,7 @@ function SetPanel({ r }: { r: MrpRec }) {
   const lv = LEVEL[p.level || "ok"] || LEVEL.ok, arr = p.orderNowArrival ? String(p.orderNowArrival).slice(0, 7) : "";
   return (
     <div className="mg-setpanel">
-      <span className={`mg-level ${lv[2]}`} title={setMsgText(p.message || "")}>{V(lv[0], lv[1])}</span>
+      <span className={`mg-level ${lv[2]}`} title={setMsgText(p.message || "", lv[1])}>{V(lv[0], lv[1])}</span>
       <dl>
         <dt>{V("Số tháng bán hết (tồn + hàng đang về)", "Months of cover (stock + on the way)")}</dt><dd>{p.monthsOfCover == null ? V("Quá kỳ kế hoạch", "Beyond the horizon") : new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }).format(p.monthsOfCover)}</dd>
         <dt>MOQ</dt><dd>{r.moq ? qn(r.moq) : "—"}</dd>
@@ -252,7 +252,7 @@ function SetPanel({ r }: { r: MrpRec }) {
         <dt>{V("Tháng hàng về", "Arrival month")}</dt><dd>{arr ? mHead(arr) : "—"}</dd>
         {p.shortBeforeArrival ? <><dt>{V("Thiếu trước khi hàng về", "Short before arrival")}</dt><dd className="bad">{qn(p.shortBeforeArrival)}</dd></> : null}
       </dl>
-      {p.message ? <p className="mg-sp-msg">{setMsgText(p.message)}</p> : null}
+      {p.message ? <p className="mg-sp-msg">{setMsgText(p.message, lv[1])}</p> : null}
     </div>
   );
 }

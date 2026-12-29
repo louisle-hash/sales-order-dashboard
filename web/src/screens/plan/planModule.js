@@ -160,10 +160,10 @@ const SET_EN = [
   [/ĐẶT (\d+) bộ \(về ([^)]+)\)/g, "ORDER $1 sets (arriving $2)"],
   [/ - MOQ làm vượt tồn tối đa, cần duyệt/g, " - the MOQ goes over the maximum stock, needs review"],
   [/DƯ (\d+) bộ - tồn cuối kỳ (\S+) vượt tồn tối đa, KHÔNG ĐẶT/g, "EXCESS $1 sets - closing stock $2 is over the maximum stock, DO NOT ORDER"],
-  [/Dưới tồn an toàn nhưng tồn \+ hàng về còn đủ bán hơn (\d+) tháng - chưa đặt/g, "Below safety stock, but stock + arrivals still cover more than $1 months - not ordering yet"],
+  [/Dưới tồn an toàn nhưng tồn \+ hàng về còn đủ bán hơn ([\d.,]+) tháng - chưa đặt/g, "Below safety stock, but stock + arrivals still cover more than $1 months - not ordering yet"],
   [/Đủ hàng - không cần đặt/g, "Enough stock - no order needed"],
 ];
-export const setMsgText = (t) => { const x = String(t ?? ""); return isEn() ? SET_EN.reduce((a, [re, en]) => a.replace(re, en), x) : x; };
+export const setMsgText = (t, fallback = "") => { const x = String(t ?? ""); if (!isEn()) return x; const y = SET_EN.reduce((a, [re, en]) => a.replace(re, en), x); return /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i.test(y) ? fallback || y : y; }; /* U211: unknown wording → the level text */
 const alertText = (m) => { const t = String(m ?? "").replace(/(\d{4})-(\d{2})(?!-)/g, (x, y, mm) => mlabL(`${y}-${mm}`)); if (!isEn()) return t; for (const [re, en] of ALERT_EN) if (re.test(t)) return t.replace(re, en); if (SET_EN.some(([re]) => { re.lastIndex = 0; return re.test(t); })) return setMsgText(t);
   // unknown shape: translate the common phrases so no Vietnamese is left in the middle of English text
   return [["hết hàng", "out of stock"], ["tồn an toàn", "safety stock"], ["tồn dự kiến", "projected stock"], ["chưa khai báo leadtime", "has no lead time"], ["từ tháng", "from"], ["tháng", "month"], ["Mã ", "Item "], ["thiếu", "short"]]
