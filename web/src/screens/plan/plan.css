@@ -245,3 +245,18 @@
 .plan-module .po-card #poSupGrp,.plan-module .po-card #poGrp{max-width:170px}
 @media (max-width:600px){.plan-module .po-card .mrp-grid-table thead th:first-child{width:110px;min-width:110px;max-width:110px}.plan-module .po-card .mrp-grid-table thead th:nth-child(2){left:110px;width:92px;min-width:92px;max-width:92px}.plan-module .po-card .mrp-grid-table tbody tr.mg-row>td.mg-label{width:92px;min-width:92px;max-width:92px}}
 .plan-module .po-card .mrp-grid-table{width:max-content;min-width:100%}.plan-module .po-card .mrp-grid-table thead th:not(:first-child):not(:nth-child(2)){min-width:86px}
+/* U186: set parts are plain grid rows under the set */
+.plan-module .po-card tr.po-part-row>td{background:#f8fafc;color:#486581;font-size:10px}
+.plan-module .po-card tr.po-part-row>td.mg-item,.plan-module .po-card tr.po-part-row>td.mg-label{background:#f1f5f9}
+.plan-module .po-card tr.po-part-row .po-part-code{padding-left:10px;color:#334e68;font-weight:600}
+/* U192 */
+.plan-module .po-card .mrp-grid-table>thead>tr>th:nth-child(-n+2),.plan-module .po-card .mrp-grid-table>tbody>tr>td.mg-item,.plan-module .po-card .mrp-grid-table>tbody>tr>td.mg-label{box-sizing:border-box}
+.plan-module .po-card .mg-toolbar{gap:6px}
+.plan-module .po-card .mg-toolbar .demand-search{min-width:170px;width:170px}
+.plan-module .po-card .po-supsel select{max-width:200px}
+.plan-module .po-card #poSupGrp,.plan-module .po-card #poGrp{max-width:140px}
+.plan-module .po-card .mg-toolbar #poBy{max-width:112px}
+@media (max-width:600px){
+.plan-module .po-card .mrp-grid-table>thead>tr>th:first-child,.plan-module .po-card .mrp-grid-table>tbody>tr.mg-row>td.mg-item{width:100px!important;min-width:100px!important;max-width:100px!important}
+.plan-module .po-card .mrp-grid-table>thead>tr>th:nth-child(2),.plan-module .po-card .mrp-grid-table>tbody>tr.mg-row>td.mg-label{left:99px!important;width:66px!important;min-width:66px!important;max-width:66px!important;white-space:normal}
+.plan-module .po-card .mg-toolbar .demand-search{width:100%;min-width:0}}
