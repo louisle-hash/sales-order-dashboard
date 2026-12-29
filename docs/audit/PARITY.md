@@ -1059,9 +1059,17 @@ Số trên màn hình vẫn đúng ở mọi nhóm và mọi bề rộng; tên f
 
 | Mã | Mức | Nội dung | Trạng thái |
 |---|---|---|---|
-| U183 | P1 | Excel nhóm: ô PO được ghi thành chữ (`162 *`), nên hàm SUM và PivotTable bỏ qua toàn bộ số PO, tổng bị thiếu | MỞ |
-| U184 | P2 | Đổi nhóm hàng hoặc NCC vẫn giữ vị trí cuộn cũ, nên mở nhóm mới ở giữa bảng: khóa so sánh được tính sau khi lựa chọn đã đổi | MỞ |
-| U185 | P2 | 390 px: ở dòng NCC, tên bị ép thành từng mẩu chữ và nhãn hạn đặt lấn 11–36 px ra ngoài cột ghim | MỞ |
+| U183 | P1 | Excel nhóm: ô PO được ghi thành chữ (`162 *`), nên hàm SUM và PivotTable bỏ qua toàn bộ số PO, tổng bị thiếu | ĐÃ SỬA (5332b2d) |
+| U184 | P2 | Đổi nhóm hàng hoặc NCC vẫn giữ vị trí cuộn cũ, nên mở nhóm mới ở giữa bảng: khóa so sánh được tính sau khi lựa chọn đã đổi | ĐÃ SỬA (5332b2d) |
+| U185 | P2 | 390 px: ở dòng NCC, tên bị ép thành từng mẩu chữ và nhãn hạn đặt lấn 11–36 px ra ngoài cột ghim | ĐÃ SỬA (5332b2d) |
+
+### Lần 79: bản `5332b2d` (sửa U183–U185)
+
+- Excel nhóm: ô PO là số thật, dấu `*` chỉ là định dạng số; tổng từng tháng của cả 4 nhóm thử khớp kế hoạch, thứ tự dòng giống màn hình (VI và EN). Đọc lại bằng thư viện, chưa mở bằng Excel thật.
+- Đổi nhóm hàng thì bảng về đầu (300 → 0); sửa số PO vẫn giữ vị trí (400 → 400).
+- 390 px: tên NCC và nhãn hạn đặt nằm gọn trong cột ghim.
+
+Không còn lỗi P1/P2 nào mở (U49 là giới hạn đã biết).
 
 ## 8. Chưa kiểm tra được
 
