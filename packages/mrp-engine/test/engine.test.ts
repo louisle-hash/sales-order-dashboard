@@ -594,6 +594,23 @@ test("QA U213: a shell shared with a set that sells nothing behaves like an unsh
   assert.equal(Object.keys(alone)[0], "2027-08");
 });
 
+test("QA U217: shared shell stock still goes to the sets when their own FG stock covers the whole horizon", () => {
+  const months = ["2026-12", "2027-01", "2027-02"];
+  const r = runMrp({
+    settings: { runDate: "2026-12-01", cycle: "2026-12", cycleDays: 30, horizonMonths: 3, needDay: 7, demandRule: "max", backorders: true, excessCoverMonths: 3 },
+    suppliers: [{ ...HAVAS, leadTimeDays: 90, orderMode: "bundle" }],
+    policies: [{ supplierCode: "HAVAS", itemCode: "Cover-S" }],
+    forecast: [],
+    makeForecast: months.flatMap((m) => [{ itemCode: "S1", month: m, qty: 10 }, { itemCode: "S2", month: m, qty: 30 }]),
+    bundles: ["S1", "S2"].map((r) => ({ supplierCode: "HAVAS", rootCode: r, components: [{ itemCode: "Cover-S", qtyPer: 1 }] })),
+    inventory: [{ itemCode: "S1", onHandQty: 100 }, { itemCode: "S2", onHandQty: 100 }, { itemCode: "Cover-S", onHandQty: 40 }],
+    openPurchases: [],
+  });
+  assert.equal(r.items.find((i) => i.itemCode === "Cover-S"), undefined);
+  assert.equal(r.items.find((i) => i.itemCode === "S1")!.openingAvailable, 110);
+  assert.equal(r.items.find((i) => i.itemCode === "S2")!.openingAvailable, 130);
+});
+
 test("Havas set variant B (Louis 2026-12-29): SS Z95% capped 1 month, MOQ multiples, ETA+5/day-20, 3.5-month rule, Max warns only", () => {
   const months = ["2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08", "2027-09", "2027-10", "2027-11", "2027-12"];
   const fc = [11, 12, 16, 13, 15, 13, 14, 15, 17, 14, 14, 12]; // ECOFLEX 11" Twin dry run shown to Louis
