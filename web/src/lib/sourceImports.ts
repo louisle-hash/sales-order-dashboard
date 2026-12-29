@@ -126,7 +126,7 @@ export async function uploadPart(fileName: string, parsed: { rows: PartParsed[];
 }
 
 // ---------- Inventory (latest period, six approved locations) ----------
-export const INVENTORY_LOCATIONS = ["WC-Stock", "WC-Receiving", "WC-Production", "WC-Shipping", "WC-Material", "MNX-Production"];
+export const INVENTORY_LOCATIONS = ["WC-Stock", "WC-Receiving", "WC-Material", "MNX-Stock"]; // Louis 2026-12-29: only these 4 count as stock
 const LOC = new Map(INVENTORY_LOCATIONS.map((l) => [l.toLowerCase(), l]));
 const numOrNull = (v: Cell) => { const t = Number(typeof v === "string" ? v.replace(/[$,\s]/g, "") : v); return Number.isFinite(t) ? t : null; };
 export const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };

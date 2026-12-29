@@ -412,7 +412,7 @@
 "Tồn đầu kỳ = tổng Qty theo Part Number + UOM tại kỳ mới nhất.": "Opening stock = total Qty by Part Number + UOM in the latest period.",
 "PART CÓ TỒN": "PARTS ON HAND",
 "GIÁ TRỊ TỒN": "INVENTORY VALUE",
-"Qty × Cost trong 6 kho": "Qty × Cost across 6 locations",
+"Qty × Cost trong 4 kho": "Qty × Cost across 4 locations",
 "KHỚP MASTER DATA": "MASTER DATA MATCH",
 "DÒNG BỊ LOẠI": "EXCLUDED ROWS",
 "Location ngoài phạm vi MRP": "Locations outside MRP scope",

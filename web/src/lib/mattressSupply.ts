@@ -18,7 +18,7 @@ export interface Cover {
   itemId: string; code: string; name: string; supplier: string; avgDemand: number; onTheWay: number; stock: number;
   coverTo: string | null; firstShort: string | null; status: Status; pos: Po[];
 }
-export interface Component extends Cover { qtyPer: number; inSet: boolean; sharedBy: number }
+export interface Component extends Cover { qtyPer: number; inSet: boolean; sharedBy: number; rep?: boolean; notCounted?: boolean }
 export interface Mattress { itemId: string; code: string; name: string; source: string; bundle: boolean; avgForecast: number; stock: number; coverTo: string | null; firstShort: string | null; status: Status; components: Component[]; compShort: number; compExcess: number }
 export interface MattressData { runId: string; runDate: string; excessMonths: number; months: string[]; rows: Mattress[] }
 
@@ -33,7 +33,7 @@ async function loadRaw({ soft }: LoadCtx): Promise<MattressData | null> {
   if (!run) return null;
   const [months, items, sups, fc, inv, bx, bundle, open, settings] = await Promise.all([
     restAll<any>(`mrp_item_month?select=item_id,supplier_id,month,zone,gross_demand,scheduled_receipts,projected_before_plan&mrp_run_id=eq.${run.id}&order=month.asc,id.asc`),
-    restAll<any>("item_master?select=id,item_code,item_name,item_type,is_make,is_buy&order=id.asc"),
+    restAll<any>("item_master?select=id,item_code,item_name,item_type,is_make,is_buy,part_group&order=id.asc"),
     rest<any[]>("suppliers?select=id,supplier_code,supplier_name,lead_time_days,order_mode"),
     run.forecast_version_id ? restAll<any>(`forecast_line?select=item_id,demand_month,final_qty&version_id=eq.${run.forecast_version_id}&order=id.asc`) : Promise.resolve([]),
     restAll<any>("v_mrp_inventory_position?select=item_id,on_hand_qty,allocated_qty,quality_hold_qty&order=item_id.asc"),
@@ -132,7 +132,13 @@ async function loadRaw({ soft }: LoadCtx): Promise<MattressData | null> {
       .map(([cid, e]) => { const c = coverOf(cid); return c ? { ...c, qtyPer: e.qty, inSet: e.inSet, sharedBy: shared.get(cid) || 1 } : null; })
       .filter((x): x is Component => !!x)
       .sort((x, y) => rank(x.status) - rank(y.status) || Number(y.inSet) - Number(x.inSet) || cmpBySize(x, y));
-    const live = components.filter((x) => x.status !== "none");
+    /* Louis 2026-12-29: a Havas set is represented by its Cover (QPAD when the mattress has one, Foundation Cover for foundations);
+       the other set parts neither limit nor add to the set. No cover in the set → all set parts count as before. */
+    const grp = (c: Component) => String(item.get(c.itemId)?.part_group || "").toUpperCase();
+    const inSet = components.filter((c) => c.inSet);
+    const rep = inSet.find((c) => /QPAD/i.test(`${c.code} ${c.name} ${grp(c)}`)) || inSet.find((c) => grp(c) === "MATTRESS COVER") || inSet.find((c) => grp(c) === "FOUNDATION COVER");
+    if (rep) for (const c of inSet) { if (c === rep) c.rep = true; else c.notCounted = true; }
+    const live = components.filter((x) => x.status !== "none" && !x.notCounted);
     const compShort = live.filter((x) => x.status === "short").length, compExcess = live.filter((x) => x.status === "excess").length;
     const worst = [...live].sort((x, y) => (x.firstShort || "9999").localeCompare(y.firstShort || "9999"))[0];
     const bs = bundleRoots.get(id);

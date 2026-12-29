@@ -92,7 +92,7 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
       </section>
       <div className="inventory-kpis">
         <article className="blue"><span>PART CÓ TỒN</span><strong>{snap?.items.length.toLocaleString() || "—"}</strong><small>Gom theo Part Number + UOM</small></article>
-        <article className="green"><span>GIÁ TRỊ TỒN</span><strong>{snap ? short(snap.totalValue) : "—"}</strong><small>Qty × Cost trong 6 kho</small></article>
+        <article className="green"><span>GIÁ TRỊ TỒN</span><strong>{snap ? short(snap.totalValue) : "—"}</strong><small>Qty × Cost trong 4 kho</small></article>
         <article><span>KHỚP MASTER DATA</span><strong>{snap ? matched.toLocaleString() : "—"}</strong><small>{snap?.items.length ? `${((matched / snap.items.length) * 100).toFixed(1)}%` : "—"}</small></article>
         <article className="amber"><span>DÒNG BỊ LOẠI</span><strong>{snap?.excludedRowCount.toLocaleString() || "—"}</strong><small>Location ngoài phạm vi MRP</small></article>
       </div>
