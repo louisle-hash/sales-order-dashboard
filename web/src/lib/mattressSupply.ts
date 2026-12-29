@@ -134,10 +134,10 @@ async function loadRaw({ soft }: LoadCtx): Promise<MattressData | null> {
       .sort((x, y) => rank(x.status) - rank(y.status) || Number(y.inSet) - Number(x.inSet) || cmpBySize(x, y));
     /* Louis 2026-12-29: a Havas set is represented by its Cover (QPAD when the mattress has one, Foundation Cover for foundations);
        the other set parts neither limit nor add to the set. No cover in the set → all set parts count as before. */
-    const grp = (c: Component) => String(item.get(c.itemId)?.part_group || "").toUpperCase();
-    const inSet = components.filter((c) => c.inSet);
-    const rep = inSet.find((c) => /QPAD/i.test(`${c.code} ${c.name} ${grp(c)}`)) || inSet.find((c) => grp(c) === "MATTRESS COVER") || inSet.find((c) => grp(c) === "FOUNDATION COVER");
+    const inSet = components.filter((c) => c.inSet); /* same rule as engine 0.10.0: QPAD > code "Cover…" > code with COVER; no cover → whole-unit parts */
+    const rep = inSet.find((c) => /Q-?PAD/i.test(c.code)) || inSet.find((c) => /^COVER/i.test(c.code)) || inSet.find((c) => /COVER/i.test(c.code));
     if (rep) for (const c of inSet) { if (c === rep) c.rep = true; else c.notCounted = true; }
+    else for (const c of inSet) if (c.qtyPer < 1) c.notCounted = true;
     const live = components.filter((x) => x.status !== "none" && !x.notCounted);
     const compShort = live.filter((x) => x.status === "short").length, compExcess = live.filter((x) => x.status === "excess").length;
     const worst = [...live].sort((x, y) => (x.firstShort || "9999").localeCompare(y.firstShort || "9999"))[0];
