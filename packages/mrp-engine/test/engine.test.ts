@@ -540,9 +540,16 @@ test("Havas set representative (Louis 2026-12-29): QPAD else Cover; its stock ad
   assert.equal(eco.openingAvailable, 90);
   assert.equal(eco.months[0].projectedEnd, 60);
   assert.ok(!r.items.some((i) => i.itemCode === "Cover-ECO-T"));
-  // with a QPAD in the set, covers in stock do not count, QPADs do
+  // Louis 15:04 UTC: QPAD and Cover are the same shell → both count together (one set needs one shell)
   const q = runMrp(mk([{ itemCode: "Cover-ECO-T", onHandQty: 70 }, { itemCode: "QPAD-ECO-T", onHandQty: 5 }], [...comps, { itemCode: "QPAD-ECO-T", qtyPer: 1 }]));
-  assert.equal(q.items.find((i) => i.itemCode === "ECO-T")!.openingAvailable, 5);
+  assert.equal(q.items.find((i) => i.itemCode === "ECO-T")!.openingAvailable, 75);
+  // ARIA PLUSH 12" KING case: 0 QPAD, 42 Covers on hand + 42 Covers on a PO → 42 opening sets + 42 arriving
+  const k = runMrp({ ...mk([{ itemCode: "Cover-AP-K", onHandQty: 42 }], [{ itemCode: "QPAD-AP-K", qtyPer: 1 }, { itemCode: "Cover-AP-K", qtyPer: 1 }]),
+    makeForecast: ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"].map((m) => ({ itemCode: "ECO-T", month: m, qty: 30 })),
+    openPurchases: [{ itemCode: "Cover-AP-K", supplierCode: "HAVAS", poNumber: "ASHT-896", openQty: 42, etaDate: "2027-02-06" }] });
+  const ak = k.items.find((i) => i.itemCode === "ECO-T")!;
+  assert.equal(ak.openingAvailable, 42);
+  assert.equal(ak.months.reduce((a, m) => a + m.scheduledReceipts, 0), 42);
 });
 
 test("Havas set variant B (Louis 2026-12-29): SS Z95% capped 1 month, MOQ multiples, ETA+5/day-20, 3.5-month rule, Max warns only", () => {

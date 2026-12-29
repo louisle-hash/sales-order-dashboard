@@ -5,7 +5,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Info, Play, Search, TriangleAlert } from "lucide-react";
 import { isEn, monShort } from "../../lib/i18n";
-import { sum, type FlowData, type MatRow, type MrpRec } from "../../lib/mrpFlow";
+import { sum, type FlowData, type MatRow, type MrpRec, type SetPlan } from "../../lib/mrpFlow";
 import { cmpBySize } from "../../lib/supplyCommon";
 import { canRunMrp, runMrpNow } from "../plan/planModule.js";
 
@@ -17,7 +17,30 @@ const mHead = (m: string) => (isEn() ? `${monShort(Number(m.slice(5, 7)))} ${m.s
 const dm = (d: string) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "");
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-type Key = "opening" | "receipts" | "gross" | "before" | "safety" | "net" | "planned" | "orderBy" | "end" | "prev";
+type Key = "opening" | "receipts" | "gross" | "before" | "safety" | "net" | "planned" | "orderBy" | "end" | "prev" | "max" | "forecast" | "actual" | "diff" | "order";
+type RowDef = { k: Key; vi: string; en: string; tip: [string, string]; total: "sum" | "first" | "last" | "none" };
+/* Louis 2026-12-29 (variant B + "viết chữ ra luôn, không viết tắt"): the Havas BTP block per mattress set, months across. */
+const BTP_ROWS: RowDef[] = [
+  { k: "safety", vi: "Tồn an toàn", en: "Safety stock", tip: ["Làm tròn lên của MIN(1,645 × độ lệch forecast × √(lead time tháng), forecast TB 3 tháng tới)", "Rounded up MIN(1.645 × forecast error × √(lead time months), average forecast of the next 3 months)"], total: "none" },
+  { k: "max", vi: "Tồn tối đa", en: "Maximum stock", tip: ["Tổng bán thực tế 4 tháng gần nhất đã đủ tháng. Chỉ để cảnh báo, không cắt số đặt", "Actual sales of the last 4 complete months. A warning only, quantities are never cut"], total: "none" },
+  { k: "opening", vi: "Tồn đầu kỳ", en: "Opening stock", tip: ["Tồn đầu tháng: thành phẩm + Cover/Qpad trong kho tính theo bộ (tháng đầu = tồn hiện tại)", "Stock at the start of the month: finished goods + Cover/QPAD in stock as sets"], total: "first" },
+  { k: "receipts", vi: "Hàng đang về", en: "On the way", tip: ["PO Cover/Qpad đang mở, đổi thành bộ, tính vào tháng hàng về (ETA + 5 ngày; từ ngày 20 tính sang tháng sau)", "Open Cover/QPAD POs as sets, in the arrival month (ETA + 5 days; from the 20th it counts next month)"], total: "sum" },
+  { k: "planned", vi: "Hàng về theo đơn mới", en: "Arriving from new orders", tip: ["Số bộ cần về trong tháng từ các đơn sẽ đặt (đã làm tròn theo MOQ)", "Sets that must arrive in the month from new orders (whole MOQs)"], total: "sum" },
+  { k: "forecast", vi: "Forecast bán", en: "Sales forecast", tip: ["Forecast bán của nệm trong tháng", "Sales forecast of the mattress for the month"], total: "sum" },
+  { k: "actual", vi: "Bán thực tế", en: "Actual sales", tip: ["Số bán thực tế trong tháng (tháng đang chạy là số đến hôm nay)", "Actual sales in the month (the running month is to date)"], total: "sum" },
+  { k: "diff", vi: "Chênh lệch (thực tế − forecast)", en: "Difference (actual − forecast)", tip: ["Bán thực tế trừ forecast, chỉ ở tháng đã có số bán", "Actual minus forecast, only in months with sales"], total: "sum" },
+  { k: "end", vi: "Tồn cuối kỳ", en: "Closing stock", tip: ["Tồn cuối tháng sau khi nhận hàng; số âm là thiếu, dồn sang tháng sau", "Stock at month end after receipts; negative is a shortfall carried over"], total: "last" },
+  { k: "order", vi: "Số cần đặt", en: "To order", tip: ["Đặt ở tháng = tháng hàng về − lead time (ô viền cam = PO kỳ này)", "Placed in the month = arrival month − lead time (orange outline = PO this cycle)"], total: "sum" },
+];
+const BTP_DEFAULT: Key[] = BTP_ROWS.map((r) => r.k);
+const LEVEL: Record<string, [string, string, string]> = {
+  short_before_arrival: ["Thiếu trước khi hàng về", "Short before arrival", "red"],
+  order: ["Đặt hàng", "Order", "blue"],
+  order_review: ["Đặt hàng - cần duyệt", "Order - needs review", "orange"],
+  excess: ["Dư - không đặt", "Excess - do not order", "yellow"],
+  below_ss_covered: ["Dưới tồn an toàn nhưng còn đủ bán", "Below safety stock, still covered", "grey"],
+  ok: ["Đủ hàng", "Enough stock", "grey"],
+};
 const ROWS: { k: Key; vi: string; en: string; tip: [string, string]; total: "sum" | "first" | "last" | "none" }[] = [
   { k: "opening", vi: "Tồn đầu kỳ", en: "Opening stock", tip: ["Tồn đầu tháng (tháng đầu = tồn kho hiện tại)", "Stock at the start of the month (first month = current stock)"], total: "first" },
   { k: "receipts", vi: "Hàng đang về", en: "On the way", tip: ["PO đang mở dự kiến về trong tháng", "Open POs due in the month"], total: "sum" },
@@ -30,6 +53,7 @@ const ROWS: { k: Key; vi: string; en: string; tip: [string, string]; total: "sum
   { k: "prev", vi: "Cần đặt kỳ trước", en: "Last cycle's order", tip: ["Lượng cần đặt của lần chạy MRP trước, để so sánh", "Quantity to order in the previous MRP run, for comparison"], total: "sum" },
   { k: "end", vi: "Tồn cuối kỳ", en: "Closing stock", tip: ["Tồn cuối tháng sau khi nhận hàng đã đặt", "Stock at month end after planned receipts"], total: "last" },
 ];
+const GEN_ROWS = ROWS;
 const DEFAULT: Key[] = ["opening", "receipts", "gross", "before", "planned", "orderBy", "end"];
 const PAGE = 60;
 
@@ -42,13 +66,14 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
   useEffect(() => { const h = (e: MouseEvent) => { const d = pickRef.current; if (d?.open && !d.contains(e.target as Node)) d.open = false; }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, []);
   const pool = useMemo(() => data.recs.filter((r) => r.isSet === btp), [data.recs, btp]);
   const H = data.months;
-  const [shown, setShown] = useState<Key[]>(() => { try { const v = JSON.parse(localStorage.getItem("mrp-grid-rows") || "null"); return Array.isArray(v) && v.length ? v : DEFAULT; } catch { return DEFAULT; } });
+  const ALL: RowDef[] = btp ? BTP_ROWS : GEN_ROWS, DEF = btp ? BTP_DEFAULT : DEFAULT, LS = btp ? "mrp-grid-rows-btp" : "mrp-grid-rows";
+  const [shown, setShown] = useState<Key[]>(() => { try { const v = JSON.parse(localStorage.getItem(LS) || "null"); return Array.isArray(v) && v.length ? v : DEF; } catch { return DEF; } });
   const [q, setQ] = useState(""), [by, setBy] = useState<"supplier" | "group">("supplier"), [pick, setPick] = useState("all");
   const [onlyOrder, setOnlyOrder] = useState(false), [noSup, setNoSup] = useState(false), [open, setOpen] = useState(""), [limit, setLimit] = useState(PAGE);
-  useEffect(() => { localStorage.setItem("mrp-grid-rows", JSON.stringify(shown)); }, [shown]);
+  useEffect(() => { localStorage.setItem(LS, JSON.stringify(shown)); }, [shown, LS]);
   useEffect(() => setLimit(PAGE), [q, by, pick, onlyOrder, noSup]);
-  const rows = ROWS.filter((r) => shown.includes(r.k));
-  const toggle = (k: Key) => setShown((s) => (s.includes(k) ? (s.length > 1 ? s.filter((x) => x !== k) : s) : ROWS.map((r) => r.k).filter((x) => x === k || s.includes(x))));
+  const rows = ALL.filter((r) => shown.includes(r.k));
+  const toggle = (k: Key) => setShown((s) => (s.includes(k) ? (s.length > 1 ? s.filter((x) => x !== k) : s) : ALL.map((r) => r.k).filter((x) => x === k || s.includes(x))));
 
   const matById = useMemo(() => new Map<string, MatRow>(data.mats.map((m) => [m.itemId, m])), [data.mats]);
   // Materials with demand but no supplier are skipped by the MRP run: list them at the end with their MPS × BOM demand only.
@@ -64,16 +89,31 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
   const groups = useMemo(() => { const g = new Map<string, MrpRec[]>(); for (const r of recs) { const k = keyOf(r); g.set(k, [...(g.get(k) || []), r]); } return [...g].map(([k, l]) => [k, l.sort(cmpBySize)] as [string, MrpRec[]]); }, [recs]); // eslint-disable-line react-hooks/exhaustive-deps
   const toOrder = pool.filter((r) => r.planned.some((v) => v > 0)).length, today = todayIso();
 
+  const nowYm = today.slice(0, 7);
+  /** BTP: the month an order is placed = its arrival month − lead time (order_by_date); overdue orders sit in the first month */
+  const orderOf = (r: MrpRec) => { const q = H.map(() => 0), firm = H.map(() => false); r.planned.forEach((v, j) => { if (v <= 0) return; const d = r.orderBy[j]; let i = d ? H.indexOf(d.slice(0, 7)) : j; if (i < 0) i = d && d.slice(0, 7) < H[0] ? 0 : j; q[i] += v; if (r.zone[j] === "firm") firm[i] = true; }); return { q, firm }; };
+  const series = (r: MrpRec, k: Key): number[] => {
+    if (k === "max") return H.map(() => (r.plan?.maxStock == null ? NaN : Number(r.plan.maxStock)));
+    if (k === "forecast") return r.forecast;
+    if (k === "actual") return H.map((m, i) => (m <= nowYm ? r.actual[i] : NaN));
+    if (k === "diff") return H.map((m, i) => (m <= nowYm ? r.actual[i] - r.forecast[i] : NaN));
+    if (k === "order") return orderOf(r).q;
+    return r[k as "opening"] as number[];
+  };
   const cell = (r: MrpRec, k: Key, i: number) => {
     if (k === "orderBy") { const d = r.orderBy[i]; return <td key={i} className={`mg-date ${d && d < today ? "late" : ""}`} title={d ? `${d.split("-").reverse().join("/")}${d < today ? V(" · đã quá hạn", " · overdue") : ""}` : undefined}>{dm(d)}</td>; }
-    const v = r[k][i];
-    const cls = k === "planned" && v > 0 ? "mg-order" : k === "before" && v < -1e-9 ? "mg-short" : k === "receipts" && v > 0 ? "mg-in" : "";
-    const firm = k === "planned" && r.zone[i] === "firm"; // U149: the month whose PO is placed this cycle
-    return <td key={i} className={`${cls} ${r.zone[i] === "locked" ? "mg-locked" : ""} ${firm ? "mg-firm" : ""}`} title={firm ? V("PO kỳ này: tháng cần đặt PO ngay ở lần đặt hàng này", "PO this cycle: the month to place a PO for now") : undefined}>{qn(v)}</td>;
+    if (k === "order") { const o = orderOf(r), v = o.q[i]; return <td key={i} className={`${v > 0 ? "mg-order" : ""} ${o.firm[i] ? "mg-firm" : ""}`} title={o.firm[i] ? V("PO kỳ này: đặt ngay ở lần đặt hàng này", "PO this cycle: place it now") : undefined}>{qn(v)}</td>; }
+    const a = series(r, k), v = a[i];
+    if (Number.isNaN(v)) return <td key={i} />;
+    if (k === "actual" || k === "diff") return <td key={i} className={k === "diff" ? (v < -1e-9 ? "mg-neg" : v > 1e-9 ? "mg-pos" : "") : ""}>{k === "diff" && v > 0 ? "+" : ""}{qn(v) || (k === "actual" ? "0" : "")}</td>;
+    const cls = k === "planned" && v > 0 ? (btp ? "mg-in-new" : "mg-order") : (k === "before" || k === "end") && v < -1e-9 ? "mg-short" : k === "receipts" && v > 0 ? "mg-in" : "";
+    const firm = !btp && k === "planned" && r.zone[i] === "firm"; // U149: the month whose PO is placed this cycle
+    return <td key={i} className={`${cls} ${!btp && r.zone[i] === "locked" ? "mg-locked" : ""} ${firm ? "mg-firm" : ""}`} title={firm ? V("PO kỳ này: tháng cần đặt PO ngay ở lần đặt hàng này", "PO this cycle: the month to place a PO for now") : undefined}>{qn(v)}</td>;
   };
-  const total = (r: MrpRec, def: (typeof ROWS)[number]) => {
+  const total = (r: MrpRec, def: RowDef) => {
     if (def.total === "none" || def.k === "orderBy") return "";
-    const a = r[def.k] as number[];
+    const a = series(r, def.k).filter((x) => !Number.isNaN(x));
+    if (!a.length) return "";
     return qn(def.total === "sum" ? sum(a) : def.total === "first" ? a[0] : a[a.length - 1]);
   };
   const peg = (r: MrpRec, span: number) => {
@@ -107,10 +147,10 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
         <label className="mrp-check"><input type="checkbox" checked={onlyOrder} onChange={(e) => setOnlyOrder(e.target.checked)} />{V(`Cần đặt (${toOrder})`, `To order (${toOrder})`)}</label>
         {btp ? null : <label className="mrp-check"><input type="checkbox" checked={noSup} onChange={(e) => setNoSup(e.target.checked)} />{V(`Chưa có NCC (${orphans.length})`, `No supplier (${orphans.length})`)}</label>}
         <details className="mg-rowpick" ref={pickRef} onToggle={placeMenu} onKeyDown={(e) => { if (e.key === "Escape" && pickRef.current?.open) { pickRef.current.open = false; pickRef.current.querySelector("summary")?.focus(); } }}>
-          <summary>{V(`Hiện mục (${rows.length}/${ROWS.length})`, `Rows (${rows.length}/${ROWS.length})`)}</summary>
+          <summary>{V(`Hiện mục (${rows.length}/${ALL.length})`, `Rows (${rows.length}/${ALL.length})`)}</summary>
           <div className="mg-rowmenu" role="group" aria-label={V("Chọn mục hiển thị", "Rows to show")}>
-            {ROWS.map((r) => <label key={r.k} title={V(...r.tip)}><input type="checkbox" checked={shown.includes(r.k)} onChange={() => toggle(r.k)} />{V(r.vi, r.en)}</label>)}
-            <div><button type="button" className="mg-reset" onClick={() => setShown(ROWS.map((r) => r.k))}>{V("Tất cả", "All")}</button><button type="button" className="mg-reset" onClick={() => setShown(DEFAULT)}>{V("Mặc định", "Default")}</button></div>
+            {ALL.map((r) => <label key={r.k} title={V(...r.tip)}><input type="checkbox" checked={shown.includes(r.k)} onChange={() => toggle(r.k)} />{V(r.vi, r.en)}</label>)}
+            <div><button type="button" className="mg-reset" onClick={() => setShown(ALL.map((r) => r.k))}>{V("Tất cả", "All")}</button><button type="button" className="mg-reset" onClick={() => setShown(DEF)}>{V("Mặc định", "Default")}</button></div>
           </div>
         </details>
         <span className="mg-info" tabIndex={0} title={V("Từng ô làm tròn lên khi hiển thị nên các dòng có thể lệch nhau 1–2 đơn vị. Ô nền xám = trong lead time (đã quá muộn để đặt thêm). Viền cam = PO kỳ này.", "Each cell is rounded up for display, so rows can differ by 1–2 units. Grey cells = inside the lead time. Orange outline = PO this cycle.")}><Info /></span>
@@ -136,7 +176,7 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
                       <Fragment key={`${r.itemId}|${r.supplierId}`}>
                         {rows.map((def, j) => (
                           <tr key={def.k} className={`mg-row mg-${def.k} ${j === 0 ? "mg-first" : ""}`}>
-                            {j === 0 ? <td rowSpan={rows.length} className="mg-item" title={`${r.code}\n${r.name}`}><div className="mg-itembox"><button type="button" className="demand-part-toggle" onClick={() => setOpen(isOpen ? "" : `${r.itemId}|${r.supplierId}`)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{r.code}</strong><small>{r.name}</small><small>{[r.uom, by === "group" ? r.supplier : r.group].filter(Boolean).join(" · ")}</small></span></button></div></td> : null}
+                            {j === 0 ? <td rowSpan={rows.length} className="mg-item" title={`${r.code}\n${r.name}`}><div className="mg-itembox"><button type="button" className="demand-part-toggle" onClick={() => setOpen(isOpen ? "" : `${r.itemId}|${r.supplierId}`)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{r.code}</strong><small>{r.name}</small><small>{[r.uom, by === "group" ? r.supplier : r.group].filter(Boolean).join(" · ")}</small></span></button>{btp ? <SetPanel r={r} /> : null}</div></td> : null}
                             <td className="mg-label" title={V(...def.tip)}>{V(def.vi, def.en)}</td>
                             {H.map((_, i) => cell(r, def.k, i))}
                             <td className="mg-total">{total(r, def)}</td>
@@ -193,6 +233,26 @@ function StockChart({ r, months }: { r: MrpRec; months: string[] }) {
         {r.end.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r="3" fill="#102a43"><title>{`${mHead(months[i])}: ${V("tồn cuối", "closing")} ${qn(v) || 0} · ${V("trước khi đặt", "before ordering")} ${qn(r.before[i]) || 0}`}</title></circle>)}
         {months.map((m, i) => <text key={m} x={x(i)} y={Hh - 4} textAnchor="middle">{mHead(m)}</text>)}
       </svg>
+    </div>
+  );
+}
+
+/** Havas BTP side panel (Louis 2026-12-29, variant B): warning level, months of cover, MOQ, order now, arrival month. */
+function SetPanel({ r }: { r: MrpRec }) {
+  const p: SetPlan | undefined = r.plan;
+  if (!p) return <div className="mg-setpanel"><small className="mg-sp-none">{V("Chạy lại MRP để có cảnh báo theo bộ.", "Re-run MRP for the set warning.")}</small></div>;
+  const lv = LEVEL[p.level || "ok"] || LEVEL.ok, arr = p.orderNowArrival ? String(p.orderNowArrival).slice(0, 7) : "";
+  return (
+    <div className="mg-setpanel">
+      <span className={`mg-level ${lv[2]}`} title={p.message || ""}>{V(lv[0], lv[1])}</span>
+      <dl>
+        <dt>{V("Số tháng bán hết (tồn + hàng đang về)", "Months of cover (stock + on the way)")}</dt><dd>{p.monthsOfCover == null ? V("Quá kỳ kế hoạch", "Beyond the horizon") : new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }).format(p.monthsOfCover)}</dd>
+        <dt>MOQ</dt><dd>{r.moq ? qn(r.moq) : "—"}</dd>
+        <dt>{V("Số cần đặt tháng này", "To order this month")}</dt><dd><b>{qn(Number(p.orderNow) || 0) || "0"}</b></dd>
+        <dt>{V("Tháng hàng về", "Arrival month")}</dt><dd>{arr ? mHead(arr) : "—"}</dd>
+        {p.shortBeforeArrival ? <><dt>{V("Thiếu trước khi hàng về", "Short before arrival")}</dt><dd className="bad">{qn(p.shortBeforeArrival)}</dd></> : null}
+      </dl>
+      {p.message ? <p className="mg-sp-msg">{p.message}</p> : null}
     </div>
   );
 }

@@ -12194,3 +12194,20 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 .mrp-grid-card .mg-run input[type="date"] { height: 28px; min-height: 28px; }
 /* U165: Master Data summary may wrap on phones */
 @media (max-width: 600px) { .master-data-summary, .master-data-summary > div { min-width: 0 !important; } .master-data-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+/* Havas BTP side panel (Louis 2026-12-29, variant B) */
+.mg-setpanel { margin-top: 6px; display: grid; gap: 4px; white-space: normal; }
+.mg-setpanel dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; margin: 0; font-size: 10px; color: #486581; }
+.mg-setpanel dt { font-weight: 500; }
+.mg-setpanel dd { margin: 0; text-align: right; color: #102a43; font-variant-numeric: tabular-nums; }
+.mg-setpanel dd.bad { color: #b42318; font-weight: 700; }
+.mg-setpanel .mg-sp-msg { margin: 0; font-size: 10px; line-height: 1.35; color: #334e68; }
+.mg-setpanel .mg-sp-none { color: #829ab1; }
+.mg-level { justify-self: start; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 10px; font-weight: 700; border: 1px solid transparent; }
+.mg-level.red { background: #fde8e8; color: #b42318; border-color: #f5b5b0; }
+.mg-level.blue { background: #e3eef8; color: #1d4f80; border-color: #b6d0e8; }
+.mg-level.orange { background: #fff1e0; color: #b45309; border-color: #f6c98e; }
+.mg-level.yellow { background: #fef9c3; color: #854d0e; border-color: #f2dc7a; }
+.mg-level.grey { background: #eef2f6; color: #486581; border-color: #d3dce6; }
+.mrp-card table.mrp-grid-table td.mg-in-new { background: #e3eef8; color: #1d4f80; font-weight: 700; }
+.mrp-card table.mrp-grid-table td.mg-neg { color: #b42318; }
+.mrp-card table.mrp-grid-table td.mg-pos { color: #1f7a46; }
