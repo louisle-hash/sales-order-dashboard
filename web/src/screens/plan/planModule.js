@@ -968,8 +968,8 @@ async function onClick(e) {
       /* U134: one run at a time — refuse while a run started in the last 15 minutes is still running (also from another tab/user). */
       const busy = (await rest("mrp_run?select=id,started_at,created_at&status=eq.running&order=created_at.desc&limit=1"))[0];
       if (busy && Date.now() - new Date(busy.started_at || busy.created_at).getTime() < 15 * 60000) { toast(V("Đang có một lần chạy MRP chưa xong. Hãy đợi nó xong rồi bấm Tải lại.", "An MRP run is still in progress. Wait for it to finish, then press Reload.")); return; }
-      await guarded(t, async () => { toast("Đang chạy MRP…"); await invokeFn("mrp-run", { runDate: d }); });
-      toast("Đã chạy xong MRP."); await loadAll();
+      let res = null; await guarded(t, async () => { toast("Đang chạy MRP…"); res = await invokeFn("mrp-run", { runDate: d }); });
+      toast(runWarn(res) || "Đã chạy xong MRP."); await loadAll();
       window.dispatchEvent(new CustomEvent("plan-run-finished")); /* the MRP screen's MPS / demand steps re-read the new run */
     }
   } catch (err) { toast(friendly(err)); }
@@ -1234,7 +1234,14 @@ export async function runMrpNow(runDate) {
   if (!(await canRunMrp())) throw new Error(V("Tài khoản này không có quyền chạy MRP.", "This account cannot run MRP."));
   const busy = (await rest("mrp_run?select=id,started_at,created_at&status=eq.running&order=created_at.desc&limit=1"))[0];
   if (busy && Date.now() - new Date(busy.started_at || busy.created_at).getTime() < 15 * 60000) throw new Error(V("Đang có một lần chạy MRP chưa xong. Hãy đợi nó xong rồi bấm Tải lại.", "An MRP run is still in progress. Wait for it to finish, then press Reload."));
-  try { await invokeFn("mrp-run", { runDate: runDate || todayLocal() }); } catch (err) { throw new Error(friendly(err)); }
+  let res = null;
+  try { res = await invokeFn("mrp-run", { runDate: runDate || todayLocal() }); } catch (err) { throw new Error(friendly(err)); }
   S.data = null; S.loadedAt = 0;
   window.dispatchEvent(new CustomEvent("plan-run-finished"));
+  return runWarn(res);
+}
+/** U222: the run finished but could not read actual sales, so maximum stock and "over maximum / needs review" warnings are missing. */
+function runWarn(res) {
+  const e = res && (res.salesHistoryError || res.data?.salesHistoryError);
+  return e ? V(`Đã chạy xong MRP, nhưng không đọc được số bán thực tế (${e}). Tồn tối đa và cảnh báo "vượt tồn tối đa / cần duyệt" của bộ Havas chưa có. Hãy kiểm tra dữ liệu bán hàng rồi chạy lại.`, `MRP finished, but actual sales could not be read (${e}). Maximum stock and the "over maximum / needs review" warnings for Havas sets are missing. Check the sales data and run again.`) : "";
 }

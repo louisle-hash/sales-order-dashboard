@@ -12259,3 +12259,4 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 .mrp-card table.mrp-grid-table tr.btp-head .mg-stick { position: sticky; left: 10px; max-width: min(1100px, calc(100vw - 120px)); white-space: normal; }
 /* U212 */
 @media (max-width: 1599px) { .btp-legend { display: none; } }
+.mg-runmsg.warn { color: #b42318; font-weight: 700; white-space: normal; max-width: 360px; display: inline-flex; gap: 4px; align-items: flex-start; } .mg-runmsg.warn svg { width: 14px; height: 14px; flex: none; }

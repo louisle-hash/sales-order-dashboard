@@ -261,7 +261,7 @@ function SetPanel({ r }: { r: MrpRec }) {
       <dl>
         <dt>{V("Số tháng bán hết (tồn + hàng đang về)", "Months of cover (stock + on the way)")}</dt><dd>{p.monthsOfCover == null ? V("Quá kỳ kế hoạch", "Beyond the horizon") : new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }).format(p.monthsOfCover)}</dd>
         <dt>MOQ</dt><dd>{r.moq ? qn(r.moq) : "—"}</dd>
-        {r.recent?.length ? (() => { const a = r.recent.reduce((x, y) => x + y.qty, 0) / r.recent.length, f = r.forecast.slice(1, 5).filter((x) => x > 0), fa = f.length ? f.reduce((x, y) => x + y, 0) / f.length : 0, d = fa ? (a - fa) / fa : null; return <>
+        {r.recent?.length ? (() => { const a = r.recent.reduce((x, y) => x + y.qty, 0) / r.recent.length, f = r.forecast.slice(1, 5), fa = f.length ? f.reduce((x, y) => x + y, 0) / f.length : 0, d = fa ? (a - fa) / fa : null; return <>
           <dt title={r.recent.map((x) => `${mHead(x.month)}: ${qn(x.qty) || 0}`).join(" · ")}>{V("Bán thực tế TB/tháng (4 tháng gần nhất)", "Actual sales / month (last 4 months)")}</dt><dd>{qn(a) || "0"}</dd>
           <dt>{V("Forecast TB/tháng (4 tháng tới)", "Forecast / month (next 4 months)")}</dt><dd>{qn(fa) || "0"}</dd>
           {d != null ? <><dt>{V("Chênh lệch thực tế so với forecast", "Actual vs forecast")}</dt><dd className={d < -0.2 || d > 0.2 ? "bad" : ""}>{d > 0 ? "+" : ""}{Math.round(d * 100)}%</dd></> : null}
@@ -288,17 +288,17 @@ function BtpHead({ r, span }: { r: MrpRec; span: number }) {
 
 /** U148: the Run MRP control, also shown when there is no completed run yet. */
 export function RunMrpBar({ onRan }: { onRan: () => void }) {
-  const [canRun, setCanRun] = useState(false), [runDate, setRunDate] = useState(todayIso()), [running, setRunning] = useState(false), [msg, setMsg] = useState("");
+  const [canRun, setCanRun] = useState(false), [runDate, setRunDate] = useState(todayIso()), [running, setRunning] = useState(false), [msg, setMsg] = useState(""), [warn, setWarn] = useState(false);
   useEffect(() => { void canRunMrp().then(setCanRun).catch(() => setCanRun(false)); }, []);
   const run = async () => {
     setRunning(true); setMsg(V("Đang chạy MRP… (khoảng 1 phút)", "Running MRP… (about a minute)"));
-    try { await runMrpNow(runDate); setMsg(V("Đã chạy xong MRP.", "MRP run finished.")); onRan(); }
+    try { const w = await runMrpNow(runDate); setWarn(!!w); setMsg(w || V("Đã chạy xong MRP.", "MRP run finished.")); onRan(); }
     catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
     finally { setRunning(false); }
   };
   return (
     <div className="mg-run">
-      {msg ? <small className="mg-runmsg" title={msg}>{msg}</small> : null}
+      {msg ? <small className={`mg-runmsg ${warn ? "warn" : ""}`} title={msg} role={warn ? "alert" : undefined}>{warn ? <TriangleAlert /> : null}{msg}</small> : null}
       {canRun ? <>
         <input type="date" value={runDate} onChange={(e) => setRunDate(e.target.value)} disabled={running} aria-label={V("Ngày chạy MRP", "MRP run date")} title={V("Ngày chạy MRP", "MRP run date")} />
         <button type="button" className="primary" onClick={run} disabled={running}><Play />{running ? V("Đang chạy…", "Running…") : V("Chạy MRP", "Run MRP")}</button>
