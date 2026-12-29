@@ -1093,7 +1093,7 @@ Số liệu, Excel, bộ linh kiện (nay thẳng cột tháng), tìm kiếm, h�
 |---|---|---|---|
 | U193 | P1 | Sửa liên tiếp nhiều ô PO: khi ô trước lưu xong, bảng vẽ lại giữa lúc đang gõ ô sau. Số gõ dở bị lưu, các chữ số còn lại ghi đè lên. Thử với thời gian lưu 100–450 ms: gõ 320 và 330 nhưng lưu 0 hoặc 30, app vẫn báo đã lưu. Bản trước cũng vẽ lại sau khi lưu; các lần kiểm tra trước chỉ sửa từng ô nên chưa phát hiện | ĐÃ SỬA (73ed3dd) |
 | U194 | P2 | Cuộn bảng: dòng tên nhóm đè lên hàng tháng (ô tháng z-index 1, dòng nhóm 4; bên MRP ô tháng là 5) | ĐÃ SỬA (73ed3dd) |
-| U195 | P2 | 390 px: tên mã bị cắt 2–4 px ở mép cột; 1440 px VI, xem theo NCC: thanh công cụ vẫn 2 dòng | MỞ |
+| U195 | P2 | 390 px: tên mã bị cắt 2–4 px ở mép cột; 1440 px VI, xem theo NCC: thanh công cụ vẫn 2 dòng | 390 px ĐÃ SỬA (a440040); thanh công cụ 1440 px MỞ |
 
 ### Lần 82: bản `73ed3dd` (sửa U193–U195)
 
@@ -1103,10 +1103,19 @@ Số liệu, Excel, bộ linh kiện (nay thẳng cột tháng), tìm kiếm, h�
 
 | Mã | Mức | Nội dung | Trạng thái |
 |---|---|---|---|
-| U196 | P1 | Sửa ô PO rồi bấm Excel ngay khi chưa lưu xong: file xuất ra vẫn là số cũ | MỞ |
-| U197 | P1 | Lưu lỗi (máy chủ từ chối): ô vẫn hiện số mới dù chưa lưu, chỉ có thông báo ngắn rồi mất | MỞ |
-| U198 | P2 | Sửa ô PO rồi bấm Chốt ngay: lệnh chốt gửi đi khi số chưa lưu xong | MỞ |
-| U199 | P2 | Sửa ô PO rồi nhấn Enter: đã lưu nhưng các tổng vẫn là số cũ cho đến khi rời ô | MỞ |
+| U196 | P1 | Sửa ô PO rồi bấm Excel ngay khi chưa lưu xong: file xuất ra vẫn là số cũ | ĐÃ SỬA (a440040) |
+| U197 | P1 | Lưu lỗi (máy chủ từ chối): ô vẫn hiện số mới dù chưa lưu, chỉ có thông báo ngắn rồi mất | ĐÃ SỬA (a440040) |
+| U198 | P2 | Sửa ô PO rồi bấm Chốt ngay: lệnh chốt gửi đi khi số chưa lưu xong | ĐÃ SỬA (a440040) |
+| U199 | P2 | Sửa ô PO rồi nhấn Enter: đã lưu nhưng các tổng vẫn là số cũ cho đến khi rời ô | ĐÃ SỬA (a440040) |
+
+### Lần 83: bản `a440040` (sửa U195–U199)
+
+- Sửa rồi bấm Excel, Excel nhóm hoặc Chốt ngay: app chờ lưu xong rồi mới làm, file có số mới. Khi lưu lỗi: dừng lại và báo, không xuất file, không chốt. ("Đánh dấu đã gửi" dùng cùng đoạn mã, chỉ đọc mã.)
+- Lưu lỗi: ô trở về số đã lưu, viền đỏ kèm lý do; nhập lại thì lưu được và hết đỏ.
+- Enter lưu và sang ô PO kế tiếp; sửa liền nhiều ô bằng Enter hoặc Tab đều đúng, tổng khớp.
+- 390 px: tên mã không còn bị cắt.
+
+Không còn lỗi P1. Còn mở P2: U195, 1440 px xem theo NCC, nút Chốt vẫn xuống dòng 2 (thiếu khoảng 7 px). U49 là giới hạn đã biết.
 
 ## 8. Chưa kiểm tra được
 
