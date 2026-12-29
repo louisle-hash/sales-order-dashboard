@@ -149,8 +149,8 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
           {btp ? V(`BTP Havas · ${pool.length} bộ · ${toOrder} cần đặt`, `Havas BTP · ${pool.length} sets · ${toOrder} to order`) : V(`NCC chung · ${pool.length} mã · ${toOrder} cần đặt`, `General · ${pool.length} items · ${toOrder} to order`)}
         </h3>
         <label className="demand-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={btp ? V("Tìm mã nệm, collection…", "Search mattress, collection…") : V("Tìm NVL, NCC, nhóm…", "Search material, supplier, group…")} /></label>
-        <select value={by} onChange={(e) => { setBy(e.target.value as "supplier" | "group"); setPick("all"); }} aria-label={V("Nhóm theo", "Group by")}><option value="supplier">{V("Theo NCC", "By supplier")}</option><option value="group">{V("Theo nhóm hàng", "By part group")}</option></select>
-        <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label={V("Lọc", "Filter")}><option value="all">{by === "supplier" ? V("Tất cả NCC", "All suppliers") : V("Tất cả nhóm", "All groups")}</option>{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+        {btp ? null : <select value={by} onChange={(e) => { setBy(e.target.value as "supplier" | "group"); setPick("all"); }} aria-label={V("Nhóm theo", "Group by")}><option value="supplier">{V("Theo NCC", "By supplier")}</option><option value="group">{V("Theo nhóm hàng", "By part group")}</option></select>}
+        {btp ? null : <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label={V("Lọc", "Filter")}><option value="all">{by === "supplier" ? V("Tất cả NCC", "All suppliers") : V("Tất cả nhóm", "All groups")}</option>{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>}
         <label className="mrp-check"><input type="checkbox" checked={onlyOrder} onChange={(e) => setOnlyOrder(e.target.checked)} />{V(`Cần đặt (${toOrder})`, `To order (${toOrder})`)}</label>
         {btp ? null : <label className="mrp-check"><input type="checkbox" checked={noSup} onChange={(e) => setNoSup(e.target.checked)} />{V(`Chưa có NCC (${orphans.length})`, `No supplier (${orphans.length})`)}</label>}
         <details className="mg-rowpick" ref={pickRef} onToggle={placeMenu} onKeyDown={(e) => { if (e.key === "Escape" && pickRef.current?.open) { pickRef.current.open = false; pickRef.current.querySelector("summary")?.focus(); } }}>
@@ -190,7 +190,7 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
                         {btp ? <BtpHead r={r} span={span} /> : null}
                         {rows.map((def, j) => (
                           <tr key={def.k} className={`mg-row mg-${def.k} ${j === 0 ? "mg-first" : ""} ${btp ? `btp-g-${BTP_GROUP[def.k] || "x"} ${j > 0 && BTP_GROUP[rows[j - 1].k] !== BTP_GROUP[def.k] ? "btp-gstart" : ""}` : ""}`}>
-                            {j === 0 ? <td rowSpan={rows.length} className="mg-item" title={`${r.code}\n${r.name}`}><div className="mg-itembox"><button type="button" className="demand-part-toggle" onClick={() => setOpen(isOpen ? "" : `${r.itemId}|${r.supplierId}`)}>{isOpen ? <ChevronDown /> : <ChevronRight />}{btp ? <span><small className="btp-more">{isOpen ? V("Ẩn biểu đồ & chi tiết bộ", "Hide chart & set parts") : V("Xem biểu đồ & chi tiết bộ", "Chart & set parts")}</small></span> : <span><strong>{r.code}</strong><small>{r.name}</small><small>{[r.uom, by === "group" ? r.supplier : r.group].filter(Boolean).join(" · ")}</small></span>}</button>{btp ? <SetPanel r={r} /> : null}</div></td> : null}
+                            {j === 0 ? <td rowSpan={rows.length} className="mg-item" title={`${r.code}\n${r.name}`}><div className="mg-itembox"><button type="button" className="demand-part-toggle" onClick={() => setOpen(isOpen ? "" : `${r.itemId}|${r.supplierId}`)}>{isOpen ? <ChevronDown /> : <ChevronRight />}{btp ? <span><strong>{r.code}</strong><small className="btp-more">{isOpen ? V("Ẩn biểu đồ & chi tiết bộ", "Hide chart & set parts") : V("Xem biểu đồ & chi tiết bộ", "Chart & set parts")}</small></span> : <span><strong>{r.code}</strong><small>{r.name}</small><small>{[r.uom, by === "group" ? r.supplier : r.group].filter(Boolean).join(" · ")}</small></span>}</button>{btp ? <SetPanel r={r} /> : null}</div></td> : null}
                             <td className="mg-label" title={V(...def.tip)}>{V(def.vi, def.en)}</td>
                             {H.map((_, i) => cell(r, def.k, i))}
                             <td className="mg-total">{total(r, def)}</td>
@@ -261,6 +261,11 @@ function SetPanel({ r }: { r: MrpRec }) {
       <dl>
         <dt>{V("Số tháng bán hết (tồn + hàng đang về)", "Months of cover (stock + on the way)")}</dt><dd>{p.monthsOfCover == null ? V("Quá kỳ kế hoạch", "Beyond the horizon") : new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }).format(p.monthsOfCover)}</dd>
         <dt>MOQ</dt><dd>{r.moq ? qn(r.moq) : "—"}</dd>
+        {r.recent?.length ? (() => { const a = r.recent.reduce((x, y) => x + y.qty, 0) / r.recent.length, f = r.forecast.slice(1, 5).filter((x) => x > 0), fa = f.length ? f.reduce((x, y) => x + y, 0) / f.length : 0, d = fa ? (a - fa) / fa : null; return <>
+          <dt title={r.recent.map((x) => `${mHead(x.month)}: ${qn(x.qty) || 0}`).join(" · ")}>{V("Bán thực tế TB/tháng (4 tháng gần nhất)", "Actual sales / month (last 4 months)")}</dt><dd>{qn(a) || "0"}</dd>
+          <dt>{V("Forecast TB/tháng (4 tháng tới)", "Forecast / month (next 4 months)")}</dt><dd>{qn(fa) || "0"}</dd>
+          {d != null ? <><dt>{V("Chênh lệch thực tế so với forecast", "Actual vs forecast")}</dt><dd className={d < -0.2 || d > 0.2 ? "bad" : ""}>{d > 0 ? "+" : ""}{Math.round(d * 100)}%</dd></> : null}
+        </>; })() : null}
         <dt>{V("Số cần đặt tháng này", "To order this month")}</dt><dd><b>{qn(Number(p.orderNow) || 0) || "0"}</b></dd>
         <dt>{V("Tháng hàng về", "Arrival month")}</dt><dd>{arr ? mHead(arr) : "—"}</dd>
         {p.shortBeforeArrival ? <><dt>{V("Thiếu trước khi hàng về", "Short before arrival")}</dt><dd className="bad">{qn(p.shortBeforeArrival)}</dd></> : null}
