@@ -1,506 +1,507 @@
 {
-"exact": {
-"7 sheet: NCC + lead time, chính sách mã hàng, forecast, BOM, tồn kho, PO đang về, đơn bán đang mở.": "7 sheets: suppliers + lead time, item policies, forecast, BOM, inventory, incoming POs, open sales orders.",
-"App tự tính forecast từ file bán hàng mới nhất và Part Master theo công thức (doanh số tháng đủ gần nhất ÷ hệ số mùa vụ của tháng đó × tỷ trọng mã × hệ số mùa vụ tháng dự báo). Tạo bản nháp, kiểm tra, rồi bấm Duyệt. MRP chỉ dùng bản đã duyệt.": "The app calculates the forecast from the latest sales file and Part Master with the formula (latest complete month's sales ÷ that month's seasonality factor × item mix × forecast month's seasonality factor). Create a draft, check it, then press Approve. MRP only uses the approved version.",
-"Biểu đồ cột chồng số lượng hàng về theo tháng và nhà cung cấp": "Stacked bar chart of incoming quantity by month and supplier",
-"Biểu đồ tồn dự kiến theo tháng": "Projected stock by month chart",
-"Bán hàng đến": "Sales through",
-"Bước 1 · Tải file mẫu": "Step 1 · Download the template",
-"Bước 2 · Chọn file đã điền và kiểm tra": "Step 2 · Choose the filled file and validate",
-"Bản nháp": "Draft",
-"Bản nhập gần nhất": "Latest import",
-"Bản đã duyệt": "Approved version",
-"Bảng gửi nhà cung cấp": "Table sent to the supplier",
-"Bấm \"Ghi vào hệ thống\" để lưu.": "Press \"Write to system\" to save.",
-"CHẠY MRP": "RUN MRP",
-"Chu kỳ đặt hàng": "Order cycle",
-"Chính sách mã hàng": "Item policies",
-"Chính sách theo mã hàng": "Item-level policies",
-"Chưa chạy MRP.": "MRP not run yet.",
-"Chưa cài chức năng chạy MRP trên Supabase.": "The MRP run function is not installed on Supabase.",
-"Chưa cài dữ liệu hoạch định.": "Planning data not installed.",
-"Chưa có dữ liệu hoạch định cung ứng": "No supply-planning data yet",
-"Chưa có dữ liệu theo tháng.": "No monthly data yet.",
-"Chưa có forecast được duyệt": "No approved forecast",
-"Chưa có giá": "No price",
-"Chưa có kế hoạch đặt hàng": "No order plan yet",
-"Chưa có kế hoạch đặt hàng cho kỳ này": "No order plan for this cycle",
-"Chưa có kết quả MRP": "No MRP result yet",
-"Chưa có kỳ hoạch định nào": "No planning cycle yet",
-"Chưa có lead time": "No lead time",
-"Chưa có lần chạy MRP nào hoàn tất.": "No MRP run has completed yet.",
-"Chưa có m³": "No m³",
-"Chưa có tồn kho": "No inventory",
-"Chưa gán NCC": "No supplier assigned",
-"Chưa hết hàng, theo dõi": "Not out of stock, monitor",
-"Chưa khai báo NCC": "No suppliers declared",
-"Chưa khai báo được lead time": "Lead time not declared",
-"Chưa nhập BOM": "No BOM imported",
-"Chưa nhập PO": "No PO imported",
-"Chưa nhập Part": "No Part imported",
-"Chưa nhập file bán hàng": "No sales file imported",
-"Chưa nhập tồn kho": "No inventory imported",
-"Chưa thể chạy MRP": "MRP cannot run yet",
-"Chưa thể nạp dữ liệu": "Data cannot be imported yet",
-"Chưa thể tạo forecast": "Forecast cannot be created yet",
-"Chạy MRP": "Run MRP",
-"Chạy MRP để tính lượng cần nhận theo từng mã và tháng.": "Run MRP to calculate required receipts by item and month.",
-"Chạy MRP: app tự tính tháng đặt PO và hạn đặt cho từng NCC.": "Run MRP: the app calculates the PO month and order-by date for each supplier.",
-"Chỉ kiểm tra, chưa ghi gì.": "Validation only, nothing written.",
-"Chỉ một bản ở trạng thái Đã duyệt. Duyệt bản mới thì bản cũ tự chuyển sang Lưu trữ.": "Only one version can be Approved. Approving a new one moves the old one to Archived.",
-"Chờ duyệt": "Awaiting approval",
-"Cài các bảng hoạch định cung ứng trên Supabase.": "Install the supply-planning tables on Supabase.",
-"Các phiên bản forecast": "Forecast versions",
-"Các tháng sau →": "Following months →",
-"Cách app chọn tháng đặt PO": "How the app picks the PO month",
-"Cảnh báo từ MRP": "MRP alerts",
-"Cần bổ sung trước khi chạy:": "Needed before running:",
-"Cần cài phần cơ sở dữ liệu hoạch định cung ứng trước.": "The supply-planning database must be installed first.",
-"Cần thêm": "To add",
-"Cập nhật": "Updated",
-"Dòng nhỏ dưới số: chênh lệch so với kế hoạch đã gửi kỳ trước.": "Small line under each number: change vs the plan sent last cycle.",
-"Dưới tồn an toàn": "Below safety stock",
-"Dữ liệu cần bổ sung": "Data to complete",
-"Dữ liệu cập nhật đến": "Data current to",
-"FORECAST · TỰ TÍNH TỪ LỊCH SỬ BÁN": "FORECAST · CALCULATED FROM SALES HISTORY",
-"File Excel lấy đúng số đang hiển thị (số anh đã sửa nếu có), gồm bảng PO + forecast và danh sách PO đang về để NCC xác nhận ETA.": "The Excel file holds the numbers shown (including your edits): the PO + forecast table and the incoming POs for the supplier to confirm ETA.",
-"Forecast (tham khảo)": "Forecast (reference)",
-"Ghi vào hệ thống": "Write to system",
-"Gõ mã hàng rồi Enter": "Type an item code, then Enter",
-"Hoạch định cung ứng chưa có dữ liệu": "Supply planning has no data yet",
-"Hàng dự kiến về kho theo tháng": "Expected receipts by month",
-"Hàng về kho": "Arrives at warehouse",
-"Hôm nay": "Today",
-"Hạn PO gần nhất": "Next PO deadline",
-"Hạn hôm nay": "Due today",
-"Hạn đặt": "Order by",
-"Hạn đặt PO": "PO order-by date",
-"Hạn đặt PO theo nhà cung cấp": "PO deadlines by supplier",
-"Hạn đặt của tháng M =": "Order-by date for month M =",
-"Hết hàng trước khi kịp đặt mới": "Runs out before a new order can arrive",
-"Khai báo lead time cho nhà cung cấp rồi chạy MRP để có hạn đặt PO.": "Declare supplier lead times, then run MRP to get PO deadlines.",
-"Khai báo nhà cung cấp và lead time (ví dụ Havas 90 ngày).": "Declare suppliers and lead times (e.g. Havas 90 days).",
-"Khoá": "Locked",
-"Không còn PO chờ gửi": "No POs waiting to be sent",
-"Không có NCC quá hạn": "No overdue suppliers",
-"Không có PO kỳ này": "No PO this cycle",
-"Không có lỗi.": "No errors.",
-"Không tải được dữ liệu": "Could not load data",
-"KẾ HOẠCH ĐẶT HÀNG NCC": "SUPPLIER ORDER PLAN",
-"Kế hoạch cho từng NCC được tạo tự động sau mỗi lần chạy MRP.": "A plan for each supplier is created automatically after every MRP run.",
-"Kế hoạch đã chốt, chỉ xem.": "Plan locked, view only.",
-"Kế hoạch đặt hàng NCC": "Supplier order plan",
-"Kỳ này": "This cycle",
-"Kỳ này không có PO": "No PO this cycle",
-"Kỳ trước gửi": "Sent last cycle",
-"LEAD TIME & CHÍNH SÁCH NCC": "LEAD TIME & SUPPLIER POLICY",
-"Lead time & chính sách NCC": "Lead time & supplier policy",
-"Lead time của PO kỳ này": "Lead time of this cycle's PO",
-"Lưu trữ": "Archived",
-"Lưu ý:": "Note:",
-"Lượng cần nhận theo tháng": "Required receipts by month",
-"MOQ / bội số": "MOQ / multiple",
-"MRP chạy được nhưng kết quả sẽ thiếu cho tới khi bổ sung các mục này": "MRP can run, but results stay incomplete until these are added",
-"Màn hình này tự tải dữ liệu từ Supabase mỗi khi mở. Dưới đây là mức cập nhật của từng nguồn dữ liệu.": "This screen loads data from Supabase each time it opens. Below is how current each source is.",
-"Mã NCC": "Supplier code",
-"Mã dưới tồn an toàn": "Items below safety stock",
-"Mã hàng": "Item",
-"Mã sắp hết hàng": "Items running out",
-"Mỗi nhà cung cấp một lead time do anh khai báo": "One lead time per supplier, declared by you",
-"Mở kế hoạch": "Open plan",
-"Ngày chạy": "Run date",
-"Ngày hàng cần về kho": "Date goods are needed",
-"Ngày hàng về": "Arrival date",
-"Nhu cầu = max(forecast, đơn đã nhận). Trừ tồn hiện có và PO đang về, giữ tồn an toàn, làm tròn theo MOQ và bội số. Ô vàng là tháng đặt PO kỳ này của từng NCC.": "Demand = max(forecast, booked orders). Net of stock on hand and incoming POs, keeping safety stock, rounded to MOQ and multiple. Yellow cells are each supplier's PO month this cycle.",
-"Nhu cầu, tồn dự kiến và lượng cần nhận theo từng mã": "Demand, projected stock and required receipts by item",
-"Nháp": "Draft",
-"Nhập tồn kho hiện tại.": "Import current inventory.",
-"NẠP DỮ LIỆU MRP": "MRP DATA IMPORT",
-"NẠP DỮ LIỆU MRP TỪ FILE EXCEL": "MRP DATA IMPORT FROM EXCEL",
-"Nạp dữ liệu MRP": "MRP data import",
-"Nạp sheet 5_TonKho ở màn": "Import sheet 5_TonKho on the screen",
-"Nạp tồn kho, lead time, chính sách NCC bằng file mẫu": "Import inventory, lead times and supplier policies with the template",
-"PO (cam kết đặt)": "PO (committed)",
-"PO cho tháng": "PO for month",
-"PO kỳ này": "PO this cycle",
-"PO đang mở": "Open POs",
-"PO đang về": "Incoming POs",
-"PO đang về cần NCC xác nhận ETA": "Incoming POs needing supplier ETA confirmation",
-"PO đã gửi NCC": "PO sent to supplier",
-"Phiên bản này chưa có dòng nào.": "This version has no lines.",
-"Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.": "Your session expired, please sign in again.",
-"Phiên đăng nhập đã hết hạn.": "Your session expired.",
-"Phần cơ sở dữ liệu cho hoạch định (nhà cung cấp, lead time, kết quả MRP, kế hoạch đặt hàng) chưa được cài trên Supabase. Dữ liệu bán hàng, Part, BOM và PO ở trên đã có sẵn và sẽ được dùng ngay khi cài xong.": "The planning database (suppliers, lead times, MRP results, order plans) is not installed on Supabase. The sales, Part, BOM and PO data above are ready and will be used as soon as it is installed.",
-"Quá hạn đặt PO:": "PO overdue:",
-"Supabase không trả về phiên đăng nhập hợp lệ.": "Supabase did not return a valid session.",
-"Sắp hết hàng": "Running out",
-"Sắp đến hạn PO:": "PO due soon:",
-"Sẽ hết sau khi điền lead time và chạy lại MRP.": "Clears after lead times are filled and MRP is rerun.",
-"Số lượng. Đặc: PO kỳ này. Gạch chéo: forecast gửi NCC. Xám: PO đã đặt đang về.": "Quantity. Solid: this cycle's PO. Hatched: forecast sent to supplier. Grey: POs already placed and incoming.",
-"Số phiên bản": "Versions",
-"Số trong cột PO sửa được khi kế hoạch còn ở trạng thái nháp.": "PO column numbers can be edited while the plan is a draft.",
-"Số trong ô = lượng đề xuất nhận về kho tháng đó. Bấm một dòng để xem chi tiết.": "Cell number = proposed receipt that month. Click a row for details.",
-"Thanh: từ ngày đặt PO tới ngày hàng về kho. Vạch đỏ là hôm nay.": "Bar: from PO date to arrival at the warehouse. The red line is today.",
-"Thiếu chính sách NCC": "Missing supplier policy",
-"Thiếu lead time": "Missing lead time",
-"Tháng có hạn đặt": "Month with order-by date",
-"Tháng đầu tiên có hạn đặt": "First month with an order-by date",
-"Thể tích (m³)": "Volume (m³)",
-"Thể tích PO": "PO volume",
-"Thử lại": "Retry",
-"Tài khoản chưa được cấp hồ sơ người dùng. Liên hệ quản trị viên.": "This account has no user profile. Contact an administrator.",
-"Tài khoản này chỉ được xem, không nạp dữ liệu được.": "This account is view-only and cannot import data.",
-"Tài khoản này chỉ được xem.": "This account is view-only.",
-"Tài khoản này không có quyền thực hiện thao tác này.": "This account is not allowed to do this.",
-"Tài khoản này đã bị khoá.": "This account is locked.",
-"Tìm mã hàng": "Find item",
-"Tạo forecast": "Create forecast",
-"Tạo forecast mới": "Create a new forecast",
-"Tạo và duyệt ở màn": "Create and approve on the screen",
-"Tải file mẫu, điền các sheet cần thiết (sheet nào không dùng thì để trống), rồi chọn file. App kiểm tra trước, báo lỗi theo từng dòng Excel; chỉ khi không còn lỗi mới cho ghi vào hệ thống. Dòng ví dụ (dòng 5) trong file mẫu được tự bỏ qua.": "Download the template, fill the sheets you need (leave unused sheets empty), then choose the file. The app validates first and reports errors by Excel row; it writes only when no errors remain. The example row (row 5) is skipped.",
-"Tải lại": "Reload",
-"Tầm nhìn": "Horizon",
-"Tồn AT": "Safety stock",
-"Tồn an toàn": "Safety stock",
-"Tồn cuối tháng": "Month-end stock",
-"Tồn dư": "Excess stock",
-"Tổng": "Total",
-"Tổng số lượng": "Total quantity",
-"Vùng": "Zone",
-"Xem trước không lưu gì. Tạo forecast sẽ lưu thành bản nháp, chưa ảnh hưởng MRP cho tới khi được duyệt.": "Preview saves nothing. Create forecast saves a draft, which does not affect MRP until approved.",
-"chính sách mã hàng": "item policies",
-"chưa có": "none",
-"chưa gán NCC": "no supplier assigned",
-"dòng BOM": "BOM lines",
-"dòng PO đang về": "incoming PO lines",
-"dòng forecast": "forecast lines",
-"dòng tồn kho": "inventory lines",
-"dòng đơn bán": "sales order lines",
-"gửi kèm để NCC chuẩn bị.": "included so the supplier can prepare.",
-"không có PO": "no PO",
-"không có dòng dữ liệu nào": "no data rows",
-"không rõ": "unknown",
-"mã hàng mới": "new items",
-"thiếu lead time": "missing lead time",
-"trước kỳ sau": "before next cycle",
-"Tạo forecast (bản nháp)": "Create forecast (draft)",
-"Tải file mẫu": "Download template",
-"Xem trước forecast": "Preview forecast",
-"Xuất Excel": "Export Excel",
-"· sửa lead time rồi bấm ra ngoài để lưu": "· edit a lead time, then click outside to save",
-"Áp dụng như nhau cho mọi nhà cung cấp": "Same for every supplier",
-"Đang chạy MRP…": "Running MRP…",
-"Đang ghi vào hệ thống…": "Writing to system…",
-"Đang kiểm tra lại…": "Revalidating…",
-"Đang kiểm tra trên Supabase…": "Validating on Supabase…",
-"Đang tính forecast từ dữ liệu bán (vài giây)…": "Calculating forecast from sales data (a few seconds)…",
-"Đang tính và lưu forecast (vài giây)…": "Calculating and saving forecast (a few seconds)…",
-"Đang tải dữ liệu từ Supabase…": "Loading data from Supabase…",
-"Đang đọc file…": "Reading file…",
-"Điền ở bảng bên dưới (ô Lead time), hoặc nạp sheet 1_NCC trong file mẫu.": "Fill in the table below (Lead time cell), or import sheet 1_NCC from the template.",
-"Đã chạy xong MRP.": "MRP run finished.",
-"Đã chốt": "Locked",
-"Đã chốt kế hoạch.": "Plan locked.",
-"Đã duyệt forecast. MRP lần sau sẽ dùng bản này.": "Forecast approved. The next MRP run will use it.",
-"Đã duyệt · MRP dùng bản này": "Approved · used by MRP",
-"Đã ghi vào hệ thống:": "Written to system:",
-"Đã gửi NCC": "Sent to supplier",
-"Đã gửi PO kỳ này cho tất cả nhà cung cấp.": "This cycle's POs were sent to every supplier.",
-"Đã khoá": "Locked",
-"Đã lưu lead time. Chạy lại MRP để cập nhật kế hoạch.": "Lead time saved. Rerun MRP to update the plan.",
-"Đã lưu số lượng PO.": "PO quantity saved.",
-"Đã mở lại kế hoạch.": "Plan reopened.",
-"Đã nạp dữ liệu.": "Data imported.",
-"Đã đánh dấu gửi NCC. Kế hoạch được khoá.": "Marked as sent to supplier. The plan is locked.",
-"Đơn bán đang mở": "Open sales orders",
-"Đề xuất nhận": "Proposed receipt",
-"Đỏ = thiếu hàng": "Red = shortage",
-"Đủ dữ liệu để chạy MRP.": "Enough data to run MRP.",
-"đã qua": "passed",
-"để chạy kỳ đầu tiên.": "to run the first cycle.",
-"→ khoá, chỉ theo dõi PO đang về.": "→ locked, only incoming POs are tracked.",
-"Duyệt": "Approve",
-"Chốt kế hoạch": "Lock plan",
-"Mở lại": "Reopen",
-"Đánh dấu đã gửi NCC": "Mark as sent to supplier",
-"Mã": "Code",
-"Nhà cung cấp": "Supplier",
-"Phiên bản": "Version",
-"Trạng thái": "Status",
-"Từ tháng": "From month",
-"Đến tháng": "To month",
-"Tạo lúc": "Created",
-"Số PO": "PO number",
-"Tháng": "Month",
-"Bội số": "Multiple",
-"Giá mua": "Purchase price",
-"LT riêng": "Own LT",
-"Lead time (ngày)": "Lead time (days)",
-"Nhu cầu": "Demand",
-"SL còn về": "Qty to arrive",
-"ETA kho": "Warehouse ETA",
-"Số mã": "Items",
-"Tồn cuối": "Ending stock",
-"Đơn hàng": "Orders",
-"Lead time": "Lead time",
-"Kỳ đặt hàng": "Order cycle",
-"Mã có forecast": "Items with forecast",
-"Tháng chốt số liệu": "Cutoff month",
-"Forecast & phê duyệt": "Forecast & approval",
-"Nạp dữ liệu MRP (Excel)": "MRP data import (Excel)",
-"NCC quá hạn đặt PO": "Suppliers past PO deadline",
-"MRP & kế hoạch đặt hàng NCC": "MRP & supplier order plan",
-"Chưa có chính sách theo mã hàng.": "No item-level policies yet.",
-"Chưa có kế hoạch NCC cho kỳ này.": "No supplier plan for this cycle.",
-"Chưa có nhà cung cấp": "No suppliers yet",
-"Chỉ hiện NCC chưa có lead time": "Only suppliers without a lead time",
-"Danh sách NCC được tạo từ file PO (tên vendor trong Fishbowl) hoặc file mẫu nạp dữ liệu MRP. Sau khi có NCC, anh khai báo lead time ở đây.": "Suppliers are created from the PO file (Fishbowl vendor names) or the MRP import template. Once they exist, declare their lead times here.",
-"Dòng bán đã đọc": "Sales rows read",
-"Không có PO đang về.": "No incoming POs.",
-"Không có cảnh báo.": "No alerts.",
-"Từ lần nhập bán hàng mới nhất": "From the latest sales import",
-"Tự tạo mã hàng chưa có trong Master Data": "Create items missing from Master Data",
-"chưa có.": "none.",
-"Cài đặt tồn an toàn (mức phục vụ, sai số forecast, độ lệch lead time) cần bản cập nhật cơ sở dữ liệu chưa được áp dụng.": "Safety-stock settings (service level, forecast error, lead-time deviation) need a database update that has not been applied yet.",
-"Áp dụng cho mọi mã chưa có tồn an toàn riêng. Tồn an toàn = z × √(σ² × LT/30 + (nhu cầu ngày × độ lệch LT)²). σ lấy từ sai số backtest của forecast; mã không có backtest dùng Sai số forecast %. Chạy lại MRP sau khi đổi.": "Applies to every item without its own safety stock. Safety stock = z × √(σ² × LT/30 + (daily demand × LT deviation)²). σ comes from the forecast backtest error; items without a backtest use Forecast error %. Rerun MRP after a change.",
-"Cách tính": "Method",
-"Theo mức phục vụ": "By service level",
-"Không giữ tồn an toàn": "No safety stock",
-"Mức phục vụ": "Service level",
-"Sai số forecast %": "Forecast error %",
-"Độ lệch lead time (ngày)": "Lead-time deviation (days)",
-"Chỉ quản trị hoặc quản trị cung ứng sửa được.": "Only administrators or supply administrators can change this.",
-"Đã lưu cài đặt tồn an toàn. Chạy lại MRP để áp dụng.": "Safety-stock settings saved. Rerun MRP to apply them.",
-"Bình thường dùng tháng chốt của chính Product Model, chia cho hệ số mùa vụ của tháng đó để bỏ yếu tố mùa vụ. Nếu có mapping thay thế, dùng bình quân 3 tháng gần nhất của Product Model lịch sử, mỗi tháng chia cho hệ số của nó.": "Normally use the Product Model's cutoff month, divided by that month's seasonality factor to remove seasonality. When a replacement mapping exists, use the history Product Model's latest 3-month average, each month divided by its own factor.",
-"Mức bán nền đã bỏ mùa vụ nhân với hệ số của tháng cần dự báo (cao điểm hoặc thấp điểm).": "The de-seasonalised base is multiplied by the factor of the forecast month (peak or low).",
-"Forecast Part = (Actual tháng chốt Product Model ÷ Hệ số tháng chốt) × Tỷ trọng Part YTD × Hệ số tháng dự báo": "Part forecast = (Latest Product Model actual ÷ Cutoff month factor) × Part YTD mix × Forecast month factor",
-"Hệ số tháng chốt": "Cutoff month factor",
-"Hệ số tháng dự báo": "Forecast month factor",
-"3.68 → làm tròn lên": "3.68 → rounded up",
-"Sản phẩm không mapping: nếu tháng chốt không có bán, hệ thống dùng bình quân tối đa 3 tháng có bán gần nhất (mỗi tháng đã chia hệ số của nó). Hệ số bằng 0 hoặc trống được tính là 1. Sản phẩm có mapping: baseline lấy bình quân 3 tháng gần nhất của sản phẩm lịch sử; tỷ trọng và ASP được ghép theo đúng size. Nếu YTD chưa có dữ liệu, tỷ trọng chuyển sang 12 tháng gần nhất; nếu vẫn chưa có, chia đều cho các Part trong Product Model.": "Without a mapping, a zero cutoff month falls back to the average of up to three latest positive months (each divided by its own factor). A factor of 0 or blank counts as 1. With a mapping, baseline uses the history product's latest 3-month average while mix and ASP are matched by size. If YTD has no history, mix falls back to trailing 12 months; if still unavailable, it is split equally across Product Model parts.",
-"(Actual tháng chốt của Product Model ÷ hệ số mùa vụ tháng chốt) × tỷ trọng Part/size lũy kế × hệ số mùa vụ tháng dự báo. Sản phẩm mới có thể dùng lịch sử của Product Model thay thế đã cài đặt.": "(Latest Product Model actual ÷ cutoff month seasonality factor) × cumulative Part/size mix × forecast month seasonality factor. New products may use a configured replacement Product Model as history.",
-"Cảnh báo forecast": "Forecast warnings"
-},
-"patterns": [
-[
-"^Lead\\ time\\ tính\\ từ\\ ngày\\ đặt\\ PO\\ đến\\ ngày\\ hàng\\ về\\ kho\\ \\(sản\\ xuất\\ \\+\\ vận\\ chuyển\\)\\.\\ Mã\\ nào\\ khác\\ thì\\ ghi\\ đè\\ ở\\ bảng\\ dưới\\.\\ Cột\\ \"PO\\ cho\\ tháng\"\\ tính\\ theo\\ ngày\\ chạy\\ (.+?)\\.$",
-"Lead time runs from the PO date to arrival at our warehouse (production + shipping). Override per item in the table below. The \"PO for month\" column uses run date $1."
-],
-[
-"^Hạn\\ đặt\\ PO\\ =\\ ngày\\ (.+?)\\ của\\ tháng\\ nhận\\ hàng\\ trừ\\ lead\\ time\\ của\\ NCC\\.\\ Mỗi\\ NCC\\ nhận\\ một\\ file:\\ PO\\ cho\\ tháng\\ gần\\ nhất\\ còn\\ kịp\\ đặt,\\ cộng\\ forecast\\ các\\ tháng\\ sau\\.$",
-"PO order-by date = day $1 of the receipt month minus the supplier lead time. Each supplier gets one file: a PO for the nearest month still in time, plus forecast for the following months."
-],
-[
-"^Sales\\ thực\\ tế\\ chốt\\ ngày\\ 4\\ →\\ đề\\ xuất\\ chạy\\ ngày\\ 5\\ hằng\\ tháng\\.\\ Lần\\ chạy\\ gần\\ nhất:\\ (.+?)$",
-"Actual sales close on the 4th → run on the 5th each month. Last run: $1"
-],
-[
-"^Hiện\\ (.+?)/(.+?)\\ mã\\ lớn\\ nhất\\.\\ Tìm\\ theo\\ mã\\ để\\ xem\\ mã\\ khác\\.$",
-"Showing the $1/$2 largest items. Search by code to see others."
-],
-[
-"^KẾ\\ HOẠCH\\ ĐẶT\\ HÀNG\\ CUỐN\\ CHIẾU\\ ·\\ (.+?)\\ ·\\ (.+?)\\ ·\\ LẦN\\ (.+?)$",
-"ROLLING ORDER PLAN · $1 · $2 · REV $3"
-],
-[
-"^(.+?)\\ cảnh\\ báo\\ \"thiếu\\ lead\\ time\"\\ từ\\ lần\\ chạy\\ MRP\\ gần\\ nhất$",
-"$1 \"missing lead time\" alerts from the last MRP run"
-],
-[
-"^Đã\\ lưu\\ (.+?)\\ \\(bản\\ nháp\\)\\.\\ Kiểm\\ tra\\ rồi\\ bấm\\ Duyệt\\.$",
-"Saved $1 (draft). Check it, then press Approve."
-],
-[
-"^(.+?)\\ nhà\\ cung\\ cấp\\ còn\\ phải\\ đặt\\ PO,\\ hạn\\ chót\\ (.+?)$",
-"$1 suppliers still to place a PO, deadline $2"
-],
-[
-"^(.+?)\\ ·\\ (.+?)\\ ·\\ LT\\ (.+?)\\ ngày\\ ·\\ tồn\\ an\\ toàn\\ (.+?)$",
-"$1 · $2 · LT $3 days · safety stock $4"
-],
-[
-"^(.+?)\\ dòng\\ ·\\ trống\\ =\\ dùng\\ lead\\ time\\ của\\ NCC$",
-"$1 rows · empty = supplier lead time"
-],
-[
-"^Lead\\ time\\ (.+?)\\ ngày\\ ·\\ không\\ có\\ PO\\ kỳ\\ này$",
-"Lead time $1 days · no PO this cycle"
-],
-[
-"^(.+?)/(.+?)\\ nhà\\ cung\\ cấp\\ chưa\\ có\\ lead\\ time$",
-"$1/$2 suppliers without a lead time"
-],
-[
-"^(.+?)\\ lỗi\\.\\ Sửa\\ trong\\ file\\ rồi\\ chọn\\ lại\\.$",
-"$1 errors. Fix them in the file and choose it again."
-],
-[
-"^PO\\ (.+?):\\ (.+?)\\ sản\\ phẩm,\\ đặt\\ trước\\ (.+?)$",
-"PO $1: $2 units, order by $3"
-],
-[
-"^KỲ\\ ĐẶT\\ HÀNG\\ (.+?)\\ ·\\ CHẠY\\ MRP\\ NGÀY\\ (.+?)$",
-"ORDER CYCLE $1 · MRP RUN $2"
-],
-[
-"^(.+?)\\ nhà\\ cung\\ cấp\\ đã\\ quá\\ hạn\\ đặt\\ PO$",
-"$1 suppliers past their PO deadline"
-],
-[
-"^Đã\\ gửi\\ PO\\ cho\\ cả\\ (.+?)\\ nhà\\ cung\\ cấp$",
-"POs sent to all $1 suppliers"
-],
-[
-"^Lead\\ time\\ (.+?)\\ ngày\\ ·\\ PO\\ (.+?)$",
-"Lead time $1 days · PO $2"
-],
-[
-"^(.+?)\\ ngày\\ trước\\ ·\\ cần\\ cập\\ nhật$",
-"$1 days ago · needs update"
-],
-[
-"^ngày\\ (.+?)\\ tháng\\ M\\ −\\ lead\\ time$",
-"day $1 of month M − lead time"
-],
-[
-"^Một\\ file\\ gửi\\ (.+?)\\ gồm\\ PO(.+?)$",
-"One file to $1 with PO$2"
-],
-[
-"^Đã\\ bỏ\\ qua\\ dòng\\ ví\\ dụ:\\ (.+?)\\.$",
-"Example rows skipped: $1."
-],
-[
-"^(.+?)\\ NCC\\ đang\\ hoạt\\ động(.+?)$",
-"$1 active suppliers$2"
-],
-[
-"^(.+?)\\ cảnh\\ báo\\ chưa\\ xử\\ lý$",
-"$1 open alerts"
-],
-[
-"^Lỗi\\ (.+?)\\ khi\\ gọi\\ (.+?)$",
-"Error $1 calling $2"
-],
-[
-"^(.+?)\\ \\(LT\\ (.+?)\\ ngày\\):$",
-"$1 (LT $2 days):"
-],
-[
-"^Lỗi\\ đăng\\ nhập\\ \\((.+?)\\)$",
-"Sign-in error ($1)"
-],
-[
-"^Tải\\ lúc\\ (.+?)\\.\\ (.+?)$",
-"Loaded at $1. $2"
-],
-[
-"^Forecast\\ dòng\\ (.+?)$",
-"Forecast lines $1"
-],
-[
-"^Quá\\ hạn\\ (.+?)\\ ngày$",
-"$1 days overdue"
-],
-[
-"^(.+?)\\ NCC\\ quá\\ hạn$",
-"$1 suppliers overdue"
-],
-[
-"^CHẠY\\ MRP\\ ·\\ (.+?)$",
-"MRP RUN · $1"
-],
-[
-"^Tổng\\ tháng:\\ (.+?)$",
-"Month total: $1"
-],
-[
-"^(.+?)\\ mã\\ ·\\ (.+?)$",
-"$1 items · $2"
-],
-[
-"^\\((.+?)\\ ngày\\)\\ →$",
-"($1 days) →"
-],
-[
-"^(.+?)\\ dòng\\ (.+?)$",
-"$1 rows $2"
-],
-[
-"^(.+?)\\ (.+?)\\ dòng$",
-"$1 $2 rows"
-],
-[
-"^·\\ LT\\ (.+?)\\ ngày$",
-"· LT $1 days"
-],
-[
-"^Tháng\\ (.+?)/(.+?)$",
-"$1/$2"
-],
-[
-"^MRP\\ chạy\\ (.+?)\\.$",
-"MRP run $1."
-],
-[
-"^Đang\\ dùng:\\ (.+?)$",
-"In use: $1"
-],
-[
-"^Chi\\ tiết:\\ (.+?)$",
-"Details: $1"
-],
-[
-"^Còn\\ (.+?)\\ ngày$",
-"$1 days left"
-],
-[
-"^Hạn\\ đặt\\ (.+?)$",
-"Order by $1"
-],
-[
-"^Về\\ kho\\ (.+?)$",
-"Arrives $1"
-],
-[
-"^Đã\\ gửi\\ (.+?)$",
-"Sent $1"
-],
-[
-"^,\\ hạn\\ (.+?)$",
-", due $1"
-],
-[
-"^(.+?)\\ tháng$",
-"$1 months"
-],
-[
-"^(.+?)\\ ngày$",
-"$1 days"
-],
-[
-"^Ngày\\ (.+?)$",
-"Day $1"
-],
-[
-"^(.+?)\\ dòng$",
-"$1 rows"
-],
-[
-"^(.+?)\\ mã\\.$",
-"$1 items."
-],
-[
-"^Lỗi\\ (.+?)$",
-"Error $1"
-],
-[
-"^(.+?)\\ NCC$",
-"$1 suppliers"
-],
-[
-"^(.+?)\\ mã$",
-"$1 items"
-]
-]
+ "exact": {
+  "7 sheet: NCC + lead time, chính sách mã hàng, forecast, BOM, tồn kho, PO đang về, đơn bán đang mở.": "7 sheets: suppliers + lead time, item policies, forecast, BOM, inventory, incoming POs, open sales orders.",
+  "App tự tính forecast từ file bán hàng mới nhất và Part Master theo công thức (doanh số tháng đủ gần nhất ÷ hệ số mùa vụ của tháng đó × tỷ trọng mã × hệ số mùa vụ tháng dự báo). Tạo bản nháp, kiểm tra, rồi bấm Duyệt. MRP chỉ dùng bản đã duyệt.": "The app calculates the forecast from the latest sales file and Part Master with the formula (latest complete month's sales ÷ that month's seasonality factor × item mix × forecast month's seasonality factor). Create a draft, check it, then press Approve. MRP only uses the approved version.",
+  "Biểu đồ cột chồng số lượng hàng về theo tháng và nhà cung cấp": "Stacked bar chart of incoming quantity by month and supplier",
+  "Biểu đồ tồn dự kiến theo tháng": "Projected stock by month chart",
+  "Bán hàng đến": "Sales through",
+  "Bước 1 · Tải file mẫu": "Step 1 · Download the template",
+  "Bước 2 · Chọn file đã điền và kiểm tra": "Step 2 · Choose the filled file and validate",
+  "Bản nháp": "Draft",
+  "Bản nhập gần nhất": "Latest import",
+  "Bản đã duyệt": "Approved version",
+  "Bảng gửi nhà cung cấp": "Table sent to the supplier",
+  "Bấm \"Ghi vào hệ thống\" để lưu.": "Press \"Write to system\" to save.",
+  "CHẠY MRP": "RUN MRP",
+  "Chu kỳ đặt hàng": "Order cycle",
+  "Chính sách mã hàng": "Item policies",
+  "Chính sách theo mã hàng": "Item-level policies",
+  "Chưa chạy MRP.": "MRP not run yet.",
+  "Chưa cài chức năng chạy MRP trên Supabase.": "The MRP run function is not installed on Supabase.",
+  "Chưa cài dữ liệu hoạch định.": "Planning data not installed.",
+  "Chưa có dữ liệu hoạch định cung ứng": "No supply-planning data yet",
+  "Chưa có dữ liệu theo tháng.": "No monthly data yet.",
+  "Chưa có forecast được duyệt": "No approved forecast",
+  "Chưa có giá": "No price",
+  "Chưa có kế hoạch đặt hàng": "No order plan yet",
+  "Chưa có kế hoạch đặt hàng cho kỳ này": "No order plan for this cycle",
+  "Chưa có kết quả MRP": "No MRP result yet",
+  "Chưa có kỳ hoạch định nào": "No planning cycle yet",
+  "Chưa có lead time": "No lead time",
+  "Chưa có lần chạy MRP nào hoàn tất.": "No MRP run has completed yet.",
+  "Chưa có m³": "No m³",
+  "Chưa có tồn kho": "No inventory",
+  "Chưa gán NCC": "No supplier assigned",
+  "Chưa hết hàng, theo dõi": "Not out of stock, monitor",
+  "Chưa khai báo NCC": "No suppliers declared",
+  "Chưa khai báo được lead time": "Lead time not declared",
+  "Chưa nhập BOM": "No BOM imported",
+  "Chưa nhập PO": "No PO imported",
+  "Chưa nhập Part": "No Part imported",
+  "Chưa nhập file bán hàng": "No sales file imported",
+  "Chưa nhập tồn kho": "No inventory imported",
+  "Chưa thể chạy MRP": "MRP cannot run yet",
+  "Chưa thể nạp dữ liệu": "Data cannot be imported yet",
+  "Chưa thể tạo forecast": "Forecast cannot be created yet",
+  "Chạy MRP": "Run MRP",
+  "Chạy MRP để tính lượng cần nhận theo từng mã và tháng.": "Run MRP to calculate required receipts by item and month.",
+  "Chạy MRP: app tự tính tháng đặt PO và hạn đặt cho từng NCC.": "Run MRP: the app calculates the PO month and order-by date for each supplier.",
+  "Chỉ kiểm tra, chưa ghi gì.": "Validation only, nothing written.",
+  "Chỉ một bản ở trạng thái Đã duyệt. Duyệt bản mới thì bản cũ tự chuyển sang Lưu trữ.": "Only one version can be Approved. Approving a new one moves the old one to Archived.",
+  "Chờ duyệt": "Awaiting approval",
+  "Cài các bảng hoạch định cung ứng trên Supabase.": "Install the supply-planning tables on Supabase.",
+  "Các phiên bản forecast": "Forecast versions",
+  "Các tháng sau →": "Following months →",
+  "Cách app chọn tháng đặt PO": "How the app picks the PO month",
+  "Cảnh báo từ MRP": "MRP alerts",
+  "Cần bổ sung trước khi chạy:": "Needed before running:",
+  "Cần cài phần cơ sở dữ liệu hoạch định cung ứng trước.": "The supply-planning database must be installed first.",
+  "Cần thêm": "To add",
+  "Cập nhật": "Updated",
+  "Dòng nhỏ dưới số: chênh lệch so với kế hoạch đã gửi kỳ trước.": "Small line under each number: change vs the plan sent last cycle.",
+  "Dưới tồn an toàn": "Below safety stock",
+  "Dữ liệu cần bổ sung": "Data to complete",
+  "Dữ liệu cập nhật đến": "Data current to",
+  "FORECAST · TỰ TÍNH TỪ LỊCH SỬ BÁN": "FORECAST · CALCULATED FROM SALES HISTORY",
+  "File Excel lấy đúng số đang hiển thị (số anh đã sửa nếu có), gồm bảng PO + forecast và danh sách PO đang về để NCC xác nhận ETA.": "The Excel file holds the numbers shown (including your edits): the PO + forecast table and the incoming POs for the supplier to confirm ETA.",
+  "Forecast (tham khảo)": "Forecast (reference)",
+  "Ghi vào hệ thống": "Write to system",
+  "Gõ mã hàng rồi Enter": "Type an item code, then Enter",
+  "Hoạch định cung ứng chưa có dữ liệu": "Supply planning has no data yet",
+  "Hàng dự kiến về kho theo tháng": "Expected receipts by month",
+  "Hàng về kho": "Arrives at warehouse",
+  "Hôm nay": "Today",
+  "Hạn PO gần nhất": "Next PO deadline",
+  "Hạn hôm nay": "Due today",
+  "Hạn đặt": "Order by",
+  "Hạn đặt PO": "PO order-by date",
+  "Hạn đặt PO theo nhà cung cấp": "PO deadlines by supplier",
+  "Hạn đặt của tháng M =": "Order-by date for month M =",
+  "Hết hàng trước khi kịp đặt mới": "Runs out before a new order can arrive",
+  "Khai báo lead time cho nhà cung cấp rồi chạy MRP để có hạn đặt PO.": "Declare supplier lead times, then run MRP to get PO deadlines.",
+  "Khai báo nhà cung cấp và lead time (ví dụ Havas 90 ngày).": "Declare suppliers and lead times (e.g. Havas 90 days).",
+  "Khoá": "Locked",
+  "Không còn PO chờ gửi": "No POs waiting to be sent",
+  "Không có NCC quá hạn": "No overdue suppliers",
+  "Không có PO kỳ này": "No PO this cycle",
+  "Không có lỗi.": "No errors.",
+  "Không tải được dữ liệu": "Could not load data",
+  "KẾ HOẠCH ĐẶT HÀNG NCC": "SUPPLIER ORDER PLAN",
+  "Kế hoạch cho từng NCC được tạo tự động sau mỗi lần chạy MRP.": "A plan for each supplier is created automatically after every MRP run.",
+  "Kế hoạch đã chốt, chỉ xem.": "Plan locked, view only.",
+  "Kế hoạch đặt hàng NCC": "Supplier order plan",
+  "Kỳ này": "This cycle",
+  "Kỳ này không có PO": "No PO this cycle",
+  "Kỳ trước gửi": "Sent last cycle",
+  "LEAD TIME & CHÍNH SÁCH NCC": "LEAD TIME & SUPPLIER POLICY",
+  "Lead time & chính sách NCC": "Lead time & supplier policy",
+  "Lead time của PO kỳ này": "Lead time of this cycle's PO",
+  "Lưu trữ": "Archived",
+  "Lưu ý:": "Note:",
+  "Lượng cần nhận theo tháng": "Required receipts by month",
+  "MOQ / bội số": "MOQ / multiple",
+  "MRP chạy được nhưng kết quả sẽ thiếu cho tới khi bổ sung các mục này": "MRP can run, but results stay incomplete until these are added",
+  "Màn hình này tự tải dữ liệu từ Supabase mỗi khi mở. Dưới đây là mức cập nhật của từng nguồn dữ liệu.": "This screen loads data from Supabase each time it opens. Below is how current each source is.",
+  "Mã NCC": "Supplier code",
+  "Mã dưới tồn an toàn": "Items below safety stock",
+  "Mã hàng": "Item",
+  "Mã sắp hết hàng": "Items running out",
+  "Mỗi nhà cung cấp một lead time do anh khai báo": "One lead time per supplier, declared by you",
+  "Mở kế hoạch": "Open plan",
+  "Ngày chạy": "Run date",
+  "Ngày hàng cần về kho": "Date goods are needed",
+  "Ngày hàng về": "Arrival date",
+  "Nhu cầu = max(forecast, đơn đã nhận). Trừ tồn hiện có và PO đang về, giữ tồn an toàn, làm tròn theo MOQ và bội số. Ô vàng là tháng đặt PO kỳ này của từng NCC.": "Demand = max(forecast, booked orders). Net of stock on hand and incoming POs, keeping safety stock, rounded to MOQ and multiple. Yellow cells are each supplier's PO month this cycle.",
+  "Nhu cầu, tồn dự kiến và lượng cần nhận theo từng mã": "Demand, projected stock and required receipts by item",
+  "Nháp": "Draft",
+  "Nhập tồn kho hiện tại.": "Import current inventory.",
+  "NẠP DỮ LIỆU MRP": "MRP DATA IMPORT",
+  "NẠP DỮ LIỆU MRP TỪ FILE EXCEL": "MRP DATA IMPORT FROM EXCEL",
+  "Nạp dữ liệu MRP": "MRP data import",
+  "Nạp sheet 5_TonKho ở màn": "Import sheet 5_TonKho on the screen",
+  "Nạp tồn kho, lead time, chính sách NCC bằng file mẫu": "Import inventory, lead times and supplier policies with the template",
+  "PO (cam kết đặt)": "PO (committed)",
+  "PO cho tháng": "PO for month",
+  "PO kỳ này": "PO this cycle",
+  "PO đang mở": "Open POs",
+  "PO đang về": "Incoming POs",
+  "PO đang về cần NCC xác nhận ETA": "Incoming POs needing supplier ETA confirmation",
+  "PO đã gửi NCC": "PO sent to supplier",
+  "Phiên bản này chưa có dòng nào.": "This version has no lines.",
+  "Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.": "Your session expired, please sign in again.",
+  "Phiên đăng nhập đã hết hạn.": "Your session expired.",
+  "Phần cơ sở dữ liệu cho hoạch định (nhà cung cấp, lead time, kết quả MRP, kế hoạch đặt hàng) chưa được cài trên Supabase. Dữ liệu bán hàng, Part, BOM và PO ở trên đã có sẵn và sẽ được dùng ngay khi cài xong.": "The planning database (suppliers, lead times, MRP results, order plans) is not installed on Supabase. The sales, Part, BOM and PO data above are ready and will be used as soon as it is installed.",
+  "Quá hạn đặt PO:": "PO overdue:",
+  "Supabase không trả về phiên đăng nhập hợp lệ.": "Supabase did not return a valid session.",
+  "Sắp hết hàng": "Running out",
+  "Sắp đến hạn PO:": "PO due soon:",
+  "Sẽ hết sau khi điền lead time và chạy lại MRP.": "Clears after lead times are filled and MRP is rerun.",
+  "Số lượng. Đặc: PO kỳ này. Gạch chéo: forecast gửi NCC. Xám: PO đã đặt đang về.": "Quantity. Solid: this cycle's PO. Hatched: forecast sent to supplier. Grey: POs already placed and incoming.",
+  "Số phiên bản": "Versions",
+  "Số trong cột PO sửa được khi kế hoạch còn ở trạng thái nháp.": "PO column numbers can be edited while the plan is a draft.",
+  "Số trong ô = lượng đề xuất nhận về kho tháng đó. Bấm một dòng để xem chi tiết.": "Cell number = proposed receipt that month. Click a row for details.",
+  "Thanh: từ ngày đặt PO tới ngày hàng về kho. Vạch đỏ là hôm nay.": "Bar: from PO date to arrival at the warehouse. The red line is today.",
+  "Thiếu chính sách NCC": "Missing supplier policy",
+  "Thiếu lead time": "Missing lead time",
+  "Tháng có hạn đặt": "Month with order-by date",
+  "Tháng đầu tiên có hạn đặt": "First month with an order-by date",
+  "Thể tích (m³)": "Volume (m³)",
+  "Thể tích PO": "PO volume",
+  "Thử lại": "Retry",
+  "Tài khoản chưa được cấp hồ sơ người dùng. Liên hệ quản trị viên.": "This account has no user profile. Contact an administrator.",
+  "Tài khoản này chỉ được xem, không nạp dữ liệu được.": "This account is view-only and cannot import data.",
+  "Tài khoản này chỉ được xem.": "This account is view-only.",
+  "Tài khoản này không có quyền thực hiện thao tác này.": "This account is not allowed to do this.",
+  "Tài khoản này đã bị khoá.": "This account is locked.",
+  "Tìm mã hàng": "Find item",
+  "Tạo forecast": "Create forecast",
+  "Tạo forecast mới": "Create a new forecast",
+  "Tạo và duyệt ở màn": "Create and approve on the screen",
+  "Tải file mẫu, điền các sheet cần thiết (sheet nào không dùng thì để trống), rồi chọn file. App kiểm tra trước, báo lỗi theo từng dòng Excel; chỉ khi không còn lỗi mới cho ghi vào hệ thống. Dòng ví dụ (dòng 5) trong file mẫu được tự bỏ qua.": "Download the template, fill the sheets you need (leave unused sheets empty), then choose the file. The app validates first and reports errors by Excel row; it writes only when no errors remain. The example row (row 5) is skipped.",
+  "Tải lại": "Reload",
+  "Tầm nhìn": "Horizon",
+  "Tồn AT": "Safety stock",
+  "Tồn an toàn": "Safety stock",
+  "Tồn cuối tháng": "Month-end stock",
+  "Tồn dư": "Excess stock",
+  "Tổng": "Total",
+  "Tổng số lượng": "Total quantity",
+  "Vùng": "Zone",
+  "Xem trước không lưu gì. Tạo forecast sẽ lưu thành bản nháp, chưa ảnh hưởng MRP cho tới khi được duyệt.": "Preview saves nothing. Create forecast saves a draft, which does not affect MRP until approved.",
+  "chính sách mã hàng": "item policies",
+  "chưa có": "none",
+  "chưa gán NCC": "no supplier assigned",
+  "dòng BOM": "BOM lines",
+  "dòng PO đang về": "incoming PO lines",
+  "dòng forecast": "forecast lines",
+  "dòng tồn kho": "inventory lines",
+  "dòng đơn bán": "sales order lines",
+  "gửi kèm để NCC chuẩn bị.": "included so the supplier can prepare.",
+  "không có PO": "no PO",
+  "không có dòng dữ liệu nào": "no data rows",
+  "không rõ": "unknown",
+  "mã hàng mới": "new items",
+  "thiếu lead time": "missing lead time",
+  "trước kỳ sau": "before next cycle",
+  "Tạo forecast (bản nháp)": "Create forecast (draft)",
+  "Tải file mẫu": "Download template",
+  "Xem trước forecast": "Preview forecast",
+  "Xuất Excel": "Export Excel",
+  "· sửa lead time rồi bấm ra ngoài để lưu": "· edit a lead time, then click outside to save",
+  "Áp dụng như nhau cho mọi nhà cung cấp": "Same for every supplier",
+  "Đang chạy MRP…": "Running MRP…",
+  "Đang ghi vào hệ thống…": "Writing to system…",
+  "Đang kiểm tra lại…": "Revalidating…",
+  "Đang kiểm tra trên Supabase…": "Validating on Supabase…",
+  "Đang tính forecast từ dữ liệu bán (vài giây)…": "Calculating forecast from sales data (a few seconds)…",
+  "Đang tính và lưu forecast (vài giây)…": "Calculating and saving forecast (a few seconds)…",
+  "Đang tải dữ liệu từ Supabase…": "Loading data from Supabase…",
+  "Đang đọc file…": "Reading file…",
+  "Điền ở bảng bên dưới (ô Lead time), hoặc nạp sheet 1_NCC trong file mẫu.": "Fill in the table below (Lead time cell), or import sheet 1_NCC from the template.",
+  "Đã chạy xong MRP.": "MRP run finished.",
+  "Đã chốt": "Locked",
+  "Đã chốt kế hoạch.": "Plan locked.",
+  "Đã duyệt forecast. MRP lần sau sẽ dùng bản này.": "Forecast approved. The next MRP run will use it.",
+  "Đã duyệt · MRP dùng bản này": "Approved · used by MRP",
+  "Đã ghi vào hệ thống:": "Written to system:",
+  "Đã gửi NCC": "Sent to supplier",
+  "Đã gửi PO kỳ này cho tất cả nhà cung cấp.": "This cycle's POs were sent to every supplier.",
+  "Đã khoá": "Locked",
+  "Đã lưu lead time. Chạy lại MRP để cập nhật kế hoạch.": "Lead time saved. Rerun MRP to update the plan.",
+  "Đã lưu số lượng PO.": "PO quantity saved.",
+  "Đã mở lại kế hoạch.": "Plan reopened.",
+  "Đã nạp dữ liệu.": "Data imported.",
+  "Đã đánh dấu gửi NCC. Kế hoạch được khoá.": "Marked as sent to supplier. The plan is locked.",
+  "Đơn bán đang mở": "Open sales orders",
+  "Đề xuất nhận": "Proposed receipt",
+  "Đỏ = thiếu hàng": "Red = shortage",
+  "Đủ dữ liệu để chạy MRP.": "Enough data to run MRP.",
+  "đã qua": "passed",
+  "để chạy kỳ đầu tiên.": "to run the first cycle.",
+  "→ khoá, chỉ theo dõi PO đang về.": "→ locked, only incoming POs are tracked.",
+  "Duyệt": "Approve",
+  "Chốt kế hoạch": "Lock plan",
+  "Mở lại": "Reopen",
+  "Đánh dấu đã gửi NCC": "Mark as sent to supplier",
+  "Mã": "Code",
+  "Nhà cung cấp": "Supplier",
+  "Phiên bản": "Version",
+  "Trạng thái": "Status",
+  "Từ tháng": "From month",
+  "Đến tháng": "To month",
+  "Tạo lúc": "Created",
+  "Số PO": "PO number",
+  "Tháng": "Month",
+  "Bội số": "Multiple",
+  "Giá mua": "Purchase price",
+  "LT riêng": "Own LT",
+  "Lead time (ngày)": "Lead time (days)",
+  "Nhu cầu": "Demand",
+  "SL còn về": "Qty to arrive",
+  "ETA kho": "Warehouse ETA",
+  "Số mã": "Items",
+  "Tồn cuối": "Ending stock",
+  "Đơn hàng": "Orders",
+  "Lead time": "Lead time",
+  "Kỳ đặt hàng": "Order cycle",
+  "Mã có forecast": "Items with forecast",
+  "Tháng chốt số liệu": "Cutoff month",
+  "Forecast & phê duyệt": "Forecast & approval",
+  "Nạp dữ liệu MRP (Excel)": "MRP data import (Excel)",
+  "NCC quá hạn đặt PO": "Suppliers past PO deadline",
+  "MRP & kế hoạch đặt hàng NCC": "MRP & supplier order plan",
+  "Chưa có chính sách theo mã hàng.": "No item-level policies yet.",
+  "Chưa có kế hoạch NCC cho kỳ này.": "No supplier plan for this cycle.",
+  "Chưa có nhà cung cấp": "No suppliers yet",
+  "Chỉ hiện NCC chưa có lead time": "Only suppliers without a lead time",
+  "Danh sách NCC được tạo từ file PO (tên vendor trong Fishbowl) hoặc file mẫu nạp dữ liệu MRP. Sau khi có NCC, anh khai báo lead time ở đây.": "Suppliers are created from the PO file (Fishbowl vendor names) or the MRP import template. Once they exist, declare their lead times here.",
+  "Dòng bán đã đọc": "Sales rows read",
+  "Không có PO đang về.": "No incoming POs.",
+  "Không có cảnh báo.": "No alerts.",
+  "Từ lần nhập bán hàng mới nhất": "From the latest sales import",
+  "Tự tạo mã hàng chưa có trong Master Data": "Create items missing from Master Data",
+  "chưa có.": "none.",
+  "Cài đặt tồn an toàn (mức phục vụ, sai số forecast, độ lệch lead time) cần bản cập nhật cơ sở dữ liệu chưa được áp dụng.": "Safety-stock settings (service level, forecast error, lead-time deviation) need a database update that has not been applied yet.",
+  "Áp dụng cho mọi mã chưa có tồn an toàn riêng. Tồn an toàn = z × √(σ² × LT/30 + (nhu cầu ngày × độ lệch LT)²). σ lấy từ sai số backtest của forecast; mã không có backtest dùng Sai số forecast %. Chạy lại MRP sau khi đổi.": "Applies to every item without its own safety stock. Safety stock = z × √(σ² × LT/30 + (daily demand × LT deviation)²). σ comes from the forecast backtest error; items without a backtest use Forecast error %. Rerun MRP after a change.",
+  "Cách tính": "Method",
+  "Theo mức phục vụ": "By service level",
+  "Không giữ tồn an toàn": "No safety stock",
+  "Mức phục vụ": "Service level",
+  "Sai số forecast %": "Forecast error %",
+  "Độ lệch lead time (ngày)": "Lead-time deviation (days)",
+  "Chỉ quản trị hoặc quản trị cung ứng sửa được.": "Only administrators or supply administrators can change this.",
+  "Đã lưu cài đặt tồn an toàn. Chạy lại MRP để áp dụng.": "Safety-stock settings saved. Rerun MRP to apply them.",
+  "Bình thường dùng tháng chốt của chính Product Model, chia cho hệ số mùa vụ của tháng đó để bỏ yếu tố mùa vụ. Nếu có mapping thay thế, dùng bình quân 3 tháng gần nhất của Product Model lịch sử, mỗi tháng chia cho hệ số của nó.": "Normally use the Product Model's cutoff month, divided by that month's seasonality factor to remove seasonality. When a replacement mapping exists, use the history Product Model's latest 3-month average, each month divided by its own factor.",
+  "Mức bán nền đã bỏ mùa vụ nhân với hệ số của tháng cần dự báo (cao điểm hoặc thấp điểm).": "The de-seasonalised base is multiplied by the factor of the forecast month (peak or low).",
+  "Forecast Part = (Actual tháng chốt Product Model ÷ Hệ số tháng chốt) × Tỷ trọng Part YTD × Hệ số tháng dự báo": "Part forecast = (Latest Product Model actual ÷ Cutoff month factor) × Part YTD mix × Forecast month factor",
+  "Hệ số tháng chốt": "Cutoff month factor",
+  "Hệ số tháng dự báo": "Forecast month factor",
+  "3.68 → làm tròn lên": "3.68 → rounded up",
+  "Sản phẩm không mapping: nếu tháng chốt không có bán, hệ thống dùng bình quân tối đa 3 tháng có bán gần nhất (mỗi tháng đã chia hệ số của nó). Hệ số bằng 0 hoặc trống được tính là 1. Sản phẩm có mapping: baseline lấy bình quân 3 tháng gần nhất của sản phẩm lịch sử; tỷ trọng và ASP được ghép theo đúng size. Nếu YTD chưa có dữ liệu, tỷ trọng chuyển sang 12 tháng gần nhất; nếu vẫn chưa có, chia đều cho các Part trong Product Model.": "Without a mapping, a zero cutoff month falls back to the average of up to three latest positive months (each divided by its own factor). A factor of 0 or blank counts as 1. With a mapping, baseline uses the history product's latest 3-month average while mix and ASP are matched by size. If YTD has no history, mix falls back to trailing 12 months; if still unavailable, it is split equally across Product Model parts.",
+  "(Actual tháng chốt của Product Model ÷ hệ số mùa vụ tháng chốt) × tỷ trọng Part/size lũy kế × hệ số mùa vụ tháng dự báo. Sản phẩm mới có thể dùng lịch sử của Product Model thay thế đã cài đặt.": "(Latest Product Model actual ÷ cutoff month seasonality factor) × cumulative Part/size mix × forecast month seasonality factor. New products may use a configured replacement Product Model as history.",
+  "Cảnh báo forecast": "Forecast warnings",
+  "Tự chọn kỳ mới nhất; giữ mọi location trong file, MRP chỉ cộng các kho được duyệt (WC-Stock, WC-Receiving, WC-Material, MNX-Stock).": "Picks the latest period; keeps every location in the file, MRP adds only the counted ones (WC-Stock, WC-Receiving, WC-Material, MNX-Stock)."
+ },
+ "patterns": [
+  [
+   "^Lead\\ time\\ tính\\ từ\\ ngày\\ đặt\\ PO\\ đến\\ ngày\\ hàng\\ về\\ kho\\ \\(sản\\ xuất\\ \\+\\ vận\\ chuyển\\)\\.\\ Mã\\ nào\\ khác\\ thì\\ ghi\\ đè\\ ở\\ bảng\\ dưới\\.\\ Cột\\ \"PO\\ cho\\ tháng\"\\ tính\\ theo\\ ngày\\ chạy\\ (.+?)\\.$",
+   "Lead time runs from the PO date to arrival at our warehouse (production + shipping). Override per item in the table below. The \"PO for month\" column uses run date $1."
+  ],
+  [
+   "^Hạn\\ đặt\\ PO\\ =\\ ngày\\ (.+?)\\ của\\ tháng\\ nhận\\ hàng\\ trừ\\ lead\\ time\\ của\\ NCC\\.\\ Mỗi\\ NCC\\ nhận\\ một\\ file:\\ PO\\ cho\\ tháng\\ gần\\ nhất\\ còn\\ kịp\\ đặt,\\ cộng\\ forecast\\ các\\ tháng\\ sau\\.$",
+   "PO order-by date = day $1 of the receipt month minus the supplier lead time. Each supplier gets one file: a PO for the nearest month still in time, plus forecast for the following months."
+  ],
+  [
+   "^Sales\\ thực\\ tế\\ chốt\\ ngày\\ 4\\ →\\ đề\\ xuất\\ chạy\\ ngày\\ 5\\ hằng\\ tháng\\.\\ Lần\\ chạy\\ gần\\ nhất:\\ (.+?)$",
+   "Actual sales close on the 4th → run on the 5th each month. Last run: $1"
+  ],
+  [
+   "^Hiện\\ (.+?)/(.+?)\\ mã\\ lớn\\ nhất\\.\\ Tìm\\ theo\\ mã\\ để\\ xem\\ mã\\ khác\\.$",
+   "Showing the $1/$2 largest items. Search by code to see others."
+  ],
+  [
+   "^KẾ\\ HOẠCH\\ ĐẶT\\ HÀNG\\ CUỐN\\ CHIẾU\\ ·\\ (.+?)\\ ·\\ (.+?)\\ ·\\ LẦN\\ (.+?)$",
+   "ROLLING ORDER PLAN · $1 · $2 · REV $3"
+  ],
+  [
+   "^(.+?)\\ cảnh\\ báo\\ \"thiếu\\ lead\\ time\"\\ từ\\ lần\\ chạy\\ MRP\\ gần\\ nhất$",
+   "$1 \"missing lead time\" alerts from the last MRP run"
+  ],
+  [
+   "^Đã\\ lưu\\ (.+?)\\ \\(bản\\ nháp\\)\\.\\ Kiểm\\ tra\\ rồi\\ bấm\\ Duyệt\\.$",
+   "Saved $1 (draft). Check it, then press Approve."
+  ],
+  [
+   "^(.+?)\\ nhà\\ cung\\ cấp\\ còn\\ phải\\ đặt\\ PO,\\ hạn\\ chót\\ (.+?)$",
+   "$1 suppliers still to place a PO, deadline $2"
+  ],
+  [
+   "^(.+?)\\ ·\\ (.+?)\\ ·\\ LT\\ (.+?)\\ ngày\\ ·\\ tồn\\ an\\ toàn\\ (.+?)$",
+   "$1 · $2 · LT $3 days · safety stock $4"
+  ],
+  [
+   "^(.+?)\\ dòng\\ ·\\ trống\\ =\\ dùng\\ lead\\ time\\ của\\ NCC$",
+   "$1 rows · empty = supplier lead time"
+  ],
+  [
+   "^Lead\\ time\\ (.+?)\\ ngày\\ ·\\ không\\ có\\ PO\\ kỳ\\ này$",
+   "Lead time $1 days · no PO this cycle"
+  ],
+  [
+   "^(.+?)/(.+?)\\ nhà\\ cung\\ cấp\\ chưa\\ có\\ lead\\ time$",
+   "$1/$2 suppliers without a lead time"
+  ],
+  [
+   "^(.+?)\\ lỗi\\.\\ Sửa\\ trong\\ file\\ rồi\\ chọn\\ lại\\.$",
+   "$1 errors. Fix them in the file and choose it again."
+  ],
+  [
+   "^PO\\ (.+?):\\ (.+?)\\ sản\\ phẩm,\\ đặt\\ trước\\ (.+?)$",
+   "PO $1: $2 units, order by $3"
+  ],
+  [
+   "^KỲ\\ ĐẶT\\ HÀNG\\ (.+?)\\ ·\\ CHẠY\\ MRP\\ NGÀY\\ (.+?)$",
+   "ORDER CYCLE $1 · MRP RUN $2"
+  ],
+  [
+   "^(.+?)\\ nhà\\ cung\\ cấp\\ đã\\ quá\\ hạn\\ đặt\\ PO$",
+   "$1 suppliers past their PO deadline"
+  ],
+  [
+   "^Đã\\ gửi\\ PO\\ cho\\ cả\\ (.+?)\\ nhà\\ cung\\ cấp$",
+   "POs sent to all $1 suppliers"
+  ],
+  [
+   "^Lead\\ time\\ (.+?)\\ ngày\\ ·\\ PO\\ (.+?)$",
+   "Lead time $1 days · PO $2"
+  ],
+  [
+   "^(.+?)\\ ngày\\ trước\\ ·\\ cần\\ cập\\ nhật$",
+   "$1 days ago · needs update"
+  ],
+  [
+   "^ngày\\ (.+?)\\ tháng\\ M\\ −\\ lead\\ time$",
+   "day $1 of month M − lead time"
+  ],
+  [
+   "^Một\\ file\\ gửi\\ (.+?)\\ gồm\\ PO(.+?)$",
+   "One file to $1 with PO$2"
+  ],
+  [
+   "^Đã\\ bỏ\\ qua\\ dòng\\ ví\\ dụ:\\ (.+?)\\.$",
+   "Example rows skipped: $1."
+  ],
+  [
+   "^(.+?)\\ NCC\\ đang\\ hoạt\\ động(.+?)$",
+   "$1 active suppliers$2"
+  ],
+  [
+   "^(.+?)\\ cảnh\\ báo\\ chưa\\ xử\\ lý$",
+   "$1 open alerts"
+  ],
+  [
+   "^Lỗi\\ (.+?)\\ khi\\ gọi\\ (.+?)$",
+   "Error $1 calling $2"
+  ],
+  [
+   "^(.+?)\\ \\(LT\\ (.+?)\\ ngày\\):$",
+   "$1 (LT $2 days):"
+  ],
+  [
+   "^Lỗi\\ đăng\\ nhập\\ \\((.+?)\\)$",
+   "Sign-in error ($1)"
+  ],
+  [
+   "^Tải\\ lúc\\ (.+?)\\.\\ (.+?)$",
+   "Loaded at $1. $2"
+  ],
+  [
+   "^Forecast\\ dòng\\ (.+?)$",
+   "Forecast lines $1"
+  ],
+  [
+   "^Quá\\ hạn\\ (.+?)\\ ngày$",
+   "$1 days overdue"
+  ],
+  [
+   "^(.+?)\\ NCC\\ quá\\ hạn$",
+   "$1 suppliers overdue"
+  ],
+  [
+   "^CHẠY\\ MRP\\ ·\\ (.+?)$",
+   "MRP RUN · $1"
+  ],
+  [
+   "^Tổng\\ tháng:\\ (.+?)$",
+   "Month total: $1"
+  ],
+  [
+   "^(.+?)\\ mã\\ ·\\ (.+?)$",
+   "$1 items · $2"
+  ],
+  [
+   "^\\((.+?)\\ ngày\\)\\ →$",
+   "($1 days) →"
+  ],
+  [
+   "^(.+?)\\ dòng\\ (.+?)$",
+   "$1 rows $2"
+  ],
+  [
+   "^(.+?)\\ (.+?)\\ dòng$",
+   "$1 $2 rows"
+  ],
+  [
+   "^·\\ LT\\ (.+?)\\ ngày$",
+   "· LT $1 days"
+  ],
+  [
+   "^Tháng\\ (.+?)/(.+?)$",
+   "$1/$2"
+  ],
+  [
+   "^MRP\\ chạy\\ (.+?)\\.$",
+   "MRP run $1."
+  ],
+  [
+   "^Đang\\ dùng:\\ (.+?)$",
+   "In use: $1"
+  ],
+  [
+   "^Chi\\ tiết:\\ (.+?)$",
+   "Details: $1"
+  ],
+  [
+   "^Còn\\ (.+?)\\ ngày$",
+   "$1 days left"
+  ],
+  [
+   "^Hạn\\ đặt\\ (.+?)$",
+   "Order by $1"
+  ],
+  [
+   "^Về\\ kho\\ (.+?)$",
+   "Arrives $1"
+  ],
+  [
+   "^Đã\\ gửi\\ (.+?)$",
+   "Sent $1"
+  ],
+  [
+   "^,\\ hạn\\ (.+?)$",
+   ", due $1"
+  ],
+  [
+   "^(.+?)\\ tháng$",
+   "$1 months"
+  ],
+  [
+   "^(.+?)\\ ngày$",
+   "$1 days"
+  ],
+  [
+   "^Ngày\\ (.+?)$",
+   "Day $1"
+  ],
+  [
+   "^(.+?)\\ dòng$",
+   "$1 rows"
+  ],
+  [
+   "^(.+?)\\ mã\\.$",
+   "$1 items."
+  ],
+  [
+   "^Lỗi\\ (.+?)$",
+   "Error $1"
+  ],
+  [
+   "^(.+?)\\ NCC$",
+   "$1 suppliers"
+  ],
+  [
+   "^(.+?)\\ mã$",
+   "$1 items"
+  ]
+ ]
 }

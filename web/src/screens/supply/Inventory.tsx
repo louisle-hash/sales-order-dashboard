@@ -35,8 +35,9 @@ async function loadInventoryRaw(): Promise<InvSnap | null> {
     const raw = rows.map((x) => x.payload).filter((x) => x?.partNumber);
     if (raw.length !== n) continue;
     invRowsCache.set(a.id, raw); /* rows of one import never change (Speed) */
+    const allLocs = raw.reduce((a2, it) => a2 + (it.locations || []).length, 0); /* U200: counts follow today's location list */
     const items = raw.map((it) => { const ls = (it.locations || []).filter((l) => isIn(l.location)); return { ...it, locations: ls, quantity: ls.reduce((s2, l) => s2 + (Number(l.quantity) || 0), 0), value: ls.reduce((s2, l) => s2 + (Number(l.value) || 0), 0) }; }).filter((it) => it.locations.length);
-    return { fileName: a.file_name, year: Number(a.snapshot_year), month: Number(a.snapshot_month), snapshotDate: a.snapshot_date ? String(a.snapshot_date).slice(0, 10) : undefined, includedRowCount: Number(a.included_row_count) || 0, excludedRowCount: Number(a.excluded_row_count) || 0, totalValue: items.reduce((s2, i) => s2 + i.value, 0), locations: counted.map((c) => { const ls = items.flatMap((i) => i.locations.filter((l) => l.location.toLowerCase() === c.toLowerCase())); return { location: c, value: ls.reduce((s2, l) => s2 + (Number(l.value) || 0), 0), partCount: ls.length }; }), items, counted };
+    return { fileName: a.file_name, year: Number(a.snapshot_year), month: Number(a.snapshot_month), snapshotDate: a.snapshot_date ? String(a.snapshot_date).slice(0, 10) : undefined, includedRowCount: items.reduce((a2, i) => a2 + i.locations.length, 0), excludedRowCount: allLocs - items.reduce((a2, i) => a2 + i.locations.length, 0), totalValue: items.reduce((s2, i) => s2 + i.value, 0), locations: counted.map((c) => { const ls = items.flatMap((i) => i.locations.filter((l) => l.location.toLowerCase() === c.toLowerCase())); return { location: c, value: ls.reduce((s2, l) => s2 + (Number(l.value) || 0), 0), partCount: ls.length }; }), items, counted };
   }
   return null;
 }
@@ -77,14 +78,14 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
   return (
     <div className="inventory-page">
       <section className="inventory-hero">
-        <div><span>KIỂM SOÁT TỒN KHO</span><h2>Tồn kho phục vụ MRP</h2><p>Tự động lấy kỳ mới nhất và chỉ cộng tồn trong {(snap?.counted || INVENTORY_LOCATIONS).length} location đã được phê duyệt.</p></div>
+        <div><span>KIỂM SOÁT TỒN KHO</span><h2>Tồn kho phục vụ MRP</h2><p>{isEn() ? `Uses the latest period and adds stock only in the ${(snap?.counted || INVENTORY_LOCATIONS).length} counted locations.` : `Tự động lấy kỳ mới nhất và chỉ cộng tồn trong ${(snap?.counted || INVENTORY_LOCATIONS).length} kho được tính.`}</p></div>
         <div className="inventory-period"><Database /><div><small>KỲ TỒN ĐANG DÙNG</small><strong>{snap ? (snap.snapshotDate ? snap.snapshotDate.split("-").reverse().join("/") : `${String(snap.month).padStart(2, "0")}/${snap.year}`) : "—"}</strong><span>{snap?.fileName || (loading ? "Đang đọc dữ liệu" : "Chưa có snapshot trên Supabase")}</span></div></div>
       </section>
       <section className="inventory-source-bar">
         <FileSpreadsheet />
         <div>
           <strong>{loading ? "Đang xử lý Inventory.xlsx…" : "Dữ liệu tồn đã sẵn sàng"}</strong>
-          <span>{snap ? `${snap.includedRowCount.toLocaleString()} dòng được tính · ${snap.excludedRowCount.toLocaleString()} dòng ngoài phạm vi` : "Nhập file tồn kho để bắt đầu."}</span>
+          <span>{snap ? (isEn() ? `${snap.includedRowCount.toLocaleString()} item·location counted · ${snap.excludedRowCount.toLocaleString()} outside the counted locations` : `${snap.includedRowCount.toLocaleString()} mã·kho được tính · ${snap.excludedRowCount.toLocaleString()} mã·kho ngoài phạm vi`) : "Nhập file tồn kho để bắt đầu."}</span>
         </div>
         <b>Nhập file tại Quản trị dữ liệu</b>
       </section>
@@ -96,9 +97,9 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
       </section>
       <div className="inventory-kpis">
         <article className="blue"><span>PART CÓ TỒN</span><strong>{snap?.items.length.toLocaleString() || "—"}</strong><small>Gom theo Part Number + UOM</small></article>
-        <article className="green"><span>GIÁ TRỊ TỒN</span><strong>{snap ? short(snap.totalValue) : "—"}</strong><small>Qty × Cost trong {(snap?.counted || INVENTORY_LOCATIONS).length} kho</small></article>
+        <article className="green"><span>GIÁ TRỊ TỒN</span><strong>{snap ? short(snap.totalValue) : "—"}</strong><small>{isEn() ? `Qty × Cost across ${(snap?.counted || INVENTORY_LOCATIONS).length} locations` : `Qty × Cost trong ${(snap?.counted || INVENTORY_LOCATIONS).length} kho`}</small></article>
         <article><span>KHỚP MASTER DATA</span><strong>{snap ? matched.toLocaleString() : "—"}</strong><small>{snap?.items.length ? `${((matched / snap.items.length) * 100).toFixed(1)}%` : "—"}</small></article>
-        <article className="amber"><span>DÒNG BỊ LOẠI</span><strong>{snap?.excludedRowCount.toLocaleString() || "—"}</strong><small>Location ngoài phạm vi MRP</small></article>
+        <article className="amber"><span>{isEn() ? "OUTSIDE (ITEM·LOCATION)" : "MÃ·KHO BỊ LOẠI"}</span><strong>{snap?.excludedRowCount.toLocaleString() || "—"}</strong><small>Location ngoài phạm vi MRP</small></article>
       </div>
       <div className="inventory-summary-grid">
         <section className="inventory-card inventory-chart-card">

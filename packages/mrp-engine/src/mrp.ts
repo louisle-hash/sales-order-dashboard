@@ -9,7 +9,7 @@
 //   otherwise            → reference (forecast sent to the supplier for the following months)
 // Material buying is the supplier's own risk (contract term), so it is not modelled.
 
-import { applyBundles } from "./bundle.ts";
+import { applyBundles, coverMonths, setSafetyStock, SET_RULES } from "./bundle.ts";
 import { addDays, addMonths, daysInMonth, monthDate, monthOf, monthRange } from "./dates.ts";
 import type {
   ItemMonthPlan,
@@ -21,6 +21,8 @@ import type {
   Month,
   PreviousPlanLine,
   ResolvedPolicy,
+  SetPlanLevel,
+  SetPlanSummary,
   SupplierDefaults,
   SupplierItemPolicy,
   Zone,
@@ -36,6 +38,7 @@ export const DEFAULT_SETTINGS: Omit<MrpSettings, "runDate" | "cycle"> = {
   excessCoverMonths: 3,
 };
 
+const EPS = 1e-9;
 const round = (x: number, d = 4) => Math.round(x * 10 ** d) / 10 ** d;
 const pick = <T>(v: T | null | undefined, fallback: T): T => (v === null || v === undefined ? fallback : v);
 
@@ -195,6 +198,16 @@ export function runMrp(input: MrpInput): MrpResult {
     return (dim - Number(s.runDate.slice(8, 10)) + 1) / dim;
   })();
 
+  // Max stock of sets = actual sales of the last N complete months (Louis variant B: warning only)
+  const salesBy = new Map<string, number>();
+  for (const h of input.salesHistory ?? []) salesBy.set(key(h.itemCode, h.month), (salesBy.get(key(h.itemCode, h.month)) ?? 0) + h.qty);
+  const hasSales = (input.salesHistory ?? []).length > 0;
+  const salesMax = (itemCode: string): number | null => {
+    if (!hasSales) return null;
+    let t = 0;
+    for (let k = 1; k <= SET_RULES.maxHistoryMonths; k++) t += salesBy.get(key(itemCode, addMonths(runMonth, -k))) ?? 0;
+    return t;
+  };
   const items: ItemPlan[] = [];
   for (const itemCode of [...itemCodes].sort()) {
     const demandOf = (m: Month) => {
@@ -251,21 +264,47 @@ export function runMrp(input: MrpInput): MrpResult {
     }
 
     const policy = resolvePolicy(sup, pol, avgMonthlyDemand, acc.get(itemCode)?.errorStdDev ?? null);
+    // Sets of a bundle-mode supplier (Havas BTP), Louis variant B 2026-12-29
+    const isSet = !!pol.packing;
+    const grossArr = months.map((m) => demandOf(m).gross);
+    const schedArr = months.map((m) => receipts.get(key(itemCode, m)) ?? 0);
+    let sigma: number | null = null;
+    if (isSet) {
+      const a = acc.get(itemCode);
+      sigma = a && a.monthsTested > 0 ? Math.sqrt(a.errorStdDev ** 2 + a.bias ** 2) : null; // RMSE, like the Excel
+      policy.safetyStockQty = setSafetyStock(sigma, policy.leadTimeDays + policy.bufferDays, grossArr.slice(1));
+    }
     const opening = inv.get(itemCode) ?? 0;
     let proj = opening;
     const rows: ItemMonthPlan[] = [];
+    const startOf: number[] = [];
+    const plannedArr: number[] = [];
 
-    for (const m of months) {
+    for (const [mi, m] of months.entries()) {
       const d = scheduleMonth(m, policy, s);
       const { f, o, gross } = demandOf(m);
-      const sched = receipts.get(key(itemCode, m)) ?? 0;
+      const sched = schedArr[mi];
+      startOf.push(proj);
       const before = proj + sched - gross;
       let net = 0;
       let planned = 0;
       if (d.zone !== "locked" && before < policy.safetyStockQty) {
-        net = policy.safetyStockQty - before;
-        planned = lotSize(net, policy.moqQty, policy.orderMultiple);
+        let skip = false;
+        if (isSet && before >= 0) {
+          // 3.5-month rule: seen from the order month, stock + supply already last long enough → no order yet
+          const oi = Math.max(0, months.indexOf(monthOf(d.orderByDate)));
+          let supply = startOf[oi];
+          for (let k = oi; k <= mi; k++) supply += schedArr[k];
+          for (let k = oi; k < mi; k++) supply += plannedArr[k];
+          const cv = coverMonths(supply, grossArr.slice(oi));
+          skip = cv === null || cv > SET_RULES.noOrderCoverMonths;
+        }
+        if (!skip) {
+          net = policy.safetyStockQty - before;
+          planned = lotSize(net, policy.moqQty, policy.orderMultiple);
+        }
       }
+      plannedArr.push(planned);
       let end = before + planned;
       let shortage = 0;
       if (end < 0) {
@@ -299,7 +338,7 @@ export function runMrp(input: MrpInput): MrpResult {
       proj = end;
 
       const maxStock = policy.safetyStockQty + s.excessCoverMonths * avgMonthlyDemand;
-      if (sched > 0 && end > maxStock && avgMonthlyDemand > 0) {
+      if (!isSet && sched > 0 && end > maxStock && avgMonthlyDemand > 0) {
         alerts.push({
           type: "excess",
           severity: "low",
@@ -340,6 +379,16 @@ export function runMrp(input: MrpInput): MrpResult {
       });
     }
 
+    let packing = pol.packing;
+    if (isSet && packing) {
+      const plan = setPlanSummary(itemCode, rows, policy.safetyStockQty, sigma, salesMax(itemCode), opening, schedArr, grossArr);
+      packing = { ...packing, plan };
+      if (plan.level === "order_review" || plan.level === "excess")
+        alerts.push({ type: "excess", severity: "low", itemCode, supplierCode: sup.supplierCode, month: plan.orderNowArrival, qty: null, message: `${itemCode}: ${plan.message}` });
+      else if (plan.level === "below_ss_covered")
+        alerts.push({ type: "expedite", severity: "low", itemCode, supplierCode: sup.supplierCode, month: null, qty: null, message: `${itemCode}: ${plan.message}` });
+    }
+
     items.push({
       itemCode,
       supplierCode: sup.supplierCode,
@@ -351,7 +400,7 @@ export function runMrp(input: MrpInput): MrpResult {
       avgMonthlyDemand: round(avgMonthlyDemand, 2),
       months: rows,
       ...(pol.components ? { bundleComponents: pol.components } : {}),
-      ...(pol.packing ? { packing: pol.packing } : {}),
+      ...(packing ? { packing } : {}),
     });
   }
 
@@ -369,4 +418,47 @@ function latestPrevious(lines: PreviousPlanLine[]): Map<string, PreviousPlanLine
     if (!cur || l.cycle > cur.cycle) out.set(k, l);
   }
   return out;
+}
+
+/** Status of a set (Louis's Excel levels, variant B: Max only warns). */
+export function setPlanSummary(
+  itemCode: string, rows: ItemMonthPlan[], ss: number, sigma: number | null, salesMaxQty: number | null,
+  opening: number, schedArr: number[], grossArr: number[],
+): SetPlanSummary {
+  const maxStock = salesMaxQty == null ? null : Math.max(salesMaxQty, ss);
+  const p = rows.findIndex((r) => r.zone !== "locked"); // first month a new order can arrive
+  const before = p < 0 ? rows : rows.slice(0, p);
+  const early = Math.min(0, ...before.map((r) => r.projectedEnd));
+  const firm = rows.filter((r) => r.zone === "firm" && r.plannedReceipt > 0);
+  const orderNow = firm.reduce((a, r) => a + r.plannedReceipt, 0);
+  const arr = firm[0] ?? (p >= 0 ? rows[p] : null);
+  const af0 = arr ? arr.projectedBeforePlan : null;
+  const mm = (m: string | undefined) => (m ? `${m.slice(5, 7)}/${m.slice(0, 4)}` : "");
+  const cover = coverMonths(opening + schedArr.reduce((a, b) => a + b, 0), grossArr);
+  const parts: string[] = [];
+  let level: SetPlanLevel = "ok";
+  if (early < -EPS) parts.push(`THIẾU ${Math.ceil(-early - EPS)} bộ trước khi hàng mới về - đẩy nhanh hàng trên biển`);
+  if (orderNow > 0) {
+    const over = maxStock != null && af0 != null && af0 + orderNow > maxStock + EPS;
+    parts.push(`ĐẶT ${orderNow} bộ (về ${mm(firm[0].month)})${over ? " - MOQ làm vượt tồn tối đa, cần duyệt" : ""}`);
+    level = over ? "order_review" : "order";
+  } else if (maxStock != null && af0 != null && af0 > maxStock + EPS) {
+    parts.push(`DƯ ${Math.round(af0 - maxStock)} bộ - tồn cuối kỳ ${mm(arr!.month)} vượt tồn tối đa, KHÔNG ĐẶT`);
+    level = "excess";
+  } else if (af0 != null && af0 < ss - EPS) {
+    parts.push(`Dưới tồn an toàn nhưng tồn + hàng về còn đủ bán hơn ${SET_RULES.noOrderCoverMonths} tháng - chưa đặt`);
+    level = "below_ss_covered";
+  } else parts.push("Đủ hàng - không cần đặt");
+  if (early < -EPS) level = "short_before_arrival";
+  return {
+    safetyStock: ss,
+    maxStock,
+    sigma: sigma == null ? null : round(sigma, 2),
+    monthsOfCover: cover == null ? null : round(cover, 1),
+    level,
+    message: parts.join(" | "),
+    orderNow,
+    orderNowArrival: firm[0]?.month ?? null,
+    shortBeforeArrival: early < -EPS ? Math.ceil(-early - EPS) : 0,
+  };
 }

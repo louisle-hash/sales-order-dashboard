@@ -64,7 +64,7 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
       } else if (kind === "inventory") {
         setInvPending(null); /* U108: a new file always replaces the pending one */
         const inv = await parseInventoryFile(f);
-        if (inv.needsDate) { const h = inv.dateHint && inv.dateHint <= today() ? inv.dateHint : today(); setInvPending({ file: f, inv, date: h }); setMsg(isEn() ? `${f.name}: ${inv.items.length.toLocaleString()} parts, ${inv.includedRowCount.toLocaleString()} rows in the 6 approved locations. The file has no date: pick the stock date, then press Save stock.` : `${f.name}: ${inv.items.length.toLocaleString()} mã, ${inv.includedRowCount.toLocaleString()} dòng ở 6 location được duyệt. File không có ngày, hãy chọn ngày tồn kho rồi bấm Ghi.`); return; }
+        if (inv.needsDate) { const h = inv.dateHint && inv.dateHint <= today() ? inv.dateHint : today(); setInvPending({ file: f, inv, date: h }); setMsg(isEn() ? `${f.name}: ${inv.countedItems.toLocaleString()} parts, ${inv.includedRowCount.toLocaleString()} rows in the 4 counted locations. The file has no date: pick the stock date, then press Save stock.` : `${f.name}: ${inv.countedItems.toLocaleString()} mã, ${inv.includedRowCount.toLocaleString()} dòng ở 4 kho được tính. File không có ngày, hãy chọn ngày tồn kho rồi bấm Ghi.`); return; }
         await uploadInventory(f.name, inv, prog);
       } else if (kind === "purchasing") {
         const pp = await parsePurchasingFile(f);

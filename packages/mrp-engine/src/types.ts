@@ -136,6 +136,30 @@ export interface BundlePacking {
   baleWidthMm: number | null; // along the container length, by mattress size
   balesPerContainer: number | null; // floor(floor(length / width) × layers × fill)
   moqDefaulted: boolean; // MOQ came from the supplier default, not declared for this product
+  /** pcsPerBale was not declared and the declared MOQ is used (Louis's Excel: 1 bale = MOQ) */
+  pcsPerBaleFromMoq?: boolean;
+  /** Set planning summary (Louis variant B, 2026-12-29), filled by runMrp */
+  plan?: SetPlanSummary;
+}
+
+export type SetPlanLevel = "short_before_arrival" | "order_review" | "order" | "excess" | "below_ss_covered" | "ok";
+
+/** Havas set planning (Louis variant B): safety stock, max (warning only), months of cover, status. */
+export interface SetPlanSummary {
+  safetyStock: number;
+  /** sum of actual sales of the last 4 complete months (≥ safety stock); null when no sales data */
+  maxStock: number | null;
+  /** forecast error used (RMSE, units/month); null = unknown, safety stock = cap */
+  sigma: number | null;
+  /** months the opening stock + all open supply last against demand; null = more than the horizon */
+  monthsOfCover: number | null;
+  level: SetPlanLevel;
+  message: string; // Vietnamese
+  /** quantity to order this cycle and its arrival month */
+  orderNow: number;
+  orderNowArrival: Month | null;
+  /** most negative closing stock before a new order can arrive (0 = none) */
+  shortBeforeArrival: number;
 }
 
 /** Per supplier × item. Any null field falls back to the supplier default. */
@@ -235,6 +259,8 @@ export interface MrpInput {
   makeForecast?: { itemCode: string; month: Month; qty: number }[];
   /** Bundles of bundle-mode suppliers (see SupplierDefaults.orderMode). */
   bundles?: BundleDef[];
+  /** Actual sales per item and month (shipped), for the set Max stock. */
+  salesHistory?: { itemCode: string; month: Month; qty: number }[];
 }
 
 export interface BomIssue {

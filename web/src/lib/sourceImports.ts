@@ -126,6 +126,7 @@ export async function uploadPart(fileName: string, parsed: { rows: PartParsed[];
 }
 
 // ---------- Inventory (latest period, six approved locations) ----------
+export const isCountedLoc = (l: string) => INVENTORY_LOCATIONS.some((x) => x.toLowerCase() === String(l || "").toLowerCase());
 export const INVENTORY_LOCATIONS = ["WC-Stock", "WC-Receiving", "WC-Material", "MNX-Stock"]; // Louis 2026-12-29: only these 4 count as stock
 const LOC = new Map(INVENTORY_LOCATIONS.map((l) => [l.toLowerCase(), l]));
 const locRank = (l: string) => { const i = INVENTORY_LOCATIONS.findIndex((x) => x.toLowerCase() === l.toLowerCase()); return i < 0 ? 99 : i; };
@@ -180,7 +181,7 @@ export async function parseInventoryFile(file: File) {
   period.forEach((l) => { if (LOC.has(l.location.toLowerCase())) return; const e = ex.get(l.location) || { location: l.location || "(Blank)", rowCount: 0, value: 0 }; e.rowCount++; e.value += l.quantity * l.cost; ex.set(l.location, e); });
   return {
     year, month, needsDate: !hasPeriod, dateHint, snapshotDate: hasPeriod ? [new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10), localToday()].sort()[0] : "", /* U107: month-end, never after today */ rawPeriodRowCount: period.length, includedRowCount: used.filter((l) => LOC.has(l.location.toLowerCase())).length, excludedRowCount: period.length - used.filter((l) => LOC.has(l.location.toLowerCase())).length,
-    totalValue: list.reduce((a, i) => a + i.value, 0), items: list, locations,
+    countedItems: list.filter((i: any) => i.locations.some((l: any) => LOC.has(String(l.location).toLowerCase()))).length, totalValue: list.reduce((a, i) => a + i.value, 0), items: list, locations,
     excludedLocations: [...ex.values()].sort((a, b) => b.rowCount - a.rowCount || a.location.localeCompare(b.location)),
   };
 }
