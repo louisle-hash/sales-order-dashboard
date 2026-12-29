@@ -40,7 +40,7 @@ const LEVEL: Record<string, [string, string, string]> = {
   order: ["Đặt hàng", "Order", "blue"],
   order_review: ["Đặt hàng - cần duyệt", "Order - needs review", "orange"],
   excess: ["Dư - không đặt", "Excess - do not order", "yellow"],
-  below_ss_covered: ["Dưới tồn an toàn nhưng còn đủ bán", "Below safety stock, still covered", "grey"],
+  below_ss_covered: ["Dưới tồn an toàn, chưa tới kỳ đặt", "Below safety stock, not yet time to order", "grey"],
   ok: ["Đủ hàng", "Enough stock", "grey"],
 };
 const ROWS: { k: Key; vi: string; en: string; tip: [string, string]; total: "sum" | "first" | "last" | "none" }[] = [

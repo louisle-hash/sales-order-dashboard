@@ -161,6 +161,7 @@ const SET_EN = [
   [/ - MOQ làm vượt tồn tối đa, cần duyệt/g, " - the MOQ goes over the maximum stock, needs review"],
   [/DƯ (\d+) bộ - tồn cuối kỳ (\S+) vượt tồn tối đa, KHÔNG ĐẶT/g, "EXCESS $1 sets - closing stock $2 is over the maximum stock, DO NOT ORDER"],
   [/Dưới tồn an toàn nhưng tồn \+ hàng về còn đủ bán hơn ([\d.,]+) tháng - chưa đặt/g, "Below safety stock, but stock + arrivals still cover more than $1 months - not ordering yet"],
+  [/Dưới tồn an toàn nhưng chưa tới kỳ đặt \(đơn kỳ sau sẽ bù\)/g, "Below safety stock, but not yet time to order (the next cycle's order covers it)"],
   [/Đủ hàng - không cần đặt/g, "Enough stock - no order needed"],
 ];
 export const setMsgText = (t, fallback = "") => { const x = String(t ?? ""); if (!isEn()) return x; const y = SET_EN.reduce((a, [re, en]) => a.replace(re, en), x); return /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i.test(y) ? fallback || y : y; }; /* U211: unknown wording → the level text */
