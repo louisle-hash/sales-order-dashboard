@@ -1093,7 +1093,7 @@ Số liệu, Excel, bộ linh kiện (nay thẳng cột tháng), tìm kiếm, h�
 |---|---|---|---|
 | U193 | P1 | Sửa liên tiếp nhiều ô PO: khi ô trước lưu xong, bảng vẽ lại giữa lúc đang gõ ô sau. Số gõ dở bị lưu, các chữ số còn lại ghi đè lên. Thử với thời gian lưu 100–450 ms: gõ 320 và 330 nhưng lưu 0 hoặc 30, app vẫn báo đã lưu. Bản trước cũng vẽ lại sau khi lưu; các lần kiểm tra trước chỉ sửa từng ô nên chưa phát hiện | ĐÃ SỬA (73ed3dd) |
 | U194 | P2 | Cuộn bảng: dòng tên nhóm đè lên hàng tháng (ô tháng z-index 1, dòng nhóm 4; bên MRP ô tháng là 5) | ĐÃ SỬA (73ed3dd) |
-| U195 | P2 | 390 px: tên mã bị cắt 2–4 px ở mép cột; 1440 px VI, xem theo NCC: thanh công cụ vẫn 2 dòng | 390 px ĐÃ SỬA (a440040); thanh công cụ 1440 px MỞ |
+| U195 | P2 | 390 px: tên mã bị cắt 2–4 px ở mép cột; 1440 px VI, xem theo NCC: thanh công cụ vẫn 2 dòng | 390 px ĐÃ SỬA (a440040); 1440 px VI ĐÃ SỬA (ad5707a), EN xem U203 |
 
 ### Lần 82: bản `73ed3dd` (sửa U193–U195)
 
@@ -1116,6 +1116,23 @@ Số liệu, Excel, bộ linh kiện (nay thẳng cột tháng), tìm kiếm, h�
 - 390 px: tên mã không còn bị cắt.
 
 Không còn lỗi P1. Còn mở P2: U195, 1440 px xem theo NCC, nút Chốt vẫn xuống dòng 2 (thiếu khoảng 7 px). U49 là giới hạn đã biết.
+
+### Lần 84: bản `ad5707a`, engine 0.10.0 (tồn chỉ tính 4 kho, Cover/QPAD đại diện bộ Havas)
+
+- Engine: tính độc lập 600 tình huống ngẫu nhiên. 887 nệm có phần đại diện riêng: lượng đặt từng tháng khớp hết. 129 tình huống dùng chung Cover: không cấp quá số có. 38 test của engine đạt. Chưa có lần chạy MRP thật nào trên 0.10.0.
+- Nhập file tồn: số dòng tính, tổng số lượng và giá trị khớp với tính độc lập từ file; payload giữ mọi kho.
+- Màn Tồn kho: chỉ cộng các kho trong danh sách cài đặt; đổi danh sách thì tổng, chip và bộ lọc đổi theo.
+- Theo nệm: trạng thái theo QPAD, không có thì theo Cover; phần khác trong bộ ghi "không tính"; bộ không có Cover tính theo Foam Box. VI, EN, 390 px đạt.
+- Purchase Order: thanh công cụ 1440 px tiếng Việt còn 1 dòng; số và Excel vẫn đúng (`po3.js`).
+
+| Mã | Mức | Lỗi | Trạng thái |
+|---|---|---|---|
+| U200 | P2 | Tồn kho: "dòng được tính" và "DÒNG BỊ LOẠI" lấy số lưu lúc nhập file, không theo danh sách kho hiện tại (bản nhập cũ vẫn đếm theo 6 kho) | MỞ |
+| U201 | P2 | Nhập tồn kho: thông báo vẫn ghi "6 location", và số mã gồm cả mã chỉ có ở kho không tính; EN còn 3 câu tiếng Việt (mô tả đầu màn Tồn kho, "Qty × Cost trong N kho", mô tả thẻ Tồn kho) | MỞ |
+| U202 | P2 | Đổi danh sách kho (`planning_settings`) không làm mới dữ liệu MPS/MRP đã lưu (`FLOW_DEPS` thiếu bảng này) và không có nhắc chạy lại MRP; lần chạy bằng engine cũ cũng không được nhắc | MỞ |
+| U203 | P2 | Purchase Order 1440 px tiếng Anh, xem theo NCC: nút cuối vẫn xuống dòng 2 | MỞ |
+
+Không còn lỗi P1. U49 là giới hạn đã biết.
 
 ## 8. Chưa kiểm tra được
 
