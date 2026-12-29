@@ -1127,12 +1127,26 @@ Không còn lỗi P1. Còn mở P2: U195, 1440 px xem theo NCC, nút Chốt vẫ
 
 | Mã | Mức | Lỗi | Trạng thái |
 |---|---|---|---|
-| U200 | P2 | Tồn kho: "dòng được tính" và "DÒNG BỊ LOẠI" lấy số lưu lúc nhập file, không theo danh sách kho hiện tại (bản nhập cũ vẫn đếm theo 6 kho) | MỞ |
-| U201 | P2 | Nhập tồn kho: thông báo vẫn ghi "6 location", và số mã gồm cả mã chỉ có ở kho không tính; EN còn 3 câu tiếng Việt (mô tả đầu màn Tồn kho, "Qty × Cost trong N kho", mô tả thẻ Tồn kho) | MỞ |
-| U202 | P2 | Đổi danh sách kho (`planning_settings`) không làm mới dữ liệu MPS/MRP đã lưu (`FLOW_DEPS` thiếu bảng này) và không có nhắc chạy lại MRP; lần chạy bằng engine cũ cũng không được nhắc | MỞ |
-| U203 | P2 | Purchase Order 1440 px tiếng Anh, xem theo NCC: nút cuối vẫn xuống dòng 2 | MỞ |
+| U200 | P2 | Tồn kho: "dòng được tính" và "DÒNG BỊ LOẠI" lấy số lưu lúc nhập file, không theo danh sách kho hiện tại (bản nhập cũ vẫn đếm theo 6 kho) | ĐÃ SỬA (c7c9b6d) |
+| U201 | P2 | Nhập tồn kho: thông báo vẫn ghi "6 location", và số mã gồm cả mã chỉ có ở kho không tính; EN còn 3 câu tiếng Việt (mô tả đầu màn Tồn kho, "Qty × Cost trong N kho", mô tả thẻ Tồn kho) | ĐÃ SỬA (c7c9b6d) |
+| U202 | P2 | Đổi danh sách kho (`planning_settings`) không làm mới dữ liệu MPS/MRP đã lưu (`FLOW_DEPS` thiếu bảng này) và không có nhắc chạy lại MRP; lần chạy bằng engine cũ cũng không được nhắc | ĐÃ SỬA (2460f55), phần chú thích xem U207; đổi phiên bản engine vẫn không được nhắc |
+| U203 | P2 | Purchase Order 1440 px tiếng Anh, xem theo NCC: nút cuối vẫn xuống dòng 2 | ĐÃ SỬA (c7c9b6d) |
 
 Không còn lỗi P1. U49 là giới hạn đã biết.
+
+### Lần 85: bản `c7c9b6d` và engine 0.11.0 (`3368c18`, cách B cho bộ Havas)
+
+- U200–U203: thử lại VI, EN, 390 px đạt. Banner "cần chạy lại MRP" hiện khi cài đặt đổi sau lần chạy.
+- Engine 0.11.0, tính độc lập 3.000 tình huống: bội số MOQ, tháng về kho (ETA + 5 ngày, từ ngày 20 sang tháng sau), quy tắc 3,5 tháng và tồn tối đa đúng như mô tả. Tồn an toàn đúng khi sai lệch trung bình (bias) bằng 0. 39 test của engine đạt.
+- Chưa có lần chạy MRP thật trên 0.11.0.
+
+| Mã | Mức | Lỗi | Trạng thái |
+|---|---|---|---|
+| U204 | P1 | Tồn an toàn của bộ cộng bias hai lần: `error_std_dev` đã là RMSE (`forecast.ts`, `backtestForecast`), `mrp.ts` lại tính √(error_std_dev² + bias²). Dữ liệu thật: 2 trên 59 bộ có số quá cao | MỞ |
+| U205 | P1 | PO Cover vượt nhu cầu không vào tồn của bộ: `applyBundles` chỉ đưa hàng về đúng bằng nhu cầu từng tháng. Tồn cuối kỳ và tháng về bị sai, bộ đang dư bị báo "Dưới tồn an toàn" (ví dụ tự tạo: có 150 bộ, bán 10 bộ/tháng, không báo Dư) | MỞ |
+| U206 | P1 | Tồn an toàn không bao giờ kích hoạt đơn: lead time 90 ngày thì tháng đặt đến tháng về là 4 tháng, nên hễ tồn dự kiến ≥ 0 là "đủ hơn 3,5 tháng" và bị chặn. 10.971 tháng dưới tồn an toàn, 0 tháng có đơn. Tồn an toàn chỉ làm tăng số lượng khi đã thiếu. Hai quy tắc trái nhau, cần người dùng chọn | MỞ |
+| U207 | P2 | Nhãn "Cần chạy lại" trên bảng MRP thiếu tên "cài đặt MRP" trong chú thích (`MrpGrid.tsx`) | MỞ |
+| U208 | P2 | EN: các câu cảnh báo mới của bộ Havas chưa có trong `ALERT_EN` | MỞ |
 
 ## 8. Chưa kiểm tra được
 
