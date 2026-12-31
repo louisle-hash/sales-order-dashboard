@@ -648,3 +648,21 @@ test("Havas set variant B (Louis 2026-12-29): SS Z95% capped 1 month, MOQ multip
   assert.equal(m2.find((m) => m.month === "2027-03")!.scheduledReceipts, 30);
   assert.equal(m2.reduce((a, m) => a + m.scheduledReceipts, 0), 30);
 });
+
+test("forecast chained by planner factors (Louis 2026-12-31: áp theo số của tôi cài)", async () => {
+  const { buildForecast } = await import("../src/forecast.ts");
+  const f = [1, 1.1, 1.35, 0.8, 1.15, 0.9, 1.05, 1.1, 1.2, 0.8, 1.05, 0.8];
+  // flat 100 a month for Sep–Nov 2026, de-seasonalised by the same chain → level 100 at Nov
+  const lv = { "2026-09": 1 / (1.05 * 0.8), "2026-10": 1 / 1.05, "2026-11": 1 };
+  const history = Object.entries(lv).map(([month, x]) => ({ itemCode: "A", month, qty: 100 * x }));
+  const lines = buildForecast(history, [{ itemCode: "A", modelKey: "M" }], {
+    cutoffMonth: "2026-11", horizonMonths: 13, seasonality: Array(12).fill(1), baseMethod: "seasonal_index",
+    seasonalOverrides: Array(12).fill(1), chainFactors: f, backtestMonths: 1,
+  });
+  const q = Object.fromEntries(lines.map((l) => [l.month, l.statisticalQty]));
+  assert.equal(q["2026-12"], 80); // 100 × 0.8
+  assert.equal(q["2027-01"], 80); // × 1
+  assert.equal(q["2027-03"], Math.ceil(100 * 0.8 * 1 * 1.1 * 1.35 - 1e-9)); // 119
+  assert.equal(q["2027-11"], Math.ceil(100 * f.reduce((a, b) => a * b, 1) - 1e-9)); // 115: the yearly growth is kept
+  assert.equal(lines.find((l) => l.month === "2027-03")!.seasonFactor, 1.35); // the factor shown = the one typed
+});
