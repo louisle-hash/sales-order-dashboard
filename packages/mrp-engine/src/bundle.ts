@@ -77,6 +77,21 @@ export function applyBundles(input: MrpInput): MrpInput {
     .filter((b) => bundleSup.has(b.supplierCode) && (b.components.length > 0 || b.withoutBom))
     .sort((a, b) => (a.rootCode < b.rootCode ? -1 : a.rootCode > b.rootCode ? 1 : 0));
   if (!defs.length) return input;
+  // QA U226: a Havas-route mattress without a BTP BOM still has a shell: Cover-/QPAD-<mattress name> found by name
+  // in stock or on an open PO of the bundle supplier counts for it (e.g. "MIDNIGHT 2.0 FIRM 14\" m Mattress-KING"
+  // → "Cover-MIDNIGHT 2.0 FIRM 14\"-KING").
+  {
+    const known = new Map<string, string>();
+    for (const i of input.inventory) known.set(i.itemCode.toUpperCase(), i.itemCode);
+    for (const po of input.openPurchases) if (bundleSup.has(po.supplierCode)) known.set(po.itemCode.toUpperCase(), po.itemCode);
+    for (let i = 0; i < defs.length; i++) {
+      const d = defs[i];
+      if (!d.withoutBom || d.components.length) continue;
+      const name = shellNameOf(d.rootCode);
+      const found = ["COVER-", "QPAD-", "Q-PAD-"].map((p) => known.get(p + name.toUpperCase())).filter((x): x is string => !!x);
+      if (found.length) defs[i] = { ...d, components: [...new Set(found)].map((itemCode) => ({ itemCode, qtyPer: 1 })) };
+    }
+  }
 
   const compSup = new Map<string, string>(); // part → its bundle supplier
   for (const d of defs) for (const c of d.components) compSup.set(c.itemCode, d.supplierCode);
@@ -321,6 +336,11 @@ export function applyBundles(input: MrpInput): MrpInput {
 }
 
 /** Shell parts of a set (Louis 2026-12-29 15:04 UTC): every QPAD and every Cover (mattress or foundation) — the same shell. */
+/** Mattress code → shell name: drop "Mattress" (and the "m" before it), e.g. 'X 14" m Mattress-KING' → 'X 14"-KING'. */
+export function shellNameOf(rootCode: string): string {
+  return rootCode.replace(/\s+(?:m\s+)?Mattress\s*(?=-)/i, "").replace(/\s+/g, " ").trim();
+}
+
 export function shellParts(components: BundleDef["components"]): BundleDef["components"] {
   return components.filter((c) => /Q-?PAD|COVER/i.test(c.itemCode));
 }
