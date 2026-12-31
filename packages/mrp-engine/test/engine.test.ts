@@ -686,3 +686,21 @@ test("QA U226: Havas-route mattress without BTP BOM counts its Cover found by na
   assert.equal(it.openingAvailable, 15);
   assert.equal(it.months.reduce((a, m) => a + m.scheduledReceipts, 0), 40);
 });
+
+test("QA U226b: BTP BOM with Foam Box but no Cover also counts the Cover found by name", () => {
+  const months = ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"];
+  const root = 'PRESIDENTIAL 2.0 LUX 14" Mattress-KING';
+  const r = runMrp({
+    settings: { runDate: "2026-12-01", cycle: "2026-12", cycleDays: 30, horizonMonths: 6, needDay: 7, demandRule: "max", backorders: true, excessCoverMonths: 3 },
+    suppliers: [{ ...HAVAS, leadTimeDays: 90, orderMode: "bundle" }],
+    policies: [],
+    forecast: [],
+    makeForecast: months.map((m) => ({ itemCode: root, month: m, qty: 10 })),
+    bundles: [{ supplierCode: "HAVAS", rootCode: root, components: [{ itemCode: "FOAM BOX-PRES LUX-KING", qtyPer: 1 }] }],
+    inventory: [],
+    openPurchases: [{ itemCode: 'Cover-PRESIDENTIAL 2.0 LUX 14"-KING', supplierCode: "HAVAS", poNumber: "P", openQty: 44, etaDate: "2027-01-05" }],
+  });
+  const it = r.items.find((i) => i.itemCode === root)!;
+  assert.equal(it.months.reduce((a, m) => a + m.scheduledReceipts, 0), 44);
+  assert.deepEqual(it.bundleComponents!.map((c) => c.itemCode), ["FOAM BOX-PRES LUX-KING", 'Cover-PRESIDENTIAL 2.0 LUX 14"-KING']);
+});
