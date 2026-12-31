@@ -163,7 +163,7 @@ function forecastFrom(
     }
     void modelKey;
     if (settings.baseMethod === "seasonal_index") {
-      out.push(...seasonalIndexLines(series, group, borrowed ? src! : group, idx!, cutoff, months, borrowed));
+      out.push(...seasonalIndexLines(series, group, borrowed ? src! : group, idx!, cutoff, months, borrowed, settings.chainFactors));
       continue;
     }
     if (settings.baseMethod === "chain_prev_month") {
@@ -292,6 +292,27 @@ export function computeSeasonalIndex(
  * chain would not return to January (it carries a yearly trend). "spread" removes that gap evenly
  * (each step × product^(-1/12)) so the profile is pure seasonality and trend comes from the recent level.
  */
+/**
+ * Planner's growth factors chained over time from the cutoff (Louis 2026-12-31): level(cutoff) = 1,
+ * level(m) = level(m − 1) × factor(calendar month of m); months before the cutoff go backwards (÷).
+ * 0, negative or blank = 1 (same as momFactorsToIndex).
+ */
+export function chainLevel(f: number[], cutoff: Month): { at: (m: Month) => number; factor: (m: Month) => number } {
+  const g = f.map((x) => (Number.isFinite(Number(x)) && Number(x) > 0 ? Number(x) : 1));
+  const factor = (m: Month) => g[calMonth(m) - 1];
+  const cache = new Map<Month, number>([[cutoff, 1]]);
+  const at = (m: Month): number => {
+    const hit = cache.get(m);
+    if (hit !== undefined) return hit;
+    let v: number;
+    if (m > cutoff) v = at(addMonths(m, -1)) * factor(m);
+    else v = at(addMonths(m, 1)) / factor(addMonths(m, 1));
+    cache.set(m, v);
+    return v;
+  };
+  return { at, factor };
+}
+
 export function momFactorsToIndex(f: number[], close: "spread" | "none" = "spread"): { index: number[]; product: number } {
   // 0, negative or blank = not a usable growth factor → 1 (no change vs previous month)
   const g = f.map((x) => (Number.isFinite(Number(x)) && Number(x) > 0 ? Number(x) : 1));
@@ -332,9 +353,11 @@ function seasonalIndexLines(
   cutoff: Month,
   months: Month[],
   borrowed: boolean,
+  chainFactors?: number[],
 ): ForecastLine[] {
   const srcCodes = src.map((s) => s.itemCode);
-  const ix = (m: Month) => idx.used[calMonth(m) - 1];
+  const chain = chainFactors?.length === 12 ? chainLevel(chainFactors, cutoff) : null;
+  const ix = (m: Month) => (chain ? chain.at(m) : idx.used[calMonth(m) - 1]);
   const div = (m: Month) => (ix(m) > 0 ? ix(m) : 1);
   const q = (m: Month) => modelQty(series, srcCodes, m);
   const last3 = monthRange(addMonths(cutoff, -2), cutoff);
@@ -382,7 +405,8 @@ function seasonalIndexLines(
     for (const m of months) {
       const f = ix(m);
       const v = Math.max(level * f * mix, 0);
-      out.push({ itemCode: it.itemCode, month: m, statisticalQty: v > 1e-9 ? Math.ceil(v - 1e-9) : 0, baseRunRate: level, mix, seasonFactor: f, method, sizeStopped });
+      // chained: seasonFactor = the planner's own factor for that month (growth vs previous month)
+      out.push({ itemCode: it.itemCode, month: m, statisticalQty: v > 1e-9 ? Math.ceil(v - 1e-9) : 0, baseRunRate: level, mix, seasonFactor: chain ? chain.factor(m) : f, method, sizeStopped });
     }
   }
   return out;

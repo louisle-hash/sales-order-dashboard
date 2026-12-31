@@ -56,6 +56,12 @@ export interface ForecastSettings {
    * in the last 3 months). Index = month ÷ average month of its year from actual sales (computed by the
    * engine; seasonalOverrides win). Mix = item share of its model over the last 12 months.
    */
+  /**
+   * Louis 2026-12-31 ("áp theo số của tôi cài"): planner's factors, growth vs the previous month, applied CHAINED
+   * month after month from the cutoff exactly as typed (no closing of the yearly gap). When set, seasonal_index uses
+   * them instead of the 12-month index: level = avg last 3 months ÷ chained level, forecast = level × chain × mix.
+   */
+  chainFactors?: number[];
   baseMethod: "seasonal_index" | "chain_prev_month" | "cutoff_month" | "avg3" | "avg6";
   /** seasonal_index only: planner's index per calendar month (0 = Jan); null/undefined = computed from sales. */
   seasonalOverrides?: (number | null)[];

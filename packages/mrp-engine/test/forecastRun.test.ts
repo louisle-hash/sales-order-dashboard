@@ -182,9 +182,10 @@ test("seasonal_index uses the planner's growth-vs-previous-month factors, chaine
   sales.push({ product: "EF11-K", shippedQty: 0, revenue: 1, itemFulfilled: "2026-11-30" });
   const v = runForecastFromSales(sales, parts, { runDate: "2026-12-27", horizonMonths: 2, seasonality: f });
   const p = v.algorithm_parameters as { indexSource: string; seasonalIndex: { used: number[] } };
-  assert.equal(p.indexSource, "planner_factors_growth_vs_previous_month");
+  assert.equal(p.indexSource, "planner_factors_chained_growth_vs_previous_month");
   assert.deepEqual(p.seasonalIndex.used, index.map((x) => Math.round(x * 10000) / 10000));
-  // level = mean(8/I9, 8/I10, 8/I11); Dec Q = level × I12 × 0.75
-  const lvl = (8 / index[8] + 8 / index[9] + 8 / index[10]) / 3;
-  assert.equal(v.lines.find((l) => l.item_code === "EF11-Q" && l.month === "2026-12")?.statistical_qty, Math.ceil(lvl * index[11] * 0.75 - 1e-9));
+  // Louis 2026-12-31: factors chained as typed. Chain level Nov = 1, Oct = 1/f(Nov), Sep = 1/(f(Nov)·f(Oct));
+  // level = mean(8/L9, 8/L10, 8/L11); Dec Q = level × f(Dec) × 0.75
+  const lvl = (8 * 1.05 * 0.8 + 8 * 1.05 + 8) / 3;
+  assert.equal(v.lines.find((l) => l.item_code === "EF11-Q" && l.month === "2026-12")?.statistical_qty, Math.ceil(lvl * 0.8 * 0.75 - 1e-9));
 });

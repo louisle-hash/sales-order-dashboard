@@ -82,6 +82,8 @@ export function runForecastFromSales(
     seasonality,
     baseMethod,
     seasonalOverrides,
+    // Louis 2026-12-31: his factors are applied chained, exactly as typed (no yearly gap closing)
+    ...(mom ? { chainFactors: seasonality } : {}),
     backtestMonths: 6,
   };
   const all = buildForecast(prep.history, prep.items, settings);
@@ -125,10 +127,10 @@ export function runForecastFromSales(
             overridden: seasonalIndex.overridden,
               years: seasonalIndex.years,
           },
-          indexSource: opts.seasonalOverrides ? "seasonal_overrides" : mom ? "planner_factors_growth_vs_previous_month" : "computed_from_sales",
+          indexSource: opts.seasonalOverrides ? "seasonal_overrides" : mom ? "planner_factors_chained_growth_vs_previous_month" : "computed_from_sales",
           plannerFactors: mom ? seasonality : null,
           plannerFactorsProduct: mom ? Math.round(mom.product * 10000) / 10000 : null,
-          chainClose: mom ? "12-month gap spread evenly: each step × product^(-1/12), then scaled to average 1" : null,
+          chainClose: mom ? "none (Louis 2026-12-31): factors chained from the cutoff exactly as typed; forecast = level × chain × mix" : null,
           historyMappings: opts.historyMappings ?? [],
           cutoffMonth: cutoff,
           backtestMonths: 6,
