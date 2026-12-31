@@ -13,7 +13,7 @@ import { partResolver, type ForecastSettingsData } from "../../lib/supplyCommon"
 
 const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 const METHOD: Record<string, [string, string]> = {
-  level3: ["Bình quân 3 tháng gần nhất, mỗi tháng ÷ chỉ số của nó", "Average of the last 3 months, each ÷ its index"],
+  level3: ["Bình quân 3 tháng gần nhất, mỗi tháng quy về tháng nền", "Average of the last 3 months, each brought to the base month"],
   croston: ["Bán lác đác: Croston/SBA", "Sporadic sales: Croston/SBA"],
   no_recent_sales: ["3 tháng không bán: forecast = 0", "Nothing sold in 3 months: forecast = 0"],
 };
@@ -90,7 +90,7 @@ export default function PartDrill({ line, salesRows, parts, settings, plan, onCl
           </section>
 
           <section className="drilldown-section forecast-section">
-            <div className="drilldown-section-head"><div><span>02</span><h3>{en ? "How this forecast is built" : "Forecast của mã này được tính thế nào"}</h3></div><p>{en ? "level × seasonal index of the month × Part mix, rounded up" : "mức nền × chỉ số mùa vụ của tháng × tỷ trọng Part, làm tròn lên"}</p></div>
+            <div className="drilldown-section-head"><div><span>02</span><h3>{en ? "How this forecast is built" : "Forecast của mã này được tính thế nào"}</h3></div><p>{en ? "level × factors chained from the base month × Part mix, rounded up" : "mức nền × hệ số nhân dồn từ tháng nền × tỷ trọng Part, làm tròn lên"}</p></div>
             <div className="forecast-summary">
               <article><span>{en ? "Model level (at the base month)" : "Mức nền Product Model (quy về tháng nền)"}</span><strong>{num2.format(line.level)}</strong><small>{METHOD[line.method][en ? 1 : 0]}{line.historySourceProduct ? (line.historySourceApplied ? (en ? ` · from ${line.historySourceProduct}` : ` · theo ${line.historySourceProduct}`) : (en ? ` · no history found for ${line.historySourceProduct}` : ` · chưa có lịch sử của ${line.historySourceProduct}`)) : ""}</small></article>
               <article><span>{en ? "Part mix (12 months)" : "Tỷ trọng Part (12 tháng)"}</span><strong>{pct.format(line.sizeMix)}</strong><small>{`${num1.format(line.part12)} / ${num1.format(line.model12)}`}{line.sizeLabel ? ` · size ${line.sizeLabel}` : ""}{line.sizeStopped ? (en ? " · size not sold for 6 months" : " · size 6 tháng không bán") : ""}</small></article>
