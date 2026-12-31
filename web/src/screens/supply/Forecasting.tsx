@@ -54,7 +54,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
   }, [lines]);
   const years = [...new Set(plan.targetMonths.map((m) => m.slice(0, 4)))]; // U33: 2026, 2027 (+2028 once the horizon reaches it)
   const ym = (y: string) => plan.targetMonths.filter((m) => m.startsWith(y));
-  const factorOf = (m: string) => { const f = Number(plan.seasonalIndex.used[Number(m.slice(5, 7)) - 1]); return (Number.isFinite(f) ? f : 1).toLocaleString(en ? "en-US" : "vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  const factorOf = (m: string) => { const f = Number(settings.monthlyFactors[Number(m.slice(5, 7)) - 1]) || 1; /* Louis 2026-12-31: his configured factor, as typed */ return (Number.isFinite(f) ? f : 1).toLocaleString(en ? "en-US" : "vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   // Louis 2026-12-27 (Excel rule): the running month is forecast too (actual to date is in the Part analysis)
   const headClass = (m: string) => (m <= plan.cutoffMonth ? "actual-head" : "forecast-head");
 
@@ -383,9 +383,9 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
                 ])}
               </tr>
               <tr className="forecast-factor-row">
-                <th colSpan={3} className="forecast-factor-label">{en ? "Seasonal index (used)" : "Chỉ số mùa vụ (đang dùng)"}</th>
+                <th colSpan={3} className="forecast-factor-label">{en ? "Seasonal factor vs previous month (settings)" : "Hệ số mùa vụ so với tháng trước (cài đặt)"}</th>
                 {years.map((y) => [
-                  ...ym(y).map((m) => <th key={m} className={m <= plan.cutoffMonth ? "factor-actual" : ""} title={m <= plan.cutoffMonth ? (en ? "Actual month: index not used" : "Tháng actual: không dùng chỉ số") : undefined}>{factorOf(m)}</th>),
+                  ...ym(y).map((m) => <th key={m} className={m <= plan.cutoffMonth ? "factor-actual" : ""} title={m <= plan.cutoffMonth ? (en ? "Actual month: factor not used" : "Tháng actual: không dùng hệ số") : (en ? "Forecast = previous month × this factor (chained from the base month)" : "Forecast = tháng trước × hệ số này (nhân dồn từ tháng nền)")}>{factorOf(m)}</th>),
                   <th key={`t${y}`} className="year-total-head" />,
                 ])}
               </tr>

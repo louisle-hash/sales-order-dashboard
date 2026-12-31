@@ -55,14 +55,14 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
   ws.getCell(1, 1).font = font({ size: 16, bold: true }); ws.getRow(1).height = 26;
   ws.mergeCells(2, 1, 2, last);
   ws.getCell(2, 1).value = (x.en
-    ? `Exported ${stamp} · Actual through ${dmy(x.dataThrough)} · Base month ${x.baseMonth} · Forecast = model level × seasonal index of the month × Part mix (12 months), each month rounded up`
-    : `Xuất lúc ${stamp} · Actual đến ${dmy(x.dataThrough)} · Tháng làm nền ${x.baseMonth} · Forecast = mức nền model × chỉ số mùa vụ của tháng × tỷ trọng Part 12 tháng, mỗi tháng làm tròn lên`) + (x.filter ? ` · ${x.en ? "Filter" : "Bộ lọc"}: ${x.filter}` : "");
+    ? `Exported ${stamp} · Actual through ${dmy(x.dataThrough)} · Base month ${x.baseMonth} · Forecast = model level × your factors chained month after month from the base month × Part mix (12 months), each month rounded up`
+    : `Xuất lúc ${stamp} · Actual đến ${dmy(x.dataThrough)} · Tháng làm nền ${x.baseMonth} · Forecast = mức nền model × hệ số anh cài nhân dồn từng tháng tính từ tháng nền × tỷ trọng Part 12 tháng, mỗi tháng làm tròn lên`) + (x.filter ? ` · ${x.en ? "Filter" : "Bộ lọc"}: ${x.filter}` : "");
   ws.getCell(2, 1).font = font({ color: { argb: "FF627D98" } });
   ws.mergeCells(3, 1, 3, last);
   ws.getCell(3, 1).value = { richText: [
     { text: x.en ? "Legend: " : "Chú thích: ", font: font({ bold: true }) },
     { text: x.en ? "grey = Actual   " : "nền xám = Thực tế   ", font: font({ color: { argb: "FF486581" } }) },
-    { text: x.en ? "forecast cells are formulas: ROUNDUP(level × index × mix)   " : "ô forecast là công thức: ROUNDUP(mức nền × chỉ số mùa vụ × tỷ trọng)   ", font: font({ color: { argb: "FF7A4A00" } }) },
+    { text: x.en ? "forecast cells are formulas: ROUNDUP(level × PRODUCT(factors row 7 up to the month) × mix)   " : "ô forecast là công thức: ROUNDUP(mức nền × TÍCH hệ số dòng 7 đến tháng đó × tỷ trọng)   ", font: font({ color: { argb: "FF7A4A00" } }) },
     { text: x.en ? "cream = Forecast   " : "nền kem = Forecast   ", font: font({ color: { argb: "FF8A5A00" } }) },
     { text: x.en ? "each value: Qty (bold) and $ below" : "mỗi ô: Qty (đậm) và $ ở dòng dưới", font: font({ italic: true, color: { argb: "FF627D98" } }) },
   ] };
@@ -70,6 +70,7 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
   const fill = (argb: string) => ({ type: "pattern" as const, pattern: "solid" as const, fgColor: { argb } });
   const NI = cols.filter((c) => c.kind === "text" || c.kind === "input").length; // fixed columns before the months
   const colOf = (k: Col["input"]) => L(cols.findIndex((c) => c.input === k) + 1);
+  const firstFc = L(cols.findIndex((c) => c.kind === "forecast" && !!c.month) + 1);
   const monthCol = new Map<string, number>(); cols.forEach((c, i) => { if (c.month) monthCol.set(c.month, i + 1); });
   for (let c = 1; c <= NI; c++) { ws.mergeCells(5, c, 6, c); }
   let ci = NI + 1;
@@ -84,44 +85,37 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
     cell.border = { right: { style: "thin", color: { argb: "FF35506B" } } };
   }); }
 
+  const fv = Array.from({ length: 12 }, (_, i) => { const f = Number(x.plannerFactors[i]); return Number.isFinite(f) && f > 0 ? f : 1; });
   // row 7: configured seasonality factor of each month (Louis 2026-12-27)
   ws.mergeCells(7, 1, 7, NI);
-  ws.getCell(7, 1).value = x.en ? "Seasonal index (used)" : "Chỉ số mùa vụ (đang dùng)";
+  ws.getCell(7, 1).value = x.en ? "Seasonal factor vs previous month (your settings)" : "Hệ số mùa vụ so với tháng trước (cài đặt)";
   ws.getRow(7).height = 16;
   cols.forEach((c, i) => {
     const cell = ws.getCell(7, i + 1);
     // live formula: the index of this calendar month on the "index" sheet, built from the planner's factors
-    if (c.month) { const mi = Number(c.month.slice(5, 7)); cell.value = { formula: `'${IDX}'!D${mi + 1}`, result: Number(x.factors[mi - 1]) || 0 }; cell.numFmt = "0.0000"; }
+    /* Louis 2026-12-31: his factors as typed, chained from the base month (actual months have none) */
+    if (c.month && c.kind !== "actual") { const mi = Number(c.month.slice(5, 7)); cell.value = { formula: `'${IDX}'!B${mi + 1}`, result: fv[mi - 1] }; cell.numFmt = "0.00"; }
     cell.font = font({ bold: true, size: 9, color: { argb: c.kind === "actual" ? "FF829AB1" : "FF8A5A00" }, italic: i < 3 });
     cell.fill = fill("FFFFF7E6");
     cell.alignment = { vertical: "middle", horizontal: i < 3 ? "left" : "center" };
     cell.border = { bottom: { style: "thin", color: { argb: "FFB9C7D4" } }, right: { style: "hair", color: { argb: LINE } } };
   });
-  // sheet 2: planner's factors (growth vs previous month) -> seasonal index, same rule as the engine (momFactorsToIndex):
-  // level Jan = 1, level m = level m-1 × f(m) × P^(-1/12) where P = product of the 12 factors; index = level ÷ average level
+  // sheet 2: planner's factors (growth vs previous month), applied as typed and chained (Louis 2026-12-31, engine 0.12.0 chainLevel)
   const ix = wb.addWorksheet(IDX);
-  ix.columns = [{ width: 10 }, { width: 22 }, { width: 14 }, { width: 14 }, { width: 4 }, { width: 30 }, { width: 14 }];
-  ix.getRow(1).values = [x.en ? "Month" : "Tháng", x.en ? "Factor vs previous month (settings)" : "Hệ số so với tháng trước (cài đặt)", x.en ? "Level" : "Mức (chuỗi)", x.en ? "Seasonal index" : "Chỉ số mùa vụ"];
+  ix.columns = [{ width: 10 }, { width: 26 }, { width: 4 }, { width: 70 }];
+  ix.getRow(1).values = [x.en ? "Month" : "Tháng", x.en ? "Factor vs previous month (settings)" : "Hệ số so với tháng trước (cài đặt)"];
   ix.getRow(1).font = font({ bold: true, color: { argb: "FFFFFFFF" } }); ix.getRow(1).fill = fill(NAVY);
-  const fv = Array.from({ length: 12 }, (_, i) => { const f = Number(x.plannerFactors[i]); return Number.isFinite(f) && f > 0 ? f : 1; });
-  const prod = fv.reduce((a, b) => a * b, 1), step = prod > 0 ? Math.pow(prod, -1 / 12) : 1;
-  const lv: number[] = []; fv.forEach((f, i) => lv.push(i === 0 ? 1 : lv[i - 1] * f * step));
-  for (let m = 1; m <= 12; m++) {
-    const r = m + 1, f = fv[m - 1];
-    ix.getCell(r, 1).value = m;
-    ix.getCell(r, 2).value = f;
-    ix.getCell(r, 3).value = m === 1 ? 1 : { formula: `C${r - 1}*B${r}*$G$3`, result: lv[m - 1] };
-    ix.getCell(r, 4).value = { formula: `C${r}/AVERAGE($C$2:$C$13)`, result: Number(x.factors[m - 1]) || 0 };
-    ix.getCell(r, 2).numFmt = "0.00"; ix.getCell(r, 3).numFmt = "0.0000"; ix.getCell(r, 4).numFmt = "0.0000";
-  }
-  ix.getCell(2, 6).value = x.en ? "Product of 12 factors" : "Tích 12 hệ số"; ix.getCell(2, 7).value = { formula: "PRODUCT(B2:B13)", result: prod };
-  ix.getCell(3, 6).value = x.en ? "Step correction P^(-1/12)" : "Hệ số khép vòng P^(-1/12)"; ix.getCell(3, 7).value = { formula: "IF(G2>0,G2^(-1/12),1)", result: step };
-  ix.getCell(5, 6).value = x.en ? "The 12-month gap (product ≠ 1) is spread evenly so the chain returns to January; the index averages 1." : "Phần lệch 12 tháng (tích ≠ 1) được chia đều cho mỗi bước để chuỗi quay về tháng 1; chỉ số bình quân bằng 1.";
-  /* U49: the level (column D of the Forecast sheet) is a fixed value from the app, already divided by the index in use when exported */
-  ix.getCell(7, 6).value = x.en
-    ? "Note: changing a factor here changes the index (Forecast row 7) and the forecast, but the model level (Forecast column D) is a fixed value from the app, de-seasonalised with the index at export time. To get the app's exact numbers for new factors, change them in Forecast settings and export again."
-    : "Lưu ý: đổi hệ số ở đây sẽ đổi chỉ số (dòng 7 sheet Forecast) và số forecast, nhưng mức nền (cột D sheet Forecast) là số cố định app tính lúc xuất, đã chia theo chỉ số lúc đó. Muốn ra đúng số của app với hệ số mới, hãy đổi ở Cài đặt Forecast rồi xuất lại.";
-  ix.getCell(7, 6).font = font({ color: { argb: "FFB45309" } });
+  for (let m = 1; m <= 12; m++) { ix.getCell(m + 1, 1).value = m; ix.getCell(m + 1, 2).value = fv[m - 1]; ix.getCell(m + 1, 2).numFmt = "0.00"; }
+  ix.getCell(2, 4).value = x.en
+    ? `Forecast of a month = model level × the factors multiplied from the month after the base month (${x.baseMonth}) up to that month × Part mix. Example: Dec = level × f(Dec); Jan = level × f(Dec) × f(Jan).`
+    : `Forecast tháng = mức nền model × tích các hệ số từ tháng sau tháng nền (${x.baseMonth}) đến tháng đó × tỷ trọng Part. Ví dụ: T12 = mức nền × hệ số T12; T1 = mức nền × hệ số T12 × hệ số T1.`;
+  /* U49: the level (column D of the Forecast sheet) is a fixed value from the app */
+  ix.getCell(7, 4).value = x.en
+    ? "Note: changing a factor here changes the forecast at once, but the model level (Forecast column D) is a fixed value from the app (the last 3 months, each divided by its chained level). To get the app's exact numbers for new factors, change them in Forecast settings and export again."
+    : "Lưu ý: đổi hệ số ở đây sẽ đổi forecast ngay, nhưng mức nền (cột D sheet Forecast) là số cố định app tính lúc xuất (bình quân 3 tháng gần nhất, mỗi tháng chia cho mức chuỗi của nó). Muốn ra đúng số của app với hệ số mới, hãy đổi ở Cài đặt Forecast rồi xuất lại.";
+  ix.getCell(2, 4).alignment = ix.getCell(7, 4).alignment = { wrapText: true, vertical: "top" };
+  ix.getCell(7, 6).value = null;
+  ix.getCell(7, 4).font = font({ color: { argb: "FFB45309" } });
   // sheet 3: parts with sales in the last 3 months but no forecast
   if (x.missed?.length) {
     const ms = wb.addWorksheet(x.en ? "Sold but no forecast" : "Co ban khong forecast");
@@ -194,7 +188,7 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
       }
       if (inp && c.kind === "forecast" && c.month) {
         // Louis 2026-12-27 standard method: each month on its own = ROUNDUP(model level × seasonal index of the month (row 7) × mix)
-        const fq = `MAX(0,ROUNDUP(${colOf("level")}${a}*${cl}$7*${colOf("mix")}${a}-1E-9,0))`;
+        const fq = `MAX(0,ROUNDUP(${colOf("level")}${a}*PRODUCT(${firstFc}$7:${cl}$7)*${colOf("mix")}${a}-1E-9,0))`; /* chained factors (Louis 2026-12-31) */
         q.value = { formula: fq, result: v.qty }; d.value = { formula: `${cl}${a}*${colOf("asp")}${a}`, result: v.revenue };
       } else if (c.kind === "ytotal" || c.kind === "grand") {
         // year total = SUM of its months; grand total = the year-total cells added (U36: never a range that includes them)

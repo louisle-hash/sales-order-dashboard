@@ -99,7 +99,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
 
   const ref = useMemo(() => seasonality(salesRows, parts), [salesRows, parts]);
   // the index the forecast uses: computed by the engine from sales (same call as the Forecast screen), overrides applied
-  const idx = useMemo(() => { if (!parts.length) return null; const pl = buildForecast(salesRows, parts, { monthlyFactors: draft.monthlyFactors, historyMappings: [] }); return { ...pl.seasonalIndex, product: pl.factorProduct }; }, [salesRows, parts, draft.monthlyFactors]);
+  const idx = useMemo(() => { if (!parts.length) return null; const pl = buildForecast(salesRows, parts, { monthlyFactors: draft.monthlyFactors, historyMappings: [] }); return { ...pl.seasonalIndex, product: pl.factorProduct, cutoff: pl.cutoffMonth, chain: pl.chainLevels }; }, [salesRows, parts, draft.monthlyFactors]);
   const products = useMemo(() => {
     const m = new Map<string, { name: string; collection: string; target: boolean }>();
     for (const p of parts) {
@@ -179,8 +179,8 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
                 {ftext.map((v, i) => { const bad = badFactors.includes(i); return <td key={i}><input aria-label={`${monShort(i + 1)} factor`} type="text" inputMode="decimal" value={v} aria-invalid={bad} style={bad ? { borderColor: "#c0392b", color: "#c0392b", background: "#fdecea" } : undefined} title={bad ? V("Nhập số từ 0 đến 5", "Enter a number from 0 to 5") : V("Hệ số so với tháng trước, từ 0 đến 5; để trống hoặc 0 sẽ tính là 1", "Factor vs previous month, 0 to 5; blank or 0 counts as 1")} disabled={!canEdit} onChange={(e) => setFactor(i, e.target.value)} onBlur={() => blurFactor(i)} /></td>; })}
               </tr>
               <tr>
-                <th><span>{V("Chỉ số mùa vụ đang dùng", "Seasonal index used")}</span><small>{V("Quy đổi từ hệ số trên: nhân dồn từ T1, chia đều phần lệch 12 tháng, bình quân = 1", "From the factors above: chained from Jan, 12-month gap spread evenly, averages 1")}</small></th>
-                {Array.from({ length: 12 }, (_, i) => <td key={i}><strong>{r2(idx?.used[i] ?? null)}</strong></td>)}
+                <th><span>{V("Hệ số nhân dồn đang dùng", "Chained factor used")}</span><small>{idx ? V(`Áp đúng hệ số anh cài, nhân dồn từ tháng nền T${Number(idx.cutoff.slice(5, 7))}/${idx.cutoff.slice(0, 4)} (= 1), không chia phần lệch`, `Your factors as typed, chained from the base month ${idx.cutoff} (= 1), no gap closing`) : ""}</small></th>
+                {Array.from({ length: 12 }, (_, i) => { const m = idx ? Object.keys(idx.chain).find((k) => k > idx.cutoff && Number(k.slice(5, 7)) === i + 1) : undefined; return <td key={i} title={m ? m : undefined}><strong>{r2(m ? idx!.chain[m] : null)}</strong></td>; })}
               </tr>
               <tr>
                 <th><span>{V("Chỉ số tự tính từ số bán (tham khảo)", "Index computed from sales (reference)")}</span><small>{idx ? V(`Không dùng để tính · năm: ${idx.years.map((y) => `${y.year} (${y.months} tháng)`).join(", ")}`, `Not used · years: ${idx.years.map((y) => `${y.year} (${y.months} months)`).join(", ")}`) : "…"}</small></th>
@@ -269,21 +269,21 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
       <section className="forecast-formula-card">
         <header><Calculator /><div><span>CÁCH TÍNH DỄ HIỂU</span><h3>Từ Product Model xuống từng Part/size</h3></div></header>
         <div className="forecast-formula-flow">
-          <article><b>01</b><strong>{V("Chỉ số mùa vụ", "Seasonal index")}</strong><p>{V("Từ hệ số so với tháng trước (Sales cung cấp): T1 = 1, mỗi tháng = tháng trước × hệ số của nó; phần lệch 12 tháng (tích các hệ số ≠ 1) được chia đều, rồi chỉnh để 12 tháng bình quân bằng 1.", "From the growth-vs-previous-month factors (from Sales): Jan = 1, each month = previous × its factor; the 12-month gap (product ≠ 1) is spread evenly, then scaled so the 12 months average 1.")}</p></article>
-          <article><b>02</b><strong>{V("Mức nền Product Model", "Product Model level")}</strong><p>{V("Bình quân 3 tháng đủ gần nhất, mỗi tháng ÷ chỉ số của nó (chỉ tính từ tháng bắt đầu bán). Model bán lác đác dùng Croston/SBA. 3 tháng không bán thì mức nền = 0.", "Average of the last 3 complete months, each ÷ its index (counting from the first sale). Sporadic models use Croston/SBA. Nothing sold in 3 months gives level 0.")}</p></article>
+          <article><b>01</b><strong>{V("Hệ số mùa vụ", "Seasonal factors")}</strong><p>{V("Dùng đúng hệ số so với tháng trước anh cài: tháng nền = 1, mỗi tháng sau = tháng trước × hệ số của tháng đó (nhân dồn, không chia phần lệch 12 tháng).", "Your growth-vs-previous-month factors as typed: base month = 1, each later month = previous × that month's factor (chained, no 12-month gap closing).")}</p></article>
+          <article><b>02</b><strong>{V("Mức nền Product Model", "Product Model level")}</strong><p>{V("Bình quân 3 tháng đủ gần nhất, mỗi tháng quy về tháng nền (÷ hệ số nhân dồn của nó) (chỉ tính từ tháng bắt đầu bán). Model bán lác đác dùng Croston/SBA. 3 tháng không bán thì mức nền = 0.", "Average of the last 3 complete months, each brought to the base month (÷ its chained factor) (counting from the first sale). Sporadic models use Croston/SBA. Nothing sold in 3 months gives level 0.")}</p></article>
           <article><b>03</b><strong>{V("Tỷ trọng Part/size", "Part/size mix")}</strong><p>{V("Số bán của Part trong 12 tháng gần nhất ÷ số bán của cả Product Model trong 12 tháng đó.", "Part sales over the last 12 months ÷ the whole Product Model's sales over those 12 months.")}</p></article>
-          <article><b>04</b><strong>{V("Ra Forecast Part", "Part forecast")}</strong><p>{V("Mỗi tháng tính riêng: mức nền × chỉ số của tháng × tỷ trọng, làm tròn lên số nguyên. Doanh thu dự kiến = Qty × giá bán bình quân gần nhất.", "Each month on its own: level × the month's index × mix, rounded up to a whole unit. Expected revenue = Qty × latest average selling price.")}</p></article>
+          <article><b>04</b><strong>{V("Ra Forecast Part", "Part forecast")}</strong><p>{V("Mỗi tháng: mức nền × hệ số nhân dồn đến tháng đó × tỷ trọng, làm tròn lên số nguyên. Doanh thu dự kiến = Qty × giá bán bình quân gần nhất.", "Each month: level × the chained factor up to that month × mix, rounded up to a whole unit. Expected revenue = Qty × latest average selling price.")}</p></article>
         </div>
         <div className="forecast-equation">
           <span>{V("CÔNG THỨC", "FORMULA")}</span>
-          <strong>{V("Forecast Part tháng X = Mức nền Product Model × Chỉ số mùa vụ tháng X × Tỷ trọng Part 12 tháng", "Part forecast for month X = Product Model level × seasonal index of X × Part mix (12 months)")}</strong>
+          <strong>{V("Forecast Part tháng X = Mức nền Product Model × (tích hệ số từ sau tháng nền đến tháng X) × Tỷ trọng Part 12 tháng", "Part forecast for month X = Product Model level × (product of the factors from after the base month to X) × Part mix (12 months)")}</strong>
           <small>{V("Mỗi tháng làm tròn lên số nguyên", "Each month rounded up to a whole unit")}</small>
         </div>
         <div className="forecast-example">
           <div><span>{V("VÍ DỤ MINH HỌA", "EXAMPLE")}</span><strong>{V("Một size Queen", "A Queen size")}</strong></div>
           <div className="forecast-example-numbers">
             <span><small>{V("Mức nền model", "Model level")}</small><b>87.37</b></span><i>×</i>
-            <span><small>{V("Chỉ số T3", "Mar index")}</small><b>1.18</b></span><i>×</i>
+            <span><small>{V("Hệ số nhân dồn đến T3", "Chained factor to Mar")}</small><b>1.18</b></span><i>×</i>
             <span><small>{V("Tỷ trọng Queen 12 tháng", "Queen mix, 12 months")}</small><b>0.45</b></span><i>=</i>
             <span className="result"><small>{V("46,4 → làm tròn lên", "46.4 → rounded up")}</small><b>47</b></span>
           </div>
