@@ -79,17 +79,18 @@ export function applyBundles(input: MrpInput): MrpInput {
   if (!defs.length) return input;
   // QA U226: a Havas-route mattress without a BTP BOM still has a shell: Cover-/QPAD-<mattress name> found by name
   // in stock or on an open PO of the bundle supplier counts for it (e.g. "MIDNIGHT 2.0 FIRM 14\" m Mattress-KING"
-  // → "Cover-MIDNIGHT 2.0 FIRM 14\"-KING").
+  // → "Cover-MIDNIGHT 2.0 FIRM 14\"-KING"). Also when a BTP BOM exists but has no shell part (e.g. PRESIDENTIAL 2.0
+  // LUX 14" BOMs with a Foam Box only): the shell found by name is added to the set (the btp_incomplete alert stays).
   {
     const known = new Map<string, string>();
     for (const i of input.inventory) known.set(i.itemCode.toUpperCase(), i.itemCode);
     for (const po of input.openPurchases) if (bundleSup.has(po.supplierCode)) known.set(po.itemCode.toUpperCase(), po.itemCode);
     for (let i = 0; i < defs.length; i++) {
       const d = defs[i];
-      if (!d.withoutBom || d.components.length) continue;
+      if (shellParts(d.components).length) continue;
       const name = shellNameOf(d.rootCode);
       const found = ["COVER-", "QPAD-", "Q-PAD-"].map((p) => known.get(p + name.toUpperCase())).filter((x): x is string => !!x);
-      if (found.length) defs[i] = { ...d, components: [...new Set(found)].map((itemCode) => ({ itemCode, qtyPer: 1 })) };
+      if (found.length) defs[i] = { ...d, components: [...d.components, ...[...new Set(found)].map((itemCode) => ({ itemCode, qtyPer: 1 }))] };
     }
   }
 
