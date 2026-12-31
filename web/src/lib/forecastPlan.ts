@@ -1,7 +1,7 @@
 // Part-level sales forecast 2026–2027, ported 1:1 from legacy g5 (used by Forecasting, Demand and MRP).
 import type { SalesRow } from "./sales";
 import type { PartRow } from "./partMaster";
-import { buildForecast as engineForecast, computeSeasonalIndex, buildSeries, momFactorsToIndex } from "../../../packages/mrp-engine/src/forecast.ts";
+import { buildForecast as engineForecast, computeSeasonalIndex, buildSeries, momFactorsToIndex, chainLevel } from "../../../packages/mrp-engine/src/forecast.ts";
 import { addMonths, fold, modelOf, monthRange, partResolver, saleDate, sizeOf, sum, ymOf, type ForecastSettingsData } from "./supplyCommon";
 
 export interface Cell { month: string; qty: number; revenue: number; kind: "actual" | "forecast" }
@@ -101,7 +101,9 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
   const mom = momFactorsToIndex(settings.monthlyFactors.length === 12 ? settings.monthlyFactors : Array(12).fill(1), "spread");
   const overrides: (number | null)[] = mom.index;
   const horizon = Math.max(1, monthRange(cutoff, lastTarget).length - 1);
-  const eng = engineForecast(history, items, { cutoffMonth: cutoff, horizonMonths: horizon, seasonality: Array(12).fill(1), baseMethod: "seasonal_index", seasonalOverrides: overrides, backtestMonths: 6 });
+  const eng = engineForecast(history, items, { cutoffMonth: cutoff, horizonMonths: horizon, seasonality: Array(12).fill(1), baseMethod: "seasonal_index", seasonalOverrides: overrides, backtestMonths: 6,
+    /* Louis 2026-12-31 "áp theo số của tôi": his factors as typed, chained month after month (engine 0.12.0, same as forecast-run v10) */
+    chainFactors: settings.monthlyFactors.length === 12 ? settings.monthlyFactors : undefined });
   const seasonalIndex = computeSeasonalIndex(buildSeries(history), items.filter((i) => i.forecastEnabled).map((i) => i.itemCode), cutoff, overrides);
   const byItem = new Map<string, typeof eng>();
   for (const l of eng) { const x = byItem.get(l.itemCode) || []; x.push(l); byItem.set(l.itemCode, x); }
@@ -158,7 +160,9 @@ export function buildForecast(rows: SalesRow[], parts: PartRow[], settings: Fore
       qtyBefore: sum(before.map((m) => a.monthly[m]?.qty || 0)), fc12: sum(l.cells.filter((c) => next12.includes(c.month)).map((c) => c.qty)), method: l.method, sizeStopped: l.sizeStopped });
   }
   retire.sort((x, y) => +x.neverSold - +y.neverSold || cmpTxt(x.collection, y.collection) || cmpTxt(x.modelName, y.modelName) || szr(x) - szr(y) || cmpTxt(x.partNumber, y.partNumber));
-  return { cutoffMonth: cutoff, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines, seasonalIndex, factorProduct: mom.product, missed, missedMonths, missedLeftOut, missedDeath, retire, retireBefore: [before[0], before[before.length - 1]] as [string, string] };
+  const ch = chainLevel(settings.monthlyFactors.length === 12 ? settings.monthlyFactors : Array(12).fill(1), cutoff);
+  const chainLevels: Record<string, number> = Object.fromEntries(monthRange(cutoff, addMonths(cutoff, 24)).map((m) => [m, ch.at(m)]));
+  return { chainLevels, cutoffMonth: cutoff, baseMonth: cutoff, runningMonth, dataThrough: maxDay, targetMonths, lines, seasonalIndex, factorProduct: mom.product, missed, missedMonths, missedLeftOut, missedDeath, retire, retireBefore: [before[0], before[before.length - 1]] as [string, string] };
 }
 
 /** Month totals over a set of lines (legacy _2). */
