@@ -666,3 +666,23 @@ test("forecast chained by planner factors (Louis 2026-12-31: áp theo số của
   assert.equal(q["2027-11"], Math.ceil(100 * f.reduce((a, b) => a * b, 1) - 1e-9)); // 115: the yearly growth is kept
   assert.equal(lines.find((l) => l.month === "2027-03")!.seasonFactor, 1.35); // the factor shown = the one typed
 });
+
+test("QA U226: Havas-route mattress without BTP BOM counts its Cover found by name (stock + POs)", async () => {
+  const { shellNameOf } = await import("../src/bundle.ts");
+  assert.equal(shellNameOf('MIDNIGHT 2.0 FIRM 14" m Mattress-KING'), 'MIDNIGHT 2.0 FIRM 14"-KING');
+  const months = ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"];
+  const root = 'MIDNIGHT 2.0 FIRM 14" m Mattress-KING';
+  const r = runMrp({
+    settings: { runDate: "2026-12-01", cycle: "2026-12", cycleDays: 30, horizonMonths: 6, needDay: 7, demandRule: "max", backorders: true, excessCoverMonths: 3 },
+    suppliers: [{ ...HAVAS, leadTimeDays: 90, orderMode: "bundle" }],
+    policies: [],
+    forecast: [],
+    makeForecast: months.map((m) => ({ itemCode: root, month: m, qty: 10 })),
+    bundles: [{ supplierCode: "HAVAS", rootCode: root, components: [], withoutBom: true }],
+    inventory: [{ itemCode: 'Cover-MIDNIGHT 2.0 FIRM 14"-KING', onHandQty: 15 }],
+    openPurchases: [{ itemCode: 'Cover-MIDNIGHT 2.0 FIRM 14"-KING', supplierCode: "HAVAS", poNumber: "P", openQty: 40, etaDate: "2027-01-05" }],
+  });
+  const it = r.items.find((i) => i.itemCode === root)!;
+  assert.equal(it.openingAvailable, 15);
+  assert.equal(it.months.reduce((a, m) => a + m.scheduledReceipts, 0), 40);
+});
