@@ -130,7 +130,7 @@ export function runForecastFromSales(
           indexSource: opts.seasonalOverrides ? "seasonal_overrides" : mom ? "planner_factors_chained_growth_vs_previous_month" : "computed_from_sales",
           plannerFactors: mom ? seasonality : null,
           plannerFactorsProduct: mom ? Math.round(mom.product * 10000) / 10000 : null,
-          chainClose: mom ? "12-month gap spread evenly: each step × product^(-1/12), then scaled to average 1" : null,
+          chainClose: mom ? "none (Louis 2026-12-31): factors chained from the cutoff exactly as typed; forecast = level × chain × mix" : null,
           historyMappings: opts.historyMappings ?? [],
           cutoffMonth: cutoff,
           backtestMonths: 6,
