@@ -31,7 +31,7 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
     { kind: "text", header: "COLLECTION", width: 22 },
     { kind: "text", header: "PART NUMBER", width: 40 },
     // formula inputs (filled for Part rows only)
-    { kind: "input", input: "level", header: x.en ? "MODEL LEVEL (de-seasonalised)" : "MỨC NỀN MODEL (đã bỏ mùa vụ)", width: 12 },
+    { kind: "input", input: "level", header: x.en ? "MODEL LEVEL (at the base month)" : "MỨC NỀN MODEL (quy về tháng nền)", width: 12 },
     { kind: "input", input: "part12", header: x.en ? "PART QTY 12 M" : "SL PART 12 THÁNG", width: 11 },
     { kind: "input", input: "model12", header: x.en ? "MODEL QTY 12 M" : "SL MODEL 12 THÁNG", width: 11 },
     { kind: "input", input: "mix", header: x.en ? "PART MIX" : "TỶ TRỌNG PART", width: 10 },
@@ -187,7 +187,7 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
         return;
       }
       if (inp && c.kind === "forecast" && c.month) {
-        // Louis 2026-12-27 standard method: each month on its own = ROUNDUP(model level × seasonal index of the month (row 7) × mix)
+        // Louis 2026-12-31: ROUNDUP(model level × product of his factors (row 7) from the first forecast month × mix)
         const fq = `MAX(0,ROUNDUP(${colOf("level")}${a}*PRODUCT(${firstFc}$7:${cl}$7)*${colOf("mix")}${a}-1E-9,0))`; /* chained factors (Louis 2026-12-31) */
         q.value = { formula: fq, result: v.qty }; d.value = { formula: `${cl}${a}*${colOf("asp")}${a}`, result: v.revenue };
       } else if (c.kind === "ytotal" || c.kind === "grand") {

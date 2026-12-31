@@ -191,7 +191,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
                   <th><span>{isEn() ? `${y} actual seasonality` : `Mùa vụ thực tế ${y}`}</span><small>{w === "current" && ref.lastDate ? (isEn() ? `Qty ÷ average month · data to ${ref.lastDate}` : `Qty ÷ TB tháng · dữ liệu đến ${ref.lastDate}`) : (isEn() ? "Qty ÷ average month of the year" : "Qty tháng ÷ TB tháng của năm")}</small></th>
                   {ref.months.map((m, i) => {
                     const v = w === "prior" ? m.priorIndex : m.currentIndex, q = w === "prior" ? m.priorQty : m.currentQty, part = w === "current" && m.partial;
-                    const off = v != null && Math.round(Math.abs(v - (idx?.used[i] ?? 1)) * 100) >= 20;
+                    const off = v != null && idx?.auto[i] != null && Math.round(Math.abs(v - Number(idx.auto[i])) * 100) >= 20; /* U224: same scale (month ÷ average month) */
                     const tip = v == null ? (part ? V("Tháng đang chạy, chưa tính", "Month still running, not used") : "") : `Qty ${f1.format(q)} · ${isEn() ? "average month" : "TB tháng"} ${f1.format(Math.round(av))}`;
                     return <td key={m.month} className={v == null ? "future" : off ? "season-off" : ""} title={tip}><strong>{v == null ? (part ? "*" : "—") : r2(v)}</strong></td>;
                   })}
@@ -201,8 +201,8 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
           </table>
         </div>
         <p className="seasonality-note">{isEn()
-          ? `Orange: that year differs from the index used by 0.2 or more.${ref.partialMonth ? ` * ${monShort(ref.partialMonth)} ${ref.currentYear} is still running (data to ${ref.lastDate}) and is not used.` : ""} Hover a cell for the actual quantity.`
-          : `Ô màu cam: năm đó lệch từ 0,2 trở lên so với chỉ số đang dùng.${ref.partialMonth ? ` * T${ref.partialMonth}/${ref.currentYear} chưa hết tháng (dữ liệu đến ${ref.lastDate}) nên chưa tính.` : ""} Rê chuột vào ô để xem số lượng thực tế.`}</p>
+          ? `Orange: that year differs from the index computed from sales by 0.2 or more.${ref.partialMonth ? ` * ${monShort(ref.partialMonth)} ${ref.currentYear} is still running (data to ${ref.lastDate}) and is not used.` : ""} Hover a cell for the actual quantity.`
+          : `Ô màu cam: năm đó lệch từ 0,2 trở lên so với chỉ số tự tính từ số bán.${ref.partialMonth ? ` * T${ref.partialMonth}/${ref.currentYear} chưa hết tháng (dữ liệu đến ${ref.lastDate}) nên chưa tính.` : ""} Rê chuột vào ô để xem số lượng thực tế.`}</p>
         {(msg || err) && <div className={`seasonality-message${err ? " error" : ""}`}>{err ? <RefreshCw /> : <CircleCheck />}{err || msg}</div>}
         {!canEdit && <p className="seasonality-readonly">Bạn đang có quyền xem. Admin, Supply Admin hoặc Planner mới được thay đổi cấu hình.</p>}
       </section>
@@ -283,9 +283,9 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
           <div><span>{V("VÍ DỤ MINH HỌA", "EXAMPLE")}</span><strong>{V("Một size Queen", "A Queen size")}</strong></div>
           <div className="forecast-example-numbers">
             <span><small>{V("Mức nền model", "Model level")}</small><b>87.37</b></span><i>×</i>
-            <span><small>{V("Hệ số nhân dồn đến T3", "Chained factor to Mar")}</small><b>1.18</b></span><i>×</i>
+            <span><small>{V("Hệ số nhân dồn đến T3", "Chained factor to Mar")}</small><b>1.19</b></span><i>×</i>
             <span><small>{V("Tỷ trọng Queen 12 tháng", "Queen mix, 12 months")}</small><b>0.45</b></span><i>=</i>
-            <span className="result"><small>{V("46,4 → làm tròn lên", "46.4 → rounded up")}</small><b>47</b></span>
+            <span className="result"><small>{V("46,8 → làm tròn lên", "46.8 → rounded up")}</small><b>47</b></span>
           </div>
         </div>
         <footer>{V("Sản phẩm có mapping: mức nền lấy theo Product Model nguồn, tỷ trọng chia theo size của model nguồn trong 12 tháng gần nhất.", "Mapped products: the level comes from the source Product Model, and the mix is split by size from the source model's last 12 months.")}</footer>
