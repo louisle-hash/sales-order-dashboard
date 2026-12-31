@@ -1209,6 +1209,21 @@ Thử bằng `packing.plan` tự tạo, đủ 6 mức cảnh báo; VI, EN, 1280 
 - U220, U221: đọc mã, cách sửa hợp lý (lỗi tổng hợp không làm hỏng lần nạp; mỗi lần chạy MRP làm mới bảng nếu danh mục có mã mới hơn). Khi kiểm tra, migration chưa có trên hệ thống thật.
 - Không có lỗi mới.
 
+### Lần 91: bản `a777a41`, engine 0.12.0, và lần chạy MRP ngày 31/12/2026
+
+Quy tắc mới: hệ số mùa vụ áp đúng số đã cài, nhân nối tiếp từ tháng nền, không chia phần lệch của năm.
+
+- Engine: tự tính độc lập 9 tình huống x 4.160 ô và 49.920 ô có mượn lịch sử, 0 sai lệch. 43 bài test của engine đạt. Bản đang chạy thật (forecast-run v10) có mã mới.
+- Màn Forecast: các tình huống đã thử (quyền admin, planner, sản phẩm thay thế, hệ số 0, tháng đang chạy, sang năm sau) có số lưu bằng số tự tính, 0 sai lệch; tổng trên bảng đúng. Khung chi tiết mã đúng số.
+- Excel: 7 file, tính lại bằng LibreOffice, 0 sai lệch số lượng giữa file và màn hình; đổi hệ số ngay trong file thì chỉ còn khác app do mức nền không tính lại (U49, giới hạn đã biết). Chưa mở bằng Excel thật.
+- Lần chạy MRP thật 14:36 UTC (engine 0.11.4), chỉ đọc: 60 bộ x 13 tháng, 0 sai lệch về tồn, nhu cầu, tồn an toàn, số đặt. Lần chạy này dùng forecast cách cũ nên phải chạy lại.
+
+| Mã | Mức | Lỗi | Trạng thái |
+| --- | --- | --- | --- |
+| U224 | P2 | Cài đặt Forecast: ô màu cam vẫn so với chỉ số cũ (đã chia phần lệch), chỉ số này không còn trên màn hình, trong khi chú thích ghi "so với chỉ số đang dùng" | Mở |
+| U225 | P2 | Chữ còn mô tả cách cũ: chú thích (i) ở màn Forecast và dòng phụ mục 02 của khung chi tiết ghi "chỉ số mùa vụ"; cột Excel ghi "đã bỏ mùa vụ" (VI, EN) | Mở |
+| U226 | P2 | Bộ có phương thức Havas nhưng chưa có BOM đặt BTP: vỏ áo cùng tên đang trên đơn mua không được trừ, chỉ được trừ khi bổ sung BOM | Mở |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
