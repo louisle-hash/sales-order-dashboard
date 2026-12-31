@@ -1220,9 +1220,15 @@ Quy tắc mới: hệ số mùa vụ áp đúng số đã cài, nhân nối ti�
 
 | Mã | Mức | Lỗi | Trạng thái |
 | --- | --- | --- | --- |
-| U224 | P2 | Cài đặt Forecast: ô màu cam vẫn so với chỉ số cũ (đã chia phần lệch), chỉ số này không còn trên màn hình, trong khi chú thích ghi "so với chỉ số đang dùng" | Mở |
-| U225 | P2 | Chữ còn mô tả cách cũ: chú thích (i) ở màn Forecast và dòng phụ mục 02 của khung chi tiết ghi "chỉ số mùa vụ"; cột Excel ghi "đã bỏ mùa vụ" (VI, EN) | Mở |
-| U226 | P2 | Bộ có phương thức Havas nhưng chưa có BOM đặt BTP: vỏ áo cùng tên đang trên đơn mua không được trừ, chỉ được trừ khi bổ sung BOM | Mở |
+| U224 | P2 | Cài đặt Forecast: ô màu cam vẫn so với chỉ số cũ (đã chia phần lệch), chỉ số này không còn trên màn hình, trong khi chú thích ghi "so với chỉ số đang dùng" | Đóng (Lần 92) |
+| U225 | P2 | Chữ còn mô tả cách cũ: chú thích (i) ở màn Forecast và dòng phụ mục 02 của khung chi tiết ghi "chỉ số mùa vụ"; cột Excel ghi "đã bỏ mùa vụ" (VI, EN) | Đóng (Lần 92) |
+| U226 | P2 | Bộ có phương thức Havas nhưng chưa có BOM đặt BTP: vỏ áo cùng tên đang trên đơn mua không được trừ, chỉ được trừ khi bổ sung BOM | Đã sửa trong mã, chưa lên mrp-run (Lần 92) |
+
+### Lần 92: bản `26089bf`, engine 0.12.1 trong mã
+
+- U224: ô màu cam nay so với chỉ số tự tính từ số bán, đúng các ô lệch từ 0,2; chú thích khớp (VI, EN). U225: chữ mới đúng ở chú thích (i), khung chi tiết, cột Excel và ví dụ.
+- U226: đọc mã và test (44 bài đạt). Quy tắc tìm vỏ áo theo tên khớp đủ 15/15 nệm MIDNIGHT 2.0 trên dữ liệu thật. Khi kiểm tra, mrp-run đang chạy vẫn là v16 (0.11.4).
+- Đề nghị thêm: BOM đặt BTP có Foam Box nhưng thiếu vỏ áo (3 nệm PRESIDENTIAL 2.0 LUX 14") cũng cần tìm vỏ áo theo tên.
 
 ## 8. Chưa kiểm tra được
 
