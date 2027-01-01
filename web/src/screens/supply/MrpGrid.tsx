@@ -284,7 +284,7 @@ function SetPanel({ r }: { r: MrpRec }) {
         <dt>MOQ</dt><dd>{r.moq ? qn(r.moq) : "—"}</dd>
         {r.recent?.length ? (() => { const a = r.recent.reduce((x, y) => x + y.qty, 0) / r.recent.length, f = r.forecast.slice(1, 5), fa = f.length ? f.reduce((x, y) => x + y, 0) / f.length : 0, d = fa ? (a - fa) / fa : null; return <>
           <dt title={r.recent.map((x) => `${mHead(x.month)}: ${qn(x.qty) || 0}`).join(" · ")}>{V("Bán thực tế TB/tháng (4 tháng gần nhất)", "Actual sales / month (last 4 months)")}</dt><dd>{qn(a) || "0"}</dd>
-          <dt>{V("Bán thực tế từng tháng", "Actual sales by month")}</dt><dd className="mg-recent">{r.recent.map((x) => `${mHead(x.month)}: ${qn(x.qty) || 0}`).join(" · ")}</dd>
+          <dt className="mg-wide">{V("Bán thực tế từng tháng", "Actual sales by month")}</dt><dd className="mg-recent">{r.recent.map((x) => `${mHead(x.month)}: ${qn(x.qty) || 0}`).join(" · ")}</dd>
           <dt>{V("Forecast TB/tháng (4 tháng tới)", "Forecast / month (next 4 months)")}</dt><dd>{qn(fa) || "0"}</dd>
           {d != null ? <><dt>{V("Chênh lệch thực tế so với forecast", "Actual vs forecast")}</dt><dd className={d < -0.2 || d > 0.2 ? "bad" : ""}>{d > 0 ? "+" : ""}{Math.round(d * 100)}%</dd></> : null}
         </>; })() : null}
