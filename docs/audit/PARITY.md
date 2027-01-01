@@ -1269,10 +1269,15 @@ Quy tắc mới: hệ số mùa vụ áp đúng số đã cài, nhân nối ti�
 
 | Mã | Mức | Lỗi | Trạng thái |
 | --- | --- | --- | --- |
-| U234 | P1 | Dải "Giá trị PO Havas theo tháng ETA" tính cả PO vào tháng của dòng đầu tiên. Trên dữ liệu thật, 5/8 PO có nhiều ngày và 39 dòng nằm sai tháng; khác với dải tháng của Ongoing và với MRP (tính theo dòng) | Mở |
-| U235 | P2 | Chưa có file PO thì tab Havas quay "Đang tải" mãi (đọc mã) | Mở |
-| U236 | P2 | Tab Havas: phần đầu chiếm gần hết màn hình, bảng chi tiết bắt đầu ở khoảng 965 px tại 1440x1000 | Mở |
-| U237 | P2 | Bộ lọc trạng thái đè lên bộ lọc bên cạnh (1440, 1280 px); nhãn thẻ bị cắt ở 1280 px ("PO ĐANG THỰC ...") | Mở |
+| U234 | P1 | Dải "Giá trị PO Havas theo tháng ETA" tính cả PO vào tháng của dòng đầu tiên. Trên dữ liệu thật, 5/8 PO có nhiều ngày và 39 dòng nằm sai tháng; khác với dải tháng của Ongoing và với MRP (tính theo dòng) | Đóng (Lần 97) |
+| U235 | P2 | Chưa có file PO thì tab Havas quay "Đang tải" mãi (đọc mã) | Đóng (Lần 97) |
+| U236 | P2 | Tab Havas: phần đầu chiếm gần hết màn hình, bảng chi tiết bắt đầu ở khoảng 965 px tại 1440x1000 | Đóng (Lần 97) |
+| U237 | P2 | Bộ lọc trạng thái đè lên bộ lọc bên cạnh (1440, 1280 px); nhãn thẻ bị cắt ở 1280 px ("PO ĐANG THỰC ...") | Đóng (Lần 97) |
+
+### Lần 97: bản `84e5a2f`
+
+- U234: PO thử có 2 dòng khác tháng, dải tháng, quá ETA và về trong 30 ngày đều tính theo từng dòng. U235: không có file PO thì báo "Chưa có file PO". U236: bảng ở tab Havas lên khoảng 600 px (trước 965 px). U237: bộ lọc không còn đè nhau, nhãn không bị cắt ở 1440, 1280, 390 px.
+- Không có lỗi mới. Còn mở: U220, U221 (chờ migration) và U49 (giới hạn đã biết).
 
 ## 8. Chưa kiểm tra được
 
