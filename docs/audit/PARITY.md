@@ -1287,9 +1287,14 @@ Quy tắc mới: hệ số mùa vụ áp đúng số đã cài, nhân nối ti�
 
 | Mã | Mức | Lỗi | Trạng thái |
 | --- | --- | --- | --- |
-| U238 | P1 | Khi ẩn tháng đã qua, các dòng "Chưa có NCC" ở cuối bảng vẫn giữ tháng cũ: số bị lệch một tháng so với tiêu đề và thừa một cột. Xảy ra ngay với lần chạy MRP thật hiện tại (64 mã) | Mở |
-| U239 | P2 | BTP Havas: dòng "Bán thực tế" và "Chênh lệch" luôn trống vì bảng chỉ còn tháng hiện tại trở đi (đọc mã) | Mở |
-| U240 | P2 | Chú thích "tháng đầu = tồn hiện tại" không còn đúng khi đã ẩn tháng; số "cần đặt" ở dòng tên NCC không tính đơn của tháng đã ẩn (đọc mã) | Mở |
+| U238 | P1 | Khi ẩn tháng đã qua, các dòng "Chưa có NCC" ở cuối bảng vẫn giữ tháng cũ: số bị lệch một tháng so với tiêu đề và thừa một cột. Xảy ra ngay với lần chạy MRP thật hiện tại (64 mã) | Đóng (Lần 99) |
+| U239 | P2 | BTP Havas: dòng "Bán thực tế" và "Chênh lệch" luôn trống vì bảng chỉ còn tháng hiện tại trở đi (đọc mã) | Đóng (Lần 99) |
+| U240 | P2 | Chú thích "tháng đầu = tồn hiện tại" không còn đúng khi đã ẩn tháng; số "cần đặt" ở dòng tên NCC không tính đơn của tháng đã ẩn (đọc mã) | Đóng (Lần 99) |
+
+### Lần 99: bản `afd3664`
+
+- U238: dòng "Chưa có NCC" đúng tháng và đủ cột ở VI, EN, khi đã sang tháng mới và khi cùng tháng. U239: hai dòng trống đã ẩn; khung bộ nệm liệt kê số bán 4 tháng gần nhất. U240: chú thích đã sửa, số "cần đặt" theo NCC (đọc mã) tính cả tháng đã ẩn.
+- Không có lỗi mới. Chưa có lần chạy MRP thật mới.
 
 ## 8. Chưa kiểm tra được
 
