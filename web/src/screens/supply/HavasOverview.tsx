@@ -9,7 +9,7 @@ import { isHavas, loadPurchasing, ONGOING, type PoRow } from "../../lib/purchasi
 import { loadPoTracking, type PoTrack } from "../../lib/poTracking";
 import { cmpBySize } from "../../lib/supplyCommon";
 import { LEVEL, fromCurrentMonth } from "./MrpGrid";
-import { shellNameOf } from "../../../../packages/mrp-engine/src/bundle.ts"; // U242: same name rule as the engine (U226)
+import { representativeParts, shellNameOf } from "../../../../packages/mrp-engine/src/bundle.ts"; // U242: same name rule as the engine (U226)
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
 const nf = (d = 0) => new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: d, minimumFractionDigits: 0 });
@@ -40,19 +40,29 @@ export default function HavasOverview({ data: raw }: { data: FlowData }) {
     for (const r of po || []) { if (!isShell(r.partNumber)) continue; const k = shellKey(r.partNumber), e = m.get(k) || { sea: 0, all: 0 }; e.all += r.remainingQuantity; if (track?.get(r.poNumber)?.status === "at_sea") e.sea += r.remainingQuantity; m.set(k, e); }
     return m;
   }, [po, track]);
+  // U242 rest: open qty per exact part code, for sets with no shell at all (engine falls back to representativeParts)
+  const partShare = useMemo(() => {
+    const m = new Map<string, { sea: number; all: number }>();
+    for (const r of po || []) { const k = String(r.partNumber || "").toUpperCase(), e = m.get(k) || { sea: 0, all: 0 }; e.all += r.remainingQuantity; if (track?.get(r.poNumber)?.status === "at_sea") e.sea += r.remainingQuantity; m.set(k, e); }
+    return m;
+  }, [po, track]);
   const rows = useMemo<Row[]>(() => data.recs.filter((r) => r.isSet).map((r) => {
     const p = r.plan || {}, onWay = r.receipts.reduce((t, v) => t + v, 0);
     let keys = [...new Set((data.setComps[r.itemId] || []).filter((c) => isShell(c.code)).map((c) => shellKey(c.code)))];
     // U242: a set whose BOM has no Cover/QPAD gets its shell by mattress name, as the engine does (Cover-/QPAD-<name>)
     if (!keys.length) keys = [shellNameOf(r.code).toUpperCase()];
-    const s = keys.reduce((t, k) => { const e = seaShare.get(k); return e ? { sea: t.sea + e.sea, all: t.all + e.all } : t; }, { sea: 0, all: 0 });
+    let s = keys.reduce((t, k) => { const e = seaShare.get(k); return e ? { sea: t.sea + e.sea, all: t.all + e.all } : t; }, { sea: 0, all: 0 });
+    if (!s.all) { // no shell in the BOM or by name: the engine's representative parts (e.g. the Foam Box)
+      const reps = representativeParts((data.setComps[r.itemId] || []).map((c) => ({ itemCode: c.code, qtyPer: Number(c.qty) || 0 })));
+      s = reps.reduce((t, c) => { const e = partShare.get(c.itemCode.toUpperCase()); return e ? { sea: t.sea + e.sea, all: t.all + e.all } : t; }, { sea: 0, all: 0 });
+    }
     const sea = s.all > 0 ? Math.round(onWay * (s.sea / s.all)) : 0;
     const f = r.forecast.slice(0, 3), fc = f.length ? f.reduce((t, v) => t + v, 0) / f.length : 0;
     const order = Number(p.orderNow) || 0, pcs = r.pack?.pcsPerBale || 0, bpc = r.pack?.balesPerContainer || 0;
     const bales = order > 0 ? (pcs > 0 ? Math.ceil(order / pcs - 1e-9) : null) : 0;
     const miss: Row["miss"] = order > 0 ? (pcs > 0 ? (bpc > 0 ? "" : "bpc") : "pcs") : "";
     return { miss, r, level: p.level || "ok", opening: r.opening[0] || 0, sea, prod: Math.max(0, onWay - sea), onWay, fc, cover: p.monthsOfCover ?? null, order, arrival: p.orderNowArrival ? String(p.orderNowArrival).slice(0, 7) : "", bales, cont: bales == null ? null : bales && bpc ? bales / bpc : bales ? null : 0, short: Number(p.shortBeforeArrival) || 0 };
-  }), [data, seaShare]);
+  }), [data, seaShare, partShare]);
   const counts = useMemo(() => { const m = new Map<string, number>(); for (const x of rows) m.set(x.level, (m.get(x.level) || 0) + 1); return m; }, [rows]);
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -99,7 +109,7 @@ export default function HavasOverview({ data: raw }: { data: FlowData }) {
             {list.map((x) => { const lv = LEVEL[x.level] || LEVEL.ok; return (
               <tr key={x.r.itemId} className={`lv-${lv[2]}`}>
                 <td className="hvo-pin"><strong>{x.r.code}</strong><small>{x.r.name}</small></td>
-                <td><span className={`mg-level ${lv[2]}`}>{V(lv[0], lv[1])}</span>{x.short ? <small className="bad">{V(`thiếu ${q0(x.short)} bộ`, `short ${q0(x.short)}`)}</small> : null}</td>
+                <td><span className={`mg-level ${lv[2]}`} title={V(lv[0], lv[1])}>{x.level === "below_ss_covered" ? V("Dưới tồn an toàn", "Below safety stock") : V(lv[0], lv[1])}</span>{x.short ? <small className="bad">{V(`thiếu ${q0(x.short)} bộ`, `short ${q0(x.short)}`)}</small> : null}</td>
                 <td className="num">{q0(x.opening)}</td>
                 <td className="num sea">{q0(x.sea)}</td>
                 <td className="num prod">{q0(x.prod)}</td>
