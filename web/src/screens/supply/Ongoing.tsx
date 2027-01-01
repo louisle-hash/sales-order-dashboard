@@ -14,7 +14,7 @@ function EtaInput({ value, set, disabled, label, onSave }: { value: string; set:
   useEffect(() => setDraft(value), [value]);
   const commit = () => {
     if (draft === value) return;
-    if (!draft) { onSave(null); return; }
+    if (!draft) { setDraft(value); return; } // U233: an empty or half-typed date never clears the ETA (use the reset button)
     const y = Number(draft.slice(0, 4));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(draft) || y < 2020 || y > 2100) { setDraft(value); return; }
     onSave(draft);
@@ -156,7 +156,7 @@ export default function Ongoing({ rows, parts, canEdit = false, mode = "all" }: 
                         <option value="">{V("— Chưa chọn", "— Not set")}</option>{(Object.keys(SHIP_LABEL) as ShipStatus[]).map((k) => <option key={k} value={k}>{V(SHIP_LABEL[k][0], SHIP_LABEL[k][1])}</option>)}
                       </select></td>
                       <td className={isLate ? "late" : ""}><div className="ongoing-eta">
-                        <EtaInput value={eta || ""} set={!!t.eta} disabled={!editable || saving === g.po} label={V(`ETA chính thức PO ${g.po}`, `Official ETA of PO ${g.po}`)} onSave={(d) => save(g.po, { ...t, eta: d && !(g.dates.length === 1 && d === g.poDate) ? d : null })} />
+                        <EtaInput value={t.eta || (g.dates.length <= 1 ? g.poDate || "" : "")} set={!!t.eta} disabled={!editable || saving === g.po} label={V(`ETA chính thức PO ${g.po}`, `Official ETA of PO ${g.po}`)} onSave={(d) => save(g.po, { ...t, eta: d && !(g.dates.length === 1 && d === g.poDate) ? d : null })} />
                         {t.eta && editable ? <button type="button" title={V("Bỏ ngày đã chọn, quay về ngày theo PO", "Clear and use the PO date")} aria-label={V("Dùng lại ngày theo PO", "Use the PO date")} disabled={saving === g.po} onClick={() => save(g.po, { ...t, eta: null })}><RotateCcw /></button> : null}
                       </div><small>{t.eta ? V("Đã xác nhận", "Confirmed") : V("Theo PO", "From PO")}{isLate ? ` · ${V("Quá lịch", "Overdue")}` : ""}</small></td>
                     </tr>
