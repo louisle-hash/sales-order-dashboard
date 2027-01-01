@@ -12289,3 +12289,7 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 .ongoing-po th.ongoing-pin { z-index: 3; }
 .ongoing-po { margin-bottom: 56px; } /* keep the last ETA cell clear of the floating Hỏi AI button */
 .ongoing-po.po-table-card table { min-width: 980px; }
+/* MRP tab Phân tích PO Havas (Louis 2027-01-01) */
+.hv-po .po-kpi-grid.hv-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .hv-po .po-kpi-grid.hv-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hv-po .hv-strip article.late strong { color: #b42318; }
