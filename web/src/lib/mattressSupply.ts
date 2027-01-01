@@ -25,7 +25,7 @@ export interface MattressData { runId: string; runDate: string; excessMonths: nu
 const n = (v: unknown) => Number(v) || 0;
 const ym = (d: unknown) => String(d || "").slice(0, 7);
 /* Louis 2026-12-28: cached across screens/app restarts, reloaded only when a marker changed */
-const DEPS = ["bom_header", "production_route", "production_route_item", "mrp_run", "inventory_import_id", "bom_imports", "bom_mrp_selections", "suppliers", "supplier_item_policy", "planning_settings", "purchase_order_imports", "item_master_n"];
+const DEPS = ["bom_header", "production_route", "production_route_item", "mrp_run", "inventory_import_id", "bom_imports", "bom_mrp_selections", "suppliers", "supplier_item_policy", "planning_settings", "purchase_order_imports", "item_master_n", "po_tracking"];
 export const peekMattress = () => peekCached<MattressData | null>(`mattress|${new Date().toLocaleDateString("sv")}`);
 export function loadMattressSupply(force = false): Promise<MattressData | null> { return cachedLoad(`mattress|${new Date().toLocaleDateString("sv")}`, DEPS, loadRaw, { force }); }
 async function loadRaw({ soft }: LoadCtx): Promise<MattressData | null> {
