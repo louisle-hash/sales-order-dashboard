@@ -6,7 +6,6 @@ import { SHIP_LABEL, loadPoTracking, savePoTracking, type PoTrack, type ShipStat
 import type { PartRow } from "../../lib/partMaster";
 import { cmpBySize, partResolver } from "../../lib/supplyCommon";
 import { ONGOING, dayVi, linesWord, moneyK, num2, statusName, sumOf, usd0, usd2, type PoRow } from "../../lib/purchasing";
-import { Kpi } from "./Purchasing";
 
 /** U227: typed date is a local draft, saved on blur / Enter only, year 2020–2100. */
 function EtaInput({ value, set, disabled, label, onSave }: { value: string; set: boolean; disabled: boolean; label: string; onSave: (d: string | null) => void }) {
@@ -72,22 +71,23 @@ export default function Ongoing({ rows, parts, canEdit = false, mode = "all" }: 
   const hv = useMemo(() => {
     if (!havas) return null;
     const by = (f: (g: (typeof poGroups)[number]) => boolean) => { const l = poGroups.filter(f); return { n: l.length, qty: sumOf(l.map((g) => g.qty)), value: sumOf(l.map((g) => g.value)) }; };
-    const etaG = (g: (typeof poGroups)[number]) => track.get(g.po)?.eta || g.poDate;
     const in30 = (d: string | null) => { if (!d) return false; const x = (new Date(`${d}T00:00:00Z`).getTime() - Date.now()) / 864e5; return x >= 0 && x <= 30; };
     const grp = new Map<string, { qty: number; value: number; pos: Set<string> }>();
     for (const r of list) { const k = res.resolve(r.partNumber, r.vendorPartNumber, r.description)?.partGroup || V("Chưa có Master", "Not in Part Master"); const e = grp.get(k) || { qty: 0, value: 0, pos: new Set<string>() }; e.qty += r.remainingQuantity; e.value += r.remainingValue; e.pos.add(r.poNumber); grp.set(k, e); }
-    const months = new Map<string, { value: number; sea: number; prod: number; none: number }>();
-    for (const g of poGroups) { const k = etaG(g)?.slice(0, 7) || V("Chưa có ngày", "No date"); const e = months.get(k) || { value: 0, sea: 0, prod: 0, none: 0 }; e.value += g.value; const st = track.get(g.po)?.status; if (st === "at_sea") e.sea++; else if (st === "production") e.prod++; else e.none++; months.set(k, e); }
+    // U234: value by line ETA (same as the Ongoing strip and MRP); statuses = distinct POs with lines in that month
+    const months = new Map<string, { value: number; sea: Set<string>; prod: Set<string>; none: Set<string> }>();
+    for (const r of list) { const k = etaOf(r)?.slice(0, 7) || V("Chưa có ngày", "No date"); const e = months.get(k) || { value: 0, sea: new Set<string>(), prod: new Set<string>(), none: new Set<string>() }; e.value += r.remainingValue; const st = track.get(r.poNumber)?.status; (st === "at_sea" ? e.sea : st === "production" ? e.prod : e.none).add(r.poNumber); months.set(k, e); }
+    const byLines = (l: PoRow[]) => ({ n: new Set(l.map((r) => r.poNumber)).size, qty: sumOf(l.map((r) => r.remainingQuantity)), value: sumOf(l.map((r) => r.remainingValue)) });
     return {
       all: by(() => true), sea: by((g) => track.get(g.po)?.status === "at_sea"), prod: by((g) => track.get(g.po)?.status === "production"), none: by((g) => !track.get(g.po)?.status),
-      late: by((g) => { const d = etaG(g); return !!d && d < today; }), soon: by((g) => in30(etaG(g))), confirmed: poGroups.filter((g) => track.get(g.po)?.eta).length,
+      late: byLines(list.filter((r) => { const d = etaOf(r); return !!d && d < today; })), soon: byLines(list.filter((r) => in30(etaOf(r) || null))), confirmed: poGroups.filter((g) => track.get(g.po)?.eta).length,
       groups: [...grp].sort((a, b) => b[1].value - a[1].value), months: [...months].sort((a, b) => a[0].localeCompare(b[0])),
     };
   }, [havas, poGroups, track, list, res, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = (po: string) => setOpenPo((s) => { const n = new Set(s); if (n.has(po)) n.delete(po); else n.add(po); return n; });
   return (
     <>
-      <div className={`po-filter-bar${havas ? "" : " ong-filter"}`}>
+      <div className="po-filter-bar ong-filter">
         <label><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm PO, vật tư, NCC…" /></label>
         <select value={status} onChange={(e) => setStatus(e.target.value)}><option value="all">Tất cả trạng thái ongoing</option>{[10, 20, 40].map((s) => <option key={s} value={s}>{s} · {statusName(s)}</option>)}</select>
         {havas ? null : <select value={vendor} onChange={(e) => setVendor(e.target.value)}><option value="all">Tất cả nhà cung cấp</option>{vendors.map((v) => <option key={v}>{v}</option>)}</select>}
@@ -95,24 +95,24 @@ export default function Ongoing({ rows, parts, canEdit = false, mode = "all" }: 
       </div>
       {hv ? (
         <>
-          <div className="po-kpi-grid hv-kpi-grid">
-            <Kpi icon={Truck} label={V("PO Havas đang mở", "Open Havas POs")} value={hv.all.n.toLocaleString()} note={V(`${list.length} dòng · ${num2.format(hv.all.qty)} đơn vị`, `${list.length} lines · ${num2.format(hv.all.qty)} units`)} tone="blue" />
-            <Kpi icon={DollarSign} label={V("Giá trị còn lại", "Remaining value")} value={moneyK(hv.all.value)} note={V("SL còn lại × đơn giá PO", "Remaining qty × PO price")} />
-            <Kpi icon={Anchor} label={V("Đang trên biển", "At sea")} value={hv.sea.n.toLocaleString()} note={V(`PO · ${num2.format(hv.sea.qty)} đơn vị · ${moneyK(hv.sea.value)}`, `POs · ${num2.format(hv.sea.qty)} units · ${moneyK(hv.sea.value)}`)} tone="blue" />
-            <Kpi icon={Factory} label={V("Đang sản xuất", "In production")} value={hv.prod.n.toLocaleString()} note={V(`PO · ${num2.format(hv.prod.qty)} đơn vị · ${moneyK(hv.prod.value)}`, `POs · ${num2.format(hv.prod.qty)} units · ${moneyK(hv.prod.value)}`)} tone="amber" />
-            <Kpi icon={CircleHelp} label={V("Chưa cập nhật trạng thái", "Status not set")} value={hv.none.n.toLocaleString()} note={V(`PO · ${moneyK(hv.none.value)}`, `POs · ${moneyK(hv.none.value)}`)} tone={hv.none.n ? "amber" : ""} />
-            <Kpi icon={TriangleAlert} label={V("Quá ETA", "Past ETA")} value={hv.late.n.toLocaleString()} note={V(`PO · ${moneyK(hv.late.value)}`, `POs · ${moneyK(hv.late.value)}`)} tone={hv.late.n ? "danger" : ""} />
-            <Kpi icon={CalendarClock} label={V("Về trong 30 ngày", "Arriving in 30 days")} value={hv.soon.n.toLocaleString()} note={V(`PO · ${moneyK(hv.soon.value)}`, `POs · ${moneyK(hv.soon.value)}`)} />
-            <Kpi icon={CalendarCheck} label={V("ETA đã xác nhận", "ETA confirmed")} value={`${hv.confirmed}/${hv.all.n}`} note={V("PO còn lại dùng ngày theo PO", "other POs use the PO date")} tone={hv.confirmed < hv.all.n ? "amber" : ""} />
+          <div className="ong-stats">
+            <div className="ong-stat blue"><Truck /><span>{V("PO Havas đang mở", "Open Havas POs")}</span><strong>{hv.all.n.toLocaleString()}</strong><small>{list.length} {linesWord()} · {num2.format(hv.all.qty)} {V("đơn vị", "units")}</small></div>
+            <div className="ong-stat"><DollarSign /><span>{V("Giá trị còn lại", "Remaining value")}</span><strong>{moneyK(hv.all.value)}</strong><small>{V("SL còn lại × đơn giá", "Qty × PO price")}</small></div>
+            <div className="ong-stat blue"><Anchor /><span>{V("Đang trên biển", "At sea")}</span><strong>{hv.sea.n}</strong><small>PO · {moneyK(hv.sea.value)}</small></div>
+            <div className="ong-stat amber"><Factory /><span>{V("Đang sản xuất", "In production")}</span><strong>{hv.prod.n}</strong><small>PO · {moneyK(hv.prod.value)}</small></div>
+            <div className={`ong-stat ${hv.none.n ? "amber" : ""}`}><CircleHelp /><span>{V("Chưa cập nhật trạng thái", "Status not set")}</span><strong>{hv.none.n}</strong><small>PO · {moneyK(hv.none.value)}</small></div>
+            <div className={`ong-stat ${hv.late.n ? "danger" : ""}`}><TriangleAlert /><span>{V("PO có dòng quá ETA", "POs with lines past ETA")}</span><strong>{hv.late.n}</strong><small>{V("giá trị quá", "late value")} {moneyK(hv.late.value)}</small></div>
+            <div className="ong-stat"><CalendarClock /><span>{V("PO có dòng về trong 30 ngày", "POs arriving in 30 days")}</span><strong>{hv.soon.n}</strong><small>{moneyK(hv.soon.value)}</small></div>
+            <div className={`ong-stat ${hv.confirmed < hv.all.n ? "amber" : ""}`}><CalendarCheck /><span>{V("ETA đã xác nhận", "ETA confirmed")}</span><strong>{hv.confirmed}/{hv.all.n}</strong><small>{V("còn lại theo ngày PO", "others use PO date")}</small></div>
           </div>
-          <section className="po-month-strip hv-strip">
-            <header><div><span>{V("LỊCH HÀNG VỀ", "ARRIVALS")}</span><h3>{V("Giá trị PO Havas theo tháng ETA", "Havas PO value by ETA month")}</h3></div></header>
-            <div>{hv.months.map(([m, x]) => <article key={m} className={m < today.slice(0, 7) ? "late" : ""}><span>{m}</span><strong>{moneyK(x.value)}</strong><small>{V(`${x.sea} trên biển · ${x.prod} đang sản xuất${x.none ? ` · ${x.none} chưa rõ` : ""}`, `${x.sea} at sea · ${x.prod} in production${x.none ? ` · ${x.none} not set` : ""}`)}</small></article>)}</div>
-          </section>
-          <section className="po-month-strip hv-strip">
-            <header><div><span>{V("THEO NHÓM HÀNG", "BY ITEM GROUP")}</span><h3>{V("Hàng Havas đang về theo nhóm", "Havas goods on order by group")}</h3></div></header>
-            <div>{hv.groups.map(([k, x]) => <article key={k}><span>{k}</span><strong>{moneyK(x.value)}</strong><small>{V(`${num2.format(x.qty)} đơn vị · ${x.pos.size} PO`, `${num2.format(x.qty)} units · ${x.pos.size} POs`)}</small></article>)}</div>
-          </section>
+          <div className="ong-months" aria-label={V("Giá trị PO Havas theo tháng ETA", "Havas PO value by ETA month")}>
+            <span className="ong-months-t">{V("Về theo ETA", "By ETA")}</span>
+            {hv.months.map(([m, x]) => <span key={m} className={`ong-m${m < today.slice(0, 7) ? " late" : ""}`} title={V(`${x.sea.size} PO trên biển · ${x.prod.size} PO đang sản xuất · ${x.none.size} PO chưa rõ`, `${x.sea.size} at sea · ${x.prod.size} in production · ${x.none.size} not set`)}><em>{m}</em>{moneyK(x.value)}<i>{V(`${x.sea.size} trên biển · ${x.prod.size} sản xuất${x.none.size ? ` · ${x.none.size} chưa rõ` : ""}`, `${x.sea.size} at sea · ${x.prod.size} production${x.none.size ? ` · ${x.none.size} not set` : ""}`)}</i></span>)}
+          </div>
+          <div className="ong-months" aria-label={V("Theo nhóm hàng", "By item group")}>
+            <span className="ong-months-t">{V("Theo nhóm hàng", "By item group")}</span>
+            {hv.groups.map(([k, x]) => <span key={k} className="ong-m" title={V(`${num2.format(x.qty)} đơn vị · ${x.pos.size} PO`, `${num2.format(x.qty)} units · ${x.pos.size} POs`)}><em>{k}</em>{moneyK(x.value)}</span>)}
+          </div>
         </>
       ) : (
         <>

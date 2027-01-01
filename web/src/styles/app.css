@@ -12320,3 +12320,12 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 @media (max-width: 1100px) { .ong-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .ong-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ong-topbar .ong-tabs { margin-left: 0 !important; } }
 .purchase-order-workspace:has(> .ong-topbar) { gap: 8px; }
+/* U237: Ongoing / Havas PO filters never overlap; stat labels may wrap */
+.purchase-order-workspace .po-filter-bar.ong-filter, .hv-po .po-filter-bar { display: flex; flex-wrap: wrap; }
+.purchase-order-workspace .po-filter-bar.ong-filter > label, .hv-po .po-filter-bar > label { flex: 1 1 240px; min-width: 0; }
+.purchase-order-workspace .po-filter-bar.ong-filter > select, .hv-po .po-filter-bar > select { flex: 0 1 220px; min-width: 150px !important; }
+.ong-stat span, .ong-stat small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
+.hv-po .ong-stats { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .hv-po .ong-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .hv-po .ong-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ong-m i { font-style: normal; font-weight: 400; color: #627d98; font-size: 10px; }
