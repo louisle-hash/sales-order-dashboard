@@ -1344,6 +1344,34 @@ Script: `hv101.js` (tham số `vi`, `w1280`, `en`, `m`, `bad`).
 - Chưa thấy chạy thật: lần bấm Chạy MRP kế tiếp phải chuyển lần chạy treo lúc 09:31 UTC sang "failed". Sẽ xem khi có lần chạy mới.
 - Còn mở: U246 (P1, chờ xác nhận vỏ áo) và U49 (giới hạn đã biết).
 
+## Lần 104 (2027-01-01, rà soát toàn diện trải nghiệm + dữ liệu, web c0f739e)
+
+24 màn hình ở 1440, 1280 và 390 px trên dữ liệu giả; tải lỗi, tải chậm, lưu; dữ liệu thật chỉ đọc.
+
+| ID | Mức | Phát hiện | Trạng thái | Người sửa |
+|---|---|---|---|---|
+| U247 | P1 | MRP cộng trừ số lượng khác đơn vị tính: `uom_conversions` trống và không hàm nào đọc. BOM ghi yd còn tồn ghi m (FOA000003/4, MTR000171/177/182), BOM ghi m còn tồn ghi yd (MTR000633); PO ghi yd còn tồn ghi m (MTR000171/182), PO ghi kg còn tồn ghi lbs (MTR000517, NLH023/032/035). Sai khoảng 9% với m/yd và 2,2 lần với kg/lbs. Cặp roll/unit là 1:1 nên đúng. | Mở | DB (Agent 2), engine |
+| U248 | P1 | Cài đặt Forecast: khi cấu hình chưa tải xong hoặc tải lỗi, màn hình hiện hệ số mặc định mà nút Lưu vẫn bấm được; lưu là ghi đè hệ số thật và xoá ánh xạ. | Mở | UI |
+| U249 | P1 | Tải bán hàng lỗi thì Tổng quan điều hành báo "đang chuyển sang bản mới"; các màn khác báo lỗi tiếng Anh thô, không có nút thử lại. | Mở | UI |
+| U250 | P1 | Hai kiểu viết số lẫn nhau (1.480 và 1,288), có màn lẫn cả hai. Chọn một kiểu 1,234.5 như Fishbowl và Excel. | Mở | UI |
+| U251 | P1 | Menu cao 1.004 px trong khung 590 px (màn 900 px) hoặc 410 px (màn 720 px): các mục sau MRP bị khuất, mục đang mở không tự cuộn vào. | Mở | UI |
+| U252 | P1 | Khối bộ lọc màn bán hàng chiếm khoảng 465/900 px trên máy tính và 740/844 px trên điện thoại. | Mở | UI |
+| U253 | P2 | Tab Chính sách và Nạp dữ liệu của MRP: đầu trang lớn, bảng bắt đầu ở 658 px. | Mở | UI |
+| U254 | P2 | Ô chọn ngày hiện mm/dd/yyyy theo trình duyệt cạnh chữ dd/mm/yyyy (ETA, ngày chạy MRP). | Mở | UI |
+| U255 | P2 | Nút "Hỏi AI" nổi che cột cuối, dòng cuối và thông báo. | Mở | UI |
+| U256 | P2 | Thanh công cụ Purchase Order chật ở 1440 px (tiêu đề, NCC, ô tìm bị cắt); ô tìm của MRP cũng cắt chữ gợi ý. | Mở | UI |
+| U257 | P2 | Nội dung bị cắt: cột trạng thái BOM, cột thao tác Quản trị tài khoản ở 1440 px, KPI ở 1280 px, mô tả đầu trang không có tooltip. | Mở | UI |
+| U258 | P2 | Câu chữ gọi riêng một người ("do anh khai báo", "số anh đã sửa", "hệ số anh cài"), kể cả trong Excel. | Mở | UI |
+| U259 | P2 | Thông báo trống sai: BTP không có bộ nào lại báo "Không có NVL khớp bộ lọc"; Tổng quan Havas trống không có câu nào. | Mở | UI |
+| U260 | P2 | Chữ dưới 10 px: trục biểu đồ Quản lý NCC 8,2 px, nhãn bản đồ 9,4 px trên điện thoại; tab Quản trị dữ liệu rớt dòng 4+1. | Mở | UI |
+| U261 | P2 | "Bán hàng đến" lấy ngày nhập file vì `dashboard_imports.data_through_date` để trống trên production, nên ghi muộn hơn ngày bán cuối; cần lưu ngày bán cuối khi nhập và điền cho bản hiện tại. | Mở | UI + DB |
+| U262 | P1 | Bản cũ đã khai tử vẫn bán song song với bản 2.0 (MIDNIGHT, PRESIDENTIAL); nhu cầu này không nằm trong forecast nào. Ánh xạ thay thế hiện tại thay lịch sử chứ không cộng. | Mở | chờ người dùng quyết định |
+| U263 | P1 | Toàn bộ 35 PO đang mở (265 dòng) đã quá ETA; MRP tính tất cả về ngay tháng này. | Mở | dữ liệu, chờ người dùng |
+
+Dữ liệu còn thiếu, đếm trên production: 12 mã có bán chưa có trong Part Master; 38 mã forecast không có ngành và collection; 60 cảnh báo thiếu NCC; 48 cảnh báo thiếu BOM; bán hàng tháng 12/2026 chưa đủ tháng.
+
+Đạt: không tràn ngang ở cả ba bề rộng; không có tồn âm, số bán âm hay ngày bán tương lai; NCC nào cũng có lead time. Chưa làm: vai trò chỉ xem, tiếng Anh, bản in.
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
