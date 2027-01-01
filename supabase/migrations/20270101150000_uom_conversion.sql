@@ -11,7 +11,7 @@
 -- QA U261: dashboard_imports.data_through_date = last fulfilled day of the import, set when it completes.
 insert into public.uom_conversions (item_id, from_uom, to_uom, factor) values
   (null, 'yd', 'm', 0.9144), (null, 'in', 'm', 0.0254), (null, 'ft', 'm', 0.3048),
-  (null, 'kg', 'lbs', 2.20462262185), (null, 'unit', 'roll', 1)
+  (null, 'kg', 'lbs', 2.20462262185), (null, 'unit', 'roll', 1), (null, 'ea', 'unit', 1)
 on conflict (item_id, from_uom, to_uom) do nothing;
 
 create or replace function app_private.uom_factor(p_item uuid, p_from text, p_to text)
