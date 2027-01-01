@@ -83,7 +83,9 @@ export interface PreparedHistory {
   unmatchedProducts: { product: string; qty: number }[];
 }
 
-export interface HistoryMapping { targetProduct: string; sourceProduct: string }
+/** mode "replace" (default): the target uses the source's history. "add" (QA U262): the source's forecast is
+ *  added on top of the target's own, times share (0..1, default 1). */
+export interface HistoryMapping { targetProduct: string; sourceProduct: string; mode?: "replace" | "add"; share?: number }
 
 /** Mattress size from a part number/description (legacy zd, same as the screen). */
 /** Size and its sort rank. Shared with the web (supplyCommon.sizeOf). */
@@ -149,7 +151,8 @@ export function prepareSalesHistory(sales: SalesPayload[], parts: PartMasterRow[
 
   // Every part goes in (non-forecast parts with forecastEnabled false) so a new model can borrow the
   // history of any source model, as the Forecast screen does.
-  const maps = new Map((historyMappings ?? []).map((m) => [foldModel(m.targetProduct), m.sourceProduct]));
+  const maps = new Map((historyMappings ?? []).filter((m) => m.mode !== "add").map((m) => [foldModel(m.targetProduct), m.sourceProduct]));
+  const adds = new Map((historyMappings ?? []).filter((m) => m.mode === "add").map((m) => [foldModel(m.targetProduct), m]));
   const items: ForecastItem[] = parts.map((p) => {
     const modelKey = p.product_model_name || modelFromName(p.part_number) || modelFromName(p.description) || p.consolidated_product_name || p.part_number;
     const eligible = p.is_active !== false && p.forecast_enabled === true && (p.lifecycle_status ?? "").toLowerCase() !== "death";
@@ -157,6 +160,7 @@ export function prepareSalesHistory(sales: SalesPayload[], parts: PartMasterRow[
       itemCode: p.part_number,
       modelKey,
       historyModelKey: eligible ? maps.get(foldModel(modelKey)) ?? null : null,
+      ...(eligible && adds.has(foldModel(modelKey)) ? { addModelKey: adds.get(foldModel(modelKey))!.sourceProduct, addShare: adds.get(foldModel(modelKey))!.share ?? 1 } : {}),
       forecastEnabled: eligible,
       sizeRank: sizeOf(`${p.part_number} ${p.description ?? ""}`).rank,
     };

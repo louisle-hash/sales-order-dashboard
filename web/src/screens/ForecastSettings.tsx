@@ -85,13 +85,18 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
   const [draft, setDraft] = useState<Settings>(settings);
   const [parts, setParts] = useState<PartRow[]>([]);
   const [loadError, setLoadError] = useState("");
+  // U248: nothing can be edited or saved until the saved settings have loaded, so the built-in defaults never overwrite them
+  const [loaded, setLoaded] = useState(false), [loadTry, setLoadTry] = useState(0);
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
   useEffect(() => {
+    let on = true;
+    setLoaded(false); setLoadError("");
     rest<{ forecast_settings: any; updated_at: string }[]>("dashboard_shared_config?select=forecast_settings,updated_at&id=eq.product-classification&limit=1")
-      .then((r) => { const s = normalise(r[0]?.forecast_settings); setSettings({ ...s, updatedAt: r[0]?.updated_at || s.updatedAt }); })
-      .catch((e) => setLoadError(e instanceof Error ? e.message : "Không thể tải cài đặt Forecast."));
-    loadPartMaster().then((r) => setParts(r.rows)).catch(() => setParts([]));
-  }, []);
+      .then((r) => { if (!on) return; const s = normalise(r[0]?.forecast_settings); setSettings({ ...s, updatedAt: r[0]?.updated_at || s.updatedAt }); setLoaded(true); })
+      .catch(() => on && setLoadError(V("Chưa tải được hệ số mùa vụ đã lưu, nên chưa thể sửa hay lưu (để tránh ghi đè số đang dùng). Hãy bấm Thử lại.", "The saved seasonal factors could not be loaded, so editing and saving are locked (to avoid overwriting them). Press Try again.")));
+    return () => { on = false; };
+  }, [loadTry]);
+  useEffect(() => { loadPartMaster().then((r) => setParts(r.rows)).catch(() => setParts([])); }, []);
   useEffect(() => setDraft({ ...settings, monthlyFactors: [...settings.monthlyFactors], historyMappings: settings.historyMappings.map((m) => ({ ...m })) }), [settings]);
   // U55: the factor cells keep the text being typed (type=text, "," or "." accepted); checked on blur and on save, never silently changed
   const [ftext, setFtext] = useState<string[]>(() => DEFAULT.map(String));
@@ -145,7 +150,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
     } finally { setBusy(false); }
   };
   const r2 = (v: number | null) => (v == null ? "—" : f2.format(v));
-  const lock = !canEdit || busy;
+  const lock = !canEdit || busy || !loaded;
   const err = loadError;
 
   return (
@@ -176,10 +181,10 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
             <tbody>
               <tr className="seasonality-input-row">
                 <th><SlidersHorizontal /><span>{V("Hệ số so với tháng trước (Sales cung cấp)", "Growth vs previous month (from Sales)")}</span><small>{idx ? V(`Tích 12 hệ số: ${f2.format(idx.product)}`, `Product of the 12 factors: ${f2.format(idx.product)}`) : ""}</small></th>
-                {ftext.map((v, i) => { const bad = badFactors.includes(i); return <td key={i}><input aria-label={`${monShort(i + 1)} factor`} type="text" inputMode="decimal" value={v} aria-invalid={bad} style={bad ? { borderColor: "#c0392b", color: "#c0392b", background: "#fdecea" } : undefined} title={bad ? V("Nhập số từ 0 đến 5", "Enter a number from 0 to 5") : V("Hệ số so với tháng trước, từ 0 đến 5; để trống hoặc 0 sẽ tính là 1", "Factor vs previous month, 0 to 5; blank or 0 counts as 1")} disabled={!canEdit} onChange={(e) => setFactor(i, e.target.value)} onBlur={() => blurFactor(i)} /></td>; })}
+                {ftext.map((v, i) => { const bad = badFactors.includes(i); return <td key={i}><input aria-label={`${monShort(i + 1)} factor`} type="text" inputMode="decimal" value={v} aria-invalid={bad} style={bad ? { borderColor: "#c0392b", color: "#c0392b", background: "#fdecea" } : undefined} title={bad ? V("Nhập số từ 0 đến 5", "Enter a number from 0 to 5") : V("Hệ số so với tháng trước, từ 0 đến 5; để trống hoặc 0 sẽ tính là 1", "Factor vs previous month, 0 to 5; blank or 0 counts as 1")} disabled={lock} onChange={(e) => setFactor(i, e.target.value)} onBlur={() => blurFactor(i)} /></td>; })}
               </tr>
               <tr>
-                <th><span>{V("Hệ số nhân dồn đang dùng", "Chained factor used")}</span><small>{idx ? V(`Áp đúng hệ số anh cài, nhân dồn từ tháng nền T${Number(idx.cutoff.slice(5, 7))}/${idx.cutoff.slice(0, 4)} (= 1), không chia phần lệch`, `Your factors as typed, chained from the base month ${idx.cutoff} (= 1), no gap closing`) : ""}</small></th>
+                <th><span>{V("Hệ số nhân dồn đang dùng", "Chained factor used")}</span><small>{idx ? V(`Áp đúng hệ số đã cài, nhân dồn từ tháng nền T${Number(idx.cutoff.slice(5, 7))}/${idx.cutoff.slice(0, 4)} (= 1), không chia phần lệch`, `Your factors as typed, chained from the base month ${idx.cutoff} (= 1), no gap closing`) : ""}</small></th>
                 {Array.from({ length: 12 }, (_, i) => { const m = idx ? Object.keys(idx.chain).find((k) => k > idx.cutoff && Number(k.slice(5, 7)) === i + 1) : undefined; return <td key={i} title={m ? m : undefined}><strong>{r2(m ? idx!.chain[m] : null)}</strong></td>; })}
               </tr>
               <tr>
@@ -203,7 +208,8 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
         <p className="seasonality-note">{isEn()
           ? `Orange: that year differs from the index computed from sales by 0.2 or more.${ref.partialMonth ? ` * ${monShort(ref.partialMonth)} ${ref.currentYear} is still running (data to ${ref.lastDate}) and is not used.` : ""} Hover a cell for the actual quantity.`
           : `Ô màu cam: năm đó lệch từ 0,2 trở lên so với chỉ số tự tính từ số bán.${ref.partialMonth ? ` * T${ref.partialMonth}/${ref.currentYear} chưa hết tháng (dữ liệu đến ${ref.lastDate}) nên chưa tính.` : ""} Rê chuột vào ô để xem số lượng thực tế.`}</p>
-        {(msg || err) && <div className={`seasonality-message${err ? " error" : ""}`}>{err ? <RefreshCw /> : <CircleCheck />}{err || msg}</div>}
+        {(msg || err) && <div className={`seasonality-message${err ? " error" : ""}`} role={err ? "alert" : undefined}>{err ? <RefreshCw /> : <CircleCheck />}{err || msg}{err ? <button type="button" className="fs-retry" onClick={() => setLoadTry((n) => n + 1)}>{V("Thử lại", "Try again")}</button> : null}</div>}
+        {!loaded && !err ? <p className="seasonality-readonly">{V("Đang tải hệ số đã lưu…", "Loading the saved factors…")}</p> : null}
         {!canEdit && <p className="seasonality-readonly">Bạn đang có quyền xem. Admin, Supply Admin hoặc Planner mới được thay đổi cấu hình.</p>}
       </section>
 
@@ -243,7 +249,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
                   <span>SẢN PHẨM MỚI / SẢN PHẨM NHẬN FORECAST</span>
                   <div className="forecast-history-combobox">
                     <Search aria-hidden="true" />
-                    <input type="search" list={`forecast-target-products-${i}`} value={m.targetProduct} placeholder="Gõ để tìm sản phẩm mới…" disabled={!canEdit} onChange={(e) => setMap(i, { targetProduct: e.target.value })} />
+                    <input type="search" list={`forecast-target-products-${i}`} value={m.targetProduct} placeholder="Gõ để tìm sản phẩm mới…" disabled={lock} onChange={(e) => setMap(i, { targetProduct: e.target.value })} />
                     <datalist id={`forecast-target-products-${i}`}>{targets.filter((p) => p.name === m.targetProduct || !usedTargets.has(p.name)).map((p) => <option key={p.name} value={p.name} label={p.collection} />)}</datalist>
                   </div>
                 </label>
@@ -252,11 +258,11 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
                   <span>SẢN PHẨM CUNG CẤP LỊCH SỬ SALE</span>
                   <div className="forecast-history-combobox">
                     <Search aria-hidden="true" />
-                    <input type="search" list={`forecast-source-products-${i}`} value={m.sourceProduct} placeholder="Gõ để tìm sản phẩm lịch sử…" disabled={!canEdit} onChange={(e) => setMap(i, { sourceProduct: e.target.value })} />
+                    <input type="search" list={`forecast-source-products-${i}`} value={m.sourceProduct} placeholder="Gõ để tìm sản phẩm lịch sử…" disabled={lock} onChange={(e) => setMap(i, { sourceProduct: e.target.value })} />
                     <datalist id={`forecast-source-products-${i}`}>{products.filter((p) => p.name !== m.targetProduct).map((p) => <option key={p.name} value={p.name} label={p.collection} />)}</datalist>
                   </div>
                 </label>
-                <button type="button" className="forecast-history-delete" aria-label="Xoá ánh xạ" title="Xoá ánh xạ" disabled={!canEdit} onClick={() => { setDraft((d) => ({ ...d, historyMappings: d.historyMappings.filter((_, k) => k !== i) })); setMsg(""); }}><Trash2 /></button>
+                <button type="button" className="forecast-history-delete" aria-label="Xoá ánh xạ" title="Xoá ánh xạ" disabled={lock} onClick={() => { setDraft((d) => ({ ...d, historyMappings: d.historyMappings.filter((_, k) => k !== i) })); setMsg(""); }}><Trash2 /></button>
               </div>
             ))}
           </div>
@@ -269,7 +275,7 @@ export default function ForecastSettings({ canEdit, salesRows }: { canEdit: bool
       <section className="forecast-formula-card">
         <header><Calculator /><div><span>CÁCH TÍNH DỄ HIỂU</span><h3>Từ Product Model xuống từng Part/size</h3></div></header>
         <div className="forecast-formula-flow">
-          <article><b>01</b><strong>{V("Hệ số mùa vụ", "Seasonal factors")}</strong><p>{V("Dùng đúng hệ số so với tháng trước anh cài: tháng nền = 1, mỗi tháng sau = tháng trước × hệ số của tháng đó (nhân dồn, không chia phần lệch 12 tháng).", "Your growth-vs-previous-month factors as typed: base month = 1, each later month = previous × that month's factor (chained, no 12-month gap closing).")}</p></article>
+          <article><b>01</b><strong>{V("Hệ số mùa vụ", "Seasonal factors")}</strong><p>{V("Dùng đúng hệ số so với tháng trước đã cài: tháng nền = 1, mỗi tháng sau = tháng trước × hệ số của tháng đó (nhân dồn, không chia phần lệch 12 tháng).", "Your growth-vs-previous-month factors as typed: base month = 1, each later month = previous × that month's factor (chained, no 12-month gap closing).")}</p></article>
           <article><b>02</b><strong>{V("Mức nền Product Model", "Product Model level")}</strong><p>{V("Bình quân 3 tháng đủ gần nhất, mỗi tháng quy về tháng nền (÷ hệ số nhân dồn của nó) (chỉ tính từ tháng bắt đầu bán). Model bán lác đác dùng Croston/SBA. 3 tháng không bán thì mức nền = 0.", "Average of the last 3 complete months, each brought to the base month (÷ its chained factor) (counting from the first sale). Sporadic models use Croston/SBA. Nothing sold in 3 months gives level 0.")}</p></article>
           <article><b>03</b><strong>{V("Tỷ trọng Part/size", "Part/size mix")}</strong><p>{V("Số bán của Part trong 12 tháng gần nhất ÷ số bán của cả Product Model trong 12 tháng đó.", "Part sales over the last 12 months ÷ the whole Product Model's sales over those 12 months.")}</p></article>
           <article><b>04</b><strong>{V("Ra Forecast Part", "Part forecast")}</strong><p>{V("Mỗi tháng: mức nền × hệ số nhân dồn đến tháng đó × tỷ trọng, làm tròn lên số nguyên. Doanh thu dự kiến = Qty × giá bán bình quân gần nhất.", "Each month: level × the chained factor up to that month × mix, rounded up to a whole unit. Expected revenue = Qty × latest average selling price.")}</p></article>

@@ -4,7 +4,7 @@ import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis } from "rechar
 import { tooltipStyle } from "./ui";
 import { money2 } from "../lib/format";
 import { Funnel, RefreshCw, Search } from "lucide-react";
-import { isoDay } from "../lib/format";
+import { dmy, isoDay } from "../lib/format";
 import { applyFilters, distinct, rowDate, type Filters, type SalesRow } from "../lib/sales";
 
 const STATUS_VI: Record<string, string> = { Estimate: "Báo giá", Fulfilled: "Hoàn tất", "In Progress": "Đang xử lý", Issued: "Đã phát hành", Entered: "Đã nhập", Picked: "Đã lấy hàng", Ordered: "Đã đặt hàng", Shipped: "Đã giao" };
@@ -31,65 +31,72 @@ export default function FilterBar({ rows, f, set, reset, locked }: { rows: Sales
     { label: "Năm 2025", start: "2025-01-01", end: "2025-12-31" },
     { label: "Toàn kỳ", start: "", end: "" },
   ];
+  // U252: one compact row (period + main filters); the rest behind "Thêm bộ lọc"; on a phone everything folds, active filters stay visible as chips
+  const [more, setMore] = useState(false), [openM, setOpenM] = useState(false);
+  const label = (k: keyof Filters) => (k === "start" ? "Từ" : k === "end" ? "Đến" : k === "industry" ? "Ngành" : k === "search" ? "Tìm" : k === "includeFuture" ? "Gồm ngày tương lai" : FIELDS.find((x) => x[0] === k)?.[1] || k);
+  const chips = (Object.keys(f) as (keyof Filters)[]).filter((k) => f[k] && !(k === "salesperson" && locked));
+  const extraKeys: (keyof Filters)[] = ["industry", "state", "location", "status", "uom", "includeFuture"];
+  const extraN = extraKeys.filter((k) => f[k]).length;
+  const sel = (k: keyof Filters, lbl: string, col: keyof SalesRow) => {
+    const lock = k === "salesperson" && !!locked;
+    return (
+      <label key={k}>
+        {lbl}
+        <select value={lock ? locked : String(f[k])} disabled={lock} title={lock ? `Tài khoản chỉ được xem dữ liệu của ${locked}.` : undefined} onChange={(e) => set(k, e.target.value as never)}>
+          {lock ? <option value={locked}>{locked}</option> : <option value="">Tất cả</option>}
+          {!lock && options[col].map((v) => <option key={v} value={v}>{col === "orderStatus" ? STATUS_VI[v] || v : v}</option>)}
+        </select>
+      </label>
+    );
+  };
   return (
-    <section className="filters">
-      <div className="filter-head">
-        <div>
-          <Funnel />
-          <strong>Phạm vi phân tích</strong>
-          {active > 0 && <span>{active} đang lọc</span>}
-        </div>
-        <button onClick={reset}>
-          <RefreshCw />
-          Đặt lại
-        </button>
-      </div>
-      <div className="quick-periods" role="group" aria-label="Chọn kỳ nhanh">
-        <span>Chọn kỳ nhanh</span>
-        <div>
+    <section className={`filters fx${openM ? " m-open" : ""}`}>
+      <div className="fx-head">
+        <button type="button" className="fx-title" aria-expanded={openM} onClick={() => setOpenM((o) => !o)}><Funnel /><strong>Phạm vi phân tích</strong>{active > 0 && <span>{active} đang lọc</span>}</button>
+        <div className="quick-periods fx-quick" role="group" aria-label="Chọn kỳ nhanh">
           {quick.map((q) => { const on = f.start === q.start && f.end === q.end; return (
-            <button type="button" key={q.label} className={on ? "active" : ""} aria-pressed={on} onClick={() => { set("start", q.start); set("end", q.end); }}>
-              {q.label}
-            </button>
+            <button type="button" key={q.label} className={on ? "active" : ""} aria-pressed={on} onClick={() => { set("start", q.start); set("end", q.end); }}>{q.label}</button>
           ); })}
         </div>
+        <button type="button" className="fx-reset" onClick={reset}><RefreshCw />Đặt lại</button>
       </div>
-      <div className="filter-grid">
-        <label>Từ ngày<input type="date" value={f.start} onChange={(e) => set("start", e.target.value)} /></label>
-        <label>Đến ngày<input type="date" value={f.end} onChange={(e) => set("end", e.target.value)} /></label>
-        <label>
-          Ngành
-          <select value={f.industry} onChange={(e) => set("industry", e.target.value)}>
-            <option value="">Tất cả ngành</option>
-            <option value="Foam">Foam</option>
-            <option value="Mattress">Nệm</option>
-          </select>
-        </label>
-        {FIELDS.map(([k, label, col]) => {
-          const lock = k === "salesperson" && !!locked;
-          return (
-            <label key={k}>
-              {label}
-              <select value={lock ? locked : String(f[k])} disabled={lock} title={lock ? `Tài khoản chỉ được xem dữ liệu của ${locked}.` : undefined} onChange={(e) => set(k, e.target.value)}>
-                {lock ? <option value={locked}>{locked}</option> : <option value="">Tất cả</option>}
-                {!lock && options[col].map((v) => <option key={v} value={v}>{col === "orderStatus" ? STATUS_VI[v] || v : v}</option>)}
-              </select>
-            </label>
-          );
-        })}
+      <div className="fx-row filter-grid">
+        <label>Từ ngày{f.start ? <em className="date-lbl"> · {dmy(f.start)}</em> : null}<input type="date" value={f.start} onChange={(e) => set("start", e.target.value)} /></label>
+        <label>Đến ngày{f.end ? <em className="date-lbl"> · {dmy(f.end)}</em> : null}<input type="date" value={f.end} onChange={(e) => set("end", e.target.value)} /></label>
+        {sel("salesperson", "Nhân viên bán hàng", "salesPerson")}
+        {sel("customer", "Khách hàng", "customer")}
         <label className="search-label">
           Tìm kiếm
-          <div className="search-box">
-            <Search />
-            <input value={f.search} onChange={(e) => set("search", e.target.value)} placeholder="SO, khách hàng, SKU…" />
-          </div>
+          <div className="search-box"><Search /><input value={f.search} onChange={(e) => set("search", e.target.value)} placeholder="SO, khách hàng, SKU…" /></div>
         </label>
-        <label className="check">
-          <input type="checkbox" checked={f.includeFuture} onChange={(e) => set("includeFuture", e.target.checked)} />
-          <span title="Bao gồm dữ liệu thực tế có ngày tương lai">Gồm dữ liệu ngày tương lai</span>
-        </label>
+        <button type="button" className={`fx-more${more ? " on" : ""}`} aria-expanded={more} onClick={() => setMore((m) => !m)}>{more ? "Thu gọn" : "Thêm bộ lọc"}{extraN ? ` (${extraN})` : ""}</button>
       </div>
-      <Timeline rows={rows} f={f} set={set} />
+      {more ? (
+        <div className="fx-row fx-extra filter-grid">
+          <label>
+            Ngành
+            <select value={f.industry} onChange={(e) => set("industry", e.target.value)}>
+              <option value="">Tất cả ngành</option>
+              <option value="Foam">Foam</option>
+              <option value="Mattress">Nệm</option>
+            </select>
+          </label>
+          {sel("state", "Tiểu bang", "state")}
+          {sel("location", "Địa điểm", "location")}
+          {sel("status", "Trạng thái đơn", "orderStatus")}
+          {sel("uom", "ĐVT", "uom")}
+          <label className="check">
+            <input type="checkbox" checked={f.includeFuture} onChange={(e) => set("includeFuture", e.target.checked)} />
+            <span title="Bao gồm dữ liệu thực tế có ngày tương lai">Gồm dữ liệu ngày tương lai</span>
+          </label>
+        </div>
+      ) : null}
+      {chips.length ? (
+        <div className="fx-chips" aria-label="Bộ lọc đang áp dụng">
+          {chips.map((k) => <button type="button" key={k} onClick={() => set(k, (k === "includeFuture" ? false : "") as never)} title="Bỏ bộ lọc này">{label(k)}: <b>{k === "includeFuture" ? "có" : k === "status" ? STATUS_VI[String(f[k])] || String(f[k]) : String(f[k])}</b> ×</button>)}
+        </div>
+      ) : null}
+      {more ? <Timeline rows={rows} f={f} set={set} /> : null}
     </section>
   );
 }

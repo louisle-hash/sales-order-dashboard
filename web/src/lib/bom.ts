@@ -3,7 +3,6 @@ import { api, readSession, restAll } from "./supabase";
 import type { PartRow } from "./partMaster";
 import type { ForecastLine } from "./forecastPlan";
 import { normPn } from "./supplyCommon";
-import { loc } from "./i18n";
 
 export interface BomRow { sourceRow: number; bomNumber: string; bomDescription: string; revision: string; itemType: string; itemDescription: string; partNumber: string; quantity: number; uom: string; sortOrder: number }
 export interface BomDef { key: string; bomNumber: string; bomDescription: string; revision: string; output: BomRow; components: BomRow[] }
@@ -69,7 +68,7 @@ export function mergedComponents(d: BomDef) {
   return [...m.values()].sort((a, b) => a.sortOrder - b.sortOrder || a.partNumber.localeCompare(b.partNumber));
 }
 const nfs: Record<string, Intl.NumberFormat> = {};
-export const fmtUsage = (v: number) => (nfs[loc()] ||= new Intl.NumberFormat(loc(), { minimumFractionDigits: 0, maximumFractionDigits: 10, useGrouping: true })).format(v);
+export const fmtUsage = (v: number) => (nfs["en-US"] ||= new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 10, useGrouping: true })).format(v);
 
 /** The BOM used for MRP: the only one, or the chosen one (legacy q0e). */
 export function chosenBom(pn: string, defs: BomDef[], sel: Map<string, BomSelection>) {

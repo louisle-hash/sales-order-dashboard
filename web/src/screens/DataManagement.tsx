@@ -18,7 +18,7 @@ const SOURCES: { id: Kind; icon: typeof Boxes; name: string; desc: string; accep
   { id: "sales", icon: FileSpreadsheet, name: "Bán hàng", desc: "Nguồn Sales Order cho toàn bộ phân tích bán hàng, Forecast và Demand.", accept: ".csv,.xlsx,.xls", sample: "Sales Order Summary.csv", q: "dashboard_imports?select=id,file_name,row_count,imported_at" },
   { id: "bom", icon: Database, name: "Cấu trúc BOM", desc: "Chỉ lưu BOM Active, giữ đủ dòng vật tư lặp để tính Demand và MRP cấp 1.", accept: ".csv,.xlsx,.xls", sample: "BillOfMaterialsDetails.csv", q: "bom_imports?select=id,file_name,stored_row_count,bom_count,output_count,imported_at" },
 ];
-const n0 = (v: unknown) => (Number(v) || 0).toLocaleString();
+const n0 = (v: unknown) => (Number(v) || 0).toLocaleString("en-US");
 /** Legacy Xpe: the scope line of a source card. */
 function scope(id: Kind, s: Status | null) {
   if (!s) return "Chưa có snapshot trên Supabase";
@@ -53,7 +53,7 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
   const run = async (kind: Kind, f: File) => {
     let warn: string[] = [];
     setBusy(kind); setIsErr(false); setProgress(""); setMsg(`Đang kiểm tra ${f.name}…`);
-    const prog = (d: number, t: number) => setProgress(`${d.toLocaleString()} / ${t.toLocaleString()}`);
+    const prog = (d: number, t: number) => setProgress(`${d.toLocaleString("en-US")} / ${t.toLocaleString("en-US")}`);
     try {
       if (kind === "sales") {
         const rows = await parseSalesFile(f);
@@ -64,7 +64,7 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
       } else if (kind === "inventory") {
         setInvPending(null); /* U108: a new file always replaces the pending one */
         const inv = await parseInventoryFile(f);
-        if (inv.needsDate) { const h = inv.dateHint && inv.dateHint <= today() ? inv.dateHint : today(); setInvPending({ file: f, inv, date: h }); setMsg(isEn() ? `${f.name}: ${inv.countedItems.toLocaleString()} parts, ${inv.includedRowCount.toLocaleString()} rows in the 4 counted locations. The file has no date: pick the stock date, then press Save stock.` : `${f.name}: ${inv.countedItems.toLocaleString()} mã, ${inv.includedRowCount.toLocaleString()} dòng ở 4 kho được tính. File không có ngày, hãy chọn ngày tồn kho rồi bấm Ghi.`); return; }
+        if (inv.needsDate) { const h = inv.dateHint && inv.dateHint <= today() ? inv.dateHint : today(); setInvPending({ file: f, inv, date: h }); setMsg(isEn() ? `${f.name}: ${inv.countedItems.toLocaleString("en-US")} parts, ${inv.includedRowCount.toLocaleString("en-US")} rows in the 4 counted locations. The file has no date: pick the stock date, then press Save stock.` : `${f.name}: ${inv.countedItems.toLocaleString("en-US")} mã, ${inv.includedRowCount.toLocaleString("en-US")} dòng ở 4 kho được tính. File không có ngày, hãy chọn ngày tồn kho rồi bấm Ghi.`); return; }
         await uploadInventory(f.name, inv, prog);
       } else if (kind === "purchasing") {
         const pp = await parsePurchasingFile(f);
@@ -101,7 +101,7 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
     const { file, inv, date } = invPending;
     setBusy("inventory"); setIsErr(false); setProgress(""); setMsg(`Đang ghi tồn kho ngày ${date.split("-").reverse().join("/")}…`);
     try {
-      await uploadInventory(file.name, { ...inv, snapshotDate: date }, (d, t) => setProgress(`${d.toLocaleString()} / ${t.toLocaleString()}`));
+      await uploadInventory(file.name, { ...inv, snapshotDate: date }, (d, t) => setProgress(`${d.toLocaleString("en-US")} / ${t.toLocaleString("en-US")}`));
       setInvPending(null);
       window.dispatchEvent(new Event("planning-data-changed"));
       await load();
@@ -139,7 +139,7 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
               {s.id === "inventory" && invPending ? (
                 <div className="inv-date-pick">
                   <label><span>{isEn() ? "Stock date" : "Ngày tồn kho"}</span><input type="date" value={invPending.date} max={today()} onChange={(e) => setInvPending({ ...invPending, date: e.target.value })} /></label>
-                  <small>{invPending.file.name} · {invPending.inv.items.length.toLocaleString()} {isEn() ? "parts · value" : "mã · giá trị"} {invPending.inv.totalValue.toLocaleString(loc(), { maximumFractionDigits: 2 })}</small>
+                  <small>{invPending.file.name} · {invPending.inv.items.length.toLocaleString("en-US")} {isEn() ? "parts · value" : "mã · giá trị"} {invPending.inv.totalValue.toLocaleString(loc(), { maximumFractionDigits: 2 })}</small>
                   <div><button type="button" className="secondary" disabled={!!busy} onClick={() => { setInvPending(null); setMsg(""); }}>{isEn() ? "Cancel" : "Hủy"}</button><button type="button" disabled={!!busy || !/^\d{4}-\d{2}-\d{2}$/.test(invPending.date) || invPending.date > today()} onClick={() => void saveInv()}>{isEn() ? "Save stock" : "Ghi tồn kho"}</button></div>
                 </div>
               ) : null}

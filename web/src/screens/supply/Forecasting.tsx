@@ -54,7 +54,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
   }, [lines]);
   const years = [...new Set(plan.targetMonths.map((m) => m.slice(0, 4)))]; // U33: 2026, 2027 (+2028 once the horizon reaches it)
   const ym = (y: string) => plan.targetMonths.filter((m) => m.startsWith(y));
-  const factorOf = (m: string) => { const f = Number(settings.monthlyFactors[Number(m.slice(5, 7)) - 1]) || 1; /* Louis 2026-12-31: his configured factor, as typed */ return (Number.isFinite(f) ? f : 1).toLocaleString(en ? "en-US" : "vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  const factorOf = (m: string) => { const f = Number(settings.monthlyFactors[Number(m.slice(5, 7)) - 1]) || 1; /* Louis 2026-12-31: his configured factor, as typed */ return (Number.isFinite(f) ? f : 1).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   // Louis 2026-12-27 (Excel rule): the running month is forecast too (actual to date is in the Part analysis)
   const headClass = (m: string) => (m <= plan.cutoffMonth ? "actual-head" : "forecast-head");
 
@@ -292,8 +292,8 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
               <thead><tr><th>Part Number</th><th>{en ? "Description" : "Mô tả"}</th><th>Product Model</th><th>{en ? "Status" : "Trạng thái"}</th>{plan.missedMonths.map((m) => <th key={m} className="num">{mlab(m)}</th>)}<th className="num">{en ? "Total 3M" : "Tổng 3T"}</th><th>{en ? "Last sale" : "Bán gần nhất"}</th>{partsImport ? <th>{en ? "Lifecycle · Forecast" : "Vòng đời · Forecast"}</th> : null}</tr></thead>
               <tbody>{plan.missed.map((m) => <tr key={m.key}>
                 <td><b>{m.partNumber}</b></td><td className="missed-desc" title={m.description}>{m.description}</td><td>{m.modelName}</td><td className="missed-status">{missedStatus(m)}</td>
-                {m.qty.map((v, i) => <td key={i} className="num">{v ? v.toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>)}
-                <td className="num"><b>{m.qty.reduce((s, v) => s + v, 0).toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 })}</b></td><td>{fmtDay(m.lastSale)}</td>
+                {m.qty.map((v, i) => <td key={i} className="num">{v ? v.toLocaleString("en-US", { maximumFractionDigits: 1 }) : "—"}</td>)}
+                <td className="num"><b>{m.qty.reduce((s, v) => s + v, 0).toLocaleString("en-US", { maximumFractionDigits: 1 })}</b></td><td>{fmtDay(m.lastSale)}</td>
                 {partsImport && m.notInPartMaster ? <td>—</td> : null}
                 {partsImport && !m.notInPartMaster ? <td className="missed-actions"><select className="forecast-cat-select" value={m.lifecycleStatus || ""} disabled={saving === m.key} aria-label={`${en ? "Lifecycle" : "Vòng đời"} ${m.partNumber}`} onChange={(e) => { if (e.target.value === "death") retirePart(m); else void setMissed(m.key, m.partNumber, { lifecycleStatus: e.target.value }); }}>
                   <option value="">{en ? "Not set" : "Chưa chọn"}</option>{Object.entries(LIFECYCLE_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
@@ -317,7 +317,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
                   {colName === NEVER ? <><b>{en ? "Never sold" : "Chưa từng bán"}</b> · {en ? `${rs.length} parts, may not be launched yet: check one by one` : `${rs.length} mã, có thể chưa ra mắt: xem từng mã`}</> : <><b>{colName}</b> · {en ? `${rs.length} of ${plan.lines.filter((l) => l.productName === colName).length} parts with no sales` : `${rs.length}/${plan.lines.filter((l) => l.productName === colName).length} mã không bán`}</>}</td>
                 <td>{last ? fmtDay(last) : "—"}</td>
                 <td className="num"><b>{colName === NEVER ? "—" : Math.min(...rs.map((r) => r.monthsSince ?? 999))}</b></td>
-                <td className="num">{sum(rs.map((r) => r.qtyBefore)) ? sum(rs.map((r) => r.qtyBefore)).toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>
+                <td className="num">{sum(rs.map((r) => r.qtyBefore)) ? sum(rs.map((r) => r.qtyBefore)).toLocaleString("en-US", { maximumFractionDigits: 1 }) : "—"}</td>
                 <td>{sum(rs.map((r) => r.fc12)) ? (en ? `Still forecast ${sum(rs.map((r) => r.fc12)).toLocaleString("en-US")}` : `Vẫn forecast ${sum(rs.map((r) => r.fc12)).toLocaleString("vi-VN")}`) : "Forecast 0"}</td>
                 {partsImport ? <td onClick={(e) => e.stopPropagation()}>{colName !== NEVER ? <button type="button" className="retire-btn" disabled={!!saving} onClick={() => void retireCollection(colName, rs)}>{en ? "Discontinue collection" : "Khai tử cả collection"}</button> : null}</td> : null}
               </tr>
@@ -325,7 +325,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
               <td><b>{r.partNumber}</b></td><td className="missed-desc" title={r.description}>{r.description}</td><td>{r.modelName}</td>
               <td>{r.lastSale ? fmtDay(r.lastSale) : (en ? "Never sold" : "Chưa từng bán")}</td>
               <td className="num"><b>{r.monthsSince == null ? "—" : r.monthsSince}</b></td>
-              <td className="num">{r.qtyBefore ? r.qtyBefore.toLocaleString(en ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }) : "—"}</td>
+              <td className="num">{r.qtyBefore ? r.qtyBefore.toLocaleString("en-US", { maximumFractionDigits: 1 }) : "—"}</td>
               <td className="missed-status">{retireNote(r)}</td>
               {partsImport ? <td><button type="button" className="retire-btn" disabled={saving === r.key} onClick={() => void retirePart(r)}>{en ? "Discontinue" : "Khai tử"}</button></td> : null}
             </tr>) : null}</tbody>; })}
@@ -347,7 +347,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
         <span className="fch-chip date"><CalendarRange />{en ? "Actual to" : "Actual đến"} <b>{plan.dataThrough ? plan.dataThrough.split("-").reverse().join("/") : plan.cutoffMonth}</b> · {en ? "base" : "nền"} {label(plan.baseMonth)}{plan.runningMonth ? ` · ${label(plan.runningMonth)} ${en ? "running (forecast)" : "chưa hết tháng (hiện forecast)"}` : ""}</span>
         <span className="fch-chip">{en ? "Actual" : "Actual"} {actYear} <b>{qtyFmt.format(sum(actual.map((c) => c.qty)))}</b> <small>{moneyShort(sum(actual.map((c) => c.revenue)))}</small></span>
         <span className="fch-chip">{en ? "Future forecast" : "Forecast tương lai"} <b>{qtyFmt.format(sum(fc.map((c) => c.qty)))}</b> <small>{moneyShort(sum(fc.map((c) => c.revenue)))}</small></span>
-        <span className="fch-chip">Part <b>{lines.length.toLocaleString()}</b> <small>{groups.length} {en ? "products" : "sản phẩm"}</small></span>
+        <span className="fch-chip">Part <b>{lines.length.toLocaleString("en-US")}</b> <small>{groups.length} {en ? "products" : "sản phẩm"}</small></span>
         <span className={`fch-chip${sparse ? " warn" : ""}`} title={en ? "Fewer than 3 months with sales" : "Dưới 3 tháng có bán"}>{en ? "Sparse data" : "Dữ liệu thưa"} <b>{sparse}</b></span>
       </section>
       <section className="forecast-toolbar">

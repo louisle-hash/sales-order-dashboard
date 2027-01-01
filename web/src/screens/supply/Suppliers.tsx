@@ -94,9 +94,9 @@ export default function Suppliers({ rows, parts }: { rows: PoRow[]; parts: PartR
         <>
           <div className="supplier-kpi-grid">
             <Kpi icon={DollarSign} label="Tổng giá trị PO" value={moneyK(total)} note="Theo phạm vi đang lọc" tone="blue" />
-            <Kpi icon={Truck} label="NCC đang hiển thị" value={suppliers.length.toLocaleString()} note={hideIdle ? "Đã ẩn NCC ngưng giao dịch" : "Gồm toàn bộ NCC"} />
+            <Kpi icon={Truck} label="NCC đang hiển thị" value={suppliers.length.toLocaleString("en-US")} note={hideIdle ? "Đã ẩn NCC ngưng giao dịch" : "Gồm toàn bộ NCC"} />
             <Kpi icon={ChartColumn} label="Top 5 NCC tập trung" value={`${(top5 * 100).toFixed(1)}%`} note="% giá trị PO của 5 NCC lớn nhất" />
-            <Kpi icon={TriangleAlert} label="Nhóm cần cập nhật giá" value={staleGroups.length.toLocaleString()} note="PO gần nhất trên 6 tháng" tone="amber" />
+            <Kpi icon={TriangleAlert} label="Nhóm cần cập nhật giá" value={staleGroups.length.toLocaleString("en-US")} note="PO gần nhất trên 6 tháng" tone="amber" />
           </div>
           <section className="supplier-chart-card supplier-top-chart">
             <header><div><span>TOP NCC THEO GIÁ TRỊ PO</span><h3>Xếp hạng theo tổng giá trị đặt hàng</h3></div><b data-no-i18n>{suppliers.length} NCC</b></header>
@@ -282,7 +282,7 @@ function SupplierDrill({ supplier, rows, initialPartKey, initialView, scopeLabel
           <section className="supplier-inside-kpis">
             <article><span>GIÁ TRỊ PO</span><strong>{moneyK(N)}</strong><small>{pos.length} PO</small></article>
             <article><span>{isEn() ? "CF-PART GROUPS" : "CF-PART GROUP"}</span><strong>{mix.length}</strong><small>{partsList.length} Part + UOM</small></article>
-            <article><span>SL ĐẶT</span><strong>{num2.format(P)}</strong><small>{rows.length.toLocaleString()} {isEn() ? "PO lines" : "dòng PO"}</small></article>
+            <article><span>SL ĐẶT</span><strong>{num2.format(P)}</strong><small>{rows.length.toLocaleString("en-US")} {isEn() ? "PO lines" : "dòng PO"}</small></article>
             <article><span>TỶ LỆ ĐÃ NHẬN</span><strong>{(rate * 100).toFixed(1)}%</strong><small>{num2.format(recv)} đã nhận</small></article>
             <article className={ups ? "warning" : ""}><span>PART TĂNG GIÁ</span><strong>{ups}</strong><small>So với lần mua trước</small></article>
             <article><span>PO GẦN NHẤT</span><strong>{latest.slice(0, 7) || "—"}</strong><small>{latest ? dayVi(latest) : "—"}</small></article>
@@ -356,7 +356,7 @@ function SupplierDrill({ supplier, rows, initialPartKey, initialView, scopeLabel
           ) : null}
           {view === "poDetail" ? (
             <section className="supplier-inside-card supplier-po-history supplier-po-line-history">
-              <header><div><span>CHI TIẾT VẬT TƯ THEO TỪNG PO</span><h3>Part, số lượng và đơn giá trên từng dòng mua hàng</h3></div><b>{lines.length.toLocaleString()} {linesWord()}</b></header>
+              <header><div><span>CHI TIẾT VẬT TƯ THEO TỪNG PO</span><h3>Part, số lượng và đơn giá trên từng dòng mua hàng</h3></div><b>{lines.length.toLocaleString("en-US")} {linesWord()}</b></header>
               <div><table>
                 <thead><tr><th>PO</th><th>Ngày PO</th><th>CF-Part Group</th><th>Part Number</th><th>UOM</th><th>{isEn() ? "PO quantity" : "SL đặt"}</th><th>Đã nhận</th><th>Đơn giá NVL</th><th>Giá trị dòng</th><th>Trạng thái</th><th>Date Scheduled</th></tr></thead>
                 <tbody>{lines.slice(0, 600).map((r) => <tr key={`${r.poNumber}-${r.sourceRow}`}><td><strong>{r.poNumber}</strong><small>Line {r.itemLine}</small></td><td>{dayVi(r.priceDate)}</td><td>{r.partGroup}</td><td><strong>{r.canonicalPartNumber}</strong><small>{r.masterDescription}</small></td><td>{r.uom}</td><td className="number">{num2.format(r.orderedQuantity)}</td><td className="number">{num2.format(r.fulfilledQuantity)}</td><td className="number emphasis">{usd2.format(r.unitPrice)}</td><td className="number">{usd0.format(r.poValue)}</td><td>{r.statusId} · {statusName(r.statusId)}</td><td>{dayVi(r.scheduledReceiptDate)}</td></tr>)}</tbody>

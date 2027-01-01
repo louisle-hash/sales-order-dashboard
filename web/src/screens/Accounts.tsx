@@ -1,4 +1,5 @@
 // Quản trị tài khoản: ported 1:1 from legacy R0e (admin-users Edge Function + set_user_report_access RPC).
+import { friendlyError } from "../components/ui";
 import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { ChevronDown, ChevronRight, CircleCheck, KeyRound, RefreshCw, Save, ShieldCheck, UserCog, UserPlus } from "lucide-react";
 import { CFG, EMAIL_DOMAIN, readSession, rest, validSession } from "../lib/supabase";
@@ -52,7 +53,7 @@ export default function Accounts({ salespeople }: { salespeople: string[] }) {
   const fail = (e: unknown) => { setIsErr(true); setMsg(e instanceof Error ? e.message : String(e)); };
   const load = async () => {
     setLoading(true); setMsg("");
-    try { setUsers(await listUsers()); } catch (e) { setIsErr(true); setMsg(e instanceof Error ? e.message : "Không thể tải danh sách tài khoản."); } finally { setLoading(false); }
+    try { setUsers(await listUsers()); } catch (e) { setIsErr(true); setMsg(friendlyError(e)); } finally { setLoading(false); }
   };
   useEffect(() => { void load(); }, []);
   const patch = (id: string, p: Partial<User>) => setUsers((l) => l.map((u) => (u.id === id ? { ...u, ...p } : u)));

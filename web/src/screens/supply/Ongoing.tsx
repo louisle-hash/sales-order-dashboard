@@ -1,5 +1,6 @@
 // Ongoing — PO đang về: 1:1 port of legacy p2e.
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { dmy } from "../../lib/format";
 import { Anchor, CalendarCheck, CalendarClock, ChevronDown, CircleHelp, Factory, ChevronRight, DollarSign, RotateCcw, Search, TriangleAlert, Truck } from "lucide-react";
 import { isEn } from "../../lib/i18n";
 import { SHIP_LABEL, loadPoTracking, savePoTracking, type PoTrack, type ShipStatus } from "../../lib/poTracking";
@@ -18,8 +19,9 @@ function EtaInput({ value, set, disabled, label, onSave }: { value: string; set:
     if (!/^\d{4}-\d{2}-\d{2}$/.test(draft) || y < 2020 || y > 2100) { setDraft(value); return; }
     onSave(draft);
   };
-  return <input type="date" min="2020-01-01" max="2100-12-31" value={draft} disabled={disabled} className={set ? "set" : ""} aria-label={label}
-    onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } else if (e.key === "Escape") setDraft(value); }} />;
+  // U254: the browser may show mm/dd/yyyy in the box; the chosen date is repeated as dd/mm/yyyy beside it
+  return <span className="date-echo"><input type="date" min="2020-01-01" max="2100-12-31" value={draft} disabled={disabled} className={set ? "set" : ""} aria-label={label} title={draft ? dmy(draft) : undefined}
+    onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } else if (e.key === "Escape") setDraft(value); }} />{draft ? <small>{dmy(draft)}</small> : null}</span>;
 }
 
 export default function Ongoing({ rows, parts, canEdit = false, mode = "all" }: { rows: PoRow[]; parts: PartRow[]; canEdit?: boolean; mode?: "all" | "havas" }) {
@@ -96,7 +98,7 @@ export default function Ongoing({ rows, parts, canEdit = false, mode = "all" }: 
       {hv ? (
         <>
           <div className="ong-stats">
-            <div className="ong-stat blue"><Truck /><span>{V("PO Havas đang mở", "Open Havas POs")}</span><strong>{hv.all.n.toLocaleString()}</strong><small>{list.length} {linesWord()} · {num2.format(hv.all.qty)} {V("đơn vị", "units")}</small></div>
+            <div className="ong-stat blue"><Truck /><span>{V("PO Havas đang mở", "Open Havas POs")}</span><strong>{hv.all.n.toLocaleString("en-US")}</strong><small>{list.length} {linesWord()} · {num2.format(hv.all.qty)} {V("đơn vị", "units")}</small></div>
             <div className="ong-stat"><DollarSign /><span>{V("Giá trị còn lại", "Remaining value")}</span><strong>{moneyK(hv.all.value)}</strong><small>{V("SL còn lại × đơn giá", "Qty × PO price")}</small></div>
             <div className="ong-stat blue"><Anchor /><span>{V("Đang trên biển", "At sea")}</span><strong>{hv.sea.n}</strong><small>PO · {moneyK(hv.sea.value)}</small></div>
             <div className="ong-stat amber"><Factory /><span>{V("Đang sản xuất", "In production")}</span><strong>{hv.prod.n}</strong><small>PO · {moneyK(hv.prod.value)}</small></div>
@@ -118,10 +120,10 @@ export default function Ongoing({ rows, parts, canEdit = false, mode = "all" }: 
         <>
       {/* Louis 2027-01-01 "thu gọn": KPIs + PO status in one compact row, calendar as a slim strip */}
       <div className="ong-stats">
-        <div className="ong-stat blue"><Truck /><span>{V("PO đang thực hiện", "Open POs")}</span><strong>{pos.toLocaleString()}</strong><small>{list.length.toLocaleString()} {linesWord()}</small></div>
+        <div className="ong-stat blue"><Truck /><span>{V("PO đang thực hiện", "Open POs")}</span><strong>{pos.toLocaleString("en-US")}</strong><small>{list.length.toLocaleString("en-US")} {linesWord()}</small></div>
         <div className="ong-stat"><DollarSign /><span>{V("Giá trị còn lại", "Remaining value")}</span><strong>{moneyK(sumOf(list.map((r) => r.remainingValue)))}</strong><small>{num2.format(sumOf(list.map((r) => r.remainingQuantity)))} {V("đơn vị", "units")}</small></div>
-        <div className={`ong-stat ${late.length ? "danger" : ""}`}><TriangleAlert /><span>{V("Quá ETA", "Past ETA")}</span><strong>{late.length.toLocaleString()}</strong><small>{linesWord()} · {moneyK(sumOf(late.map((r) => r.remainingValue)))}</small></div>
-        <div className="ong-stat amber"><CalendarClock /><span>{V("Về trong 30 ngày", "Within 30 days")}</span><strong>{soon.length.toLocaleString()}</strong><small>{linesWord()} · {moneyK(sumOf(soon.map((r) => r.remainingValue)))}</small></div>
+        <div className={`ong-stat ${late.length ? "danger" : ""}`}><TriangleAlert /><span>{V("Quá ETA", "Past ETA")}</span><strong>{late.length.toLocaleString("en-US")}</strong><small>{linesWord()} · {moneyK(sumOf(late.map((r) => r.remainingValue)))}</small></div>
+        <div className="ong-stat amber"><CalendarClock /><span>{V("Về trong 30 ngày", "Within 30 days")}</span><strong>{soon.length.toLocaleString("en-US")}</strong><small>{linesWord()} · {moneyK(sumOf(soon.map((r) => r.remainingValue)))}</small></div>
         {byStatus.map((x) => <div key={x.id} className={`ong-stat st status-${x.id}`}><b>{x.id}</b><span>{statusName(x.id)}</span><strong>{x.po}</strong><small>PO · {moneyK(x.value)}</small></div>)}
       </div>
       <div className="ong-months" aria-label={V("Giá trị đang về theo tháng ETA", "Incoming value by ETA month")}>
@@ -131,7 +133,7 @@ export default function Ongoing({ rows, parts, canEdit = false, mode = "all" }: 
         </>
       )}
       <section className="po-table-card ongoing-po">
-        <header><div><span>{havas ? V("CHI TIẾT PO HAVAS", "HAVAS PO DETAIL") : "CHI TIẾT ONGOING"}</span><h3>{V("PO đang về: bấm PO để xem vật tư", "Open POs: click a PO to see its items")}</h3></div><b>{poGroups.length.toLocaleString()} PO · {list.length.toLocaleString()} {linesWord()}</b></header>
+        <header><div><span>{havas ? V("CHI TIẾT PO HAVAS", "HAVAS PO DETAIL") : "CHI TIẾT ONGOING"}</span><h3>{V("PO đang về: bấm PO để xem vật tư", "Open POs: click a PO to see its items")}</h3></div><b>{poGroups.length.toLocaleString("en-US")} PO · {list.length.toLocaleString("en-US")} {linesWord()}</b></header>
         <p className="ongoing-note">{V("ETA chính thức: nếu chọn ngày thì dùng ngày đã chọn, để trống thì theo ngày của PO. MRP dùng ngày này từ lần Chạy MRP tiếp theo.", "Official ETA: a chosen date wins, empty = the PO date. MRP uses it from the next MRP run.")}</p>
         {trackErr ? <p className="ongoing-err" role="alert">{trackErr}{!loaded ? <button type="button" onClick={() => setLoadN((n) => n + 1)}>{V("Tải lại", "Reload")}</button> : null}</p> : null}
         {!canEdit ? <p className="ongoing-note">{V("Chỉ Quản trị hệ thống, Quản trị cung ứng và Nhân viên kế hoạch được sửa Trạng thái hàng / ETA chính thức.", "Only admins, supply admins and planners can edit goods status / official ETA.")}</p> : null}

@@ -3,6 +3,7 @@
 // Steps 1–4 are computed here from the latest MRP run (lib/mrpFlow.ts); calculation, purchase order and supplier
 // policy are the supply/ module screens (planModule.js) mounted in their tab.
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { LoadError } from "../../components/ui";
 import { ArrowRight, Boxes, LayoutDashboard, Calculator, Factory, FileSpreadsheet, Layers, PackageMinus, RefreshCw, Search, Send, Settings2, TrendingUp, TriangleAlert } from "lucide-react";
 import PlanPage from "../plan/PlanPage";
 import HavasOverview from "./HavasOverview";
@@ -23,7 +24,7 @@ const TAB_PAGE: Partial<Record<Tab, WsPage>> = { mps: "mps", po: "purchase-order
 const tabFromHash = (): Tab => {
   if (/^#\/?mrp\/havaspo/.test(location.hash)) { sessionStorage.setItem("ongoing-view", "havas"); location.replace("#/ongoing"); } // Louis 2027-01-01: Havas PO analysis lives under Ongoing
   const h = location.hash.replace(/^#\/?/, "").split("?")[0], [p, s] = h.split("/"); const fixed = PAGE_TAB[p as WsPage]; if (fixed) return fixed; const t = s as Tab; return OLD[h] || (TABS.includes(t) && !TAB_PAGE[t] && t !== "calc" ? t : "demand"); }; // Louis 06:41: calculation merged into the demand grid
-const nf = (d: number) => new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: d });
+const nf = (d: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: d });
 const q0 = (v: number) => (v ? nf(0).format(Math.ceil(v - 1e-9)) : ""); // whole units, rounded up (Louis 2026-12-28)
 const mHead = (m: string) => (isEn() ? `${monShort(Number(m.slice(5, 7)))} ${m.slice(2, 4)}` : `T${Number(m.slice(5, 7))}/${m.slice(2, 4)}`);
 const dmy = (d: string) => d.split("-").reverse().join("/");
@@ -99,9 +100,9 @@ export default function MrpWorkspace({ page = "mrp", canEdit = false }: { page?:
       {data?.stale.length && tab === "mps" ? (
         <div className="mrp-warn mrp-stale"><TriangleAlert /><span>{V(`${data.stale.map((s) => ({ bom: "BOM", route: "phương thức sản xuất", stock: "tồn kho", settings: "cài đặt MRP (kho tính tồn…)" }[s])).join(", ")} đã đổi sau lần chạy MRP ngày ${dmy(data.runDate)}. Hãy chạy lại MRP để MPS, nhu cầu và lượng cần đặt khớp với dữ liệu mới.`, `${data.stale.map((s) => ({ bom: "BOM", route: "production route", stock: "stock", settings: "MRP settings (counted stock locations…)" }[s])).join(", ")} changed after the MRP run of ${dmy(data.runDate)}. Re-run MRP so MPS, demand and order quantities match the new data.`)}</span><a href="#/mrp/demand" onClick={(e) => { e.preventDefault(); if (page === "mrp") document.querySelector(".mg-run")?.scrollIntoView({ block: "center" }); else location.hash = "#/mrp/demand"; }}>{V("Chạy lại MRP", "Re-run MRP")}</a></div>
       ) : null}
-      {PLAN_ROUTE[tab] ? <PlanPage id={PLAN_ROUTE[tab]!} /> : (
+      {PLAN_ROUTE[tab] ? <div className="mrp-plan-tab"><PlanPage id={PLAN_ROUTE[tab]!} /></div> : (
         <>
-          {err ? <div className="demand-message error"><TriangleAlert />{err}</div> : null}
+          {err ? <LoadError what={V("Không tải được kết quả MRP", "MRP results did not load")} error={err} onRetry={() => setReload((r) => ({ n: r.n + 1, force: true }))} /> : null}
           {loading && !data ? <div className="demand-empty"><RefreshCw className="spin" /><strong>{V("Đang tải kết quả MRP…", "Loading the MRP result…")}</strong></div> : null}
           {!loading && !data && !err ? <div className="demand-empty"><Calculator /><strong>{V("Chưa có lần chạy MRP hoàn tất", "No completed MRP run yet")}</strong><span>{V("Bấm Chạy MRP để tính.", "Press Run MRP to calculate.")}</span><RunMrpBar onRan={() => setReload((r) => ({ n: r.n + 1, force: false }))} /></div> : null}
           {data && tab === "mps" ? <MpsTab data={data} /> : null}

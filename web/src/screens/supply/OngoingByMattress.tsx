@@ -1,5 +1,6 @@
 // Ongoing → "Theo nệm" (Louis 2026-12-27): per mattress, is what is on the way too much or too little?
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { LoadError } from "../../components/ui";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { isEn } from "../../lib/i18n";
 import { loadMattressSupply, peekMattress, type Cover, type Mattress, type MattressData, type Status } from "../../lib/mattressSupply";
@@ -28,11 +29,12 @@ function Pos({ c }: { c: Cover }) {
 export default function OngoingByMattress() {
   const [data, setData] = useState<MattressData | null>(peekMattress() ?? null), [err, setErr] = useState(""), [loading, setLoading] = useState(peekMattress() === undefined);
   const [q, setQ] = useState(""), [st, setSt] = useState<"all" | Status>("all"), [open, setOpen] = useState<Set<string>>(new Set());
+  const [tryN, setTryN] = useState(0);
   useEffect(() => {
-    let alive = true;
+    let alive = true; setErr("");
     loadMattressSupply().then((d) => alive && setData(d)).catch((e) => alive && setErr(e instanceof Error ? e.message : String(e))).finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, []);
+  }, [tryN]);
   const rows = data?.rows || [];
   const count = useMemo(() => ({ nobom: rows.filter((r) => r.status === "nobom").length, short: rows.filter((r) => r.status === "short").length, excess: rows.filter((r) => r.status === "excess").length, ok: rows.filter((r) => r.status === "ok").length }), [rows]);
   const list = useMemo(() => {
@@ -42,7 +44,7 @@ export default function OngoingByMattress() {
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   if (loading) return <div className="po-loading">{V("Đang tải kết quả MRP…", "Loading the MRP result…")}</div>;
-  if (err) return <div className="po-error">{err}</div>;
+  if (err) return <LoadError what="Không tải được dữ liệu theo nệm" error={err} onRetry={() => setTryN((n) => n + 1)} />;
   if (!data) return <section className="po-empty"><strong>{V("Chưa có lần chạy MRP hoàn tất", "No completed MRP run yet")}</strong><span>{V("Chạy MRP để xem nệm nào thiếu hay dư NVL.", "Run MRP to see which mattresses are short or over-supplied.")}</span></section>;
   return (
     <div className="mz-page">

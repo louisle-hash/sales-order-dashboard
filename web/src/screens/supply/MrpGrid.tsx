@@ -11,9 +11,9 @@ import { cmpBySize } from "../../lib/supplyCommon";
 import { canRunMrp, runMrpNow, setMsgText } from "../plan/planModule.js";
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
-const nf = () => new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 0 });
+const nf = () => new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const qn = (v: number) => (Math.abs(v) < 1e-9 ? "" : nf().format(v < 0 ? -Math.ceil(-v - 1e-9) : Math.ceil(v - 1e-9))); // whole units, rounded up (Louis)
-const qd = (v: number) => new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 4 }).format(v);
+const qd = (v: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 }).format(v);
 const mHead = (m: string) => (isEn() ? `${monShort(Number(m.slice(5, 7)))} ${m.slice(2, 4)}` : `T${Number(m.slice(5, 7))}/${m.slice(2, 4)}`);
 const dm = (d: string) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "");
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -169,7 +169,7 @@ export default function MrpGrid({ data: raw, onRan, scope = "general" }: { data:
         <h3 className="mg-title" title={btp ? V("Đặt bán thành phẩm (BTP) từ Havas, theo bộ nệm", "Havas semi-finished (BTP) orders, per mattress set") : V("Đặt hàng NCC chung, theo mã NVL", "General supplier orders, per material")}>
           {btp ? V(`BTP Havas · ${pool.length} bộ · ${toOrder} cần đặt`, `Havas BTP · ${pool.length} sets · ${toOrder} to order`) : V(`NCC chung · ${pool.length} mã · ${toOrder} cần đặt`, `General · ${pool.length} items · ${toOrder} to order`)}
         </h3>
-        <label className="demand-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={btp ? V("Tìm mã nệm, collection…", "Search mattress, collection…") : V("Tìm NVL, NCC, nhóm…", "Search material, supplier, group…")} /></label>
+        <label className="demand-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={btp ? V("Tìm nệm, collection…", "Mattress, collection…") : V("Tìm NVL, NCC…", "Material, supplier…")} title={btp ? V("Tìm theo mã nệm hoặc collection", "Search by mattress code or collection") : V("Tìm theo mã / tên NVL, NCC, nhóm hàng hoặc mã thành phẩm", "Search by material, supplier, group or finished-good code")} /></label>
         {btp ? null : <select value={by} onChange={(e) => { setBy(e.target.value as "supplier" | "group"); setPick("all"); }} aria-label={V("Nhóm theo", "Group by")}><option value="supplier">{V("Theo NCC", "By supplier")}</option><option value="group">{V("Theo nhóm hàng", "By part group")}</option></select>}
         {btp ? null : <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label={V("Lọc", "Filter")}><option value="all">{by === "supplier" ? V("Tất cả NCC", "All suppliers") : V("Tất cả nhóm", "All groups")}</option>{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>}
         <label className="mrp-check"><input type="checkbox" checked={onlyOrder} onChange={(e) => setOnlyOrder(e.target.checked)} />{V(`Cần đặt (${toOrder})`, `To order (${toOrder})`)}</label>
@@ -238,7 +238,10 @@ export default function MrpGrid({ data: raw, onRan, scope = "general" }: { data:
                 ))}
               </>
             ) : null}
-            {!recs.length && !orph.length ? <tr><td colSpan={span} className="mz-empty">{V("Không có NVL khớp bộ lọc.", "No material matches the filter.")}</td></tr> : null}
+            {!recs.length && !orph.length ? <tr><td colSpan={span} className="mz-empty">{!pool.length && !orphans.length
+                ? (btp ? V("Lần chạy MRP này chưa có bộ nệm BTP Havas nào. Kiểm tra: phương thức sản xuất của collection là \"Đặt BTP Havas\" (màn Forecast), BOM có Cover/QPAD của Havas (màn BOM), rồi Chạy MRP lại.", "This MRP run has no Havas BTP sets. Check that the collection route is \"Havas BTP\" (Forecast screen) and that the BOM holds Havas Cover/QPAD (BOM screen), then run MRP again.")
+                  : V("Lần chạy MRP này chưa có vật tư cần đặt. Kiểm tra forecast đã duyệt (màn Forecast) và BOM đã chọn (màn BOM), rồi Chạy MRP lại.", "This MRP run has no materials to plan. Check the approved forecast (Forecast screen) and the chosen BOMs (BOM screen), then run MRP again."))
+                : btp ? V("Không có bộ nệm nào khớp bộ lọc. Bấm \"Tất cả\" hoặc xoá ô tìm kiếm.", "No set matches the filter. Press \"All\" or clear the search.") : V("Không có vật tư nào khớp bộ lọc. Chọn lại NCC / nhóm hoặc xoá ô tìm kiếm.", "No material matches the filter. Pick another supplier / group or clear the search.")}</td></tr> : null}
           </tbody>
         </table>
       </div>
@@ -279,7 +282,7 @@ function SetPanel({ r }: { r: MrpRec }) {
   if (!p) return <div className="mg-setpanel"><small className="mg-sp-none">{V("Chạy lại MRP để có cảnh báo theo bộ.", "Re-run MRP for the set warning.")}</small></div>;
   // Louis 2027-01-01 "rối mắt": two headline numbers, then the last 4 months as mini bars against the forecast average
   const arr = p.orderNowArrival ? String(p.orderNowArrival).slice(0, 7) : "", order = Number(p.orderNow) || 0;
-  const nf1 = new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 1 });
+  const nf1 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
   const rec = r.recent || [], a = rec.length ? rec.reduce((x, y) => x + y.qty, 0) / rec.length : 0;
   const f = r.forecast.slice(1, 5), fa = f.length ? f.reduce((x, y) => x + y, 0) / f.length : 0, d = rec.length && fa ? (a - fa) / fa : null;
   const top = Math.max(1, fa, ...rec.map((x) => x.qty)) * 1.2;
@@ -353,7 +356,7 @@ export function RunMrpBar({ onRan }: { onRan: () => void }) {
       {spin ? <span className="mg-running" role="status"><Loader2 className="spin" />{fetching ? V("Đang tải kết quả MRP mới…", "Loading the new MRP results…") : running ? V("Đang chạy MRP… (khoảng 1 phút)", "Running MRP… (about a minute)") : V("Đang có lần chạy MRP chưa xong · tự tải lại khi xong", "An MRP run is in progress · reloads when done")}</span>
         : msg ? <small className={`mg-runmsg ${warn ? "warn" : ""}`} title={msg} role={warn ? "alert" : undefined}>{warn ? <TriangleAlert /> : null}{msg}</small> : null}
       {canRun ? <>
-        <input type="date" value={runDate} onChange={(e) => setRunDate(e.target.value)} disabled={spin} aria-label={V("Ngày chạy MRP", "MRP run date")} title={V("Ngày chạy MRP", "MRP run date")} />
+        <span className="date-echo"><input type="date" value={runDate} onChange={(e) => setRunDate(e.target.value)} disabled={spin} aria-label={V("Ngày chạy MRP", "MRP run date")} title={V("Ngày chạy MRP", "MRP run date")} />{runDate ? <small>{runDate.slice(8, 10)}/{runDate.slice(5, 7)}/{runDate.slice(0, 4)}</small> : null}</span>
         <button type="button" className="primary" onClick={run} disabled={spin} aria-busy={spin}>{spin ? <Loader2 className="spin" /> : <Play />}{spin ? V("Đang chạy…", "Running…") : V("Chạy MRP", "Run MRP")}</button>
       </> : <small className="mrp-note">{V("Chỉ planner / admin được chạy MRP.", "Only planners / admins can run MRP.")}</small>}
     </div>

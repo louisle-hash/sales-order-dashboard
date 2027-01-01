@@ -93,13 +93,27 @@ Deno.serve(async (req) => {
     const baseMethod = ["seasonal_index", "chain_prev_month"].includes(body.baseMethod) ? body.baseMethod : undefined;
     // Same clean-up as the Forecast screen (loadForecastSettings): trim, skip target == source, last one wins per target.
     const tidy = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
-    const maps = new Map<string, { targetProduct: string; sourceProduct: string }>();
+    // QA U262: mode "add" (old model's demand added on top, times share) is kept apart from "replace".
+    const maps = new Map<string, { targetProduct: string; sourceProduct: string; mode?: "replace" | "add"; share?: number }>();
     for (const m of Array.isArray(fs.historyMappings) ? fs.historyMappings : []) {
       const t = tidy(m?.targetProduct ?? m?.target_product), src = tidy(m?.sourceProduct ?? m?.source_product);
-      if (t && src && t.localeCompare(src, undefined, { sensitivity: "base" }) !== 0) maps.set(t.toLocaleUpperCase(), { targetProduct: t, sourceProduct: src });
+      const mode = m?.mode === "add" ? "add" : "replace";
+      const sh = Number(m?.share);
+      if (t && src && t.localeCompare(src, undefined, { sensitivity: "base" }) !== 0)
+        maps.set(`${mode}|${t.toLocaleUpperCase()}`, { targetProduct: t, sourceProduct: src, mode, ...(mode === "add" && Number.isFinite(sh) && sh >= 0 ? { share: Math.min(1, sh) } : {}) });
+    }
+    let addSourceStock: Record<string, number> | undefined;
+    if ([...maps.values()].some((m) => m.mode === "add")) {
+      addSourceStock = {};
+      // QA U264: page through the view (1,000 rows per request), fixed order
+      const inv = await pageAll<{ item_code: string; on_hand_qty: number | null; allocated_qty: number | null; quality_hold_qty: number | null }>(
+        (a, b) => sb.from("v_mrp_inventory_position").select("item_code, on_hand_qty, allocated_qty, quality_hold_qty").order("item_code").order("source").order("on_hand_qty").range(a, b),
+        "v_mrp_inventory_position",
+      );
+      for (const r of inv) addSourceStock[r.item_code] = (addSourceStock[r.item_code] ?? 0) + Number(r.on_hand_qty ?? 0) - Number(r.allocated_qty ?? 0) - Number(r.quality_hold_qty ?? 0);
     }
 
-    const version = runForecastFromSales(sales, parts, { runDate, horizonMonths, seasonality, baseMethod, historyMappings: [...maps.values()] });
+    const version = runForecastFromSales(sales, parts, { runDate, horizonMonths, seasonality, baseMethod, historyMappings: [...maps.values()], addSourceStock });
     const payload = { ...version, source: { sales_import_id: salesImport, part_master_import_id: partImport }, engine_version: ENGINE_VERSION };
     const summary = {
       version_name: version.version_name,

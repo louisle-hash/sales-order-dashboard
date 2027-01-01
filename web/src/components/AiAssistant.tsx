@@ -135,8 +135,8 @@ export default function AiAssistant({ page, context }: { page: string; context: 
   };
   return (
     <>
-      <button ref={launcher} type="button" className="ai-launcher" aria-label={vi ? "Mở trợ lý phân tích AI" : "Open AI analysis assistant"} aria-expanded={open} aria-controls="ai-analyst-panel" onClick={() => setOpen(true)}>
-        <Bot aria-hidden="true" /><span>{vi ? "Hỏi AI" : "Ask AI"}</span>
+      <button ref={launcher} type="button" className="ai-launcher" title={vi ? "Hỏi AI" : "Ask AI"} aria-label={vi ? "Mở trợ lý phân tích AI" : "Open AI analysis assistant"} aria-expanded={open} aria-controls="ai-analyst-panel" onClick={() => setOpen(true)}>
+        <Bot aria-hidden="true" /><span className="ai-launcher-label">{vi ? "Hỏi AI" : "Ask AI"}</span>
       </button>
       {open ? (
         <div className="ai-backdrop" data-no-i18n>
@@ -156,7 +156,7 @@ export default function AiAssistant({ page, context }: { page: string; context: 
             <div className="ai-context-strip" aria-label={vi ? "Ngữ cảnh phân tích hiện tại" : "Current analysis context"}>
               <span className="ai-context-live"><i />{vi ? "NGỮ CẢNH ĐANG PHÂN TÍCH" : "ACTIVE ANALYSIS CONTEXT"}</span>
               <strong>{context.page.label}</strong>
-              <span>{context.scope.rowCount.toLocaleString(vi ? "vi-VN" : "en-US")} {vi ? "dòng" : "rows"}</span>
+              <span>{context.scope.rowCount.toLocaleString("en-US")} {vi ? "dòng" : "rows"}</span>
               <span>R{context.dataRevision.revision} · {updated}</span>
             </div>
             <div className="ai-messages" ref={list} aria-live="polite" aria-busy={busy}>
