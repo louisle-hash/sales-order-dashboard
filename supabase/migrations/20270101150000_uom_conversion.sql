@@ -203,6 +203,7 @@ select 'bom_btp_incomplete', i.id, b.output_part_number || ' / ' || b.bom_number
        || ' (kiểm tra lại, MRP vẫn tính theo BOM này)'
 from app_private.bom_btp_parts() b
 left join public.item_master i on i.normalized_part_number = b.output_n
+where not (b.has_cover and b.has_foam_box)
 union all
 select 'uom_no_conversion', i.id, i.item_code,
        'Đơn vị ' || u.uom || ' (' || u.src || ') khác đơn vị tồn kho ' || i.base_uom
