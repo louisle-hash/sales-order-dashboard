@@ -1350,27 +1350,35 @@ Script: `hv101.js` (tham số `vi`, `w1280`, `en`, `m`, `bad`).
 
 | ID | Mức | Phát hiện | Trạng thái | Người sửa |
 |---|---|---|---|---|
-| U247 | P1 | MRP cộng trừ số lượng khác đơn vị tính: `uom_conversions` trống và không hàm nào đọc. BOM ghi yd còn tồn ghi m (FOA000003/4, MTR000171/177/182), BOM ghi m còn tồn ghi yd (MTR000633); PO ghi yd còn tồn ghi m (MTR000171/182), PO ghi kg còn tồn ghi lbs (MTR000517, NLH023/032/035). Sai khoảng 9% với m/yd và 2,2 lần với kg/lbs. Cặp roll/unit là 1:1 nên đúng. | Mở | DB (Agent 2), engine |
-| U248 | P1 | Cài đặt Forecast: khi cấu hình chưa tải xong hoặc tải lỗi, màn hình hiện hệ số mặc định mà nút Lưu vẫn bấm được; lưu là ghi đè hệ số thật và xoá ánh xạ. | Mở | UI |
-| U249 | P1 | Tải bán hàng lỗi thì Tổng quan điều hành báo "đang chuyển sang bản mới"; các màn khác báo lỗi tiếng Anh thô, không có nút thử lại. | Mở | UI |
-| U250 | P1 | Hai kiểu viết số lẫn nhau (1.480 và 1,288), có màn lẫn cả hai. Chọn một kiểu 1,234.5 như Fishbowl và Excel. | Mở | UI |
-| U251 | P1 | Menu cao 1.004 px trong khung 590 px (màn 900 px) hoặc 410 px (màn 720 px): các mục sau MRP bị khuất, mục đang mở không tự cuộn vào. | Mở | UI |
-| U252 | P1 | Khối bộ lọc màn bán hàng chiếm khoảng 465/900 px trên máy tính và 740/844 px trên điện thoại. | Mở | UI |
-| U253 | P2 | Tab Chính sách và Nạp dữ liệu của MRP: đầu trang lớn, bảng bắt đầu ở 658 px. | Mở | UI |
-| U254 | P2 | Ô chọn ngày hiện mm/dd/yyyy theo trình duyệt cạnh chữ dd/mm/yyyy (ETA, ngày chạy MRP). | Mở | UI |
-| U255 | P2 | Nút "Hỏi AI" nổi che cột cuối, dòng cuối và thông báo. | Mở | UI |
+| U247 | P1 | MRP cộng trừ số lượng khác đơn vị tính: `uom_conversions` trống và không hàm nào đọc. BOM ghi yd còn tồn ghi m (FOA000003/4, MTR000171/177/182), BOM ghi m còn tồn ghi yd (MTR000633); PO ghi yd còn tồn ghi m (MTR000171/182), PO ghi kg còn tồn ghi lbs (MTR000517, NLH023/032/035). Sai khoảng 9% với m/yd và 2,2 lần với kg/lbs. Cặp roll/unit là 1:1 nên đúng. | Đóng (lần 105) | DB (Agent 2), engine |
+| U248 | P1 | Cài đặt Forecast: khi cấu hình chưa tải xong hoặc tải lỗi, màn hình hiện hệ số mặc định mà nút Lưu vẫn bấm được; lưu là ghi đè hệ số thật và xoá ánh xạ. | Đóng (lần 105) | UI |
+| U249 | P1 | Tải bán hàng lỗi thì Tổng quan điều hành báo "đang chuyển sang bản mới"; các màn khác báo lỗi tiếng Anh thô, không có nút thử lại. | Đóng (lần 105) | UI |
+| U250 | P1 | Hai kiểu viết số lẫn nhau (1.480 và 1,288), có màn lẫn cả hai. Chọn một kiểu 1,234.5 như Fishbowl và Excel. | Đóng (lần 105) | UI |
+| U251 | P1 | Menu cao 1.004 px trong khung 590 px (màn 900 px) hoặc 410 px (màn 720 px): các mục sau MRP bị khuất, mục đang mở không tự cuộn vào. | Đóng (lần 105) | UI |
+| U252 | P1 | Khối bộ lọc màn bán hàng chiếm khoảng 465/900 px trên máy tính và 740/844 px trên điện thoại. | Đóng (lần 105) | UI |
+| U253 | P2 | Tab Chính sách và Nạp dữ liệu của MRP: đầu trang lớn, bảng bắt đầu ở 658 px. | Đóng (lần 105) | UI |
+| U254 | P2 | Ô chọn ngày hiện mm/dd/yyyy theo trình duyệt cạnh chữ dd/mm/yyyy (ETA, ngày chạy MRP). | Đóng (lần 105) | UI |
+| U255 | P2 | Nút "Hỏi AI" nổi che cột cuối, dòng cuối và thông báo. | Đóng (lần 105) | UI |
 | U256 | P2 | Thanh công cụ Purchase Order chật ở 1440 px (tiêu đề, NCC, ô tìm bị cắt); ô tìm của MRP cũng cắt chữ gợi ý. | Mở | UI |
 | U257 | P2 | Nội dung bị cắt: cột trạng thái BOM, cột thao tác Quản trị tài khoản ở 1440 px, KPI ở 1280 px, mô tả đầu trang không có tooltip. | Mở | UI |
-| U258 | P2 | Câu chữ gọi riêng một người ("do anh khai báo", "số anh đã sửa", "hệ số anh cài"), kể cả trong Excel. | Mở | UI |
-| U259 | P2 | Thông báo trống sai: BTP không có bộ nào lại báo "Không có NVL khớp bộ lọc"; Tổng quan Havas trống không có câu nào. | Mở | UI |
-| U260 | P2 | Chữ dưới 10 px: trục biểu đồ Quản lý NCC 8,2 px, nhãn bản đồ 9,4 px trên điện thoại; tab Quản trị dữ liệu rớt dòng 4+1. | Mở | UI |
-| U261 | P2 | "Bán hàng đến" lấy ngày nhập file vì `dashboard_imports.data_through_date` để trống trên production, nên ghi muộn hơn ngày bán cuối; cần lưu ngày bán cuối khi nhập và điền cho bản hiện tại. | Mở | UI + DB |
-| U262 | P1 | Bản cũ đã khai tử vẫn bán song song với bản 2.0 (MIDNIGHT, PRESIDENTIAL); nhu cầu này không nằm trong forecast nào. Ánh xạ thay thế hiện tại thay lịch sử chứ không cộng. | Mở | chờ người dùng quyết định |
+| U258 | P2 | Câu chữ gọi riêng một người ("do anh khai báo", "số anh đã sửa", "hệ số anh cài"), kể cả trong Excel. | Đóng (lần 105) | UI |
+| U259 | P2 | Thông báo trống sai: BTP không có bộ nào lại báo "Không có NVL khớp bộ lọc"; Tổng quan Havas trống không có câu nào. | Đóng (lần 105) | UI |
+| U260 | P2 | Chữ dưới 10 px: trục biểu đồ Quản lý NCC 8,2 px, nhãn bản đồ 9,4 px trên điện thoại; tab Quản trị dữ liệu rớt dòng 4+1. | Đóng (lần 105) | UI |
+| U261 | P2 | "Bán hàng đến" lấy ngày nhập file vì `dashboard_imports.data_through_date` để trống trên production, nên ghi muộn hơn ngày bán cuối; cần lưu ngày bán cuối khi nhập và điền cho bản hiện tại. | Đóng (lần 105) | UI + DB |
+| U262 | P1 | Bản cũ đã khai tử vẫn bán song song với bản 2.0 (MIDNIGHT, PRESIDENTIAL); nhu cầu này không nằm trong forecast nào. Ánh xạ thay thế hiện tại thay lịch sử chứ không cộng. | Đóng: giữ forecast như hiện tại | người dùng đã chọn |
 | U263 | P1 | Toàn bộ 35 PO đang mở (265 dòng) đã quá ETA; MRP tính tất cả về ngay tháng này. | Mở | dữ liệu, chờ người dùng |
 
 Dữ liệu còn thiếu, đếm trên production: 12 mã có bán chưa có trong Part Master; 38 mã forecast không có ngành và collection; 60 cảnh báo thiếu NCC; 48 cảnh báo thiếu BOM; bán hàng tháng 12/2026 chưa đủ tháng.
 
 Đạt: không tràn ngang ở cả ba bề rộng; không có tồn âm, số bán âm hay ngày bán tương lai; NCC nào cũng có lead time. Chưa làm: vai trò chỉ xem, tiếng Anh, bản in.
+
+## Lần 105 (2027-01-01, web 0a36798; migration uom_conversion trên production)
+
+- Đóng U248 đến U255 và U258 đến U261: quét lại 24 màn hình ở 1440, 1280, 390 px và bản tiếng Anh; tải lỗi có nút Thử lại; Cài đặt Forecast khoá khi chưa tải xong; bộ lọc thu gọn lọc, gỡ và đặt lại đúng số. Nhãn 8,2 px ở Quản lý NCC là đo nhầm (chữ xoay nghiêng).
+- Đóng U247 và U265 (giá theo đơn vị PO chưa quy về đơn vị tồn): trên production không còn dòng BOM nào khác đơn vị tồn, tỷ lệ yd/m là 0,9144 ở cả 530 dòng, kg/lbs là 2,2046, không mất dòng PO nào (262/262). Kết quả MRP đang lưu vẫn là số cũ, phải chạy lại MRP.
+- U264 (engine chế độ cộng nhu cầu bản cũ, đọc tồn kho thiếu trang) đã sửa; chế độ này không dùng theo lựa chọn ở U262.
+- Vai trò chỉ xem không có nút sửa nào; vai trò lập kế hoạch có đúng các nút được phép.
+- Còn mở: U256 (P1, thanh "Tải lúc… Tải lại" đè lên thanh công cụ Purchase Order), U257 (P2, nhãn "Chưa chọn" ở BOM bị cắt tại 1440 px), U246 và U263 (chờ người dùng). Còn 3 mã có đơn vị giá chưa có hệ số quy đổi.
 
 ## 8. Chưa kiểm tra được
 
