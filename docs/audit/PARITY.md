@@ -1296,6 +1296,27 @@ Quy tắc mới: hệ số mùa vụ áp đúng số đã cài, nhân nối ti�
 - U238: dòng "Chưa có NCC" đúng tháng và đủ cột ở VI, EN, khi đã sang tháng mới và khi cùng tháng. U239: hai dòng trống đã ẩn; khung bộ nệm liệt kê số bán 4 tháng gần nhất. U240: chú thích đã sửa, số "cần đặt" theo NCC (đọc mã) tính cả tháng đã ẩn.
 - Không có lỗi mới. Chưa có lần chạy MRP thật mới.
 
+## Lần 100 (2027-01-01, web d2d7146 + b6d39fe, đã chạy trên production; engine 0.12.2)
+
+Phạm vi: khung bộ nệm thiết kế lại ở `#/mrp/btp`, tab mới `#/mrp/havas` (Tổng quan Havas), nút Chạy MRP có vòng quay, và lần chạy MRP thật mới (chỉ đọc).
+
+**Đạt**
+- Khung bộ nệm: cần đặt, tháng về, số tháng bán hết, bán thực tế 4 tháng, trung bình, chênh lệch với forecast, MOQ và số bộ/kiện đều đúng (VI, EN).
+- Tổng quan Havas: tồn đầu kỳ, tổng đang về, forecast trung bình, cần đặt, kiện, container, dòng tổng, ô KPI, sắp xếp, lọc và tìm đều đúng. Chia trên biển / đang sản xuất đúng khi BOM có vỏ áo, kể cả cặp QPAD/Cover.
+- Nút Chạy MRP: quay đến khi tải xong kết quả mới; khi lỗi thì hiện lỗi và mở lại nút.
+- Lần chạy MRP thật (96 bộ Havas): cân đối tồn từng tháng 0 lệch, nhu cầu = forecast 0 lệch, tồn an toàn 0 lệch, số đặt luôn là bội của MOQ, "cần đặt" = đơn phải đặt trong tháng. Tồn đầu kỳ và hàng đang về khớp cách tính độc lập ở 87/96 bộ. 9 bộ còn lại: 1 bộ dùng chung vỏ (chia theo forecast, đúng quy tắc), 8 bộ là U246.
+
+| Mã | Mức | Phát hiện | Người sửa | Trạng thái |
+|---|---|---|---|---|
+| U241 | P1 | Lần chạy MRP bị ngắt giữa chừng (đóng hoặc tải lại trang) nằm mãi ở trạng thái "running". Màn hình khóa nút Chạy MRP 15 phút, trong khi server chỉ chặn 3 phút. Hết 15 phút, hoặc khi lần chạy đó thất bại, màn hình lại báo "Lần chạy MRP đã xong, đã tải lại". Đã xảy ra trên production lúc 09:31 UTC. Cần: đọc trạng thái cuối của đúng lần chạy đó, báo thất bại / bị ngắt, hạ ngưỡng chờ, và đánh dấu lần chạy treo là failed. | Giao diện, DB | Mở |
+| U242 | P1 | Tổng quan Havas chỉ tìm vỏ áo trong BOM. Bộ không có vỏ áo trong BOM (engine tìm theo tên, U226) luôn hiện "trên biển = 0", dù PO đã chọn Đang trên biển. Dữ liệu thật: 20 trong 45 bộ có hàng đang về. | Giao diện | Mở |
+| U243 | P2 | Không đọc được trạng thái PO hoặc dòng PO thì toàn bộ hàng hiện "đang sản xuất", không có cảnh báo. | Giao diện | Mở |
+| U244 | P2 | Dòng Tổng của cột Kiện và Cont bỏ qua các mã "?" mà không ghi chú (ô KPI có ghi). Mã có số bộ/kiện nhưng thiếu số kiện/cont vẫn bị ghi là "chưa có số bộ/kiện". | Giao diện | Mở |
+| U245 | P2 | Bố cục: điện thoại 390 px xếp 7 ô KPI một hàng nên chữ bị cắt, trang tràn 9 px; ở 1440 px cột Cont và Hàng về nằm ngoài khung, nhãn tình trạng xuống 3-4 dòng. | Giao diện | Mở |
+| U246 | P1 | 8 bộ PRESIDENTIAL 2.0 (ULTRA 13", FIRM 14", SPLIT HEAD ULTRA 13") có BOM chỉ gồm Foam Box, nên engine lấy Foam Box đại diện. Kho và PO có vỏ áo tên "PRESIDENTIAL ULTRA 13\"" (không có "2.0") nhưng không được tính. Cần xác nhận vỏ áo đó có dùng cho dòng 2.0 không, rồi bổ sung BOM. | Dữ liệu BOM | Chờ xác nhận |
+
+Script: `hv100.js` (tham số `vi`, `en`, `m`, `bad`).
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
