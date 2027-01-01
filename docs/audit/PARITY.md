@@ -1197,8 +1197,8 @@ Thử bằng `packing.plan` tự tạo, đủ 6 mức cảnh báo; VI, EN, 1280 
 
 | Mã | Mức | Lỗi | Trạng thái |
 |---|---|---|---|
-| U220 | P2 | Bảng `mrp_sales_monthly` chỉ khớp mã hàng lúc nạp file bán hàng. Mã được thêm vào danh mục sau đó sẽ không có số bán (tồn tối đa, bán thực tế) cho tới lần nạp bán hàng kế tiếp; view cũ khớp lại mỗi lần đọc | ĐÃ SỬA trong mã (096336a), migration chưa áp dụng |
-| U221 | P2 | Bước tổng hợp chạy ngay trong lệnh hoàn tất nạp bán hàng, cùng giới hạn 8 giây với bước gộp lịch sử. Riêng phép tính tổng hợp mất khoảng 2,2 giây (đo bằng lệnh đọc). Nếu quá giờ thì cả lần nạp bị lỗi. Chưa thấy xảy ra | ĐÃ SỬA trong mã (096336a), migration chưa áp dụng |
+| U220 | P2 | Bảng `mrp_sales_monthly` chỉ khớp mã hàng lúc nạp file bán hàng. Mã được thêm vào danh mục sau đó sẽ không có số bán (tồn tối đa, bán thực tế) cho tới lần nạp bán hàng kế tiếp; view cũ khớp lại mỗi lần đọc | Đã sửa, đã áp dụng (lần 103) |
+| U221 | P2 | Bước tổng hợp chạy ngay trong lệnh hoàn tất nạp bán hàng, cùng giới hạn 8 giây với bước gộp lịch sử. Riêng phép tính tổng hợp mất khoảng 2,2 giây (đo bằng lệnh đọc). Nếu quá giờ thì cả lần nạp bị lỗi. Chưa thấy xảy ra | Đã sửa, đã áp dụng (lần 103) |
 | U222 | P2 | Khi không đọc được số bán, MRP vẫn chạy tiếp không có tồn tối đa, nhưng màn hình không báo (`salesHistoryError` không được dùng ở web), nên người dùng không biết thiếu cảnh báo vượt tồn tối đa | ĐÃ SỬA (6c65d37) |
 | U223 | P2 | "Forecast TB/tháng (4 tháng tới)" bỏ các tháng bằng 0 khỏi bình quân, còn "Bán thực tế TB/tháng" thì tính cả tháng 0, nên chênh lệch bị lệch với mã bán không đều | ĐÃ SỬA trong mã (6c65d37) |
 
@@ -1308,7 +1308,7 @@ Phạm vi: khung bộ nệm thiết kế lại ở `#/mrp/btp`, tab mới `#/mrp
 
 | Mã | Mức | Phát hiện | Người sửa | Trạng thái |
 |---|---|---|---|---|
-| U241 | P1 | Lần chạy MRP bị ngắt giữa chừng (đóng hoặc tải lại trang) nằm mãi ở trạng thái "running". Màn hình khóa nút Chạy MRP 15 phút, trong khi server chỉ chặn 3 phút. Hết 15 phút, hoặc khi lần chạy đó thất bại, màn hình lại báo "Lần chạy MRP đã xong, đã tải lại". Đã xảy ra trên production lúc 09:31 UTC. Cần: đọc trạng thái cuối của đúng lần chạy đó, báo thất bại / bị ngắt, hạ ngưỡng chờ, và đánh dấu lần chạy treo là failed. | Giao diện, DB | Giao diện đã sửa (lần 101); phần DB xem lần 101 |
+| U241 | P1 | Lần chạy MRP bị ngắt giữa chừng (đóng hoặc tải lại trang) nằm mãi ở trạng thái "running". Màn hình khóa nút Chạy MRP 15 phút, trong khi server chỉ chặn 3 phút. Hết 15 phút, hoặc khi lần chạy đó thất bại, màn hình lại báo "Lần chạy MRP đã xong, đã tải lại". Đã xảy ra trên production lúc 09:31 UTC. Cần: đọc trạng thái cuối của đúng lần chạy đó, báo thất bại / bị ngắt, hạ ngưỡng chờ, và đánh dấu lần chạy treo là failed. | Giao diện, DB | Đã sửa, đã áp dụng (lần 103) |
 | U242 | P1 | Tổng quan Havas chỉ tìm vỏ áo trong BOM. Bộ không có vỏ áo trong BOM (engine tìm theo tên, U226) luôn hiện "trên biển = 0", dù PO đã chọn Đang trên biển. Dữ liệu thật: 20 trong 45 bộ có hàng đang về. | Giao diện | Đã sửa (lần 102) |
 | U243 | P2 | Không đọc được trạng thái PO hoặc dòng PO thì toàn bộ hàng hiện "đang sản xuất", không có cảnh báo. | Giao diện | Đã sửa (lần 101) |
 | U244 | P2 | Dòng Tổng của cột Kiện và Cont bỏ qua các mã "?" mà không ghi chú (ô KPI có ghi). Mã có số bộ/kiện nhưng thiếu số kiện/cont vẫn bị ghi là "chưa có số bộ/kiện". | Giao diện | Đã sửa (lần 101) |
@@ -1336,6 +1336,13 @@ Script: `hv101.js` (tham số `vi`, `w1280`, `en`, `m`, `bad`).
 - U242 đóng: bộ chỉ có Foam Box trong BOM lấy trạng thái theo PO Foam Box, giống engine.
 - U245 đóng: bảng Tổng quan Havas vừa khung ở 1280 và 1440 px (VI, EN); điện thoại cuộn ngang trong bảng, trang không tràn.
 - Không có phát hiện mới. Còn mở: U246 (P1, chờ xác nhận vỏ áo), U220, U221 và phần DB của U241 (P2, chờ migration; U220, U221 kiểm tra lần cuối ngày 2026-12-31).
+
+## Lần 103 (2027-01-01, migration mrp_sales_guard_and_stale_run_fail trên production)
+
+- U220, U221 và phần DB của U241 đóng: 4 hàm trên production giống hệt mã nguồn (so mã băm), trigger đang bật, quyền gọi đúng.
+- Bảng `mrp_sales_monthly` được tạo sau mã hàng mới nhất trong danh mục, nên việc đặt `refreshed_at` theo giờ migration không che mất mã nào.
+- Chưa thấy chạy thật: lần bấm Chạy MRP kế tiếp phải chuyển lần chạy treo lúc 09:31 UTC sang "failed". Sẽ xem khi có lần chạy mới.
+- Còn mở: U246 (P1, chờ xác nhận vỏ áo) và U49 (giới hạn đã biết).
 
 ## 8. Chưa kiểm tra được
 
