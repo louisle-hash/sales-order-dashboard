@@ -135,8 +135,8 @@ export default function AiAssistant({ page, context }: { page: string; context: 
   };
   return (
     <>
-      <button ref={launcher} type="button" className="ai-launcher" aria-label={vi ? "Mở trợ lý phân tích AI" : "Open AI analysis assistant"} aria-expanded={open} aria-controls="ai-analyst-panel" onClick={() => setOpen(true)}>
-        <Bot aria-hidden="true" /><span>{vi ? "Hỏi AI" : "Ask AI"}</span>
+      <button ref={launcher} type="button" className="ai-launcher" title={vi ? "Hỏi AI" : "Ask AI"} aria-label={vi ? "Mở trợ lý phân tích AI" : "Open AI analysis assistant"} aria-expanded={open} aria-controls="ai-analyst-panel" onClick={() => setOpen(true)}>
+        <Bot aria-hidden="true" /><span className="ai-launcher-label">{vi ? "Hỏi AI" : "Ask AI"}</span>
       </button>
       {open ? (
         <div className="ai-backdrop" data-no-i18n>

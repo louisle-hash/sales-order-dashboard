@@ -4,7 +4,7 @@ import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis } from "rechar
 import { tooltipStyle } from "./ui";
 import { money2 } from "../lib/format";
 import { Funnel, RefreshCw, Search } from "lucide-react";
-import { isoDay } from "../lib/format";
+import { dmy, isoDay } from "../lib/format";
 import { applyFilters, distinct, rowDate, type Filters, type SalesRow } from "../lib/sales";
 
 const STATUS_VI: Record<string, string> = { Estimate: "Báo giá", Fulfilled: "Hoàn tất", "In Progress": "Đang xử lý", Issued: "Đã phát hành", Entered: "Đã nhập", Picked: "Đã lấy hàng", Ordered: "Đã đặt hàng", Shipped: "Đã giao" };
@@ -61,8 +61,8 @@ export default function FilterBar({ rows, f, set, reset, locked }: { rows: Sales
         <button type="button" className="fx-reset" onClick={reset}><RefreshCw />Đặt lại</button>
       </div>
       <div className="fx-row filter-grid">
-        <label>Từ ngày<input type="date" value={f.start} onChange={(e) => set("start", e.target.value)} /></label>
-        <label>Đến ngày<input type="date" value={f.end} onChange={(e) => set("end", e.target.value)} /></label>
+        <label>Từ ngày{f.start ? <em className="date-lbl"> · {dmy(f.start)}</em> : null}<input type="date" value={f.start} onChange={(e) => set("start", e.target.value)} /></label>
+        <label>Đến ngày{f.end ? <em className="date-lbl"> · {dmy(f.end)}</em> : null}<input type="date" value={f.end} onChange={(e) => set("end", e.target.value)} /></label>
         {sel("salesperson", "Nhân viên bán hàng", "salesPerson")}
         {sel("customer", "Khách hàng", "customer")}
         <label className="search-label">

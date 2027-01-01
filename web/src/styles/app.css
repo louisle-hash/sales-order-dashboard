@@ -12484,3 +12484,47 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
   .fx-quick { flex-wrap: wrap; }
 }
 .filters.fx .search-box svg { top: 50%; transform: translateY(-50%); margin-top: 1px; }
+/* U253: MRP policy / import tabs use a compact one-line header with Tải lại in it */
+.mrp-plan-tab { position: relative; }
+.mrp-plan-tab .plan-module .plan-toolbar { position: absolute; top: 7px; right: 12px; z-index: 2; margin: 0; }
+.mrp-plan-tab .plan-module .hero { padding: 8px 14px; margin-bottom: 8px; border-top-width: 3px; align-items: center; gap: 8px 16px; padding-right: 260px; }
+.mrp-plan-tab .plan-module .hero > div:first-child { max-width: none; min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+.mrp-plan-tab .plan-module .hero h2 { font-size: 14px; margin: 0; letter-spacing: -.01em; }
+.mrp-plan-tab .plan-module .hero p { flex-basis: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; cursor: help; }
+.mrp-plan-tab .plan-module .fresh { margin-bottom: 8px; gap: 6px; }
+.mrp-plan-tab .plan-module .fresh div { padding: 5px 9px; }
+.mrp-plan-tab .plan-module .kpi-grid { margin-bottom: 8px; }
+.mrp-plan-tab .plan-module .kpi { padding: 8px 10px; }
+@media (max-width: 700px) { .mrp-plan-tab .plan-module .hero { padding-right: 14px; padding-top: 40px; } }
+/* U254 date echo */
+.date-echo { display: inline-flex; align-items: center; gap: 5px; }
+.date-echo small { font-size: 10px; color: #486581; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.date-lbl { font-style: normal; color: #163e6c; font-weight: 700; }
+/* U255: small AI button that leaves the page end free */
+.ai-launcher { min-width: 0 !important; width: 40px; height: 40px !important; padding: 0 !important; right: 14px !important; bottom: 14px !important; opacity: .88; }
+.ai-launcher:hover, .ai-launcher:focus-visible { opacity: 1; }
+.ai-launcher svg { width: 18px !important; height: 18px !important; }
+.ai-launcher .ai-launcher-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#main .page-wrap { padding-bottom: 64px; }
+/* U256: toolbars wrap instead of cutting the title, selects and search hints */
+.plan-module .po-card .mg-toolbar .mg-title { white-space: normal; min-width: 0; flex: 0 1 auto; line-height: 1.2; }
+.plan-module .po-card .mg-toolbar .demand-search { min-width: 180px !important; width: 180px !important; }
+.plan-module .po-card .mg-toolbar .demand-search input, .mrp-grid-card .mg-toolbar .demand-search input { min-width: 0; width: 100%; text-overflow: ellipsis; }
+.plan-module .po-card .po-supsel select { max-width: 300px !important; }
+.mrp-grid-card .mg-toolbar .demand-search { min-width: 170px !important; width: 170px !important; }
+/* U257: content that was cut */
+.bom-status { white-space: nowrap; }
+.account-directory .table-wrap { overflow: auto; }
+.account-directory td:first-child { min-width: 200px; }
+.account-directory td:nth-child(2) { min-width: 150px; }
+.account-directory td:nth-child(3) { min-width: 120px; }
+.account-directory td:last-child { position: sticky; right: 0; background: #fff; box-shadow: inset 1px 0 0 #e4ebf0; z-index: 1; }
+.kpi strong { overflow-wrap: anywhere; font-size: clamp(13px, 1.25vw, 20px) !important; letter-spacing: -0.03em !important; }
+@media (max-width: 700px) { .account-directory table { min-width: 760px; } .account-directory .table-wrap { -webkit-overflow-scrolling: touch; } }
+/* U260: nothing under 10px on screen */
+@media (max-width: 900px) { .usa-map-labels text { font-size: 12px !important; } .usa-map-labels text.tiny { font-size: 12px !important; } .usa-map-labels .state-code { font-size: 14px !important; } }
+.supplier-chart .recharts-cartesian-axis-tick text, .supplier-chart text { font-size: 10px !important; }
+.data-management-tabs { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; }
+.data-management-tabs button { min-height: 44px; }
+.data-management-content, .data-management-content p, .data-management-content li, .data-management-content td { font-size: 11px; }
+.data-management-content h3 { font-size: 13px; }

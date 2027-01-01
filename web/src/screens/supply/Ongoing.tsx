@@ -1,5 +1,6 @@
 // Ongoing — PO đang về: 1:1 port of legacy p2e.
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { dmy } from "../../lib/format";
 import { Anchor, CalendarCheck, CalendarClock, ChevronDown, CircleHelp, Factory, ChevronRight, DollarSign, RotateCcw, Search, TriangleAlert, Truck } from "lucide-react";
 import { isEn } from "../../lib/i18n";
 import { SHIP_LABEL, loadPoTracking, savePoTracking, type PoTrack, type ShipStatus } from "../../lib/poTracking";
@@ -18,8 +19,9 @@ function EtaInput({ value, set, disabled, label, onSave }: { value: string; set:
     if (!/^\d{4}-\d{2}-\d{2}$/.test(draft) || y < 2020 || y > 2100) { setDraft(value); return; }
     onSave(draft);
   };
-  return <input type="date" min="2020-01-01" max="2100-12-31" value={draft} disabled={disabled} className={set ? "set" : ""} aria-label={label}
-    onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } else if (e.key === "Escape") setDraft(value); }} />;
+  // U254: the browser may show mm/dd/yyyy in the box; the chosen date is repeated as dd/mm/yyyy beside it
+  return <span className="date-echo"><input type="date" min="2020-01-01" max="2100-12-31" value={draft} disabled={disabled} className={set ? "set" : ""} aria-label={label} title={draft ? dmy(draft) : undefined}
+    onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } else if (e.key === "Escape") setDraft(value); }} />{draft ? <small>{dmy(draft)}</small> : null}</span>;
 }
 
 export default function Ongoing({ rows, parts, canEdit = false, mode = "all" }: { rows: PoRow[]; parts: PartRow[]; canEdit?: boolean; mode?: "all" | "havas" }) {

@@ -100,7 +100,7 @@ export default function MrpWorkspace({ page = "mrp", canEdit = false }: { page?:
       {data?.stale.length && tab === "mps" ? (
         <div className="mrp-warn mrp-stale"><TriangleAlert /><span>{V(`${data.stale.map((s) => ({ bom: "BOM", route: "phương thức sản xuất", stock: "tồn kho", settings: "cài đặt MRP (kho tính tồn…)" }[s])).join(", ")} đã đổi sau lần chạy MRP ngày ${dmy(data.runDate)}. Hãy chạy lại MRP để MPS, nhu cầu và lượng cần đặt khớp với dữ liệu mới.`, `${data.stale.map((s) => ({ bom: "BOM", route: "production route", stock: "stock", settings: "MRP settings (counted stock locations…)" }[s])).join(", ")} changed after the MRP run of ${dmy(data.runDate)}. Re-run MRP so MPS, demand and order quantities match the new data.`)}</span><a href="#/mrp/demand" onClick={(e) => { e.preventDefault(); if (page === "mrp") document.querySelector(".mg-run")?.scrollIntoView({ block: "center" }); else location.hash = "#/mrp/demand"; }}>{V("Chạy lại MRP", "Re-run MRP")}</a></div>
       ) : null}
-      {PLAN_ROUTE[tab] ? <PlanPage id={PLAN_ROUTE[tab]!} /> : (
+      {PLAN_ROUTE[tab] ? <div className="mrp-plan-tab"><PlanPage id={PLAN_ROUTE[tab]!} /></div> : (
         <>
           {err ? <LoadError what={V("Không tải được kết quả MRP", "MRP results did not load")} error={err} onRetry={() => setReload((r) => ({ n: r.n + 1, force: true }))} /> : null}
           {loading && !data ? <div className="demand-empty"><RefreshCw className="spin" /><strong>{V("Đang tải kết quả MRP…", "Loading the MRP result…")}</strong></div> : null}
