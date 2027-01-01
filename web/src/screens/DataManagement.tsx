@@ -146,7 +146,7 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
                   <label><span>{isEn() ? "Stock date" : "Ngày tồn kho"}</span><input type="date" value={invPending.date} max={today()} onChange={(e) => setInvPending({ ...invPending, date: e.target.value })} /></label>
                   <small>{invPending.file.name} · {invPending.inv.items.length.toLocaleString("en-US")} {isEn() ? "parts · value" : "mã · giá trị"} {invPending.inv.totalValue.toLocaleString("en-US", { maximumFractionDigits: 2 })}</small>
                   <InvChecks p={invPending} />
-                  <div><button type="button" className="secondary" disabled={!!busy} onClick={() => { setInvPending(null); setMsg(""); }}>{isEn() ? "Cancel" : "Hủy"}</button><button type="button" disabled={!!busy || !/^\d{4}-\d{2}-\d{2}$/.test(invPending.date) || invPending.date > today()} onClick={() => void saveInv()}>{isEn() ? "Save stock" : "Ghi tồn kho"}</button></div>
+                  <div><button type="button" className="secondary" disabled={!!busy} onClick={() => { setInvPending(null); setMsg(""); }}>{isEn() ? "Cancel" : "Hủy"}</button><button type="button" className="primary" disabled={!!busy || !/^\d{4}-\d{2}-\d{2}$/.test(invPending.date) || invPending.date > today()} onClick={() => void saveInv()}>{isEn() ? "Save stock" : "Ghi tồn kho"}</button></div>
                 </div>
               ) : null}
               <footer>
@@ -193,7 +193,7 @@ function InvChecks({ p }: { p: { inv: Awaited<ReturnType<typeof parseInventoryFi
   const list = (xs: string[]) => <ul className="inv-check-list">{xs.slice(0, 40).map((x, i) => <li key={i}>{x}</li>)}{xs.length > 40 ? <li>… +{xs.length - 40}</li> : null}</ul>;
   return (
     <div className="inv-checks">
-      {gone == null ? <p className="warn">{en ? "Could not compare with the previous stock file." : "Chưa so được với file tồn kho trước."}</p>
+      {gone != null && !p.prevName ? <p className="warn">{en ? "No previous stock file to compare with." : "Chưa có file tồn trước để so."}</p> : gone == null ? <p className="warn">{en ? "Could not compare with the previous stock file." : "Chưa so được với file tồn kho trước."}</p>
         : gone.length ? <details open={gone.length <= 20} className="warn"><summary>{en ? `${gone.length} part(s) had stock in ${p.prevName} but are missing or 0 in this file` : `${gone.length} mã có tồn ở file trước (${p.prevName}) nhưng không có hoặc bằng 0 trong file này`}</summary>{list(gone.map((g) => `${g.partNumber} · ${g.quantity.toLocaleString("en-US")} ${g.uom}`))}<small>{en ? "Check in Fishbowl that they really sold out before saving." : "Hãy kiểm tra trên Fishbowl là đã hết hàng thật rồi mới ghi."}</small></details>
         : <p className="ok">{en ? `Every part with stock in ${p.prevName} is still in this file.` : `Mọi mã có tồn ở file trước (${p.prevName}) vẫn có trong file này.`}</p>}
       {skipped.length ? <details open className="bad"><summary>{en ? `${skipped.length} row(s) could not be read and are NOT saved` : `${skipped.length} dòng không đọc được, sẽ KHÔNG được ghi`}</summary>{list(skipped.map((x) => `${en ? "Row" : "Dòng"} ${x.row}: ${x.partNumber} · ${x.reason}`))}</details> : null}
