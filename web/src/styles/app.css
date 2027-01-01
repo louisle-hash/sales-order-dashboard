@@ -12264,3 +12264,22 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 /* U212 */
 @media (max-width: 1599px) { .btp-legend { display: none; } }
 .mg-runmsg.warn { color: #b42318; font-weight: 700; white-space: normal; max-width: 360px; display: inline-flex; gap: 4px; align-items: flex-start; } .mg-runmsg.warn svg { width: 14px; height: 14px; flex: none; }
+
+/* Ongoing by PO (Louis 2027-01-01): PO rows expand to their lines; goods status + official ETA per PO */
+.ongoing-po .ongoing-err { margin: 0 16px 8px; padding: 6px 10px; border-radius: 6px; background: #fdecea; color: #b42318; font-size: 11px; }
+.ongoing-po tr.ongoing-po-row > td { background: #fff; border-top: 1px solid #d8e0e8; vertical-align: middle; }
+.ongoing-po tr.ongoing-po-row.open > td { background: #f0f5fa; }
+.ongoing-po .ongoing-po-btn { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; cursor: pointer; color: #163e6c; font: inherit; }
+.ongoing-po .ongoing-po-btn svg { width: 14px; height: 14px; color: #2f6da1; }
+.ongoing-po .ongoing-po-btn:focus-visible { outline: 2px solid #2f6da1; outline-offset: 2px; border-radius: 3px; }
+.ongoing-po tr.ongoing-line > td { background: #fafbfc; font-size: 11px; border-top: 1px dashed #e4eaf0; }
+.ongoing-po tr.ongoing-line > td:first-child { padding-left: 30px; }
+.ongoing-po td small { display: block; color: #829ab1; font-size: 10px; font-weight: 400; }
+.ongoing-po select.ongoing-ship { font: inherit; font-size: 11px; padding: 3px 6px; border: 1px solid #c9d6e2; border-radius: 6px; background: #fff; color: #486581; min-width: 118px; }
+.ongoing-po select.ongoing-ship.production { background: #fff4e5; border-color: #f5b86b; color: #93370d; font-weight: 700; }
+.ongoing-po select.ongoing-ship.at_sea { background: #e6f0fb; border-color: #84b3e6; color: #163e6c; font-weight: 700; }
+.ongoing-po .ongoing-eta { display: inline-flex; align-items: center; gap: 4px; }
+.ongoing-po .ongoing-eta input { font: inherit; font-size: 11px; padding: 2px 4px; border: 1px solid #c9d6e2; border-radius: 6px; color: #486581; }
+.ongoing-po .ongoing-eta input.set { border-color: #1f7a46; background: #eef8f1; color: #14532d; font-weight: 700; }
+.ongoing-po .ongoing-eta button { border: 0; background: none; padding: 2px; cursor: pointer; color: #627d98; display: inline-flex; }
+.ongoing-po .ongoing-eta button svg { width: 13px; height: 13px; }
