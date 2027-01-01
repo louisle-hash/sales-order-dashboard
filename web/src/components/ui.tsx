@@ -66,3 +66,27 @@ export const tooltipStyle = {
   fontSize: 10,
   boxShadow: "0 12px 32px rgba(16,42,67,.12)",
 };
+
+/** U249: one Vietnamese error block for a screen whose data did not load, with "Thử lại". The raw error stays in a tooltip. */
+export function friendlyError(e: unknown): string {
+  const raw = e instanceof Error ? e.message : String(e ?? "");
+  const en = typeof document !== "undefined" && document.documentElement.lang === "en";
+  const V = (vi: string, e2: string) => (en ? e2 : vi);
+  if (/failed to fetch|networkerror|load failed|network/i.test(raw)) return V("Mất kết nối tới máy chủ dữ liệu. Kiểm tra mạng rồi bấm Thử lại.", "Lost the connection to the data server. Check the network, then press Try again.");
+  if (/timeout|timed out|57014|statement/i.test(raw)) return V("Máy chủ dữ liệu trả lời quá lâu. Bấm Thử lại sau ít phút.", "The data server took too long to answer. Press Try again in a few minutes.");
+  if (/\b401\b|jwt|session|expired|Invalid session/i.test(raw)) return V("Phiên đăng nhập đã hết hạn. Hãy tải lại trang và đăng nhập lại.", "The login session has expired. Reload the page and sign in again.");
+  if (/\b403\b|permission|denied|42501/i.test(raw)) return V("Tài khoản này chưa có quyền đọc dữ liệu của màn hình. Liên hệ quản trị viên.", "This account cannot read this screen's data. Contact the administrator.");
+  if (/[À-ỹ]/.test(raw) && raw.length < 240) return raw; // already a Vietnamese message from the app
+  return V("Không tải được dữ liệu từ máy chủ. Bấm Thử lại; nếu vẫn lỗi, tải lại trang.", "The data could not be loaded from the server. Press Try again; if it still fails, reload the page.");
+}
+export function LoadError({ what, error, onRetry }: { what: string; error: unknown; onRetry?: () => void }) {
+  const raw = error instanceof Error ? error.message : String(error ?? "");
+  return (
+    <div className="load-error" role="alert">
+      <strong>{what}</strong>
+      <span>{friendlyError(error)}</span>
+      {raw ? <small title={raw}>{raw.length > 140 ? `${raw.slice(0, 140)}…` : raw}</small> : null}
+      <button type="button" onClick={onRetry || (() => location.reload())}>Thử lại</button>
+    </div>
+  );
+}

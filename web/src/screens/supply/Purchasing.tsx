@@ -1,6 +1,7 @@
 // Ongoing and Quản lý NCC wrapper (legacy g2e + f2e + h2e): PO snapshot source bar, then the page body.
 import { useEffect, useState, type ComponentType } from "react";
-import { Cloud, FileSpreadsheet, TriangleAlert } from "lucide-react";
+import { LoadError } from "../../components/ui";
+import { Cloud, FileSpreadsheet } from "lucide-react";
 import type { PartRow } from "../../lib/partMaster";
 import { cachedPo, dayVi, loadPurchasing, type PoDataset } from "../../lib/purchasing";
 import Ongoing from "./Ongoing";
@@ -15,11 +16,12 @@ export function Kpi({ label, value, note, tone = "", icon: Icon }: { label: stri
 
 export default function Purchasing({ page, parts, canEdit = false }: { page: "ongoing" | "supplierPricing"; parts: PartRow[]; canEdit?: boolean }) {
   const [data, setData] = useState<PoDataset | null>(cachedPo()), [loading, setLoading] = useState(!cachedPo()), [err, setErr] = useState("");
+  const [tryN, setTryN] = useState(0);
   useEffect(() => {
-    let alive = true;
+    let alive = true; setErr("");
     loadPurchasing().then((d) => { if (alive && d) setData(d); }).catch((e) => alive && setErr(e instanceof Error ? e.message : String(e))).finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, []);
+  }, [tryN]);
   const ongoing = page === "ongoing";
   type View = "po" | "mattress" | "havas";
   const [view, setView] = useState<View>(() => { const v = sessionStorage.getItem("ongoing-view"); return v === "mattress" || v === "havas" ? v : "po"; });
@@ -59,7 +61,7 @@ export default function Purchasing({ page, parts, canEdit = false }: { page: "on
         </section>
         </>
       )}
-      {err ? <div className="po-error"><TriangleAlert />{err}</div> : null}
+      {err ? <LoadError what="Không tải được dữ liệu PO" error={err} onRetry={() => setTryN((n) => n + 1)} /> : null}
       {loading && !data ? <div className="po-loading">Đang tải dữ liệu Purchase Order từ Supabase…</div> : null}
       {!data && !loading ? <section className="po-empty"><FileSpreadsheet /><strong>Chưa có dữ liệu Purchase Order</strong><span>Nhập PurchaseOrder.csv tại nút phía trên để tạo báo cáo.</span></section> : null}
       {ongoing && view === "mattress" ? <OngoingByMattress /> : null}

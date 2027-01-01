@@ -238,7 +238,10 @@ export default function MrpGrid({ data: raw, onRan, scope = "general" }: { data:
                 ))}
               </>
             ) : null}
-            {!recs.length && !orph.length ? <tr><td colSpan={span} className="mz-empty">{V("Không có NVL khớp bộ lọc.", "No material matches the filter.")}</td></tr> : null}
+            {!recs.length && !orph.length ? <tr><td colSpan={span} className="mz-empty">{!pool.length && !orphans.length
+                ? (btp ? V("Lần chạy MRP này chưa có bộ nệm BTP Havas nào. Kiểm tra: phương thức sản xuất của collection là \"Đặt BTP Havas\" (màn Forecast), BOM có Cover/QPAD của Havas (màn BOM), rồi Chạy MRP lại.", "This MRP run has no Havas BTP sets. Check that the collection route is \"Havas BTP\" (Forecast screen) and that the BOM holds Havas Cover/QPAD (BOM screen), then run MRP again.")
+                  : V("Lần chạy MRP này chưa có vật tư cần đặt. Kiểm tra forecast đã duyệt (màn Forecast) và BOM đã chọn (màn BOM), rồi Chạy MRP lại.", "This MRP run has no materials to plan. Check the approved forecast (Forecast screen) and the chosen BOMs (BOM screen), then run MRP again."))
+                : btp ? V("Không có bộ nệm nào khớp bộ lọc. Bấm \"Tất cả\" hoặc xoá ô tìm kiếm.", "No set matches the filter. Press \"All\" or clear the search.") : V("Không có vật tư nào khớp bộ lọc. Chọn lại NCC / nhóm hoặc xoá ô tìm kiếm.", "No material matches the filter. Pick another supplier / group or clear the search.")}</td></tr> : null}
           </tbody>
         </table>
       </div>

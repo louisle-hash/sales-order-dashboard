@@ -122,6 +122,9 @@ export default function HavasOverview({ data: raw }: { data: FlowData }) {
                 <td>{x.order && x.arrival ? mHead(x.arrival) : "–"}</td>
               </tr>
             ); })}
+            {!list.length ? <tr><td colSpan={12} className="hvo-empty">{!rows.length
+              ? V("Lần chạy MRP này chưa có bộ nệm BTP Havas nào. Kiểm tra: phương thức sản xuất của collection là \"Đặt BTP Havas\" (màn Forecast), BOM có Cover/QPAD của Havas (màn BOM), rồi Chạy MRP lại ở tab Đặt BTP Havas.", "This MRP run has no Havas BTP sets. Check that the collection route is \"Havas BTP\" (Forecast screen) and that the BOM holds Havas Cover/QPAD (BOM screen), then run MRP again.")
+              : V("Không có bộ nệm nào khớp bộ lọc. Bấm \"Tất cả\" hoặc xoá ô tìm kiếm.", "No set matches the filter. Press \"All\" or clear the search.")}</td></tr> : null}
           </tbody>
           <tfoot><tr>
             <td className="hvo-pin">{V("Tổng", "Total")} · {list.length}</td><td />

@@ -12423,3 +12423,11 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 .hvo-table .mg-level { font-size: 10px; padding: 1px 6px; }
 /* U248 retry */
 .seasonality-message .fs-retry { margin-left: auto; padding: 3px 10px; border: 1px solid currentColor; border-radius: 5px; background: #fff; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+/* U249 shared load error */
+.load-error { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; margin: 8px 0; padding: 10px 14px; border: 1px solid #fecdca; border-left: 4px solid #d92d20; border-radius: 8px; background: #fef3f2; color: #7a271a; font-size: 12px; }
+.load-error strong { grid-column: 1; font-size: 13px; color: #b42318; }
+.load-error span { grid-column: 1; }
+.load-error small { grid-column: 1; font-size: 10px; color: #a15c50; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.load-error button { grid-column: 2; grid-row: 1 / span 3; padding: 6px 14px; border: 1px solid #d92d20; border-radius: 6px; background: #fff; color: #b42318; font: inherit; font-weight: 700; cursor: pointer; }
+.load-error button:hover { background: #d92d20; color: #fff; }
+.hvo-table td.hvo-empty { padding: 24px 16px; text-align: center; color: #486581; font-size: 12px; white-space: normal; }

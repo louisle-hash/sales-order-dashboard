@@ -1,6 +1,7 @@
 // Nhu cầu vật tư: 1:1 port of legacy K0e (level-one BOM gross demand by Raw Good with pegging to Finished Goods).
 import { useEffect, useMemo, useState } from "react";
-import { CalendarRange, ChevronDown, ChevronRight, CircleCheck, Layers, Link2, PackageSearch, RefreshCw, Search, ShieldCheck, TriangleAlert } from "lucide-react";
+import { LoadError } from "../../components/ui";
+import { CalendarRange, ChevronDown, ChevronRight, CircleCheck, Layers, Link2, PackageSearch, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import type { SalesRow } from "../../lib/sales";
 import type { PartRow } from "../../lib/partMaster";
 import { buildForecast } from "../../lib/forecastPlan";
@@ -15,6 +16,7 @@ export default function Demand({ salesRows, parts, settings }: { salesRows: Sale
   const [defs, setDefs] = useState<BomDef[]>([]), [selections, setSelections] = useState<BomSelection[]>([]), [meta, setMeta] = useState<BomMeta | null>(null);
   const [loading, setLoading] = useState(true), [err, setErr] = useState("");
   const [year, setYear] = useState("2026"), [group, setGroup] = useState("all"), [q, setQ] = useState(""), [open, setOpen] = useState("");
+  const [tryN, setTryN] = useState(0);
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -29,7 +31,7 @@ export default function Demand({ salesRows, parts, settings }: { salesRows: Sale
       } catch (e) { if (alive) setErr(e instanceof Error ? e.message : String(e)); } finally { if (alive) setLoading(false); }
     })();
     return () => { alive = false; };
-  }, []);
+  }, [tryN]);
   const plan = useMemo(() => buildForecast(salesRows, parts, settings), [salesRows, parts, settings]);
   const demand = useMemo(() => materialDemand(plan, defs, selections, parts), [plan, defs, selections, parts]);
   const months = useMemo(() => demand.targetMonths.filter((m) => m.startsWith(year)), [demand.targetMonths, year]);
@@ -54,7 +56,7 @@ export default function Demand({ salesRows, parts, settings }: { salesRows: Sale
         <div><strong>Công thức duy nhất đang áp dụng</strong><span>Nhu cầu Raw Good = Số lượng Forecast/Actual của Finished Good × Định mức Raw Good trực tiếp ÷ Số lượng đầu ra BOM.</span></div>
         <em>KHÔNG NỔ BOM CON</em>
       </section>
-      {err ? <div className="demand-message error"><TriangleAlert />{err}</div> : null}
+      {err ? <LoadError what="Không tải được nhu cầu vật tư" error={err} onRetry={() => setTryN((n) => n + 1)} /> : null}
       <div className="demand-kpis">
         <article><Link2 /><div><span>THÀNH PHẨM ĐÃ NỐI BOM</span><strong>{demand.linkedFinishedGoods.toLocaleString()}</strong><small>Theo Part Number</small></div></article>
         <article><Layers /><div><span>RAW GOOD CẤP 1</span><strong>{withDemand.toLocaleString()}</strong><small>{`Có nhu cầu trong ${year}`}</small></div></article>

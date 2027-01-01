@@ -56,7 +56,7 @@ export async function forecastWorkbook(x: ExportInput): Promise<ArrayBuffer> {
   ws.mergeCells(2, 1, 2, last);
   ws.getCell(2, 1).value = (x.en
     ? `Exported ${stamp} · Actual through ${dmy(x.dataThrough)} · Base month ${x.baseMonth} · Forecast = model level × your factors chained month after month from the base month × Part mix (12 months), each month rounded up`
-    : `Xuất lúc ${stamp} · Actual đến ${dmy(x.dataThrough)} · Tháng làm nền ${x.baseMonth} · Forecast = mức nền model × hệ số anh cài nhân dồn từng tháng tính từ tháng nền × tỷ trọng Part 12 tháng, mỗi tháng làm tròn lên`) + (x.filter ? ` · ${x.en ? "Filter" : "Bộ lọc"}: ${x.filter}` : "");
+    : `Xuất lúc ${stamp} · Actual đến ${dmy(x.dataThrough)} · Tháng làm nền ${x.baseMonth} · Forecast = mức nền model × hệ số đã cài nhân dồn từng tháng tính từ tháng nền × tỷ trọng Part 12 tháng, mỗi tháng làm tròn lên`) + (x.filter ? ` · ${x.en ? "Filter" : "Bộ lọc"}: ${x.filter}` : "");
   ws.getCell(2, 1).font = font({ color: { argb: "FF627D98" } });
   ws.mergeCells(3, 1, 3, last);
   ws.getCell(3, 1).value = { richText: [

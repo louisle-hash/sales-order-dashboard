@@ -3,6 +3,7 @@
 // Steps 1–4 are computed here from the latest MRP run (lib/mrpFlow.ts); calculation, purchase order and supplier
 // policy are the supply/ module screens (planModule.js) mounted in their tab.
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { LoadError } from "../../components/ui";
 import { ArrowRight, Boxes, LayoutDashboard, Calculator, Factory, FileSpreadsheet, Layers, PackageMinus, RefreshCw, Search, Send, Settings2, TrendingUp, TriangleAlert } from "lucide-react";
 import PlanPage from "../plan/PlanPage";
 import HavasOverview from "./HavasOverview";
@@ -101,7 +102,7 @@ export default function MrpWorkspace({ page = "mrp", canEdit = false }: { page?:
       ) : null}
       {PLAN_ROUTE[tab] ? <PlanPage id={PLAN_ROUTE[tab]!} /> : (
         <>
-          {err ? <div className="demand-message error"><TriangleAlert />{err}</div> : null}
+          {err ? <LoadError what={V("Không tải được kết quả MRP", "MRP results did not load")} error={err} onRetry={() => setReload((r) => ({ n: r.n + 1, force: true }))} /> : null}
           {loading && !data ? <div className="demand-empty"><RefreshCw className="spin" /><strong>{V("Đang tải kết quả MRP…", "Loading the MRP result…")}</strong></div> : null}
           {!loading && !data && !err ? <div className="demand-empty"><Calculator /><strong>{V("Chưa có lần chạy MRP hoàn tất", "No completed MRP run yet")}</strong><span>{V("Bấm Chạy MRP để tính.", "Press Run MRP to calculate.")}</span><RunMrpBar onRan={() => setReload((r) => ({ n: r.n + 1, force: false }))} /></div> : null}
           {data && tab === "mps" ? <MpsTab data={data} /> : null}

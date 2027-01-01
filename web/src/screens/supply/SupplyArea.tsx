@@ -1,4 +1,5 @@
 import { isEn } from "../../lib/i18n";
+import { LoadError } from "../../components/ui";
 // Supply-planning screens (legacy A2e): loads Part Master and Forecast settings once, then routes to each screen.
 import { useEffect, useState } from "react";
 import type { SalesRow } from "../../lib/sales";
@@ -27,7 +28,7 @@ export default function SupplyArea({ page, access, salesRows, onPartsChanged }: 
     loadForecastSettings().then(setSettings).catch((e) => setSettingsErr(e instanceof Error ? e.message : String(e)));
   }, []);
   if (overview) return <SupplyOverview />;
-  if (err) return <div className="inline-error">Không tải được Part Master: {err}</div>;
+  if (err) return <LoadError what="Không tải được Part Master" error={err} onRetry={() => { setErr(""); supplyParts(true).then((r) => { setParts(r.rows); setPartsImport(r.meta?.id || ""); }).catch((e) => setErr(e instanceof Error ? e.message : String(e))); }} />;
   if (parts && (page === "ongoing" || page === "supplierPricing")) return <Purchasing page={page} parts={parts} canEdit={SUPPLY_MANAGE_ROLES.has(access.profile.role_key)} />;
   if (!parts || !salesRows) return <section className="panel"><h2>Đang tải dữ liệu từ Supabase…</h2></section>;
   if (page === "forecasting" || page === "forecastAlerts") return <Forecasting view={page === "forecastAlerts" ? "alerts" : "table"} salesRows={salesRows} parts={parts} settings={settings} settingsError={settingsErr}

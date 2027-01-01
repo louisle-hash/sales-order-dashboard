@@ -1,6 +1,7 @@
 // App shell: login, access check, sidebar navigation, filters and screens.
 // Same layout and CSS classes as the old app (legacy B2e). Screens not yet ported link back to the old app.
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
+import { LoadError, friendlyError } from "./components/ui";
 import {
   AlertTriangle, Boxes, BriefcaseBusiness, CircleDollarSign, Database, Earth, ExternalLink, Gauge, Layers, ListPlus, Lock, LogOut,
   Download, Languages, Menu, Factory, Send, PackageSearch, RefreshCw, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
@@ -258,9 +259,11 @@ export default function App() {
         </header>
         {SALES_PAGES.has(current.id) && data && allowed(current.id) ? <SalesArea page={current.id} access={access} data={data} err={err} setErr={setErr} onFilters={setAiFilters} /> : (
           <>
-            {err && <div className="inline-error"><AlertTriangle />{err}<button onClick={() => setErr("")}>Đóng</button></div>}
+            {err && !(SALES_PAGES.has(current.id) && !data) && <div className="inline-error"><AlertTriangle />{friendlyError(err)}<button onClick={() => setErr("")}>Đóng</button></div>}
             <div className="page-wrap">
-              {!allowed(current.id) ? (
+              {SALES_PAGES.has(current.id) && !data && err ? (
+                <LoadError what="Không tải được dữ liệu bán hàng" error={err} onRetry={() => { setErr(""); setReload((r) => r + 1); }} />
+              ) : !allowed(current.id) ? (
                 <section className="panel account-access-denied">
                   <Lock />
                   <h2>Tài khoản chưa được cấp màn hình này</h2>

@@ -1,4 +1,5 @@
 // Master Data (Part Master): 1:1 port of legacy obe (hero, Excel export, 13-column list, right-side edit drawer).
+import { friendlyError } from "../components/ui";
 import { useEffect, useMemo, useState } from "react";
 import { Download, Pencil, Save, Search, X } from "lucide-react";
 import writeXlsxFile from "write-excel-file/browser";
@@ -21,7 +22,7 @@ export default function MasterData({ canEdit, onChanged }: { canEdit: boolean; o
   useEffect(() => {
     loadPartMaster()
       .then((r) => { setMeta(r.meta); setRows(r.rows); })
-      .catch((e) => setMsg(e instanceof Error ? e.message : String(e)))
+      .catch((e) => setMsg(friendlyError(e)))
       .finally(() => setLoading(false));
   }, []);
   const groups = useMemo(() => uniq(rows, "partGroup"), [rows]);

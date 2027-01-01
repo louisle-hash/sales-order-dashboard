@@ -1,5 +1,6 @@
 // BOM — Bill of Materials: 1:1 port of legacy H0e / F0e (structures with MRP BOM choice, multilevel parts, excluded BOMs).
 import { useEffect, useMemo, useState } from "react";
+import { LoadError } from "../../components/ui";
 import { ChevronDown, ChevronRight, CircleCheck, GitBranch, Layers, PackageCheck, PackageX, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import type { PartRow } from "../../lib/partMaster";
 import { cmpBySize, normPn } from "../../lib/supplyCommon";
@@ -65,6 +66,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
   const [loading, setLoading] = useState(true), [err, setErr] = useState(""), [ok, setOk] = useState("");
   const [tab, setTab] = useState<"structures" | "multilevel" | "excluded">("structures"), [status, setStatus] = useState<Status>("all");
   const [q, setQ] = useState(""), [open, setOpen] = useState(""), [openMl, setOpenMl] = useState(""), [preview, setPreview] = useState<Record<string, string>>({});
+  const [tryN, setTryN] = useState(0);
   useEffect(() => {
     (async () => {
       setLoading(!peekCached("bom-screen")); setErr("");
@@ -75,7 +77,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
         setDefs(d.defs); setExcluded(d.meta.excludedBoms); setMeta(d.meta);
       } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setLoading(false); }
     })();
-  }, []);
+  }, [tryN]);
   const outs = useMemo(() => byOutput(defs), [defs]);
   const ml = useMemo(() => multilevel(defs), [defs]);
   const pm = useMemo(() => new Map(parts.map((p) => [normPn(p.partNumber), p])), [parts]);
@@ -148,7 +150,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
           <b>Nhập BOM tại Quản trị dữ liệu</b>
         </div>
       </section>
-      {err ? <div className="bom-message error"><TriangleAlert />{err}</div> : null}
+      {err ? <LoadError what="Không tải được BOM" error={err} onRetry={() => setTryN((n) => n + 1)} /> : null}
       {ok ? <div className="bom-message success"><CircleCheck />{ok}</div> : null}
       <div className="bom-kpis">
         <article><span>THÀNH PHẨM</span><strong>{outs.size.toLocaleString()}</strong><small>Finished Good hợp lệ</small></article>

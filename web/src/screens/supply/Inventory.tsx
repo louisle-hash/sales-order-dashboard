@@ -1,6 +1,7 @@
 // Tồn kho: 1:1 port of legacy x2e (MRP inventory snapshot from the latest Supabase inventory import).
 // The old app also fell back to an Inventory.xlsx embedded in its HTML; the new app keeps data out of the repo, so it reads Supabase only.
 import { useEffect, useMemo, useState } from "react";
+import { LoadError } from "../../components/ui";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChevronLeft, ChevronRight, CircleCheck, Database, FileSpreadsheet, Search, TriangleAlert, Warehouse } from "lucide-react";
 import type { PartRow } from "../../lib/partMaster";
@@ -51,11 +52,12 @@ const PAGE = 100;
 export default function Inventory({ parts }: { parts: PartRow[] }) {
   const [snap, setSnap] = useState<InvSnap | null>(peekInventory() ?? null), [loading, setLoading] = useState(peekInventory() === undefined), [err, setErr] = useState("");
   const [q, setQ] = useState(""), [group, setGroup] = useState("all"), [loc, setLoc] = useState("all"), [uom, setUom] = useState("all"), [page, setPage] = useState(1);
+  const [tryN, setTryN] = useState(0);
   useEffect(() => {
-    let alive = true;
+    let alive = true; setErr("");
     loadInventory().then((s) => { if (alive) setSnap(s); }).catch((e) => alive && setErr(e instanceof Error ? e.message : String(e))).finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, []);
+  }, [tryN]);
   const res = useMemo(() => partResolver(parts), [parts]);
   const items = useMemo(() => (snap?.items || []).map((it) => { const m = res.resolve(it.partNumber, it.description); return { ...it, master: m, partGroup: m?.partGroup || (isEn() ? "No Master" : "Chưa có Master") }; }), [snap, res]);
   const groups = useMemo(() => [...new Set(items.map((i) => i.partGroup))].sort(), [items]);
@@ -89,7 +91,7 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
         </div>
         <b>Nhập file tại Quản trị dữ liệu</b>
       </section>
-      {err ? <div className="inventory-error"><TriangleAlert />{err}</div> : null}
+      {err ? <LoadError what="Không tải được tồn kho" error={err} onRetry={() => setTryN((n) => n + 1)} /> : null}
       <section className="inventory-rule">
         <CircleCheck />
         <div><strong>Location được tính</strong><span>Tồn đầu kỳ = tổng Qty theo Part Number + UOM tại kỳ mới nhất.</span></div>
