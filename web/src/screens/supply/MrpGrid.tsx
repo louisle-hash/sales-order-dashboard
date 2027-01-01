@@ -3,9 +3,10 @@
 // safety stock, net requirement, quantity to order (planned receipt), order-by date and closing stock. Buttons on top
 // choose which rows to show. Numbers come from the latest MRP run (mrp_item_month); "Chạy MRP" re-runs it here.
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Info, Play, Search, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronRight, Info, Loader2, Play, Search, TriangleAlert } from "lucide-react";
+import { rest } from "../../lib/supabase";
 import { isEn, monShort } from "../../lib/i18n";
-import { sum, type FlowData, type MatRow, type MrpRec, type SetPlan } from "../../lib/mrpFlow";
+import { loadFlow, sum, type FlowData, type MatRow, type MrpRec, type SetPlan } from "../../lib/mrpFlow";
 import { cmpBySize } from "../../lib/supplyCommon";
 import { canRunMrp, runMrpNow, setMsgText } from "../plan/planModule.js";
 
@@ -34,7 +35,7 @@ const BTP_ROWS: RowDef[] = [
   { k: "order", vi: "Số cần đặt", en: "To order", tip: ["Đặt ở tháng = tháng hàng về − lead time (ô viền cam = PO kỳ này)", "Placed in the month = arrival month − lead time (orange outline = PO this cycle)"], total: "sum" },
 ];
 const BTP_DEFAULT: Key[] = BTP_ROWS.map((r) => r.k);
-const LEVEL: Record<string, [string, string, string]> = {
+export const LEVEL: Record<string, [string, string, string]> = {
   short_before_arrival: ["Thiếu trước khi hàng về", "Short before arrival", "red"],
   order: ["Đặt hàng", "Order", "blue"],
   order_review: ["Đặt hàng - cần duyệt", "Order - needs review", "orange"],
@@ -63,7 +64,7 @@ const PAGE = 60;
  *  orders that were due in those months are added to "to order" in the current month. */
 type Rec = MrpRec & { pastOrder?: number };
 const PER_MONTH = ["opening", "receipts", "gross", "before", "safety", "net", "planned", "end", "prev", "orderBy", "zone", "forecast", "actual"] as const;
-function fromCurrentMonth(data: FlowData): FlowData & { hidden: string[] } {
+export function fromCurrentMonth(data: FlowData): FlowData & { hidden: string[] } {
   const now = todayIso().slice(0, 7), off = data.months.findIndex((m) => m.slice(0, 7) >= now);
   if (off <= 0) return { ...data, hidden: [] };
   const recs = data.recs.map((r) => {
@@ -276,22 +277,30 @@ function StockChart({ r, months }: { r: MrpRec; months: string[] }) {
 function SetPanel({ r }: { r: MrpRec }) {
   const p: SetPlan | undefined = r.plan;
   if (!p) return <div className="mg-setpanel"><small className="mg-sp-none">{V("Chạy lại MRP để có cảnh báo theo bộ.", "Re-run MRP for the set warning.")}</small></div>;
-  const arr = p.orderNowArrival ? String(p.orderNowArrival).slice(0, 7) : "";
+  // Louis 2027-01-01 "rối mắt": two headline numbers, then the last 4 months as mini bars against the forecast average
+  const arr = p.orderNowArrival ? String(p.orderNowArrival).slice(0, 7) : "", order = Number(p.orderNow) || 0;
+  const nf1 = new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 1 });
+  const rec = r.recent || [], a = rec.length ? rec.reduce((x, y) => x + y.qty, 0) / rec.length : 0;
+  const f = r.forecast.slice(1, 5), fa = f.length ? f.reduce((x, y) => x + y, 0) / f.length : 0, d = rec.length && fa ? (a - fa) / fa : null;
+  const top = Math.max(1, fa, ...rec.map((x) => x.qty)) * 1.2;
   return (
-    <div className="mg-setpanel">
-      <dl>
-        <dt>{V("Số tháng bán hết (tồn + hàng đang về)", "Months of cover (stock + on the way)")}</dt><dd>{p.monthsOfCover == null ? V("Quá kỳ kế hoạch", "Beyond the horizon") : new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 1 }).format(p.monthsOfCover)}</dd>
-        <dt>MOQ</dt><dd>{r.moq ? qn(r.moq) : "—"}</dd>
-        {r.recent?.length ? (() => { const a = r.recent.reduce((x, y) => x + y.qty, 0) / r.recent.length, f = r.forecast.slice(1, 5), fa = f.length ? f.reduce((x, y) => x + y, 0) / f.length : 0, d = fa ? (a - fa) / fa : null; return <>
-          <dt title={r.recent.map((x) => `${mHead(x.month)}: ${qn(x.qty) || 0}`).join(" · ")}>{V("Bán thực tế TB/tháng (4 tháng gần nhất)", "Actual sales / month (last 4 months)")}</dt><dd>{qn(a) || "0"}</dd>
-          <dt>{V("Bán thực tế từng tháng", "Actual sales by month")}</dt><dd className="mg-recent">{r.recent.map((x) => `${mHead(x.month)}: ${qn(x.qty) || 0}`).join(" · ")}</dd>
-          <dt>{V("Forecast TB/tháng (4 tháng tới)", "Forecast / month (next 4 months)")}</dt><dd>{qn(fa) || "0"}</dd>
-          {d != null ? <><dt>{V("Chênh lệch thực tế so với forecast", "Actual vs forecast")}</dt><dd className={d < -0.2 || d > 0.2 ? "bad" : ""}>{d > 0 ? "+" : ""}{Math.round(d * 100)}%</dd></> : null}
-        </>; })() : null}
-        <dt>{V("Số cần đặt tháng này", "To order this month")}</dt><dd><b>{qn(Number(p.orderNow) || 0) || "0"}</b></dd>
-        <dt>{V("Tháng hàng về", "Arrival month")}</dt><dd>{arr ? mHead(arr) : "—"}</dd>
-        {p.shortBeforeArrival ? <><dt>{V("Thiếu trước khi hàng về", "Short before arrival")}</dt><dd className="bad">{qn(p.shortBeforeArrival)}</dd></> : null}
-      </dl>
+    <div className="mg-setpanel sp">
+      <div className="sp-kpis">
+        <div className={`sp-k ${order > 0 ? "go" : ""}`}><span>{V("Cần đặt", "To order")}</span><b>{qn(order) || "0"}</b><small>{order > 0 && arr ? V(`bộ · về ${mHead(arr)}`, `sets · arrives ${mHead(arr)}`) : V("bộ", "sets")}</small></div>
+        <div className="sp-k"><span title={V("Số tháng bán hết (tồn + hàng đang về)", "Months of cover (stock + on the way)")}>{V("Bán hết sau", "Cover")}</span><b>{p.monthsOfCover == null ? "∞" : nf1.format(p.monthsOfCover)}</b><small>{p.monthsOfCover == null ? V("quá kỳ kế hoạch", "beyond horizon") : V("tháng", "months")}</small></div>
+      </div>
+      {p.shortBeforeArrival ? <div className="sp-alert">{V(`Thiếu ${qn(p.shortBeforeArrival)} bộ trước khi hàng về`, `Short ${qn(p.shortBeforeArrival)} sets before arrival`)}</div> : null}
+      {rec.length ? (
+        <div className="sp-sales">
+          <div className="sp-sh"><span>{V("Bán thực tế", "Actual sales")}</span>{d != null ? <em className={d < -0.2 || d > 0.2 ? "bad" : ""}>{d > 0 ? "+" : ""}{Math.round(d * 100)}% {V("so với forecast", "vs forecast")}</em> : null}</div>
+          <div className="sp-bars" role="img" aria-label={rec.map((x) => `${mHead(x.month)} ${qn(x.qty) || 0}`).join(", ")}>
+            {fa ? <i className="sp-fc" style={{ bottom: `${(fa / top) * 100}%` }} title={V(`Forecast TB 4 tháng tới: ${qn(fa)}`, `Forecast avg next 4 months: ${qn(fa)}`)} /> : null}
+            {rec.map((x) => <span key={x.month} title={`${mHead(x.month)}: ${qn(x.qty) || 0}`}><b>{qn(x.qty) || "0"}</b><i style={{ height: `${Math.max(2, (x.qty / top) * 100)}%` }} /><small>{mHead(x.month)}</small></span>)}
+          </div>
+          <div className="sp-avg"><span>{V("TB thực tế", "Actual avg")} <b>{qn(a) || "0"}</b></span><span><i className="sp-fc-key" />{V("TB forecast", "Forecast avg")} <b>{qn(fa) || "0"}</b></span></div>
+        </div>
+      ) : null}
+      <div className="sp-foot">MOQ {r.moq ? qn(r.moq) : "—"}{r.pack?.pcsPerBale ? ` · ${qn(r.pack.pcsPerBale)} ${V("bộ/kiện", "sets/bale")}` : ""}</div>
     </div>
   );
 }
@@ -309,21 +318,33 @@ function BtpHead({ r, span }: { r: MrpRec; span: number }) {
 }
 
 /** U148: the Run MRP control, also shown when there is no completed run yet. */
+/** Louis 2027-01-01: a run in progress (this one or someone else's) shows a spinner, and the screen reloads by itself when it ends. */
+const runningRun = async () => { const r = (await rest<any[]>("mrp_run?select=id,started_at,created_at&status=eq.running&order=created_at.desc&limit=1"))[0]; return !!r && Date.now() - new Date(r.started_at || r.created_at).getTime() < 15 * 60000; };
 export function RunMrpBar({ onRan }: { onRan: () => void }) {
-  const [canRun, setCanRun] = useState(false), [runDate, setRunDate] = useState(todayIso()), [running, setRunning] = useState(false), [msg, setMsg] = useState(""), [warn, setWarn] = useState(false);
-  useEffect(() => { void canRunMrp().then(setCanRun).catch(() => setCanRun(false)); }, []);
+  const [canRun, setCanRun] = useState(false), [runDate, setRunDate] = useState(todayIso()), [running, setRunning] = useState(false), [busy, setBusy] = useState(false), [fetching, setFetching] = useState(false), [msg, setMsg] = useState(""), [warn, setWarn] = useState(false);
+  useEffect(() => { void canRunMrp().then(setCanRun).catch(() => setCanRun(false)); void runningRun().then((b) => b && setBusy(true)).catch(() => undefined); }, []);
+  useEffect(() => {
+    if (!busy) return;
+    let on = true;
+    const t = setInterval(() => { void runningRun().then((b) => { if (on && !b) { setBusy(false); setWarn(false); setMsg(V("Lần chạy MRP đã xong, đã tải lại.", "The MRP run finished and the screen was reloaded.")); void loadNew(); } }).catch(() => undefined); }, 10000);
+    return () => { on = false; clearInterval(t); };
+  }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Louis 2027-01-01 "vòng tròn chạy xong là load xong": the spinner stops only once the new results are loaded
+  const loadNew = async () => { setFetching(true); try { await loadFlow(true); } catch { /* the screen shows its own error */ } finally { setFetching(false); onRan(); } };
   const run = async () => {
-    setRunning(true); setMsg(V("Đang chạy MRP… (khoảng 1 phút)", "Running MRP… (about a minute)"));
-    try { const w = await runMrpNow(runDate); setWarn(!!w); setMsg(w || V("Đã chạy xong MRP.", "MRP run finished.")); onRan(); }
-    catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
+    setRunning(true); setWarn(false); setMsg(V("Đang chạy MRP… (khoảng 1 phút)", "Running MRP… (about a minute)"));
+    try { const w = await runMrpNow(runDate); setWarn(!!w); setMsg(w || V("Đã chạy xong MRP, đã tải kết quả mới.", "MRP run finished, new results loaded.")); setFetching(true); setRunning(false); await loadNew(); }
+    catch (e) { const m = e instanceof Error ? e.message : String(e); if (await runningRun().catch(() => false)) { setBusy(true); setMsg(""); } else setMsg(m); }
     finally { setRunning(false); }
   };
+  const spin = running || busy || fetching;
   return (
     <div className="mg-run">
-      {msg ? <small className={`mg-runmsg ${warn ? "warn" : ""}`} title={msg} role={warn ? "alert" : undefined}>{warn ? <TriangleAlert /> : null}{msg}</small> : null}
+      {spin ? <span className="mg-running" role="status"><Loader2 className="spin" />{fetching ? V("Đang tải kết quả MRP mới…", "Loading the new MRP results…") : running ? V("Đang chạy MRP… (khoảng 1 phút)", "Running MRP… (about a minute)") : V("Đang có lần chạy MRP chưa xong · tự tải lại khi xong", "An MRP run is in progress · reloads when done")}</span>
+        : msg ? <small className={`mg-runmsg ${warn ? "warn" : ""}`} title={msg} role={warn ? "alert" : undefined}>{warn ? <TriangleAlert /> : null}{msg}</small> : null}
       {canRun ? <>
-        <input type="date" value={runDate} onChange={(e) => setRunDate(e.target.value)} disabled={running} aria-label={V("Ngày chạy MRP", "MRP run date")} title={V("Ngày chạy MRP", "MRP run date")} />
-        <button type="button" className="primary" onClick={run} disabled={running}><Play />{running ? V("Đang chạy…", "Running…") : V("Chạy MRP", "Run MRP")}</button>
+        <input type="date" value={runDate} onChange={(e) => setRunDate(e.target.value)} disabled={spin} aria-label={V("Ngày chạy MRP", "MRP run date")} title={V("Ngày chạy MRP", "MRP run date")} />
+        <button type="button" className="primary" onClick={run} disabled={spin} aria-busy={spin}>{spin ? <Loader2 className="spin" /> : <Play />}{spin ? V("Đang chạy…", "Running…") : V("Chạy MRP", "Run MRP")}</button>
       </> : <small className="mrp-note">{V("Chỉ planner / admin được chạy MRP.", "Only planners / admins can run MRP.")}</small>}
     </div>
   );
