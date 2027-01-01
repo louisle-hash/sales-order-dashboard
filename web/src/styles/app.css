@@ -12283,3 +12283,4 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 .ongoing-po .ongoing-eta input.set { border-color: #1f7a46; background: #eef8f1; color: #14532d; font-weight: 700; }
 .ongoing-po .ongoing-eta button { border: 0; background: none; padding: 2px; cursor: pointer; color: #627d98; display: inline-flex; }
 .ongoing-po .ongoing-eta button svg { width: 13px; height: 13px; }
+.ongoing-po .ongoing-note { margin: 0 16px 8px; color: #627d98; font-size: 11px; }

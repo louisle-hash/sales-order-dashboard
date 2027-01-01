@@ -72,6 +72,7 @@ export default function Ongoing({ rows, parts }: { rows: PoRow[]; parts: PartRow
       </section>
       <section className="po-table-card ongoing-po">
         <header><div><span>CHI TIẾT ONGOING</span><h3>{V("PO đang về: bấm PO để xem vật tư", "Open POs: click a PO to see its items")}</h3></div><b>{poGroups.length.toLocaleString()} PO · {list.length.toLocaleString()} {linesWord()}</b></header>
+        <p className="ongoing-note">{V("ETA chính thức: nếu chọn ngày thì dùng ngày đã chọn, để trống thì theo ngày của PO. MRP dùng ngày này từ lần Chạy MRP tiếp theo.", "Official ETA: a chosen date wins, empty = the PO date. MRP uses it from the next MRP run.")}</p>
         {trackErr ? <p className="ongoing-err" role="alert">{trackErr}</p> : null}
         <div className="po-table-scroll">
           <table>
