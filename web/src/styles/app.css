@@ -12536,3 +12536,14 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 .bom-table-scroll select { max-width: 210px; }
 .bom-status { padding-left: 6px !important; padding-right: 6px !important; }
 .bom-table-scroll select { min-width: 245px !important; }
+/* U267 stock file checks */
+.inv-checks { display: grid; gap: 4px; margin: 6px 0; font-size: 11px; }
+.inv-checks p, .inv-checks details { margin: 0; padding: 6px 9px; border-radius: 6px; }
+.inv-checks .ok { background: #ecfdf3; color: #05603a; }
+.inv-checks .warn { background: #fffaeb; color: #93370d; }
+.inv-checks .bad { background: #fef3f2; color: #b42318; }
+.inv-checks summary { cursor: pointer; font-weight: 700; }
+.inv-check-list { margin: 4px 0 2px 16px; padding: 0; max-height: 180px; overflow: auto; font-size: 10px; }
+.inv-checks small { display: block; font-size: 10px; }
+.eta-odd { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #f79009; color: #fff; font-size: 11px; font-weight: 800; cursor: help; }
+.mps-stock-date { margin: 0 8px 0 3px; font-size: 10px; color: #486581; }

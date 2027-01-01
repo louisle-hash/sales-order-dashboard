@@ -3,7 +3,7 @@
 // so the files are read and stored exactly as before. After upload the planning master is re-synced for MRP.
 import { isSpreadsheet, readSheet } from "./sheetFile";
 import { normalizeCsvLocale } from "./csvLocale";
-import { api, readSession, rest } from "./supabase";
+import { api, readSession, rest, restAll } from "./supabase";
 import { clean, modelFromPart, normCategory, normParent } from "./partMaster";
 
 type Cell = unknown;
@@ -143,13 +143,19 @@ export async function parseInventoryFile(file: File) {
   const hasPeriod = col.has("Month") && col.has("Year");
   const g = (r: Cell[], k: string) => r[col.get(k)!];
   const lines: { partNumber: string; description: string; location: string; quantity: number; uom: string; cost: number; year: number; month: number }[] = [];
-  for (const r of aoa.slice(1)) {
+  /* U267: rows that cannot be read are listed, never dropped silently; a bad Cost keeps the row at cost 0 */
+  const skipped: { row: number; partNumber: string; reason: string }[] = [], costZero: { row: number; partNumber: string; location: string }[] = [];
+  aoa.slice(1).forEach((r, i) => {
     const pn = String(g(r, "PartNumber") ?? "").trim();
-    if (!pn || pn.toLowerCase() === "partnumber") continue;
-    const q = numOrNull(g(r, "Qty")), cost = numOrNull(g(r, "Cost")), m = hasPeriod ? numOrNull(g(r, "Month")) : 0, y = hasPeriod ? numOrNull(g(r, "Year")) : 0;
-    if (q === null || cost === null || m === null || y === null || (hasPeriod && (m < 1 || m > 12))) continue;
-    lines.push({ partNumber: pn, description: String(g(r, "PartDescription") ?? "").trim(), location: String(g(r, "Location") ?? "").trim(), quantity: q, uom: String(g(r, "UOM") ?? "").trim(), cost, year: Math.trunc(y), month: Math.trunc(m) });
-  }
+    if (!pn || pn.toLowerCase() === "partnumber") return;
+    const q = numOrNull(g(r, "Qty")), c0 = numOrNull(g(r, "Cost")), m = hasPeriod ? numOrNull(g(r, "Month")) : 0, y = hasPeriod ? numOrNull(g(r, "Year")) : 0;
+    const loc = String(g(r, "Location") ?? "").trim();
+    if (q === null) { skipped.push({ row: i + 2, partNumber: pn, reason: `Qty "${String(g(r, "Qty") ?? "")}" không phải số` }); return; }
+    if (m === null || y === null || (hasPeriod && (m < 1 || m > 12))) { skipped.push({ row: i + 2, partNumber: pn, reason: "Month/Year không hợp lệ" }); return; }
+    let cost = c0;
+    if (cost === null) { cost = 0; costZero.push({ row: i + 2, partNumber: pn, location: loc }); }
+    lines.push({ partNumber: pn, description: String(g(r, "PartDescription") ?? "").trim(), location: loc, quantity: q, uom: String(g(r, "UOM") ?? "").trim(), cost, year: Math.trunc(y), month: Math.trunc(m) });
+  });
   if (!lines.length) throw new Error(hasPeriod ? "File tồn kho không có dòng Month/Year hợp lệ." : "File tồn kho không có dòng dữ liệu hợp lệ.");
   /* date hint from a Date column when it has values (most common one) */
   let dateHint = "";
@@ -183,7 +189,17 @@ export async function parseInventoryFile(file: File) {
     year, month, needsDate: !hasPeriod, dateHint, snapshotDate: hasPeriod ? [new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10), localToday()].sort()[0] : "", /* U107: month-end, never after today */ rawPeriodRowCount: period.length, includedRowCount: used.filter((l) => LOC.has(l.location.toLowerCase())).length, excludedRowCount: period.length - used.filter((l) => LOC.has(l.location.toLowerCase())).length,
     countedItems: list.filter((i: any) => i.locations.some((l: any) => LOC.has(String(l.location).toLowerCase()))).length, totalValue: list.reduce((a, i) => a + i.value, 0), items: list, locations,
     excludedLocations: [...ex.values()].sort((a, b) => b.rowCount - a.rowCount || a.location.localeCompare(b.location)),
+    skipped, costZero,
   };
+}
+/** U267: parts that had stock in the counted locations in the previous import and are missing from (or zero in) the new file */
+export async function inventoryGone(inv: Awaited<ReturnType<typeof parseInventoryFile>>) {
+  const prev = (await rest<{ id: string; snapshot_date: string | null; file_name: string }[]>("v_latest_inventory_import?select=id,snapshot_date,file_name&limit=1"))[0];
+  if (!prev) return { prev: null, gone: [] as { partNumber: string; uom: string; quantity: number }[] };
+  const rows = await restAll<{ part_number: string; normalized_part_number: string; uom: string; quantity: number }>(`inventory_import_rows?select=part_number,normalized_part_number,uom,quantity&import_id=eq.${encodeURIComponent(prev.id)}&quantity=gt.0&order=source_row.asc`);
+  const now = new Map<string, number>(); for (const it of inv.items) now.set(`${it.normalizedPartNumber}\u0000${it.uom}`, (now.get(`${it.normalizedPartNumber}\u0000${it.uom}`) || 0) + (Number(it.quantity) || 0));
+  const gone = rows.filter((r) => !((now.get(`${r.normalized_part_number}\u0000${r.uom}`) || 0) > 0)).map((r) => ({ partNumber: r.part_number, uom: r.uom, quantity: Number(r.quantity) || 0 }));
+  return { prev, gone };
 }
 export async function uploadInventory(fileName: string, inv: Awaited<ReturnType<typeof parseInventoryFile>>, onProgress?: (d: number, t: number) => void) {
   if (!inv.snapshotDate || !/^\d{4}-\d{2}-\d{2}$/.test(inv.snapshotDate)) throw new Error("Chưa chọn ngày tồn kho.");

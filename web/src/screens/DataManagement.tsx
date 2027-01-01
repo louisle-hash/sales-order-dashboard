@@ -5,7 +5,7 @@ import type { SalesRow } from "../lib/sales";
 import { DATA_TABS, DictionaryTab, GuideTab, QualityTab, SyncTab } from "./DataTabs";
 import { api, rest, restAll } from "../lib/supabase";
 import { parseSalesFile, uploadSales } from "../lib/salesImport";
-import { normPart, parseBomFile, parseInventoryFile, parsePartFile, parsePurchasingFile, syncPlanningMaster, uploadBom, uploadInventory, uploadPart, uploadPurchasing } from "../lib/sourceImports";
+import { inventoryGone, normPart, parseBomFile, parseInventoryFile, parsePartFile, parsePurchasingFile, syncPlanningMaster, uploadBom, uploadInventory, uploadPart, uploadPurchasing } from "../lib/sourceImports";
 import { isEn, loc } from "../lib/i18n";
 
 type Kind = "part" | "inventory" | "purchasing" | "sales" | "bom";
@@ -35,7 +35,7 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
   const [busy, setBusy] = useState<Kind | "">(""), [progress, setProgress] = useState(""), [msg, setMsg] = useState(""), [isErr, setIsErr] = useState(false);
   const files = useRef<Record<string, HTMLInputElement | null>>({});
   /* stock file without Month/Year: wait for the planner to pick the stock date */
-  const [invPending, setInvPending] = useState<{ file: File; inv: Awaited<ReturnType<typeof parseInventoryFile>>; date: string } | null>(null);
+  const [invPending, setInvPending] = useState<{ file: File; inv: Awaited<ReturnType<typeof parseInventoryFile>>; date: string; gone: { partNumber: string; uom: string; quantity: number }[] | null; prevName: string } | null>(null);
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const load = async () => {
     setLoading(true);
@@ -64,8 +64,13 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
       } else if (kind === "inventory") {
         setInvPending(null); /* U108: a new file always replaces the pending one */
         const inv = await parseInventoryFile(f);
-        if (inv.needsDate) { const h = inv.dateHint && inv.dateHint <= today() ? inv.dateHint : today(); setInvPending({ file: f, inv, date: h }); setMsg(isEn() ? `${f.name}: ${inv.countedItems.toLocaleString("en-US")} parts, ${inv.includedRowCount.toLocaleString("en-US")} rows in the 4 counted locations. The file has no date: pick the stock date, then press Save stock.` : `${f.name}: ${inv.countedItems.toLocaleString("en-US")} mã, ${inv.includedRowCount.toLocaleString("en-US")} dòng ở 4 kho được tính. File không có ngày, hãy chọn ngày tồn kho rồi bấm Ghi.`); return; }
-        await uploadInventory(f.name, inv, prog);
+        /* U267: every stock file is previewed before saving: unreadable rows, cost fallbacks and parts that had stock before but are gone */
+        const chk = await inventoryGone(inv).catch(() => null);
+        const date = inv.needsDate ? (inv.dateHint && inv.dateHint <= today() ? inv.dateHint : today()) : inv.snapshotDate;
+        setInvPending({ file: f, inv, date, gone: chk?.gone ?? null, prevName: chk?.prev ? `${chk.prev.file_name}${chk.prev.snapshot_date ? ` (${chk.prev.snapshot_date.split("-").reverse().join("/")})` : ""}` : "" });
+        setIsErr(false);
+        setMsg(isEn() ? `${f.name}: ${inv.countedItems.toLocaleString("en-US")} parts, ${inv.includedRowCount.toLocaleString("en-US")} rows in the 4 counted locations. Check the list below${inv.needsDate ? " and pick the stock date" : ""}, then press Save stock.` : `${f.name}: ${inv.countedItems.toLocaleString("en-US")} mã, ${inv.includedRowCount.toLocaleString("en-US")} dòng ở 4 kho được tính. Kiểm tra danh sách bên dưới${inv.needsDate ? ", chọn ngày tồn kho" : ""} rồi bấm Ghi tồn kho.`);
+        return;
       } else if (kind === "purchasing") {
         const pp = await parsePurchasingFile(f);
         warn = pp.warnings || [];
@@ -139,7 +144,8 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
               {s.id === "inventory" && invPending ? (
                 <div className="inv-date-pick">
                   <label><span>{isEn() ? "Stock date" : "Ngày tồn kho"}</span><input type="date" value={invPending.date} max={today()} onChange={(e) => setInvPending({ ...invPending, date: e.target.value })} /></label>
-                  <small>{invPending.file.name} · {invPending.inv.items.length.toLocaleString("en-US")} {isEn() ? "parts · value" : "mã · giá trị"} {invPending.inv.totalValue.toLocaleString(loc(), { maximumFractionDigits: 2 })}</small>
+                  <small>{invPending.file.name} · {invPending.inv.items.length.toLocaleString("en-US")} {isEn() ? "parts · value" : "mã · giá trị"} {invPending.inv.totalValue.toLocaleString("en-US", { maximumFractionDigits: 2 })}</small>
+                  <InvChecks p={invPending} />
                   <div><button type="button" className="secondary" disabled={!!busy} onClick={() => { setInvPending(null); setMsg(""); }}>{isEn() ? "Cancel" : "Hủy"}</button><button type="button" disabled={!!busy || !/^\d{4}-\d{2}-\d{2}$/.test(invPending.date) || invPending.date > today()} onClick={() => void saveInv()}>{isEn() ? "Save stock" : "Ghi tồn kho"}</button></div>
                 </div>
               ) : null}
@@ -178,5 +184,20 @@ export default function DataManagement({ rows, fileName, ...props }: { canImport
         {tab === "guide" && <GuideTab onImport={() => setTab("sources")} go={(p) => { if (p === "dataManagement") setTab("sources"); else location.hash = `#/${p}`; }} />}
       </div>
     </>
+  );
+}
+
+/** U267: what the planner should check before saving a stock file */
+function InvChecks({ p }: { p: { inv: Awaited<ReturnType<typeof parseInventoryFile>>; gone: { partNumber: string; uom: string; quantity: number }[] | null; prevName: string } }) {
+  const { skipped, costZero } = p.inv, gone = p.gone, en = isEn();
+  const list = (xs: string[]) => <ul className="inv-check-list">{xs.slice(0, 40).map((x, i) => <li key={i}>{x}</li>)}{xs.length > 40 ? <li>… +{xs.length - 40}</li> : null}</ul>;
+  return (
+    <div className="inv-checks">
+      {gone == null ? <p className="warn">{en ? "Could not compare with the previous stock file." : "Chưa so được với file tồn kho trước."}</p>
+        : gone.length ? <details open={gone.length <= 20} className="warn"><summary>{en ? `${gone.length} part(s) had stock in ${p.prevName} but are missing or 0 in this file` : `${gone.length} mã có tồn ở file trước (${p.prevName}) nhưng không có hoặc bằng 0 trong file này`}</summary>{list(gone.map((g) => `${g.partNumber} · ${g.quantity.toLocaleString("en-US")} ${g.uom}`))}<small>{en ? "Check in Fishbowl that they really sold out before saving." : "Hãy kiểm tra trên Fishbowl là đã hết hàng thật rồi mới ghi."}</small></details>
+        : <p className="ok">{en ? `Every part with stock in ${p.prevName} is still in this file.` : `Mọi mã có tồn ở file trước (${p.prevName}) vẫn có trong file này.`}</p>}
+      {skipped.length ? <details open className="bad"><summary>{en ? `${skipped.length} row(s) could not be read and are NOT saved` : `${skipped.length} dòng không đọc được, sẽ KHÔNG được ghi`}</summary>{list(skipped.map((x) => `${en ? "Row" : "Dòng"} ${x.row}: ${x.partNumber} · ${x.reason}`))}</details> : null}
+      {costZero.length ? <details className="warn"><summary>{en ? `${costZero.length} row(s) with an unreadable Cost were kept at cost 0` : `${costZero.length} dòng có Cost không đọc được, vẫn ghi số lượng với giá 0`}</summary>{list(costZero.map((x) => `${en ? "Row" : "Dòng"} ${x.row}: ${x.partNumber} · ${x.location}`))}</details> : null}
+    </div>
   );
 }
