@@ -12252,6 +12252,10 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 .mrp-card table.mrp-grid-table tr.mg-end > td.btp-over { background: #fbf0b4 !important; color: #713b12 !important; font-weight: 700; }
 .mrp-card table.mrp-grid-table td.mg-in-new { background: #d6efdc !important; color: #14532d !important; font-weight: 700; }
 .mrp-card table.mrp-grid-table tr.mg-receipts > td.mg-in { background: #eef8f1 !important; color: #1f7a46 !important; font-weight: 600; }
+/* Louis 2027-01-01: opening stock highlighted (violet, distinct from arrivals/orders/warnings) */
+.mrp-card table.mrp-grid-table tr.btp-g-supply.mg-opening > td:not(.mg-item) { background: #ece6fb !important; color: #3f2a78 !important; font-weight: 700; }
+.mrp-card table.mrp-grid-table tr.btp-g-supply.mg-opening > td.mg-label { box-shadow: inset 3px 0 0 #7a5af8; }
+.btp-legend .lg-open { background: #ece6fb; outline: 1px solid #b9a8f5; }
 @media (max-width: 600px) { .btp-legend { margin-left: 0; } .mrp-card table.mrp-grid-table tr.btp-head em { display: block; width: 100%; } }
 .mrp-card .mg-itembox small.btp-more { color: #2f6da1 !important; font-weight: 600; }
 @media (max-width: 600px) { .mrp-card table.mrp-grid-table tr.btp-head .mg-stick { max-width: calc(100vw - 60px); white-space: normal; } }

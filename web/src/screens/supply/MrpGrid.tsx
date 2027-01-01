@@ -169,7 +169,7 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
         <button type="button" className={lvl === "all" ? "on" : ""} onClick={() => setLvl("all")}>{V("Tất cả", "All")} <b>{pool.length}</b></button>
         {Object.keys(LEVEL).map((k) => lvlCount.get(k) ? <button type="button" key={k} className={`${LEVEL[k][2]} ${lvl === k ? "on" : ""}`} onClick={() => setLvl(lvl === k ? "all" : k)}><i />{V(LEVEL[k][0], LEVEL[k][1])} <b>{lvlCount.get(k)}</b></button> : null)}
         {lvlCount.get("none") ? <button type="button" className={lvl === "none" ? "on" : ""} onClick={() => setLvl(lvl === "none" ? "all" : "none")}>{V("Chưa có cảnh báo", "No warning yet")} <b>{lvlCount.get("none")}</b></button> : null}
-        <span className="btp-legend"><i className="lg-short" />{V("Tồn âm", "Negative stock")}<i className="lg-low" />{V("Dưới tồn an toàn", "Below safety stock")}<i className="lg-over" />{V("Vượt tồn tối đa", "Over maximum")}<i className="lg-in" />{V("Hàng về", "Arrival")}<i className="lg-ord" />{V("Đặt hàng", "Order")}</span>
+        <span className="btp-legend"><i className="lg-open" />{V("Tồn đầu kỳ", "Opening stock")}<i className="lg-short" />{V("Tồn âm", "Negative stock")}<i className="lg-low" />{V("Dưới tồn an toàn", "Below safety stock")}<i className="lg-over" />{V("Vượt tồn tối đa", "Over maximum")}<i className="lg-in" />{V("Hàng về", "Arrival")}<i className="lg-ord" />{V("Đặt hàng", "Order")}</span>
       </div> : null}
       <div className="demand-table-scroll">
         <table className="mrp-grid-table">
