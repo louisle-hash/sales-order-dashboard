@@ -45,9 +45,9 @@ const n = (v: unknown) => Number(v) || 0;
 const ym = (d: unknown) => String(d || "").slice(0, 7);
 /* Louis 2026-12-28: cached across screens and app restarts; reloaded only when one of these markers changed. */
 const FLOW_DEPS = ["bom_header", "mrp_run", "mrp_alert", "inventory_import_id", "bom_imports", "bom_mrp_selections", "production_route", "production_route_item", "suppliers", "supplier_item_policy", "part_group_default_supplier", "part_master_imports", "item_master_n", "planning_settings", "supplier_order_plan", "dashboard_imports"];
-export const peekFlow = () => peekCached<FlowData | null>(`flow|${new Date().toLocaleDateString("sv")}`);
-export const storedFlow = () => storedCached<FlowData | null>(`flow|${new Date().toLocaleDateString("sv")}`);
-export function loadFlow(force = false): Promise<FlowData | null> { return cachedLoad(`flow|${new Date().toLocaleDateString("sv")}`, FLOW_DEPS, loadFlowRaw, { force }); }
+export const peekFlow = () => peekCached<FlowData | null>(`flow2|${new Date().toLocaleDateString("sv")}`);
+export const storedFlow = () => storedCached<FlowData | null>(`flow2|${new Date().toLocaleDateString("sv")}`);
+export function loadFlow(force = false): Promise<FlowData | null> { return cachedLoad(`flow2|${new Date().toLocaleDateString("sv")}`, FLOW_DEPS, loadFlowRaw, { force }); }
 
 async function loadFlowRaw({ soft }: LoadCtx): Promise<FlowData | null> {
   const run = (await rest<any[]>("mrp_run?select=id,run_date,status,completed_at,started_at,created_at,inventory_import_id,forecast_version_id&status=in.(completed,approved)&order=created_at.desc&limit=1"))[0];
