@@ -39,3 +39,4 @@ export const moneyK = (e: number) => { const t = Math.abs(e); return t >= 1e6 ? 
 /** "lines" in English, as the old purchasing screens said (elsewhere "dòng" is "rows"). */
 export const linesWord = () => (isEn() ? "lines" : "dòng");
 export const dayVi = (e: string | null | undefined) => (e ? new Intl.DateTimeFormat(loc(), { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC" }).format(new Date(`${e}T00:00:00Z`)) : "—");
+export const isHavas = (vendor: string) => /havas/i.test(vendor || "");
