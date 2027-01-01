@@ -12486,8 +12486,8 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 .filters.fx .search-box svg { top: 50%; transform: translateY(-50%); margin-top: 1px; }
 /* U253: MRP policy / import tabs use a compact one-line header with Tải lại in it */
 .mrp-plan-tab { position: relative; }
-.mrp-plan-tab .plan-module .plan-toolbar { position: absolute; top: 7px; right: 12px; z-index: 2; margin: 0; }
-.mrp-plan-tab .plan-module .hero { padding: 8px 14px; margin-bottom: 8px; border-top-width: 3px; align-items: center; gap: 8px 16px; padding-right: 260px; }
+.mrp-plan-tab:is(.pt-policy, .pt-import) .plan-module .plan-toolbar { position: absolute; top: 7px; right: 12px; z-index: 2; margin: 0; }
+.mrp-plan-tab:is(.pt-policy, .pt-import) .plan-module .hero { padding: 8px 14px; margin-bottom: 8px; border-top-width: 3px; align-items: center; gap: 8px 16px; padding-right: 260px; }
 .mrp-plan-tab .plan-module .hero > div:first-child { max-width: none; min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
 .mrp-plan-tab .plan-module .hero h2 { font-size: 14px; margin: 0; letter-spacing: -.01em; }
 .mrp-plan-tab .plan-module .hero p { flex-basis: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; cursor: help; }
@@ -12495,7 +12495,7 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 .mrp-plan-tab .plan-module .fresh div { padding: 5px 9px; }
 .mrp-plan-tab .plan-module .kpi-grid { margin-bottom: 8px; }
 .mrp-plan-tab .plan-module .kpi { padding: 8px 10px; }
-@media (max-width: 700px) { .mrp-plan-tab .plan-module .hero { padding-right: 14px; padding-top: 40px; } }
+@media (max-width: 700px) { .mrp-plan-tab:is(.pt-policy, .pt-import) .plan-module .hero { padding-right: 14px; padding-top: 40px; } }
 /* U254 date echo */
 .date-echo { display: inline-flex; align-items: center; gap: 5px; }
 .date-echo small { font-size: 10px; color: #486581; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -12528,3 +12528,11 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 .data-management-tabs button { min-height: 44px; }
 .data-management-content, .data-management-content p, .data-management-content li, .data-management-content td { font-size: 11px; }
 .data-management-content h3 { font-size: 13px; }
+/* U256 rest: PO toolbar items get their full width; the load note sits in the flow above */
+.mrp-plan-tab.pt-po .plan-module .plan-toolbar { position: static; margin: 0 0 6px; }
+.plan-module .po-card .mg-toolbar .mg-title { max-width: none !important; overflow: visible !important; text-overflow: clip !important; white-space: normal !important; }
+.plan-module .po-card .mg-toolbar #poBy { max-width: none !important; }
+/* U257 rest: BOM status pill fits */
+.bom-table-scroll select { max-width: 210px; }
+.bom-status { padding-left: 6px !important; padding-right: 6px !important; }
+.bom-table-scroll select { min-width: 245px !important; }
