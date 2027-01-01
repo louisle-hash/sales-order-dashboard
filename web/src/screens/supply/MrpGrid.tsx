@@ -20,7 +20,6 @@ const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${Stri
 type Key = "opening" | "receipts" | "gross" | "before" | "safety" | "net" | "planned" | "orderBy" | "end" | "prev" | "max" | "forecast" | "actual" | "diff" | "order";
 type RowDef = { k: Key; vi: string; en: string; tip: [string, string]; total: "sum" | "first" | "last" | "none" };
 const BTP_GROUP: Partial<Record<Key, string>> = { safety: "policy", max: "policy", opening: "supply", receipts: "supply", planned: "supply", forecast: "sales", actual: "sales", diff: "sales", end: "result", order: "result" };
-const LEVEL_RANK: Record<string, number> = { short_before_arrival: 0, order_review: 1, order: 2, excess: 3, below_ss_covered: 4, ok: 5 };
 /* Louis 2026-12-29 (variant B + "viết chữ ra luôn, không viết tắt"): the Havas BTP block per mattress set, months across. */
 const BTP_ROWS: RowDef[] = [
   { k: "safety", vi: "Tồn an toàn", en: "Safety stock", tip: ["Làm tròn lên của MIN(1,645 × độ lệch forecast × √(lead time tháng), forecast TB 3 tháng tới)", "Rounded up MIN(1.645 × forecast error × √(lead time months), average forecast of the next 3 months)"], total: "none" },
@@ -89,7 +88,7 @@ export default function MrpGrid({ data, onRan, scope = "general" }: { data: Flow
   const hit = (code: string, name: string, extra: string) => !Q || `${code} ${name} ${extra}`.toUpperCase().includes(Q);
   const recs = noSup ? [] : pool.filter((r) => (pick === "all" || keyOf(r) === pick) && (!onlyOrder || r.planned.some((v) => v > 0)) && (!btp || lvl === "all" || (r.plan?.level || "none") === lvl) && hit(r.code, r.name, `${r.supplier} ${r.group} ${fgCodes(r.itemId)}`));
   const orph = onlyOrder ? [] : orphans.filter((m) => (pick === "all" || (by === "supplier" ? V("Chưa có NCC", "No supplier") : m.group || "—") === pick) && hit(m.code, m.name, `${m.group} ${fgCodes(m.itemId)}`));
-  const groups = useMemo(() => { const g = new Map<string, MrpRec[]>(); for (const r of recs) { const k = keyOf(r); g.set(k, [...(g.get(k) || []), r]); } return [...g].map(([k, l]) => [k, l.sort((a, b) => (btp ? (LEVEL_RANK[a.plan?.level || ""] ?? 9) - (LEVEL_RANK[b.plan?.level || ""] ?? 9) : 0) || cmpBySize(a, b))] as [string, MrpRec[]]); }, [recs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => { const g = new Map<string, MrpRec[]>(); for (const r of recs) { const k = keyOf(r); g.set(k, [...(g.get(k) || []), r]); } return [...g].map(([k, l]) => [k, l.sort(cmpBySize) /* Louis 2027-01-01: one model together, sizes in the set order (urgency = level chips) */] as [string, MrpRec[]]); }, [recs]); // eslint-disable-line react-hooks/exhaustive-deps
   const lvlCount = useMemo(() => { const m = new Map<string, number>(); for (const r of pool) { const k = r.plan?.level || "none"; m.set(k, (m.get(k) || 0) + 1); } return m; }, [pool]);
   const toOrder = pool.filter((r) => r.planned.some((v) => v > 0)).length, today = todayIso();
 
