@@ -1,6 +1,8 @@
 // Ongoing — PO đang về: 1:1 port of legacy p2e.
-import { useMemo, useState } from "react";
-import { CalendarClock, DollarSign, FileSpreadsheet, Search, TriangleAlert, Truck } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { CalendarClock, ChevronDown, ChevronRight, DollarSign, FileSpreadsheet, RotateCcw, Search, TriangleAlert, Truck } from "lucide-react";
+import { isEn } from "../../lib/i18n";
+import { SHIP_LABEL, loadPoTracking, savePoTracking, type PoTrack, type ShipStatus } from "../../lib/poTracking";
 import type { PartRow } from "../../lib/partMaster";
 import { cmpBySize, partResolver } from "../../lib/supplyCommon";
 import { ONGOING, dayVi, linesWord, moneyK, num2, statusName, sumOf, usd0, usd2, type PoRow } from "../../lib/purchasing";
@@ -9,6 +11,17 @@ import { Kpi } from "./Purchasing";
 export default function Ongoing({ rows, parts }: { rows: PoRow[]; parts: PartRow[] }) {
   const [q, setQ] = useState(""), [status, setStatus] = useState("all"), [vendor, setVendor] = useState("all"), [group, setGroup] = useState("all");
   const res = useMemo(() => partResolver(parts), [parts]);
+  const en = isEn(), V = (vi: string, e: string) => (en ? e : vi);
+  // Louis 2027-01-01: PO level = goods status + official ETA (his date wins over the PO's imported date)
+  const [track, setTrack] = useState<Map<string, PoTrack>>(new Map()), [trackErr, setTrackErr] = useState(""), [openPo, setOpenPo] = useState<Set<string>>(new Set()), [saving, setSaving] = useState<string | null>(null);
+  useEffect(() => { let on = true; loadPoTracking().then((m) => { if (on) { setTrack(m); setTrackErr(""); } }).catch(() => on && setTrackErr(V("Chưa đọc được Trạng thái hàng / ETA chính thức từ hệ thống.", "Could not load goods status / official ETA."))); return () => { on = false; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const etaOf = (r: PoRow) => track.get(r.poNumber)?.eta || r.scheduledReceiptDate;
+  const save = async (po: string, next: PoTrack) => {
+    const prev = track.get(po) || { status: null, eta: null };
+    setTrack((m) => new Map(m).set(po, next)); setSaving(po); setTrackErr("");
+    try { await savePoTracking(po, next); } catch { setTrack((m) => new Map(m).set(po, prev)); setTrackErr(V(`Chưa lưu được PO ${po}. Vui lòng thử lại.`, `Could not save PO ${po}. Please try again.`)); }
+    finally { setSaving(null); }
+  };
   const open = useMemo(() => rows.filter((r) => ONGOING.has(r.statusId) && r.remainingQuantity > 0), [rows]);
   const vendors = useMemo(() => [...new Set(open.map((r) => r.vendorName))].sort(), [open]);
   const groups = useMemo(() => [...new Set(open.map((r) => res.resolve(r.partNumber, r.vendorPartNumber, r.description)?.partGroup || "").filter(Boolean))].sort(), [open, res]);
@@ -22,10 +35,19 @@ export default function Ongoing({ rows, parts }: { rows: PoRow[]; parts: PartRow
   }, [open, q, status, vendor, group, res]);
   const today = new Date().toISOString().slice(0, 10);
   const pos = new Set(list.map((r) => r.poNumber)).size;
-  const late = list.filter((r) => r.scheduledReceiptDate && r.scheduledReceiptDate < today);
-  const soon = list.filter((r) => { if (!r.scheduledReceiptDate) return false; const d = (new Date(`${r.scheduledReceiptDate}T00:00:00Z`).getTime() - Date.now()) / 864e5; return d >= 0 && d <= 30; });
+  const late = list.filter((r) => { const d = etaOf(r); return !!d && d < today; });
+  const soon = list.filter((r) => { const e = etaOf(r); if (!e) return false; const d = (new Date(`${e}T00:00:00Z`).getTime() - Date.now()) / 864e5; return d >= 0 && d <= 30; });
   const byStatus = [10, 20, 40].map((id) => { const l = list.filter((r) => r.statusId === id); return { id, po: new Set(l.map((r) => r.poNumber)).size, lines: l.length, value: sumOf(l.map((r) => r.remainingValue)) }; });
-  const byMonth = Object.values(list.reduce<Record<string, { month: string; value: number; quantity: number }>>((m, r) => { const k = r.scheduledReceiptDate?.slice(0, 7) || "Chưa có lịch"; (m[k] ||= { month: k, value: 0, quantity: 0 }); m[k].value += r.remainingValue; m[k].quantity += r.remainingQuantity; return m; }, {})).sort((a, b) => a.month.localeCompare(b.month));
+  const byMonth = Object.values(list.reduce<Record<string, { month: string; value: number; quantity: number }>>((m, r) => { const k = etaOf(r)?.slice(0, 7) || "Chưa có lịch"; (m[k] ||= { month: k, value: 0, quantity: 0 }); m[k].value += r.remainingValue; m[k].quantity += r.remainingQuantity; return m; }, {})).sort((a, b) => a.month.localeCompare(b.month));
+  const poGroups = useMemo(() => {
+    const g = new Map<string, PoRow[]>();
+    for (const r of list) g.set(r.poNumber, [...(g.get(r.poNumber) || []), r]);
+    return [...g].map(([po, lines]) => {
+      const dates = lines.map((r) => r.scheduledReceiptDate).filter(Boolean).sort() as string[];
+      return { po, lines, vendor: lines[0].vendorName, buyer: lines[0].buyer, statusId: Math.min(...lines.map((r) => r.statusId)), qty: sumOf(lines.map((r) => r.remainingQuantity)), value: sumOf(lines.map((r) => r.remainingValue)), poDate: dates[0] || null, poDateLast: dates[dates.length - 1] || null };
+    }).sort((a, b) => (track.get(a.po)?.eta || a.poDate || "9999").localeCompare(track.get(b.po)?.eta || b.poDate || "9999") || a.po.localeCompare(b.po, undefined, { numeric: true }));
+  }, [list, track]);
+  const toggle = (po: string) => setOpenPo((s) => { const n = new Set(s); if (n.has(po)) n.delete(po); else n.add(po); return n; });
   return (
     <>
       <div className="po-filter-bar">
@@ -48,29 +70,49 @@ export default function Ongoing({ rows, parts }: { rows: PoRow[]; parts: PartRow
         <header><div><span>LỊCH NGUỒN CUNG</span><h3>Giá trị đang về theo Date Scheduled</h3></div></header>
         <div>{byMonth.map((m) => <article key={m.month}><span>{m.month}</span><strong>{moneyK(m.value)}</strong><small>{num2.format(m.quantity)} đơn vị</small></article>)}</div>
       </section>
-      <section className="po-table-card">
-        <header><div><span>CHI TIẾT ONGOING</span><h3>PO và vật tư chưa nhận đủ</h3></div><b>{list.length.toLocaleString()} {linesWord()}</b></header>
+      <section className="po-table-card ongoing-po">
+        <header><div><span>CHI TIẾT ONGOING</span><h3>{V("PO đang về: bấm PO để xem vật tư", "Open POs: click a PO to see its items")}</h3></div><b>{poGroups.length.toLocaleString()} PO · {list.length.toLocaleString()} {linesWord()}</b></header>
+        <p className="ongoing-note">{V("ETA chính thức: nếu chọn ngày thì dùng ngày đã chọn, để trống thì theo ngày của PO. MRP dùng ngày này từ lần Chạy MRP tiếp theo.", "Official ETA: a chosen date wins, empty = the PO date. MRP uses it from the next MRP run.")}</p>
+        {trackErr ? <p className="ongoing-err" role="alert">{trackErr}</p> : null}
         <div className="po-table-scroll">
           <table>
-            <thead><tr><th>CF-Part Group</th><th>Trạng thái</th><th>PO</th><th>Nhà cung cấp</th><th>Part Number</th><th>Đặt</th><th>Đã nhận</th><th>Còn lại</th><th>Đơn giá</th><th>Giá trị còn lại</th><th>Date Scheduled</th><th>Kho nhận</th></tr></thead>
+            <thead><tr><th>PO</th><th>{V("Nhà cung cấp", "Supplier")}</th><th>{V("Trạng thái PO", "PO status")}</th><th className="number">{V("Số dòng", "Lines")}</th><th className="number">{V("Còn lại", "Remaining")}</th><th className="number">{V("Giá trị còn lại", "Remaining value")}</th><th>{V("Ngày theo PO", "PO date")}</th><th>{V("Trạng thái hàng", "Goods status")}</th><th>{V("ETA chính thức", "Official ETA")}</th></tr></thead>
             <tbody>
-              {list.slice(0, 500).map((r) => {
-                const isLate = !!(r.scheduledReceiptDate && r.scheduledReceiptDate < today), m = res.resolve(r.partNumber, r.vendorPartNumber, r.description);
+              {poGroups.map((g) => {
+                const t = track.get(g.po) || { status: null, eta: null }, eta = t.eta || g.poDate, isLate = !!(eta && eta < today), isOpen = openPo.has(g.po);
                 return (
-                  <tr key={`${r.sourceRow}-${r.poNumber}`}>
-                    <td>{m?.partGroup || "Chưa có Master"}</td>
-                    <td><span className={`po-status-badge status-${r.statusId}`}>{r.statusId} · {statusName(r.statusId)}</span></td>
-                    <td><strong>{r.poNumber}</strong><small>{r.buyer}</small></td>
-                    <td>{r.vendorName}</td>
-                    <td><strong>{m?.partNumber || r.partNumber || "—"}</strong><small>{m?.description || r.vendorPartNumber || r.description}</small></td>
-                    <td className="number">{num2.format(r.orderedQuantity)}</td>
-                    <td className="number">{num2.format(r.fulfilledQuantity)}</td>
-                    <td className="number emphasis">{num2.format(r.remainingQuantity)} {r.uom}</td>
-                    <td className="number">{usd2.format(r.unitPrice)}</td>
-                    <td className="number emphasis">{usd0.format(r.remainingValue)}</td>
-                    <td className={isLate ? "late" : ""}>{dayVi(r.scheduledReceiptDate)}{isLate ? <small>Quá lịch</small> : null}</td>
-                    <td>{r.locationGroup || r.shipToName || "—"}</td>
-                  </tr>
+                  <Fragment key={g.po}>
+                    <tr className={`ongoing-po-row${isOpen ? " open" : ""}`}>
+                      <td><button type="button" className="ongoing-po-btn" aria-expanded={isOpen} onClick={() => toggle(g.po)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<strong>{g.po}</strong></button><small>{g.buyer}</small></td>
+                      <td>{g.vendor}</td>
+                      <td><span className={`po-status-badge status-${g.statusId}`}>{g.statusId} · {statusName(g.statusId)}</span></td>
+                      <td className="number">{g.lines.length}</td>
+                      <td className="number emphasis">{num2.format(g.qty)}</td>
+                      <td className="number emphasis">{usd0.format(g.value)}</td>
+                      <td>{dayVi(g.poDate)}{g.poDateLast && g.poDateLast !== g.poDate ? <small>{V("đến", "to")} {dayVi(g.poDateLast)}</small> : null}</td>
+                      <td><select className={`ongoing-ship ${t.status || "none"}`} value={t.status || ""} disabled={saving === g.po} aria-label={V(`Trạng thái hàng PO ${g.po}`, `Goods status of PO ${g.po}`)} onChange={(e) => save(g.po, { ...t, status: (e.target.value || null) as ShipStatus | null })}>
+                        <option value="">{V("— Chưa chọn", "— Not set")}</option>{(Object.keys(SHIP_LABEL) as ShipStatus[]).map((k) => <option key={k} value={k}>{V(SHIP_LABEL[k][0], SHIP_LABEL[k][1])}</option>)}
+                      </select></td>
+                      <td className={isLate ? "late" : ""}><div className="ongoing-eta">
+                        <input type="date" value={eta || ""} disabled={saving === g.po} className={t.eta ? "set" : ""} aria-label={V(`ETA chính thức PO ${g.po}`, `Official ETA of PO ${g.po}`)} onChange={(e) => save(g.po, { ...t, eta: e.target.value && e.target.value !== g.poDate ? e.target.value : null })} />
+                        {t.eta ? <button type="button" title={V("Bỏ ngày đã chọn, quay về ngày theo PO", "Clear and use the PO date")} aria-label={V("Dùng lại ngày theo PO", "Use the PO date")} disabled={saving === g.po} onClick={() => save(g.po, { ...t, eta: null })}><RotateCcw /></button> : null}
+                      </div><small>{t.eta ? V("Đã xác nhận", "Confirmed") : V("Theo PO", "From PO")}{isLate ? ` · ${V("Quá lịch", "Overdue")}` : ""}</small></td>
+                    </tr>
+                    {isOpen ? g.lines.map((r) => {
+                      const m = res.resolve(r.partNumber, r.vendorPartNumber, r.description), lateL = !!(r.scheduledReceiptDate && r.scheduledReceiptDate < today);
+                      return (
+                        <tr key={`${r.sourceRow}-${r.poNumber}`} className="ongoing-line">
+                          <td colSpan={2}><strong>{m?.partNumber || r.partNumber || "—"}</strong><small>{m?.description || r.vendorPartNumber || r.description}</small></td>
+                          <td>{m?.partGroup || V("Chưa có Master", "Not in Part Master")}</td>
+                          <td className="number">{num2.format(r.orderedQuantity)}<small>{V("đặt", "ordered")}</small></td>
+                          <td className="number emphasis">{num2.format(r.remainingQuantity)} {r.uom}<small>{V("đã nhận", "received")} {num2.format(r.fulfilledQuantity)}</small></td>
+                          <td className="number">{usd0.format(r.remainingValue)}<small>{usd2.format(r.unitPrice)}</small></td>
+                          <td className={lateL && !t.eta ? "late" : ""}>{dayVi(r.scheduledReceiptDate)}</td>
+                          <td colSpan={2}>{r.locationGroup || r.shipToName || "—"}</td>
+                        </tr>
+                      );
+                    }) : null}
+                  </Fragment>
                 );
               })}
             </tbody>
