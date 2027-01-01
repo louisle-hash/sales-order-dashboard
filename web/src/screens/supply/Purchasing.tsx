@@ -4,6 +4,7 @@ import { Cloud, FileSpreadsheet, TriangleAlert } from "lucide-react";
 import type { PartRow } from "../../lib/partMaster";
 import { cachedPo, dayVi, loadPurchasing, type PoDataset } from "../../lib/purchasing";
 import Ongoing from "./Ongoing";
+import { isHavas } from "../../lib/purchasing";
 import OngoingByMattress from "./OngoingByMattress";
 import { isEn } from "../../lib/i18n";
 import Suppliers from "./Suppliers";
@@ -20,8 +21,9 @@ export default function Purchasing({ page, parts, canEdit = false }: { page: "on
     return () => { alive = false; };
   }, []);
   const ongoing = page === "ongoing";
-  const [view, setView] = useState<"po" | "mattress">(() => (sessionStorage.getItem("ongoing-view") === "mattress" ? "mattress" : "po"));
-  const pick = (v: "po" | "mattress") => { setView(v); sessionStorage.setItem("ongoing-view", v); };
+  type View = "po" | "mattress" | "havas";
+  const [view, setView] = useState<View>(() => { const v = sessionStorage.getItem("ongoing-view"); return v === "mattress" || v === "havas" ? v : "po"; });
+  const pick = (v: View) => { setView(v); sessionStorage.setItem("ongoing-view", v); };
   return (
     <div className="purchase-order-workspace">
       {ongoing ? (
@@ -32,6 +34,7 @@ export default function Purchasing({ page, parts, canEdit = false }: { page: "on
           <nav className="forecast-subtabs ong-tabs" role="tablist">
             <button type="button" className={view === "po" ? "active" : ""} onClick={() => pick("po")}>{isEn() ? "By PO" : "Theo PO"}</button>
             <button type="button" className={view === "mattress" ? "active" : ""} onClick={() => pick("mattress")}>{isEn() ? "By mattress: materials short / excess" : "Theo nệm: NVL thiếu / dư"}</button>
+            <button type="button" className={view === "havas" ? "active" : ""} onClick={() => pick("havas")}>{isEn() ? "Havas PO analysis" : "Phân tích PO Havas"}</button>
           </nav>
         </section>
       ) : (
@@ -61,6 +64,7 @@ export default function Purchasing({ page, parts, canEdit = false }: { page: "on
       {!data && !loading ? <section className="po-empty"><FileSpreadsheet /><strong>Chưa có dữ liệu Purchase Order</strong><span>Nhập PurchaseOrder.csv tại nút phía trên để tạo báo cáo.</span></section> : null}
       {ongoing && view === "mattress" ? <OngoingByMattress /> : null}
       {data && ongoing && view === "po" ? <Ongoing rows={data.rows} parts={parts} canEdit={canEdit} /> : null}
+      {data && ongoing && view === "havas" ? <div className="hv-po"><Ongoing key="havas" rows={data.rows.filter((r) => isHavas(r.vendorName))} parts={parts} canEdit={canEdit} mode="havas" /></div> : null}
       {data && !ongoing ? <Suppliers rows={data.rows} parts={parts} /> : null}
     </div>
   );
