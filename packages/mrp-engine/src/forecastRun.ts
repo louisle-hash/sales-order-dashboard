@@ -20,6 +20,8 @@ export interface ForecastRunOptions {
   cutoffMonth?: Month;
   /** forecast_settings.historyMappings: new model (target) uses the history of an old model (source). */
   historyMappings?: HistoryMapping[];
+  /** QA U262 add mode: FG stock per item code of the added (old) models, used up before their demand moves over. */
+  addSourceStock?: Record<string, number>;
 }
 
 export interface ForecastVersionPayload {
@@ -84,6 +86,7 @@ export function runForecastFromSales(
     seasonalOverrides,
     // Louis 2026-12-31: his factors are applied chained, exactly as typed (no yearly gap closing)
     ...(mom ? { chainFactors: seasonality } : {}),
+    ...(opts.addSourceStock ? { addSourceStock: opts.addSourceStock } : {}),
     backtestMonths: 6,
   };
   const all = buildForecast(prep.history, prep.items, settings);

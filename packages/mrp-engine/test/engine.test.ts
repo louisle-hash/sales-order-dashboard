@@ -704,3 +704,26 @@ test("QA U226b: BTP BOM with Foam Box but no Cover also counts the Cover found b
   assert.equal(it.months.reduce((a, m) => a + m.scheduledReceipts, 0), 44);
   assert.deepEqual(it.bundleComponents!.map((c) => c.itemCode), ["FOAM BOX-PRES LUX-KING", 'Cover-PRESIDENTIAL 2.0 LUX 14"-KING']);
 });
+
+test("QA U262: add mode adds the old model's forecast by size, old stock used up first, share applied", async () => {
+  const { buildForecast } = await import("../src/forecast.ts");
+  const hist = [];
+  for (const m of ["2026-09", "2026-10", "2026-11"]) {
+    hist.push({ itemCode: "NEW-Q", month: m, qty: 10 }, { itemCode: "OLD-Q", month: m, qty: 20 }, { itemCode: "OLD-K", month: m, qty: 4 });
+  }
+  const items = [
+    { itemCode: "NEW-Q", modelKey: "M 2.0", forecastEnabled: true, sizeRank: 50, addModelKey: "M", addShare: 1 },
+    { itemCode: "OLD-Q", modelKey: "M", forecastEnabled: false, sizeRank: 50 },
+    { itemCode: "OLD-K", modelKey: "M", forecastEnabled: false, sizeRank: 60 },
+  ];
+  const base = { cutoffMonth: "2026-11", horizonMonths: 3, seasonality: Array(12).fill(1), baseMethod: "seasonal_index" as const, chainFactors: Array(12).fill(1) };
+  const off = buildForecast(hist, items.map((i) => ({ ...i, addModelKey: null })), base);
+  assert.deepEqual(off.map((l) => l.statisticalQty), [10, 10, 10]);
+  // old model level 24/month; the 2.0 model has only a Queen here, so (like borrowed history) it takes all 24.
+  // Old Queen stock 30 is used first: 24 → 0, 6 of the next 24, then full. Old King stock has no 2.0 size here.
+  const on = buildForecast(hist, items, { ...base, addSourceStock: { "OLD-Q": 30, "OLD-K": 99 } });
+  assert.deepEqual(on.map((l) => l.statisticalQty), [10, 10 + 18, 10 + 24]);
+  assert.deepEqual(on.map((l) => l.addedQty ?? 0), [0, 18, 24]);
+  const half = buildForecast(hist, items.map((i) => (i.addModelKey ? { ...i, addShare: 0.5 } : i)), base);
+  assert.deepEqual(half.map((l) => l.statisticalQty), [22, 22, 22]);
+});
