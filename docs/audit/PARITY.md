@@ -1392,7 +1392,7 @@ Dữ liệu còn thiếu, đếm trên production: 12 mã có bán chưa có tro
 - U246 đóng: nệm 2.0 dùng vỏ riêng, không dùng vỏ của bản cũ; MRP đang tính đúng như vậy. Part Master chưa có mã vỏ cho hai model 2.0, chờ bổ sung.
 - U267 đóng: nạp tồn kho luôn qua bước xem trước; liệt kê dòng không đọc được, dòng thiếu giá vốn (vẫn giữ số lượng) và các mã có tồn ở file trước nhưng mất trong file mới.
 - U268 đóng: ETA đã qua hoặc xa hơn 6 tháng có dấu cảnh báo, không chặn lưu. U269 đóng: MPS ghi ngày của file tồn kho.
-- Còn mở (P2): U270, khi không có file tồn trước thì báo "Mọi mã có tồn ở file trước () vẫn có"; U271, nút "Ghi tồn kho" không theo kiểu nút của app.
+- U270 (câu báo khi chưa có file tồn trước) và U271 (kiểu nút "Ghi tồn kho") đóng ở web 9ccf3bd.
 
 ## 8. Chưa kiểm tra được
 
