@@ -1245,12 +1245,21 @@ Quy tắc mới: hệ số mùa vụ áp đúng số đã cài, nhân nối ti�
 
 | Mã | Mức | Lỗi | Trạng thái |
 | --- | --- | --- | --- |
-| U227 | P1 | Gõ ngày ETA bằng bàn phím: ô lưu ngay khi ngày vừa hợp lệ rồi khoá lại, nên lưu sai ngày (gõ 10/25/2026 thành 05/01/2026 hoặc năm 0002). Chọn trên lịch thì đúng | Mở |
-| U228 | P1 | Khi không đọc được dữ liệu theo dõi PO, vẫn sửa được; lưu trạng thái lúc đó xoá mất ETA đã chọn trước | Mở |
-| U229 | P2 | Tab "Theo nệm" không tải lại khi đổi ETA vì bộ nhớ đệm không theo dõi `po_tracking` | Mở |
-| U230 | P2 | PO có nhiều ngày về: chọn đúng ngày đầu tiên thì không lưu, các dòng sau vẫn theo ngày cũ | Mở |
-| U231 | P2 | Tài khoản không có quyền vẫn thấy ô sửa; lệnh xoá bị hệ thống bỏ qua mà không báo lỗi | Mở |
-| U232 | P2 | Bảng rộng 1.350 px, ở màn 1440 phải cuộn ngang mới tới ô ETA, lúc đó không còn thấy số PO và NCC; nút Hỏi AI che ô ETA; nhãn "Quá Date Scheduled", "theo Date Scheduled" không còn đúng | Mở |
+| U227 | P1 | Gõ ngày ETA bằng bàn phím: ô lưu ngay khi ngày vừa hợp lệ rồi khoá lại, nên lưu sai ngày (gõ 10/25/2026 thành 05/01/2026 hoặc năm 0002). Chọn trên lịch thì đúng | Đóng (Lần 95) |
+| U228 | P1 | Khi không đọc được dữ liệu theo dõi PO, vẫn sửa được; lưu trạng thái lúc đó xoá mất ETA đã chọn trước | Đóng (Lần 95) |
+| U229 | P2 | Tab "Theo nệm" không tải lại khi đổi ETA vì bộ nhớ đệm không theo dõi `po_tracking` | Đóng (Lần 95) |
+| U230 | P2 | PO có nhiều ngày về: chọn đúng ngày đầu tiên thì không lưu, các dòng sau vẫn theo ngày cũ | Còn một phần (Lần 95) |
+| U231 | P2 | Tài khoản không có quyền vẫn thấy ô sửa; lệnh xoá bị hệ thống bỏ qua mà không báo lỗi | Đóng (Lần 95) |
+| U232 | P2 | Bảng rộng 1.350 px, ở màn 1440 phải cuộn ngang mới tới ô ETA, lúc đó không còn thấy số PO và NCC; nút Hỏi AI che ô ETA; nhãn "Quá Date Scheduled", "theo Date Scheduled" không còn đúng | Đóng (Lần 95) |
+
+### Lần 95: bản `dacc7c9`
+
+- U227: gõ 10/25/2026 rồi Enter lưu đúng ngày, không lưu giữa chừng; năm 0202 bị bỏ, không lưu. U228: đọc lỗi thì khoá sửa và có nút Tải lại. U229: đọc mã. U231: viewer và sales_admin không sửa được, planner và supply_admin sửa được. U232: 1440 px không còn cuộn ngang, cột PO và NCC ghim khi cuộn ở 1280 và 390 px.
+- U230 còn lại: PO nhiều ngày, ô đang hiện sẵn ngày đầu tiên nên chọn chính ngày đó không lưu được gì.
+
+| Mã | Mức | Lỗi | Trạng thái |
+| --- | --- | --- | --- |
+| U233 | P2 | Xoá một phần ngày (ví dụ chỉ xoá tháng) rồi bấm ra ngoài thì ETA đã xác nhận bị xoá mà không báo | Mở |
 
 ## 8. Chưa kiểm tra được
 
