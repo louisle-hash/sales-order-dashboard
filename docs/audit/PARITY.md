@@ -1279,6 +1279,18 @@ Quy tắc mới: hệ số mùa vụ áp đúng số đã cài, nhân nối ti�
 - U234: PO thử có 2 dòng khác tháng, dải tháng, quá ETA và về trong 30 ngày đều tính theo từng dòng. U235: không có file PO thì báo "Chưa có file PO". U236: bảng ở tab Havas lên khoảng 600 px (trước 965 px). U237: bộ lọc không còn đè nhau, nhãn không bị cắt ở 1440, 1280, 390 px.
 - Không có lỗi mới. Còn mở: U220, U221 (chờ migration) và U49 (giới hạn đã biết).
 
+### Lần 98: bản `7df0285` (bảng MRP theo tháng phải đặt, bắt đầu từ tháng hiện tại) và forecast thật ngày 01/01/2027
+
+- Bảng NCC chung: "Số cần đặt" và "Hàng về theo đơn mới" bằng số tự tính ở cả 4 tình huống (đã sang tháng mới, cùng tháng, EN, danh sách dòng đã lưu từ bản cũ); đơn của tháng đã ẩn được cộng vào tháng hiện tại.
+- Tab "Phân tích PO Havas" đã chuyển sang màn Ongoing; liên kết cũ tự chuyển hướng.
+- Forecast thật duyệt 09:13 UTC (engine 0.12.0, chỉ đọc): hệ số nối tiếp đúng ở 395/395 mã; mức nền và tỷ trọng khớp ở 303/318 mã có forecast, 15 mã còn lại đều thuộc 6 model bán lác đác (Croston), cách tính này đã kiểm tra riêng ở Lần 91.
+
+| Mã | Mức | Lỗi | Trạng thái |
+| --- | --- | --- | --- |
+| U238 | P1 | Khi ẩn tháng đã qua, các dòng "Chưa có NCC" ở cuối bảng vẫn giữ tháng cũ: số bị lệch một tháng so với tiêu đề và thừa một cột. Xảy ra ngay với lần chạy MRP thật hiện tại (64 mã) | Mở |
+| U239 | P2 | BTP Havas: dòng "Bán thực tế" và "Chênh lệch" luôn trống vì bảng chỉ còn tháng hiện tại trở đi (đọc mã) | Mở |
+| U240 | P2 | Chú thích "tháng đầu = tồn hiện tại" không còn đúng khi đã ẩn tháng; số "cần đặt" ở dòng tên NCC không tính đơn của tháng đã ẩn (đọc mã) | Mở |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
