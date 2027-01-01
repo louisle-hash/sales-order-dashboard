@@ -3,6 +3,7 @@
 // Steps 1–4 are computed here from the latest MRP run (lib/mrpFlow.ts); calculation, purchase order and supplier
 // policy are the supply/ module screens (planModule.js) mounted in their tab.
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { rest } from "../../lib/supabase";
 import { LoadError } from "../../components/ui";
 import { ArrowRight, Boxes, LayoutDashboard, Calculator, Factory, FileSpreadsheet, Layers, PackageMinus, RefreshCw, Search, Send, Settings2, TrendingUp, TriangleAlert } from "lucide-react";
 import PlanPage from "../plan/PlanPage";
@@ -118,6 +119,9 @@ type Measure = "forecast" | "stockUsed" | "mps";
 const SUB: [Measure, string, string][] = [["forecast", "Forecast", "Forecast"], ["stockUsed", "Tồn kho", "Stock"], ["mps", "Cần SX", "To produce"]];
 
 function MpsTab({ data }: { data: FlowData }) {
+  // U269: the stock file date, so a difference from Fishbowl today is easy to explain
+  const [stockAt, setStockAt] = useState<{ date: string; file: string } | null>(null);
+  useEffect(() => { let on = true; rest<any[]>("v_latest_inventory_import?select=snapshot_date,imported_at,file_name&limit=1").then((r) => { const x = r[0]; if (on && x) setStockAt({ date: String(x.snapshot_date || x.imported_at || "").slice(0, 10), file: String(x.file_name || "") }); }).catch(() => undefined); return () => { on = false; }; }, []);
   const [q, setQ] = useState(""), [route, setRoute] = useState("all"), [onlyMps, setOnlyMps] = useState(false);
   const Q = q.trim().toUpperCase();
   const rows = data.fg.filter((f) => (route === "all" || f.route === route) && (!onlyMps || f.mps.some((x) => x > 0)) && (!Q || `${f.code} ${f.name} ${f.collection}`.toUpperCase().includes(Q)));
@@ -129,7 +133,7 @@ function MpsTab({ data }: { data: FlowData }) {
     <section className="demand-table-card mrp-card">
       <header>
         <div><span>{V("BƯỚC 1–3 · LỊCH SẢN XUẤT / ĐẶT HÀNG THÀNH PHẨM", "STEPS 1–3 · MASTER PRODUCTION SCHEDULE")}</span><h3>{V("MPS = Forecast − tồn thành phẩm (tồn dùng trước cho tháng sớm nhất)", "MPS = forecast − FG stock (stock used for the earliest months first)")}</h3></div>
-        <div className="mrp-legend"><i className="fc" />Forecast<i className="st" />{V("Tồn kho", "Stock")}<i className="mps" />{V("Cần sản xuất", "To produce")}</div>
+        <div className="mrp-legend"><i className="fc" />Forecast<i className="st" />{V("Tồn kho", "Stock")}{stockAt?.date ? <small className="mps-stock-date" title={stockAt.file}>{V(`(file ngày ${dmy(stockAt.date)})`, `(file of ${dmy(stockAt.date)})`)}</small> : null}<i className="mps" />{V("Cần sản xuất", "To produce")}</div>
       </header>
       <div className="mrp-filters">
         <label className="demand-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={V("Tìm thành phẩm, collection…", "Search item, collection…")} /></label>

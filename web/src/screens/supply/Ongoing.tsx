@@ -19,9 +19,16 @@ function EtaInput({ value, set, disabled, label, onSave }: { value: string; set:
     if (!/^\d{4}-\d{2}-\d{2}$/.test(draft) || y < 2020 || y > 2100) { setDraft(value); return; }
     onSave(draft);
   };
+  // U268: a confirmed ETA in the past or more than 6 months ahead is probably a typing slip: warn, never block
+  const odd = (() => {
+    if (!value) return "";
+    const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+    const lim = new Date(t.getFullYear(), t.getMonth() + 6, t.getDate()), max = `${lim.getFullYear()}-${String(lim.getMonth() + 1).padStart(2, "0")}-${String(lim.getDate()).padStart(2, "0")}`;
+    return value < today ? (isEn() ? "This ETA is in the past: check the date" : "ETA này đã qua: kiểm tra lại ngày") : value > max ? (isEn() ? "This ETA is more than 6 months ahead: check the date" : "ETA này xa hơn 6 tháng: kiểm tra lại ngày") : "";
+  })();
   // U254: the browser may show mm/dd/yyyy in the box; the chosen date is repeated as dd/mm/yyyy beside it
   return <span className="date-echo"><input type="date" min="2020-01-01" max="2100-12-31" value={draft} disabled={disabled} className={set ? "set" : ""} aria-label={label} title={draft ? dmy(draft) : undefined}
-    onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } else if (e.key === "Escape") setDraft(value); }} />{draft ? <small>{dmy(draft)}</small> : null}</span>;
+    onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } else if (e.key === "Escape") setDraft(value); }} />{draft ? <small>{dmy(draft)}</small> : null}{set && odd ? <b className="eta-odd" role="img" aria-label={odd} title={odd}>!</b> : null}</span>;
 }
 
 export default function Ongoing({ rows, parts, canEdit = false, mode = "all" }: { rows: PoRow[]; parts: PartRow[]; canEdit?: boolean; mode?: "all" | "havas" }) {
