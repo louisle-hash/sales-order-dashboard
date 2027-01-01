@@ -1,6 +1,6 @@
 // Ongoing — PO đang về: 1:1 port of legacy p2e.
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { Anchor, CalendarCheck, CalendarClock, ChevronDown, CircleHelp, Factory, ChevronRight, DollarSign, FileSpreadsheet, RotateCcw, Search, TriangleAlert, Truck } from "lucide-react";
+import { Anchor, CalendarCheck, CalendarClock, ChevronDown, CircleHelp, Factory, ChevronRight, DollarSign, RotateCcw, Search, TriangleAlert, Truck } from "lucide-react";
 import { isEn } from "../../lib/i18n";
 import { SHIP_LABEL, loadPoTracking, savePoTracking, type PoTrack, type ShipStatus } from "../../lib/poTracking";
 import type { PartRow } from "../../lib/partMaster";
@@ -87,7 +87,7 @@ export default function Ongoing({ rows, parts, canEdit = false, mode = "all" }: 
   const toggle = (po: string) => setOpenPo((s) => { const n = new Set(s); if (n.has(po)) n.delete(po); else n.add(po); return n; });
   return (
     <>
-      <div className="po-filter-bar">
+      <div className={`po-filter-bar${havas ? "" : " ong-filter"}`}>
         <label><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm PO, vật tư, NCC…" /></label>
         <select value={status} onChange={(e) => setStatus(e.target.value)}><option value="all">Tất cả trạng thái ongoing</option>{[10, 20, 40].map((s) => <option key={s} value={s}>{s} · {statusName(s)}</option>)}</select>
         {havas ? null : <select value={vendor} onChange={(e) => setVendor(e.target.value)}><option value="all">Tất cả nhà cung cấp</option>{vendors.map((v) => <option key={v}>{v}</option>)}</select>}
@@ -116,20 +116,18 @@ export default function Ongoing({ rows, parts, canEdit = false, mode = "all" }: 
         </>
       ) : (
         <>
-      <div className="po-kpi-grid">
-        <Kpi icon={Truck} label="PO đang thực hiện" value={pos.toLocaleString()} note="Status ID 10, 20, 40" tone="blue" />
-        <Kpi icon={FileSpreadsheet} label="Dòng chưa nhận đủ" value={list.length.toLocaleString()} note={`${num2.format(sumOf(list.map((r) => r.remainingQuantity)))} đơn vị đang về`} />
-        <Kpi icon={DollarSign} label="Giá trị còn lại" value={moneyK(sumOf(list.map((r) => r.remainingValue)))} note="SL còn lại × đơn giá PO" />
-        <Kpi icon={TriangleAlert} label={V("Quá ETA", "Past ETA")} value={late.length.toLocaleString()} note={moneyK(sumOf(late.map((r) => r.remainingValue)))} tone="danger" />
-        <Kpi icon={CalendarClock} label="Về trong 30 ngày" value={soon.length.toLocaleString()} note={moneyK(sumOf(soon.map((r) => r.remainingValue)))} tone="amber" />
+      {/* Louis 2027-01-01 "thu gọn": KPIs + PO status in one compact row, calendar as a slim strip */}
+      <div className="ong-stats">
+        <div className="ong-stat blue"><Truck /><span>{V("PO đang thực hiện", "Open POs")}</span><strong>{pos.toLocaleString()}</strong><small>{list.length.toLocaleString()} {linesWord()}</small></div>
+        <div className="ong-stat"><DollarSign /><span>{V("Giá trị còn lại", "Remaining value")}</span><strong>{moneyK(sumOf(list.map((r) => r.remainingValue)))}</strong><small>{num2.format(sumOf(list.map((r) => r.remainingQuantity)))} {V("đơn vị", "units")}</small></div>
+        <div className={`ong-stat ${late.length ? "danger" : ""}`}><TriangleAlert /><span>{V("Quá ETA", "Past ETA")}</span><strong>{late.length.toLocaleString()}</strong><small>{linesWord()} · {moneyK(sumOf(late.map((r) => r.remainingValue)))}</small></div>
+        <div className="ong-stat amber"><CalendarClock /><span>{V("Về trong 30 ngày", "Within 30 days")}</span><strong>{soon.length.toLocaleString()}</strong><small>{linesWord()} · {moneyK(sumOf(soon.map((r) => r.remainingValue)))}</small></div>
+        {byStatus.map((x) => <div key={x.id} className={`ong-stat st status-${x.id}`}><b>{x.id}</b><span>{statusName(x.id)}</span><strong>{x.po}</strong><small>PO · {moneyK(x.value)}</small></div>)}
       </div>
-      <section className="po-status-grid">
-        {byStatus.map((s) => <article key={s.id} className={`status-${s.id}`}><span>{s.id}</span><div><strong>{statusName(s.id)}</strong><small>{s.po} PO · {s.lines} {linesWord()} · {moneyK(s.value)}</small></div></article>)}
-      </section>
-      <section className="po-month-strip">
-        <header><div><span>LỊCH NGUỒN CUNG</span><h3>{V("Giá trị đang về theo ETA", "Incoming value by ETA")}</h3></div></header>
-        <div>{byMonth.map((m) => <article key={m.month}><span>{m.month}</span><strong>{moneyK(m.value)}</strong><small>{num2.format(m.quantity)} đơn vị</small></article>)}</div>
-      </section>
+      <div className="ong-months" aria-label={V("Giá trị đang về theo tháng ETA", "Incoming value by ETA month")}>
+        <span className="ong-months-t">{V("Đang về theo ETA", "Incoming by ETA")}</span>
+        {byMonth.map((m) => <span key={m.month} className={`ong-m${m.month < today.slice(0, 7) ? " late" : ""}`} title={`${num2.format(m.quantity)} ${V("đơn vị", "units")}`}><em>{m.month}</em>{moneyK(m.value)}</span>)}
+      </div>
         </>
       )}
       <section className="po-table-card ongoing-po">
