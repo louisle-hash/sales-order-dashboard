@@ -1359,8 +1359,8 @@ Script: `hv101.js` (tham số `vi`, `w1280`, `en`, `m`, `bad`).
 | U253 | P2 | Tab Chính sách và Nạp dữ liệu của MRP: đầu trang lớn, bảng bắt đầu ở 658 px. | Đóng (lần 105) | UI |
 | U254 | P2 | Ô chọn ngày hiện mm/dd/yyyy theo trình duyệt cạnh chữ dd/mm/yyyy (ETA, ngày chạy MRP). | Đóng (lần 105) | UI |
 | U255 | P2 | Nút "Hỏi AI" nổi che cột cuối, dòng cuối và thông báo. | Đóng (lần 105) | UI |
-| U256 | P2 | Thanh công cụ Purchase Order chật ở 1440 px (tiêu đề, NCC, ô tìm bị cắt); ô tìm của MRP cũng cắt chữ gợi ý. | Mở | UI |
-| U257 | P2 | Nội dung bị cắt: cột trạng thái BOM, cột thao tác Quản trị tài khoản ở 1440 px, KPI ở 1280 px, mô tả đầu trang không có tooltip. | Mở | UI |
+| U256 | P2 | Thanh công cụ Purchase Order chật ở 1440 px (tiêu đề, NCC, ô tìm bị cắt); ô tìm của MRP cũng cắt chữ gợi ý. | Đóng (lần 106) | UI |
+| U257 | P2 | Nội dung bị cắt: cột trạng thái BOM, cột thao tác Quản trị tài khoản ở 1440 px, KPI ở 1280 px, mô tả đầu trang không có tooltip. | Đóng (lần 106) | UI |
 | U258 | P2 | Câu chữ gọi riêng một người ("do anh khai báo", "số anh đã sửa", "hệ số anh cài"), kể cả trong Excel. | Đóng (lần 105) | UI |
 | U259 | P2 | Thông báo trống sai: BTP không có bộ nào lại báo "Không có NVL khớp bộ lọc"; Tổng quan Havas trống không có câu nào. | Đóng (lần 105) | UI |
 | U260 | P2 | Chữ dưới 10 px: trục biểu đồ Quản lý NCC 8,2 px, nhãn bản đồ 9,4 px trên điện thoại; tab Quản trị dữ liệu rớt dòng 4+1. | Đóng (lần 105) | UI |
@@ -1379,6 +1379,13 @@ Dữ liệu còn thiếu, đếm trên production: 12 mã có bán chưa có tro
 - U264 (engine chế độ cộng nhu cầu bản cũ, đọc tồn kho thiếu trang) đã sửa; chế độ này không dùng theo lựa chọn ở U262.
 - Vai trò chỉ xem không có nút sửa nào; vai trò lập kế hoạch có đúng các nút được phép.
 - Còn mở: U256 (P1, thanh "Tải lúc… Tải lại" đè lên thanh công cụ Purchase Order), U257 (P2, nhãn "Chưa chọn" ở BOM bị cắt tại 1440 px), U246 và U263 (chờ người dùng). Còn 3 mã có đơn vị giá chưa có hệ số quy đổi.
+
+## Lần 106 (2027-01-01, web 7e6a06b đã chạy trên production)
+
+- Đóng U256, U257: thanh tải lại không còn đè lên Purchase Order, tiêu đề và nhãn trạng thái BOM hiện đủ ở 1440 và 390 px.
+- Lần chạy MRP thật ba6bcca8 (15:14 UTC, sau khi quy đổi đơn vị có hiệu lực): nhu cầu chỉ đổi ở đúng 6 vật tư có BOM khác đơn vị, 1.352 mã còn lại giữ nguyên; PO ghi kg và yd đã quy về lbs và m; số cần đặt khớp nhu cầu trừ tồn trừ hàng đang về ở MTR000171 và MTR000633.
+- Lần chạy treo 440cf097 đã chuyển thành "failed" (phần còn lại của U241).
+- Còn mở: U246, U263 (chờ người dùng), U49 (giới hạn đã biết). Chưa thử: đăng nhập thật, bản in.
 
 ## 8. Chưa kiểm tra được
 
