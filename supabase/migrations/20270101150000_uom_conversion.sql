@@ -6,6 +6,8 @@
 --    Sync and apply_bom_choices only insert bom_line, so every reader (engine views, web) sees base units.
 --  * v_mrp_open_purchases converts inbound_supply open_qty to the base unit (table keeps the PO unit).
 --  * A unit with no conversion is never counted 1:1 silently: data issue 'uom_no_conversion'.
+--  * U265: supplier_item_policy.purchase_uom = unit of the latest-PO price; v_mrp_supplier_item_policy.unit_cost
+--    is per base unit. A price typed by a person has purchase_uom null = base unit. MOQ/multiple are base units.
 -- QA U261: dashboard_imports.data_through_date = last fulfilled day of the import, set when it completes.
 insert into public.uom_conversions (item_id, from_uom, to_uom, factor) values
   (null, 'yd', 'm', 0.9144), (null, 'in', 'm', 0.0254), (null, 'ft', 'm', 0.3048),
@@ -113,7 +115,9 @@ select p.id as policy_id, s.supplier_code, i.item_code, p.supplier_item_code, i.
        i.base_uom as uom, p.lead_time_days_override, p.buffer_days, p.moq_qty,
        coalesce(nullif(p.order_multiple, 0), nullif(p.lot_size_qty, 0), 0) as order_multiple,
        p.safety_stock_method, p.safety_stock_qty, p.safety_stock_days, p.service_z, p.lead_time_sigma_days,
-       p.forecast_error_pct, p.unit_cbm, p.unit_cost, p.is_preferred, p.allocation_pct
+       p.forecast_error_pct, p.unit_cbm,
+       (p.unit_cost / coalesce(app_private.uom_factor(i.id, p.purchase_uom, i.base_uom), 1))::numeric(18,4) as unit_cost,
+       p.is_preferred, p.allocation_pct
 from public.supplier_item_policy p
 join public.suppliers s on s.id = p.supplier_id
 join public.item_master i on i.id = p.item_id
@@ -207,13 +211,16 @@ where not (b.has_cover and b.has_foam_box)
 union all
 select 'uom_no_conversion', i.id, i.item_code,
        'Đơn vị ' || u.uom || ' (' || u.src || ') khác đơn vị tồn kho ' || i.base_uom
-       || ' và chưa có hệ số quy đổi: dòng PO này bị bỏ khỏi MRP, dòng BOM đang tính 1:1; cần khai báo quy đổi'
+       || ' và chưa có hệ số quy đổi: dòng PO bị bỏ khỏi MRP, dòng BOM và giá đang tính 1:1; cần khai báo quy đổi'
 from (
   select l.component_item_id as item_id, l.component_uom as uom, 'BOM'::text as src
   from public.bom_line l join public.bom_header h on h.id = l.bom_id and h.status = 'approved'
   union
   select s.item_id, s.uom, 'PO'::text from public.inbound_supply s
   where s.status = any (array['open', 'in_transit']) and s.open_qty > 0
+  union
+  select p.item_id, p.purchase_uom, 'giá NCC'::text from public.supplier_item_policy p
+  where p.purchase_uom is not null
 ) u
 join public.item_master i on i.id = u.item_id
 where u.uom is not null and i.base_uom is not null
@@ -268,3 +275,104 @@ update public.dashboard_imports d
 set data_through_date = app_private.sales_data_through(d.id)
 where d.import_status = 'complete' and d.data_through_date is null
   and d.id = (select id from public.dashboard_imports where import_status = 'complete' order by imported_at desc limit 1);
+
+-- U265: remember the PO unit of the latest-PO price; a person's price edit means base unit.
+create or replace function app_private.stamp_policy_editor()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public
+as $$
+begin
+  if coalesce(current_setting('app.planning_sync', true), '') <> 'on' and auth.uid() is not null then
+    new.updated_by := auth.uid();
+    if tg_op = 'UPDATE' and new.unit_cost is distinct from old.unit_cost
+       and new.purchase_uom is not distinct from old.purchase_uom then
+      new.purchase_uom := null;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function app_private.apply_po_supplier_rules()
+returns jsonb
+language plpgsql
+set search_path = pg_catalog, public
+as $$
+declare
+  v_prices integer := 0;
+  v_preferred integer := 0;
+  v_added integer := 0;
+begin
+  -- Parts of a mapped group with no policy at all: add one for the group's default supplier.
+  insert into public.supplier_item_policy (supplier_id, item_id, unit_cost, moq_qty, lead_time_days, is_preferred)
+  select d.supplier_id, i.id, null, 0, 0, true
+  from public.item_master i
+  join public.part_group_default_supplier d on d.part_group = i.part_group
+  where i.is_active
+    and not (i.item_code ilike any (coalesce(d.exclude_patterns, '{}')))
+    and not exists (select 1 from public.supplier_item_policy q where q.item_id = i.id)
+  on conflict (supplier_id, item_id) do nothing;
+  get diagnostics v_added = row_count;
+
+  create temporary table if not exists po_rule_latest (
+    supplier_id uuid, item_id uuid, unit_price numeric, uom text, due date, imported_at timestamptz, source_row integer
+  ) on commit drop;
+  truncate po_rule_latest;
+  insert into po_rule_latest
+  select sup.id, i.id, nullif(r.payload->>'unitPrice', '')::numeric, nullif(btrim(r.payload->>'uom'), ''),
+         coalesce(public.try_parse_date(r.payload->>'itemScheduledDate'), r.scheduled_date),
+         imp.imported_at, r.source_row
+  from public.purchase_order_rows r
+  join public.purchase_order_imports imp on imp.id = r.import_id and imp.import_status = 'complete'
+  join public.item_master i on i.normalized_part_number = public.normalize_part_number(r.payload->>'partNumber')
+  join public.suppliers sup
+    on public.normalize_part_number(sup.source_vendor_name) = public.normalize_part_number(r.payload->>'vendorName')
+  where r.source_status_id <> 80;
+
+  update public.supplier_item_policy p
+  set unit_cost = x.unit_price, purchase_uom = x.uom
+  from (select distinct on (supplier_id, item_id) supplier_id, item_id, unit_price, uom
+        from po_rule_latest where unit_price > 0
+        order by supplier_id, item_id, due desc nulls last, imported_at desc, source_row desc) x
+  where p.supplier_id = x.supplier_id and p.item_id = x.item_id
+    and p.updated_by is null
+    and (p.unit_cost is distinct from x.unit_price or p.purchase_uom is distinct from x.uom);
+  get diagnostics v_prices = row_count;
+
+  -- Multi-supplier parts nobody edited: group default (if it has a policy row), else latest PO.
+  update public.supplier_item_policy p
+  set is_preferred = (p.supplier_id = t.supplier_id)
+  from (
+    select i.id as item_id,
+           coalesce(
+             (select d.supplier_id from public.part_group_default_supplier d
+              where d.part_group = i.part_group
+                and not (i.item_code ilike any (coalesce(d.exclude_patterns, '{}')))
+                and exists (select 1 from public.supplier_item_policy q where q.item_id = i.id and q.supplier_id = d.supplier_id)),
+             (select l.supplier_id from po_rule_latest l
+              where l.item_id = i.id
+                and exists (select 1 from public.supplier_item_policy q where q.item_id = i.id and q.supplier_id = l.supplier_id)
+              order by l.due desc nulls last, l.imported_at desc, l.source_row desc limit 1)
+           ) as supplier_id
+    from public.item_master i
+    where (select count(*) from public.supplier_item_policy q where q.item_id = i.id) > 1
+      and not exists (select 1 from public.supplier_item_policy q where q.item_id = i.id and q.updated_by is not null)
+  ) t
+  where p.item_id = t.item_id
+    and t.supplier_id is not null
+    and p.is_preferred is distinct from (p.supplier_id = t.supplier_id);
+  get diagnostics v_preferred = row_count;
+
+  truncate po_rule_latest;
+  return jsonb_build_object('group_default_policies_added', v_added, 'prices_updated', v_prices,
+                            'preferred_rows_changed', v_preferred);
+end;
+$$;
+revoke all on function app_private.apply_po_supplier_rules() from public, anon;
+grant execute on function app_private.apply_po_supplier_rules() to authenticated, service_role;
+
+-- Fill purchase_uom for the current prices (as the sync does; no person stamp).
+select set_config('app.planning_sync', 'on', true);
+select app_private.apply_po_supplier_rules();
+select set_config('app.planning_sync', '', true);

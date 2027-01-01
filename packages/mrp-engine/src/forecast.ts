@@ -163,7 +163,11 @@ function forecastFrom(
     }
     void modelKey;
     if (settings.baseMethod === "seasonal_index") {
-      out.push(...seasonalIndexLines(series, group, borrowed ? src! : group, idx!, cutoff, months, borrowed, settings.chainFactors));
+      const own = seasonalIndexLines(series, group, borrowed ? src! : group, idx!, cutoff, months, borrowed, settings.chainFactors);
+      const addKey = group[0].addModelKey;
+      const addSrc = addKey ? allByModel.get(foldModel(addKey)) : undefined;
+      if (addSrc?.length) addModelLines(own, series, group, addSrc, idx!, cutoff, months, settings, group[0].addShare);
+      out.push(...own);
       continue;
     }
     if (settings.baseMethod === "chain_prev_month") {
@@ -344,6 +348,54 @@ export function sbaRate(xs: number[], alpha = 0.1): number {
 
 /** A model (selling for ≥ 6 months) is intermittent when it sold in fewer than 10 of every 12 months since its first sale (ADI > 1.32). */
 export const INTERMITTENT_MIN_MONTHS = 10;
+
+/**
+ * QA U262 add mode: forecast the added (old) model as borrowed history onto this group (size split by rank),
+ * scale by share, use up the old model's stock of the same size rank first (earliest months), then add the
+ * rest to the group's own lines (each month rounded up).
+ */
+function addModelLines(
+  own: ForecastLine[],
+  series: Map<string, Series>,
+  group: ForecastItem[],
+  src: ForecastItem[],
+  idx: SeasonalIndex,
+  cutoff: Month,
+  months: Month[],
+  settings: ForecastSettings,
+  shareIn?: number,
+): void {
+  const share = Math.min(1, Math.max(0, shareIn ?? 1));
+  if (share <= 0) return;
+  const add = seasonalIndexLines(series, group, src, idx, cutoff, months, true, settings.chainFactors);
+  // raw (unrounded) added qty per item and month
+  const raw = new Map<string, number>();
+  for (const l of add) raw.set(`${l.itemCode}|${l.month}`, Math.max(l.baseRunRate * (settings.chainFactors?.length === 12 ? chainLevel(settings.chainFactors, cutoff).at(l.month) : idx.used[calMonth(l.month) - 1]) * l.mix, 0) * share);
+  // old stock per size rank, shared by the group's items of that rank
+  const stockByRank = new Map<number, number>();
+  for (const s of src) {
+    const q = Math.max(0, settings.addSourceStock?.[s.itemCode] ?? 0);
+    if (q > 0) stockByRank.set(s.sizeRank ?? 90, (stockByRank.get(s.sizeRank ?? 90) ?? 0) + q);
+  }
+  const count = new Map<number, number>();
+  for (const it of group) count.set(it.sizeRank ?? 90, (count.get(it.sizeRank ?? 90) ?? 0) + 1);
+  for (const it of group) {
+    let left = (stockByRank.get(it.sizeRank ?? 90) ?? 0) / Math.max(count.get(it.sizeRank ?? 90) ?? 1, 1);
+    for (const m of months) {
+      let v = raw.get(`${it.itemCode}|${m}`) ?? 0;
+      const use = Math.min(left, v);
+      left -= use;
+      v -= use;
+      const q = v > 1e-9 ? Math.ceil(v - 1e-9) : 0;
+      if (!q) continue;
+      const line = own.find((l) => l.itemCode === it.itemCode && l.month === m);
+      if (line) {
+        line.statisticalQty += q;
+        line.addedQty = (line.addedQty ?? 0) + q;
+      }
+    }
+  }
+}
 
 function seasonalIndexLines(
   series: Map<string, Series>,

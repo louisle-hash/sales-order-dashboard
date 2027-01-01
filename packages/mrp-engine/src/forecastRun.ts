@@ -4,7 +4,7 @@
 
 import { addMonths, monthOf } from "./dates.ts";
 import { backtestForecast, buildForecast, buildSeries, computeSeasonalIndex, momFactorsToIndex } from "./forecast.ts";
-import { prepareSalesHistory, type HistoryMapping, type PartMasterRow, type SalesPayload } from "./salesHistory.ts";
+import { prepareSalesHistory, sizeOf, type HistoryMapping, type PartMasterRow, type SalesPayload } from "./salesHistory.ts";
 import type { ForecastAccuracy, ForecastSettings, Month } from "./types.ts";
 
 export interface ForecastRunOptions {
@@ -20,6 +20,8 @@ export interface ForecastRunOptions {
   cutoffMonth?: Month;
   /** forecast_settings.historyMappings: new model (target) uses the history of an old model (source). */
   historyMappings?: HistoryMapping[];
+  /** QA U262 add mode: FG stock per item code of the added (old) models, used up before their demand moves over. */
+  addSourceStock?: Record<string, number>;
 }
 
 export interface ForecastVersionPayload {
@@ -76,6 +78,32 @@ export function runForecastFromSales(
   if (prep.unmatchedProducts.length)
     warnings.push(`${prep.unmatchedProducts.length} mã bán không khớp Part Master (tổng ${Math.round(unmatchedQty)}), bị bỏ qua.`);
 
+  // QA U264 q1: "add" mode spreads an old-model size that the new model lacks over the new model's other sizes
+  // (same as borrowed history). Say so, with the size and the old model's sales of the last 3 months.
+  {
+    const last3 = new Set([addMonths(cutoff, -2), addMonths(cutoff, -1), cutoff]);
+    const sold = new Map<string, number>();
+    for (const h of prep.history) if (last3.has(h.month)) sold.set(h.itemCode, (sold.get(h.itemCode) ?? 0) + h.qty);
+    const fold = (s: string) => s.trim().replace(/\s+/g, " ").toUpperCase();
+    const targets = new Map<string, { add: string; ranks: Set<number> }>();
+    for (const it of prep.items) {
+      if (!it.addModelKey || !it.modelKey) continue;
+      const t = targets.get(it.modelKey) ?? { add: it.addModelKey, ranks: new Set<number>() };
+      t.ranks.add(it.sizeRank ?? 90);
+      targets.set(it.modelKey, t);
+    }
+    for (const [model, t] of targets) {
+      const miss = new Map<number, number>();
+      for (const it of prep.items) if (it.modelKey && fold(it.modelKey) === fold(t.add) && !t.ranks.has(it.sizeRank ?? 90) && (sold.get(it.itemCode) ?? 0) > 0)
+        miss.set(it.sizeRank ?? 90, (miss.get(it.sizeRank ?? 90) ?? 0) + (sold.get(it.itemCode) ?? 0));
+      if (miss.size) {
+        const label = (r: number) => prep.items.find((i) => fold(i.modelKey ?? "") === fold(t.add) && (i.sizeRank ?? 90) === r)?.itemCode ?? String(r);
+        const txt = [...miss].map(([r, q]) => `${sizeOf(label(r)).label} (${Math.round(q)} bán 3 tháng)`).join(", ");
+        warnings.push(`Cộng nhu cầu ${t.add} vào ${model}: ${model} không có cỡ ${txt}; nhu cầu các cỡ này được chia vào các cỡ còn lại của ${model}.`);
+      }
+    }
+  }
+
   const settings: ForecastSettings = {
     cutoffMonth: cutoff,
     horizonMonths: horizonFromCutoff,
@@ -84,6 +112,7 @@ export function runForecastFromSales(
     seasonalOverrides,
     // Louis 2026-12-31: his factors are applied chained, exactly as typed (no yearly gap closing)
     ...(mom ? { chainFactors: seasonality } : {}),
+    ...(opts.addSourceStock ? { addSourceStock: opts.addSourceStock } : {}),
     backtestMonths: 6,
   };
   const all = buildForecast(prep.history, prep.items, settings);

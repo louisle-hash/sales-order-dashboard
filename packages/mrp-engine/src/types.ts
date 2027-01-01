@@ -27,6 +27,13 @@ export interface ForecastItem {
   forecastEnabled?: boolean;
   /** Mattress size rank (sizeOf); used to split borrowed history by size. */
   sizeRank?: number;
+  /**
+   * QA U262 (waits for Louis): ADD the forecast of another (usually Khai tử) model on top of this model's own,
+   * e.g. old MIDNIGHT LUX demand moving to MIDNIGHT 2.0 LUX. Split by size rank like borrowed history.
+   */
+  addModelKey?: string | null;
+  /** Share of the added model's forecast that moves here, 0..1 (default 1). */
+  addShare?: number;
 }
 
 export interface ForecastSettings {
@@ -69,6 +76,8 @@ export interface ForecastSettings {
   deseasonalise?: boolean;
   /** Months used by the backtest that measures forecast error (feeds safety stock). */
   backtestMonths?: number; // default 6
+  /** U262 add mode: stock of the added (old) model's items; used up first, earliest months first, per size rank. */
+  addSourceStock?: Record<string, number>;
 }
 
 export interface ForecastLine {
@@ -82,6 +91,8 @@ export interface ForecastLine {
   method?: "level3" | "croston" | "no_recent_sales";
   /** seasonal_index only: the model sells but this size sold nothing in the last 6 months. */
   sizeStopped?: boolean;
+  /** U262 add mode: units of statisticalQty that come from the added (old) model, after its stock is netted. */
+  addedQty?: number;
 }
 
 export interface ForecastAccuracy {
