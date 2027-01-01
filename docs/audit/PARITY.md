@@ -1236,6 +1236,22 @@ Quy tắc mới: hệ số mùa vụ áp đúng số đã cài, nhân nối ti�
 - U226 đóng: bộ không có BOM BTP, hoặc BOM chỉ có Foam Box, nay cho cùng kế hoạch với bộ có Cover trong BOM (thử bằng dữ liệu giả lập). Không có vỏ áo trùng tên thì tính như cũ.
 - Chưa có lần chạy MRP thật nào trên 0.12.2.
 
+### Lần 94: bản `58cc061` (BTP Havas xếp theo model, dòng tồn đầu kỳ, Ongoing "Theo PO")
+
+- BTP Havas: các size của một model nằm liền nhau, từ nhỏ đến lớn; dòng "Tồn đầu kỳ" màu tím, không đè màu cảnh báo.
+- Ongoing "Theo PO": gộp dòng, tổng, mở dòng, chỉ số quá lịch, "về trong 30 ngày", lịch tháng, thứ tự PO, lưu, xoá, hoàn lại khi lưu lỗi đều đúng trên dữ liệu thử; số PO có ký tự đặc biệt lưu đúng. Ngày đã chọn được view `v_mrp_open_purchases` dùng cho MRP (đọc mã).
+- Dữ liệu thật (chỉ đọc): 35 PO trên màn hình, 32 PO vào MRP; 3 PO còn lại là mã không có trong danh mục vật tư. 5 PO có nhiều ngày về. Lúc kiểm tra chưa có PO nào được đặt ngày.
+- Chưa thử: tài khoản chỉ xem (mới đọc mã và quyền trên hệ thống).
+
+| Mã | Mức | Lỗi | Trạng thái |
+| --- | --- | --- | --- |
+| U227 | P1 | Gõ ngày ETA bằng bàn phím: ô lưu ngay khi ngày vừa hợp lệ rồi khoá lại, nên lưu sai ngày (gõ 10/25/2026 thành 05/01/2026 hoặc năm 0002). Chọn trên lịch thì đúng | Mở |
+| U228 | P1 | Khi không đọc được dữ liệu theo dõi PO, vẫn sửa được; lưu trạng thái lúc đó xoá mất ETA đã chọn trước | Mở |
+| U229 | P2 | Tab "Theo nệm" không tải lại khi đổi ETA vì bộ nhớ đệm không theo dõi `po_tracking` | Mở |
+| U230 | P2 | PO có nhiều ngày về: chọn đúng ngày đầu tiên thì không lưu, các dòng sau vẫn theo ngày cũ | Mở |
+| U231 | P2 | Tài khoản không có quyền vẫn thấy ô sửa; lệnh xoá bị hệ thống bỏ qua mà không báo lỗi | Mở |
+| U232 | P2 | Bảng rộng 1.350 px, ở màn 1440 phải cuộn ngang mới tới ô ETA, lúc đó không còn thấy số PO và NCC; nút Hỏi AI che ô ETA; nhãn "Quá Date Scheduled", "theo Date Scheduled" không còn đúng | Mở |
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
