@@ -20,7 +20,7 @@ function BomLines({ def }: { def: BomDef }) {
     <div className="bom-line-detail">
       <div className="bom-line-summary">
         <span>ĐẦU RA</span><strong>{def.output.partNumber}</strong><b>{fmtUsage(def.output.quantity)} {def.output.uom}</b>
-        <small>{`${def.components.length.toLocaleString(loc())} dòng cấu tạo · ${merged.length.toLocaleString(loc())} mã vật tư + UOM`}</small>
+        <small>{`${def.components.length.toLocaleString("en-US")} dòng cấu tạo · ${merged.length.toLocaleString("en-US")} mã vật tư + UOM`}</small>
       </div>
       <div className="bom-line-scroll">
         <table>
@@ -153,16 +153,16 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
       {err ? <LoadError what="Không tải được BOM" error={err} onRetry={() => setTryN((n) => n + 1)} /> : null}
       {ok ? <div className="bom-message success"><CircleCheck />{ok}</div> : null}
       <div className="bom-kpis">
-        <article><span>THÀNH PHẨM</span><strong>{outs.size.toLocaleString()}</strong><small>Finished Good hợp lệ</small></article>
-        <article><span>BOM ACTIVE HỢP LỆ</span><strong>{defs.length.toLocaleString()}</strong><small>Đã bỏ BOM có 2 đầu ra</small></article>
+        <article><span>THÀNH PHẨM</span><strong>{outs.size.toLocaleString("en-US")}</strong><small>Finished Good hợp lệ</small></article>
+        <article><span>BOM ACTIVE HỢP LỆ</span><strong>{defs.length.toLocaleString("en-US")}</strong><small>Đã bỏ BOM có 2 đầu ra</small></article>
         <article className="amber clickable" role="button" tabIndex={0} onClick={quickRequired} onKeyDown={(e) => { if (e.key === "Enter") quickRequired(); }}>
-          <span>{V("CẦN CHỌN BOM MRP", "MRP BOM REQUIRED")}</span><strong>{Math.max(needed.size - ready, 0).toLocaleString()}</strong><small>{V(`Chỉ mã có Forecast · ${multi} mã có nhiều phương thức · Bấm để lọc nhanh`, `Forecast parts only · ${multi} with several methods · Click to filter`)}</small>
+          <span>{V("CẦN CHỌN BOM MRP", "MRP BOM REQUIRED")}</span><strong>{Math.max(needed.size - ready, 0).toLocaleString("en-US")}</strong><small>{V(`Chỉ mã có Forecast · ${multi} mã có nhiều phương thức · Bấm để lọc nhanh`, `Forecast parts only · ${multi} with several methods · Click to filter`)}</small>
         </article>
         <article className="red clickable" role="button" tabIndex={0} onClick={() => { setTab("structures"); setStatus("missing"); }} onKeyDown={(e) => { if (e.key === "Enter") { setTab("structures"); setStatus("missing"); } }}>
-          <span>{V("CÓ FORECAST, CHƯA CÓ BOM", "FORECAST, NO BOM")}</span><strong>{missingBom.length.toLocaleString()}</strong><small>{V("Cần làm BOM · Bấm để xem", "BOM to be made · Click to view")}</small>
+          <span>{V("CÓ FORECAST, CHƯA CÓ BOM", "FORECAST, NO BOM")}</span><strong>{missingBom.length.toLocaleString("en-US")}</strong><small>{V("Cần làm BOM · Bấm để xem", "BOM to be made · Click to view")}</small>
         </article>
-        <article><span>BOM LẶP VẬT TƯ</span><strong>{repeated.toLocaleString()}</strong><small>Giữ đủ từng lớp và cộng tổng</small></article>
-        <article className="blue"><span>BOM NHIỀU TẦNG</span><strong>{ml.length.toLocaleString()}</strong><small>Vừa là đầu ra, vừa là vật tư</small></article>
+        <article><span>BOM LẶP VẬT TƯ</span><strong>{repeated.toLocaleString("en-US")}</strong><small>Giữ đủ từng lớp và cộng tổng</small></article>
+        <article className="blue"><span>BOM NHIỀU TẦNG</span><strong>{ml.length.toLocaleString("en-US")}</strong><small>Vừa là đầu ra, vừa là vật tư</small></article>
       </div>
       <section className="bom-table-card">
         <header className="bom-controls">
@@ -175,13 +175,13 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
         </header>
         {!loading && defs.length && tab === "structures" ? (
           <div className="bom-status-filter">
-            <button type="button" className={status === "all" ? "active" : ""} onClick={() => setStatus("all")} title={V("Mã có Forecast và bán thành phẩm trong BOM của chúng", "Forecast parts and the semi-finished parts in their BOMs")}>{V("Có forecast", "With forecast")} ({counts.all.toLocaleString()})</button>
-            <button type="button" className={status === "required" ? "active" : ""} onClick={() => setStatus("required")}><TriangleAlert />Cần chọn ({counts.required.toLocaleString()})</button>
-            <button type="button" className={status === "selected" ? "active" : ""} onClick={() => setStatus("selected")}><CircleCheck />Đã chọn ({counts.selected.toLocaleString()})</button>
-            <button type="button" className={status === "automatic" ? "active" : ""} onClick={() => setStatus("automatic")}>Tự động ({counts.automatic.toLocaleString()})</button>
-            <button type="button" className={`missing ${status === "missing" ? "active" : ""}`} onClick={() => setStatus("missing")}><PackageX />{V("Có forecast nhưng chưa có BOM", "Forecast but no BOM")} ({counts.missing.toLocaleString()})</button>
-            {counts.routemissing ? <button type="button" className={`missing ${status === "routemissing" ? "active" : ""}`} onClick={() => setStatus("routemissing")} title={V("Collection đã chọn phương thức nhưng chưa có BOM theo phương thức đó", "The collection has a route but no BOM of that route")}><PackageX />{V("Cần bổ sung BOM theo phương thức", "BOM for the chosen route needed")} ({counts.routemissing.toLocaleString()})</button> : null}
-            <button type="button" className={`other ${status === "other" ? "active" : ""}`} onClick={() => setStatus("other")} title={V("BOM của mã không có Forecast hoặc đã Khai tử: không cần chọn, MRP không dùng", "BOMs of parts without Forecast or Discontinued: no choice needed, not used by MRP")}>{V("Không forecast", "No forecast")} ({counts.other.toLocaleString()})</button>
+            <button type="button" className={status === "all" ? "active" : ""} onClick={() => setStatus("all")} title={V("Mã có Forecast và bán thành phẩm trong BOM của chúng", "Forecast parts and the semi-finished parts in their BOMs")}>{V("Có forecast", "With forecast")} ({counts.all.toLocaleString("en-US")})</button>
+            <button type="button" className={status === "required" ? "active" : ""} onClick={() => setStatus("required")}><TriangleAlert />Cần chọn ({counts.required.toLocaleString("en-US")})</button>
+            <button type="button" className={status === "selected" ? "active" : ""} onClick={() => setStatus("selected")}><CircleCheck />Đã chọn ({counts.selected.toLocaleString("en-US")})</button>
+            <button type="button" className={status === "automatic" ? "active" : ""} onClick={() => setStatus("automatic")}>Tự động ({counts.automatic.toLocaleString("en-US")})</button>
+            <button type="button" className={`missing ${status === "missing" ? "active" : ""}`} onClick={() => setStatus("missing")}><PackageX />{V("Có forecast nhưng chưa có BOM", "Forecast but no BOM")} ({counts.missing.toLocaleString("en-US")})</button>
+            {counts.routemissing ? <button type="button" className={`missing ${status === "routemissing" ? "active" : ""}`} onClick={() => setStatus("routemissing")} title={V("Collection đã chọn phương thức nhưng chưa có BOM theo phương thức đó", "The collection has a route but no BOM of that route")}><PackageX />{V("Cần bổ sung BOM theo phương thức", "BOM for the chosen route needed")} ({counts.routemissing.toLocaleString("en-US")})</button> : null}
+            <button type="button" className={`other ${status === "other" ? "active" : ""}`} onClick={() => setStatus("other")} title={V("BOM của mã không có Forecast hoặc đã Khai tử: không cần chọn, MRP không dùng", "BOMs of parts without Forecast or Discontinued: no choice needed, not used by MRP")}>{V("Không forecast", "No forecast")} ({counts.other.toLocaleString("en-US")})</button>
           </div>
         ) : null}
         {loading ? <div className="bom-empty"><RefreshCw className="spin" /><strong>Đang tải BOM từ Supabase</strong></div> : null}
@@ -217,8 +217,8 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
                         </select>
                         {chosenDef && routeIssues.get(`bom_btp_incomplete|${chosenDef.bomNumber} ${chosenDef.revision}`) ? <small className="bom-route-warn"><TriangleAlert />{isEn() ? (/Cover/.test(routeIssues.get(`bom_btp_incomplete|${chosenDef.bomNumber} ${chosenDef.revision}`) || "") ? "BTP BOM has no Cover (check it; MRP still uses this BOM)" : "BTP BOM has no Foam Box (check it; MRP still uses this BOM)") : routeIssues.get(`bom_btp_incomplete|${chosenDef.bomNumber} ${chosenDef.revision}`)}</small> : null}
                       </td>
-                      <td className="number">{chosenDef ? chosenDef.components.length.toLocaleString() : "—"}</td>
-                      <td className="number">{comps.toLocaleString()}</td>
+                      <td className="number">{chosenDef ? chosenDef.components.length.toLocaleString("en-US") : "—"}</td>
+                      <td className="number">{comps.toLocaleString("en-US")}</td>
                       <td>{st === "routemissing" && ok.length ? <span className="bom-status required" title={btpGap(pn, list)}><PackageX />{/Cover/.test(btpGap(pn, list)) ? V("BOM BTP thiếu Cover", "BTP BOM lacks Cover") : V("BOM BTP thiếu Foam Box", "BTP BOM lacks Foam Box")}</span> : st === "routemissing" ? <span className="bom-status required" title={routeIssues.get(`bom_missing_route|${normPn(pn)}`) || ""}><PackageX />{req === "havas_btp" ? V("Cần bổ sung BOM đặt BTP từ HV", "Havas BTP BOM needed") : V("Cần bổ sung BOM sản xuất tại AS", "AS production BOM needed")}</span> : !needed.has(pn) ? <span className="bom-status other">{V("Không forecast", "No forecast")}</span> : chosen ? <span className="bom-status ready"><CircleCheck />{list.length === 1 ? "Tự động" : "Đã chọn"}</span> : <span className="bom-status required"><TriangleAlert />{sel.has(pn) ? <span title={V("BOM đã chọn không còn trong file BOM mới, hãy chọn lại", "The chosen BOM is not in the latest BOM file, choose again")}>{V("BOM cũ đã mất", "Old BOM gone")}</span> : V("Chưa chọn", "Not chosen")}</span>}</td>
                     </tr>,
                     isOpen ? (
@@ -234,7 +234,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
                                 {list.map((d, i) => (
                                   <button key={d.key} type="button" className={d.key === shown.key ? "active" : ""} onClick={() => setPreview((p) => ({ ...p, [pn]: d.key }))}>
                                     <span>Phương thức {i + 1}</span><strong>{d.bomNumber} · Rev {d.revision}</strong>
-                                    <small>{d.components.length.toLocaleString(loc())} dòng vật tư</small>
+                                    <small>{d.components.length.toLocaleString("en-US")} dòng vật tư</small>
                                     {d.key === chosen ? <b><CircleCheck />BOM MRP</b> : null}
                                   </button>
                                 ))}
@@ -263,7 +263,7 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
                     <tr key={m.partNumber} className={isOpen ? "expanded" : ""}>
                       <td><button className="bom-output-toggle" onClick={() => setOpenMl(isOpen ? "" : m.partNumber)}>{isOpen ? <ChevronDown /> : <ChevronRight />}<span><strong>{m.partNumber}</strong><small>{pm.get(normPn(m.partNumber))?.description || "Bán thành phẩm có BOM riêng"}</small></span></button></td>
                       <td className="number">{m.childBoms.length}</td>
-                      <td className="number"><strong>{m.parentBoms.length.toLocaleString()}</strong></td>
+                      <td className="number"><strong>{m.parentBoms.length.toLocaleString("en-US")}</strong></td>
                       <td>{m.parentBoms.slice(0, 3).map((d) => d.output.partNumber).join(" · ")}</td>
                     </tr>,
                     isOpen ? (

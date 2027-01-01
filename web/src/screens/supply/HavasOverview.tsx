@@ -12,7 +12,7 @@ import { LEVEL, fromCurrentMonth } from "./MrpGrid";
 import { representativeParts, shellNameOf } from "../../../../packages/mrp-engine/src/bundle.ts"; // U242: same name rule as the engine (U226)
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
-const nf = (d = 0) => new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: d, minimumFractionDigits: 0 });
+const nf = (d = 0) => new Intl.NumberFormat("en-US", { maximumFractionDigits: d, minimumFractionDigits: 0 });
 const q0 = (v: number) => (Math.abs(v) < 1e-9 ? "–" : nf().format(Math.ceil(v - 1e-9)));
 const mHead = (m: string) => (isEn() ? `${new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" }).format(new Date(`${m.slice(0, 7)}-01T00:00:00Z`))} ${m.slice(2, 4)}` : `T${Number(m.slice(5, 7))}/${m.slice(2, 4)}`);
 /** QPAD-X and Cover-X are one shell (Louis 2026-12-29): same key */

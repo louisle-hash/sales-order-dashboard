@@ -10,7 +10,7 @@ import { sum, type ForecastSettingsData } from "../../lib/supplyCommon";
 import { isEn, loc, monShort } from "../../lib/i18n";
 
 const nfs: Record<string, Intl.NumberFormat> = {};
-const qty = (v: number) => (nfs[loc()] ||= new Intl.NumberFormat(loc(), { minimumFractionDigits: 0, maximumFractionDigits: 5 })).format(v);
+const qty = (v: number) => (nfs["en-US"] ||= new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 5 })).format(v);
 
 export default function Demand({ salesRows, parts, settings }: { salesRows: SalesRow[]; parts: PartRow[]; settings: ForecastSettingsData }) {
   const [defs, setDefs] = useState<BomDef[]>([]), [selections, setSelections] = useState<BomSelection[]>([]), [meta, setMeta] = useState<BomMeta | null>(null);
@@ -58,10 +58,10 @@ export default function Demand({ salesRows, parts, settings }: { salesRows: Sale
       </section>
       {err ? <LoadError what="Không tải được nhu cầu vật tư" error={err} onRetry={() => setTryN((n) => n + 1)} /> : null}
       <div className="demand-kpis">
-        <article><Link2 /><div><span>THÀNH PHẨM ĐÃ NỐI BOM</span><strong>{demand.linkedFinishedGoods.toLocaleString()}</strong><small>Theo Part Number</small></div></article>
-        <article><Layers /><div><span>RAW GOOD CẤP 1</span><strong>{withDemand.toLocaleString()}</strong><small>{`Có nhu cầu trong ${year}`}</small></div></article>
-        <article className={demand.missingBomPartNumbers.length ? "warning" : "ready"}><PackageSearch /><div><span>FORECAST CHƯA CÓ BOM</span><strong>{demand.missingBomPartNumbers.length.toLocaleString()}</strong><small>Không tham gia Demand</small></div></article>
-        <article className={demand.selectionRequiredPartNumbers.length ? "warning" : "ready"}><CircleCheck /><div><span>CẦN CHỌN BOM</span><strong>{demand.selectionRequiredPartNumbers.length.toLocaleString()}</strong><small>Thành phẩm có nhiều BOM</small></div></article>
+        <article><Link2 /><div><span>THÀNH PHẨM ĐÃ NỐI BOM</span><strong>{demand.linkedFinishedGoods.toLocaleString("en-US")}</strong><small>Theo Part Number</small></div></article>
+        <article><Layers /><div><span>RAW GOOD CẤP 1</span><strong>{withDemand.toLocaleString("en-US")}</strong><small>{`Có nhu cầu trong ${year}`}</small></div></article>
+        <article className={demand.missingBomPartNumbers.length ? "warning" : "ready"}><PackageSearch /><div><span>FORECAST CHƯA CÓ BOM</span><strong>{demand.missingBomPartNumbers.length.toLocaleString("en-US")}</strong><small>Không tham gia Demand</small></div></article>
+        <article className={demand.selectionRequiredPartNumbers.length ? "warning" : "ready"}><CircleCheck /><div><span>CẦN CHỌN BOM</span><strong>{demand.selectionRequiredPartNumbers.length.toLocaleString("en-US")}</strong><small>Thành phẩm có nhiều BOM</small></div></article>
       </div>
       <section className="demand-controls">
         <label><span>NĂM KẾ HOẠCH</span><div className="demand-year-buttons">{["2026", "2027"].map((y) => <button key={y} type="button" className={year === y ? "active" : ""} onClick={() => setYear(y)}>{y}</button>)}</div></label>
@@ -92,7 +92,7 @@ export default function Demand({ salesRows, parts, settings }: { salesRows: Sale
                   const totals = months.map((m) => sum(ls.map((l) => l.cells.find((c) => c.month === m)?.qty || 0)));
                   return [
                     <tr key={`${g}-group`} className="demand-group-row">
-                      <td colSpan={3}><strong>{g}</strong><small>{ls.length.toLocaleString()} {isEn() ? "Raw Goods" : "Raw Good"}</small></td>
+                      <td colSpan={3}><strong>{g}</strong><small>{ls.length.toLocaleString("en-US")} {isEn() ? "Raw Goods" : "Raw Good"}</small></td>
                       {totals.map((t, i) => <td key={months[i]}>{t ? qty(t) : ""}</td>)}
                       <td>{qty(sum(totals))}</td>
                     </tr>,

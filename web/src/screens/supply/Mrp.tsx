@@ -9,10 +9,10 @@ import { buildDefinitions, loadBomMeta, loadBomRows, loadSelections, materialDem
 import { loadPurchasing, type PoRow } from "../../lib/purchasing";
 import { buildMrpLines, loadPolicies, monthlyBuckets, runMrp, savePolicy, type MrpInput, type MrpLine, type MrpPolicy, type MrpResult } from "../../lib/mrp";
 import { loadInventory, type InvSnap } from "./Inventory";
-import { isEn, loc } from "../../lib/i18n";
+import { isEn } from "../../lib/i18n";
 
 const nfs: Record<string, Intl.NumberFormat> = {};
-const Yt = (e: number) => (nfs[loc()] ||= new Intl.NumberFormat(loc(), { minimumFractionDigits: 0, maximumFractionDigits: 5 })).format(e);
+const Yt = (e: number) => (nfs["en-US"] ||= new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 5 })).format(e);
 const monthVi = (e: string) => (isEn() ? e : `T${Number(e.slice(5, 7))}/${e.slice(2, 4)}`);
 type Status = "setup" | "uom" | "emergency" | "buy" | "covered";
 const STATUS_VI: Record<Status, string> = { setup: "Thiếu chính sách", uom: "Cần quy đổi UOM", emergency: "Thiếu khẩn", buy: "Cần mua", covered: "Đủ hàng" };
@@ -122,7 +122,7 @@ export default function Mrp({ salesRows, parts, settings, canManage }: { salesRo
           <h2>MRP — Bảng tính mua nguyên vật liệu</h2>
           <p>Demand BOM cấp 1 − tồn kho tháng mới nhất − PO status 10/20/40. Lead time và MOQ được nhập trực tiếp và tự lưu trên Supabase.</p>
         </div>
-        <div className="live-mrp-source"><Database /><div><small>NGUỒN ĐANG DÙNG</small><strong>Forecast + BOM L1 + Inventory + PO</strong><span>{inv ? `${inv.year}-${String(inv.month).padStart(2, "0")} · ${inv.includedRowCount.toLocaleString()} rows` : "—"}</span></div></div>
+        <div className="live-mrp-source"><Database /><div><small>NGUỒN ĐANG DÙNG</small><strong>Forecast + BOM L1 + Inventory + PO</strong><span>{inv ? `${inv.year}-${String(inv.month).padStart(2, "0")} · ${inv.includedRowCount.toLocaleString("en-US")} rows` : "—"}</span></div></div>
       </section>
       <section className="live-mrp-parameters">
         <label><span>THÁNG CHẠY</span><select value={runMonth} onChange={(e) => setRunMonth(e.target.value)}>{runMonths.map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
@@ -140,11 +140,11 @@ export default function Mrp({ salesRows, parts, settings, canManage }: { salesRo
       {err ? <div className="live-mrp-message error"><TriangleAlert />{err}</div> : null}
       {loading ? <div className="live-mrp-message"><RefreshCw className="spin" />Đang nối Forecast, BOM, tồn kho và PO...</div> : null}
       <div className="live-mrp-kpis">
-        <article><PackageCheck /><div><span>TỔNG MÃ CÓ DEMAND</span><strong>{kpi.total.toLocaleString()}</strong></div></article>
-        <article><ShieldCheck /><div><span>ĐỦ LEAD TIME & MOQ</span><strong>{kpi.ready.toLocaleString()}</strong></div></article>
-        <article><PackagePlus /><div><span>MÃ CẦN MUA</span><strong>{kpi.buy.toLocaleString()}</strong></div></article>
-        <article className="warning"><TriangleAlert /><div><span>THIẾU CẤU HÌNH</span><strong>{kpi.setup.toLocaleString()}</strong></div></article>
-        <article className="danger"><Truck /><div><span>RỦI RO KHẨN</span><strong>{kpi.emergency.toLocaleString()}</strong></div></article>
+        <article><PackageCheck /><div><span>TỔNG MÃ CÓ DEMAND</span><strong>{kpi.total.toLocaleString("en-US")}</strong></div></article>
+        <article><ShieldCheck /><div><span>ĐỦ LEAD TIME & MOQ</span><strong>{kpi.ready.toLocaleString("en-US")}</strong></div></article>
+        <article><PackagePlus /><div><span>MÃ CẦN MUA</span><strong>{kpi.buy.toLocaleString("en-US")}</strong></div></article>
+        <article className="warning"><TriangleAlert /><div><span>THIẾU CẤU HÌNH</span><strong>{kpi.setup.toLocaleString("en-US")}</strong></div></article>
+        <article className="danger"><Truck /><div><span>RỦI RO KHẨN</span><strong>{kpi.emergency.toLocaleString("en-US")}</strong></div></article>
       </div>
       <section className="live-mrp-controls">
         <label><span>CF-PART GROUP</span><select value={group} onChange={(e) => setGroup(e.target.value)}><option value="all">Tất cả nhóm</option>{groups.map((g) => <option key={g} value={g}>{g}</option>)}</select></label>
@@ -153,7 +153,7 @@ export default function Mrp({ salesRows, parts, settings, canManage }: { salesRo
         <p><Save />{canManage ? "Lead time và MOQ tự lưu sau khi nhập." : "Tài khoản này chỉ có quyền xem."}</p>
       </section>
       <section className="live-mrp-table-card">
-        <header><div><span>KẾT QUẢ MRP THẬT</span><h3>Đề xuất mua và lịch nhận theo Part Number</h3></div><small>{shown.length.toLocaleString()} / {results.length.toLocaleString()} Part</small></header>
+        <header><div><span>KẾT QUẢ MRP THẬT</span><h3>Đề xuất mua và lịch nhận theo Part Number</h3></div><small>{shown.length.toLocaleString("en-US")} / {results.length.toLocaleString("en-US")} Part</small></header>
         {!loading && !shown.length ? <div className="live-mrp-empty">Không có vật tư khớp bộ lọc.</div> : null}
         {shown.length ? (
           <div className="live-mrp-table-scroll">

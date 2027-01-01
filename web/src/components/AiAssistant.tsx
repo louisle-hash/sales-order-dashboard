@@ -156,7 +156,7 @@ export default function AiAssistant({ page, context }: { page: string; context: 
             <div className="ai-context-strip" aria-label={vi ? "Ngữ cảnh phân tích hiện tại" : "Current analysis context"}>
               <span className="ai-context-live"><i />{vi ? "NGỮ CẢNH ĐANG PHÂN TÍCH" : "ACTIVE ANALYSIS CONTEXT"}</span>
               <strong>{context.page.label}</strong>
-              <span>{context.scope.rowCount.toLocaleString(vi ? "vi-VN" : "en-US")} {vi ? "dòng" : "rows"}</span>
+              <span>{context.scope.rowCount.toLocaleString("en-US")} {vi ? "dòng" : "rows"}</span>
               <span>R{context.dataRevision.revision} · {updated}</span>
             </div>
             <div className="ai-messages" ref={list} aria-live="polite" aria-busy={busy}>

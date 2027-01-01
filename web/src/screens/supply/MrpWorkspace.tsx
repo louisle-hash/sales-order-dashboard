@@ -24,7 +24,7 @@ const TAB_PAGE: Partial<Record<Tab, WsPage>> = { mps: "mps", po: "purchase-order
 const tabFromHash = (): Tab => {
   if (/^#\/?mrp\/havaspo/.test(location.hash)) { sessionStorage.setItem("ongoing-view", "havas"); location.replace("#/ongoing"); } // Louis 2027-01-01: Havas PO analysis lives under Ongoing
   const h = location.hash.replace(/^#\/?/, "").split("?")[0], [p, s] = h.split("/"); const fixed = PAGE_TAB[p as WsPage]; if (fixed) return fixed; const t = s as Tab; return OLD[h] || (TABS.includes(t) && !TAB_PAGE[t] && t !== "calc" ? t : "demand"); }; // Louis 06:41: calculation merged into the demand grid
-const nf = (d: number) => new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: d });
+const nf = (d: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: d });
 const q0 = (v: number) => (v ? nf(0).format(Math.ceil(v - 1e-9)) : ""); // whole units, rounded up (Louis 2026-12-28)
 const mHead = (m: string) => (isEn() ? `${monShort(Number(m.slice(5, 7)))} ${m.slice(2, 4)}` : `T${Number(m.slice(5, 7))}/${m.slice(2, 4)}`);
 const dmy = (d: string) => d.split("-").reverse().join("/");

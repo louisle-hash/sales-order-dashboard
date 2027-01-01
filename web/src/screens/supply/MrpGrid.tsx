@@ -11,9 +11,9 @@ import { cmpBySize } from "../../lib/supplyCommon";
 import { canRunMrp, runMrpNow, setMsgText } from "../plan/planModule.js";
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
-const nf = () => new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 0 });
+const nf = () => new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const qn = (v: number) => (Math.abs(v) < 1e-9 ? "" : nf().format(v < 0 ? -Math.ceil(-v - 1e-9) : Math.ceil(v - 1e-9))); // whole units, rounded up (Louis)
-const qd = (v: number) => new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 4 }).format(v);
+const qd = (v: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 }).format(v);
 const mHead = (m: string) => (isEn() ? `${monShort(Number(m.slice(5, 7)))} ${m.slice(2, 4)}` : `T${Number(m.slice(5, 7))}/${m.slice(2, 4)}`);
 const dm = (d: string) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "");
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -282,7 +282,7 @@ function SetPanel({ r }: { r: MrpRec }) {
   if (!p) return <div className="mg-setpanel"><small className="mg-sp-none">{V("Chạy lại MRP để có cảnh báo theo bộ.", "Re-run MRP for the set warning.")}</small></div>;
   // Louis 2027-01-01 "rối mắt": two headline numbers, then the last 4 months as mini bars against the forecast average
   const arr = p.orderNowArrival ? String(p.orderNowArrival).slice(0, 7) : "", order = Number(p.orderNow) || 0;
-  const nf1 = new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: 1 });
+  const nf1 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
   const rec = r.recent || [], a = rec.length ? rec.reduce((x, y) => x + y.qty, 0) / rec.length : 0;
   const f = r.forecast.slice(1, 5), fa = f.length ? f.reduce((x, y) => x + y, 0) / f.length : 0, d = rec.length && fa ? (a - fa) / fa : null;
   const top = Math.max(1, fa, ...rec.map((x) => x.qty)) * 1.2;

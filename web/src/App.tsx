@@ -1,6 +1,6 @@
 // App shell: login, access check, sidebar navigation, filters and screens.
 // Same layout and CSS classes as the old app (legacy B2e). Screens not yet ported link back to the old app.
-import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { LoadError, friendlyError } from "./components/ui";
 import {
   AlertTriangle, Boxes, BriefcaseBusiness, CircleDollarSign, Database, Earth, ExternalLink, Gauge, Layers, ListPlus, Lock, LogOut,
@@ -173,6 +173,14 @@ export default function App() {
   }, [data, page, aiFilters, locale]);
   const criticalFlags = useMemo(() => (data ? qualityChecks(data.sales.rows).filter((c) => c.sev === "critical").reduce((a, c) => a + c.count, 0) : 0), [data]);
 
+  // U251: the menu scrolls; the open item is kept in view and a fade shows when more items are below
+  const navRef = useRef<HTMLElement | null>(null), [navMore, setNavMore] = useState(false);
+  const navCheck = useCallback(() => { const n = navRef.current; if (n) setNavMore(n.scrollTop + n.clientHeight < n.scrollHeight - 4); }, []);
+  useEffect(() => {
+    const t = setTimeout(() => { navRef.current?.querySelector(".nav-item.active")?.scrollIntoView({ block: "nearest" }); navCheck(); }, 50);
+    addEventListener("resize", navCheck);
+    return () => { clearTimeout(t); removeEventListener("resize", navCheck); };
+  }, [page, phase, !!data, navCheck]);
   if (phase === "boot") return <div className="boot"><div className="loader" /><strong>Đang kiểm tra phiên đăng nhập</strong><span>Đang xác thực quyền truy cập với Supabase…</span></div>;
   if (phase === "login" || !access || setupPw) return <Login notice={notice} passwordSetup={setupPw} onPasswordSet={async () => { await signOut(); setSetupPw(false); setAccess(null); setNotice("Mật khẩu đã được tạo. Hãy đăng nhập để vào hệ thống."); setPhase("login"); }} onDone={() => { setNotice(""); setPhase("boot"); void start(); }} />;
   if (!data && !err) return <div className="boot"><div className="loader" /><strong>Đang đối soát dữ liệu bán hàng</strong><span>{progress[1] ? `Đang tải ${num1.format(progress[0])} / ${num1.format(progress[1])} dòng từ Supabase…` : "Đang đọc file và kiểm tra các cân đối…"}</span></div>;
@@ -200,7 +208,7 @@ export default function App() {
           </div>
           <button className="icon mobile" aria-label="Đóng điều hướng" onClick={() => setNavOpen(false)}><X /></button>
         </div>
-        <nav aria-label="Điều hướng chính">
+        <nav aria-label="Điều hướng chính" ref={navRef} className={navMore ? "more" : undefined} onScroll={navCheck}>
           {sections.map((s) => (
             <section className="nav-section" key={s.id}>
               <span className="nav-section-label">{s.vi}</span>

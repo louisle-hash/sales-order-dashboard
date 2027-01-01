@@ -87,7 +87,7 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
         <FileSpreadsheet />
         <div>
           <strong>{loading ? "Đang xử lý Inventory.xlsx…" : "Dữ liệu tồn đã sẵn sàng"}</strong>
-          <span>{snap ? (isEn() ? `${snap.includedRowCount.toLocaleString()} item·location counted · ${snap.excludedRowCount.toLocaleString()} outside the counted locations` : `${snap.includedRowCount.toLocaleString()} mã·kho được tính · ${snap.excludedRowCount.toLocaleString()} mã·kho ngoài phạm vi`) : "Nhập file tồn kho để bắt đầu."}</span>
+          <span>{snap ? (isEn() ? `${snap.includedRowCount.toLocaleString("en-US")} item·location counted · ${snap.excludedRowCount.toLocaleString("en-US")} outside the counted locations` : `${snap.includedRowCount.toLocaleString("en-US")} mã·kho được tính · ${snap.excludedRowCount.toLocaleString("en-US")} mã·kho ngoài phạm vi`) : "Nhập file tồn kho để bắt đầu."}</span>
         </div>
         <b>Nhập file tại Quản trị dữ liệu</b>
       </section>
@@ -98,10 +98,10 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
         <div className="inventory-location-chips">{(snap?.counted || INVENTORY_LOCATIONS).map((l) => <b key={l}>{l}</b>)}</div>
       </section>
       <div className="inventory-kpis">
-        <article className="blue"><span>PART CÓ TỒN</span><strong>{snap?.items.length.toLocaleString() || "—"}</strong><small>Gom theo Part Number + UOM</small></article>
+        <article className="blue"><span>PART CÓ TỒN</span><strong>{snap?.items.length.toLocaleString("en-US") || "—"}</strong><small>Gom theo Part Number + UOM</small></article>
         <article className="green"><span>GIÁ TRỊ TỒN</span><strong>{snap ? short(snap.totalValue) : "—"}</strong><small>{isEn() ? `Qty × Cost across ${(snap?.counted || INVENTORY_LOCATIONS).length} locations` : `Qty × Cost trong ${(snap?.counted || INVENTORY_LOCATIONS).length} kho`}</small></article>
-        <article><span>KHỚP MASTER DATA</span><strong>{snap ? matched.toLocaleString() : "—"}</strong><small>{snap?.items.length ? `${((matched / snap.items.length) * 100).toFixed(1)}%` : "—"}</small></article>
-        <article className="amber"><span>{isEn() ? "OUTSIDE (ITEM·LOCATION)" : "MÃ·KHO BỊ LOẠI"}</span><strong>{snap?.excludedRowCount.toLocaleString() || "—"}</strong><small>Location ngoài phạm vi MRP</small></article>
+        <article><span>KHỚP MASTER DATA</span><strong>{snap ? matched.toLocaleString("en-US") : "—"}</strong><small>{snap?.items.length ? `${((matched / snap.items.length) * 100).toFixed(1)}%` : "—"}</small></article>
+        <article className="amber"><span>{isEn() ? "OUTSIDE (ITEM·LOCATION)" : "MÃ·KHO BỊ LOẠI"}</span><strong>{snap?.excludedRowCount.toLocaleString("en-US") || "—"}</strong><small>Location ngoài phạm vi MRP</small></article>
       </div>
       <div className="inventory-summary-grid">
         <section className="inventory-card inventory-chart-card">
@@ -120,12 +120,12 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
         </section>
         <section className="inventory-card inventory-uom-card">
           <header><div><span>CƠ CẤU UOM</span><h3>Số lượng theo đúng đơn vị gốc</h3></div></header>
-          <div>{uomMix.map(([u, a]) => <article key={u}><b>{u}</b><strong>{I2.format(a.quantity)}</strong><span>{a.parts.toLocaleString()} Part</span></article>)}</div>
+          <div>{uomMix.map(([u, a]) => <article key={u}><b>{u}</b><strong>{I2.format(a.quantity)}</strong><span>{a.parts.toLocaleString("en-US")} Part</span></article>)}</div>
           <p><TriangleAlert />Không cộng chéo các UOM. MRP phải quy đổi UOM trước khi bù trừ tồn.</p>
         </section>
       </div>
       <section className="inventory-table-card">
-        <header><div><span>CHI TIẾT TỒN THEO PART NUMBER</span><h3>Tồn đầu kỳ dùng cho MRP</h3></div><b>{list.length.toLocaleString()} Part</b></header>
+        <header><div><span>CHI TIẾT TỒN THEO PART NUMBER</span><h3>Tồn đầu kỳ dùng cho MRP</h3></div><b>{list.length.toLocaleString("en-US")} Part</b></header>
         <div className="inventory-filters">
           <label className="inventory-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm Part Number hoặc mô tả…" /></label>
           <select value={group} onChange={(e) => setGroup(e.target.value)}><option value="all">Tất cả CF-Part Group</option>{groups.map((g) => <option key={g}>{g}</option>)}</select>
@@ -152,7 +152,7 @@ export default function Inventory({ parts }: { parts: PartRow[] }) {
           </table>
         </div>
         <footer>
-          <span>{`Hiển thị ${(page - 1) * PAGE + (shown.length ? 1 : 0)}–${(page - 1) * PAGE + shown.length} / ${list.length.toLocaleString()}`}</span>
+          <span>{`Hiển thị ${(page - 1) * PAGE + (shown.length ? 1 : 0)}–${(page - 1) * PAGE + shown.length} / ${list.length.toLocaleString("en-US")}`}</span>
           <div>
             <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}><ChevronLeft /></button>
             <b>{page} / {pages}</b>

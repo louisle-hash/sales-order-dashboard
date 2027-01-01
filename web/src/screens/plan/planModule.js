@@ -132,8 +132,8 @@ const rpc = (fn, args) => rest(`rpc/${fn}`, { method: "POST", body: args || {} }
 /* ------------------------------------------------------------------ helpers */
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const n0 = (v) => new Intl.NumberFormat(loc()).format(Math.round(Number(v) || 0));
-const usd = (v) => "$" + new Intl.NumberFormat(loc()).format(Math.round(Number(v) || 0));
+const n0 = (v) => new Intl.NumberFormat("en-US").format(Math.round(Number(v) || 0));
+const usd = (v) => "$" + new Intl.NumberFormat("en-US").format(Math.round(Number(v) || 0));
 const num = (v) => (v == null || v === "" ? null : Number(v));
 const V = (vi, en) => (isEn() ? en : vi); // whole phrases that mix text and numbers inside markup
 const days = (n) => V(`${n} ngày`, `${n} days`);
@@ -309,7 +309,7 @@ const qtyOf = (l) => num(l.final_qty) ?? num(l.proposed_qty) ?? 0;
 /* Louis 2026-12-27 (engine 0.6.0): bundle-mode suppliers (Havas) order per mattress; line.components = [{itemCode, qtyPer}] parts per 1 unit */
 const compsOf = (cells) => { for (const c of Object.values(cells)) { const x = c && c.components; if (Array.isArray(x) && x.length) return x; } return []; };
 const compQty = (c, per) => qtyOf(c) * (Number(per) || 0); /* U93: exact per set row; round up only the part total */
-const nDec = (x, d) => (Number(x) || 0).toLocaleString(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: d });
+const nDec = (x, d) => (Number(x) || 0).toLocaleString("en-US", { maximumFractionDigits: d });
 /* engine 0.7.0: bundle lines carry packing {pcsPerBale, baleWidthMm, balesPerContainer, moqDefaulted} */
 const packOf = (cells) => { for (const c of Object.values(cells)) if (c && c.packing) return c.packing; return null; };
 const balesOf = (c) => { const k = Number(c?.packing?.pcsPerBale) || 0, q = qtyOf(c); return k > 0 && q > 0 ? Math.ceil(q / k - 1e-9) : 0; };
