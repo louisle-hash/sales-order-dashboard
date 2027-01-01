@@ -1308,14 +1308,28 @@ Phạm vi: khung bộ nệm thiết kế lại ở `#/mrp/btp`, tab mới `#/mrp
 
 | Mã | Mức | Phát hiện | Người sửa | Trạng thái |
 |---|---|---|---|---|
-| U241 | P1 | Lần chạy MRP bị ngắt giữa chừng (đóng hoặc tải lại trang) nằm mãi ở trạng thái "running". Màn hình khóa nút Chạy MRP 15 phút, trong khi server chỉ chặn 3 phút. Hết 15 phút, hoặc khi lần chạy đó thất bại, màn hình lại báo "Lần chạy MRP đã xong, đã tải lại". Đã xảy ra trên production lúc 09:31 UTC. Cần: đọc trạng thái cuối của đúng lần chạy đó, báo thất bại / bị ngắt, hạ ngưỡng chờ, và đánh dấu lần chạy treo là failed. | Giao diện, DB | Mở |
-| U242 | P1 | Tổng quan Havas chỉ tìm vỏ áo trong BOM. Bộ không có vỏ áo trong BOM (engine tìm theo tên, U226) luôn hiện "trên biển = 0", dù PO đã chọn Đang trên biển. Dữ liệu thật: 20 trong 45 bộ có hàng đang về. | Giao diện | Mở |
-| U243 | P2 | Không đọc được trạng thái PO hoặc dòng PO thì toàn bộ hàng hiện "đang sản xuất", không có cảnh báo. | Giao diện | Mở |
-| U244 | P2 | Dòng Tổng của cột Kiện và Cont bỏ qua các mã "?" mà không ghi chú (ô KPI có ghi). Mã có số bộ/kiện nhưng thiếu số kiện/cont vẫn bị ghi là "chưa có số bộ/kiện". | Giao diện | Mở |
-| U245 | P2 | Bố cục: điện thoại 390 px xếp 7 ô KPI một hàng nên chữ bị cắt, trang tràn 9 px; ở 1440 px cột Cont và Hàng về nằm ngoài khung, nhãn tình trạng xuống 3-4 dòng. | Giao diện | Mở |
+| U241 | P1 | Lần chạy MRP bị ngắt giữa chừng (đóng hoặc tải lại trang) nằm mãi ở trạng thái "running". Màn hình khóa nút Chạy MRP 15 phút, trong khi server chỉ chặn 3 phút. Hết 15 phút, hoặc khi lần chạy đó thất bại, màn hình lại báo "Lần chạy MRP đã xong, đã tải lại". Đã xảy ra trên production lúc 09:31 UTC. Cần: đọc trạng thái cuối của đúng lần chạy đó, báo thất bại / bị ngắt, hạ ngưỡng chờ, và đánh dấu lần chạy treo là failed. | Giao diện, DB | Giao diện đã sửa (lần 101); phần DB xem lần 101 |
+| U242 | P1 | Tổng quan Havas chỉ tìm vỏ áo trong BOM. Bộ không có vỏ áo trong BOM (engine tìm theo tên, U226) luôn hiện "trên biển = 0", dù PO đã chọn Đang trên biển. Dữ liệu thật: 20 trong 45 bộ có hàng đang về. | Giao diện | Sửa một phần (lần 101) |
+| U243 | P2 | Không đọc được trạng thái PO hoặc dòng PO thì toàn bộ hàng hiện "đang sản xuất", không có cảnh báo. | Giao diện | Đã sửa (lần 101) |
+| U244 | P2 | Dòng Tổng của cột Kiện và Cont bỏ qua các mã "?" mà không ghi chú (ô KPI có ghi). Mã có số bộ/kiện nhưng thiếu số kiện/cont vẫn bị ghi là "chưa có số bộ/kiện". | Giao diện | Đã sửa (lần 101) |
+| U245 | P2 | Bố cục: điện thoại 390 px xếp 7 ô KPI một hàng nên chữ bị cắt, trang tràn 9 px; ở 1440 px cột Cont và Hàng về nằm ngoài khung, nhãn tình trạng xuống 3-4 dòng. | Giao diện | Sửa một phần (lần 101) |
 | U246 | P1 | 8 bộ PRESIDENTIAL 2.0 (ULTRA 13", FIRM 14", SPLIT HEAD ULTRA 13") có BOM chỉ gồm Foam Box, nên engine lấy Foam Box đại diện. Kho và PO có vỏ áo tên "PRESIDENTIAL ULTRA 13\"" (không có "2.0") nhưng không được tính. Cần xác nhận vỏ áo đó có dùng cho dòng 2.0 không, rồi bổ sung BOM. | Dữ liệu BOM | Chờ xác nhận |
 
 Script: `hv100.js` (tham số `vi`, `en`, `m`, `bad`).
+
+## Lần 101 (2027-01-01, web 3e2b8a2, đã chạy trên production)
+
+**Đạt**
+- U241 (giao diện): theo đúng lần chạy đang dở. Chạy xong thì tải kết quả mới; thất bại thì báo không thành công; quá 4 phút thì báo bị ngắt giữa chừng và mở lại nút.
+- U243: có cảnh báo đỏ khi không tải được trạng thái PO. U244: dòng Tổng và ô KPI ghi số mã chưa tính.
+- U245: điện thoại xếp KPI 2 cột, trang không tràn; nhãn tình trạng nằm trên một dòng.
+
+**Còn lại**
+- U241 (DB): migration 20270101100000 đã đọc và thấy đúng, chưa áp dụng trên production lúc kiểm tra (khoảng 09:58 UTC). Không chặn người dùng, vì giao diện tự mở lại nút sau 4 phút.
+- U242, hạ xuống P2: 12 trong 20 bộ đã tìm được vỏ áo theo tên. 8 bộ PRESIDENTIAL 2.0 (trùng U246) có BOM chỉ gồm Foam Box; engine lấy PO Foam Box làm hàng đang về, còn tab Tổng quan vẫn hiện "trên biển = 0".
+- U245, P2: ở 1440 px bảng còn tràn 242 px (trước là 107 px), nên cột Kiện, Cont, Hàng về nằm ngoài khung; ở 1280 px tràn 402 px.
+
+Script: `hv101.js` (tham số `vi`, `w1280`, `en`, `m`, `bad`).
 
 ## 8. Chưa kiểm tra được
 
