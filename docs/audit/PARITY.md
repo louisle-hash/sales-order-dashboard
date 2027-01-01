@@ -1248,7 +1248,7 @@ Quy tắc mới: hệ số mùa vụ áp đúng số đã cài, nhân nối ti�
 | U227 | P1 | Gõ ngày ETA bằng bàn phím: ô lưu ngay khi ngày vừa hợp lệ rồi khoá lại, nên lưu sai ngày (gõ 10/25/2026 thành 05/01/2026 hoặc năm 0002). Chọn trên lịch thì đúng | Đóng (Lần 95) |
 | U228 | P1 | Khi không đọc được dữ liệu theo dõi PO, vẫn sửa được; lưu trạng thái lúc đó xoá mất ETA đã chọn trước | Đóng (Lần 95) |
 | U229 | P2 | Tab "Theo nệm" không tải lại khi đổi ETA vì bộ nhớ đệm không theo dõi `po_tracking` | Đóng (Lần 95) |
-| U230 | P2 | PO có nhiều ngày về: chọn đúng ngày đầu tiên thì không lưu, các dòng sau vẫn theo ngày cũ | Còn một phần (Lần 95) |
+| U230 | P2 | PO có nhiều ngày về: chọn đúng ngày đầu tiên thì không lưu, các dòng sau vẫn theo ngày cũ | Đóng (Lần 96) |
 | U231 | P2 | Tài khoản không có quyền vẫn thấy ô sửa; lệnh xoá bị hệ thống bỏ qua mà không báo lỗi | Đóng (Lần 95) |
 | U232 | P2 | Bảng rộng 1.350 px, ở màn 1440 phải cuộn ngang mới tới ô ETA, lúc đó không còn thấy số PO và NCC; nút Hỏi AI che ô ETA; nhãn "Quá Date Scheduled", "theo Date Scheduled" không còn đúng | Đóng (Lần 95) |
 
@@ -1259,7 +1259,20 @@ Quy tắc mới: hệ số mùa vụ áp đúng số đã cài, nhân nối ti�
 
 | Mã | Mức | Lỗi | Trạng thái |
 | --- | --- | --- | --- |
-| U233 | P2 | Xoá một phần ngày (ví dụ chỉ xoá tháng) rồi bấm ra ngoài thì ETA đã xác nhận bị xoá mà không báo | Mở |
+| U233 | P2 | Xoá một phần ngày (ví dụ chỉ xoá tháng) rồi bấm ra ngoài thì ETA đã xác nhận bị xoá mà không báo | Đóng (Lần 96) |
+
+### Lần 96: bản `b48f360` (tab "Phân tích PO Havas", Ongoing thu gọn)
+
+- U230, U233 đóng: xoá dở ngày thì giữ ETA cũ; PO nhiều ngày để trống ô ETA và lưu được ngày đầu tiên.
+- Tab "Phân tích PO Havas": thẻ số, theo nhóm hàng, lọc, đổi trạng thái đúng trên dữ liệu thử; VI, EN đủ chữ. Dữ liệu thật: 8 PO Havas, 233 dòng, bằng số PO Havas trong MRP.
+- Ongoing thu gọn: đủ các số của bản trước; bảng bắt đầu ở khoảng 300 px từ đầu trang (1440 và 1280 px).
+
+| Mã | Mức | Lỗi | Trạng thái |
+| --- | --- | --- | --- |
+| U234 | P1 | Dải "Giá trị PO Havas theo tháng ETA" tính cả PO vào tháng của dòng đầu tiên. Trên dữ liệu thật, 5/8 PO có nhiều ngày và 39 dòng nằm sai tháng; khác với dải tháng của Ongoing và với MRP (tính theo dòng) | Mở |
+| U235 | P2 | Chưa có file PO thì tab Havas quay "Đang tải" mãi (đọc mã) | Mở |
+| U236 | P2 | Tab Havas: phần đầu chiếm gần hết màn hình, bảng chi tiết bắt đầu ở khoảng 965 px tại 1440x1000 | Mở |
+| U237 | P2 | Bộ lọc trạng thái đè lên bộ lọc bên cạnh (1440, 1280 px); nhãn thẻ bị cắt ở 1280 px ("PO ĐANG THỰC ...") | Mở |
 
 ## 8. Chưa kiểm tra được
 
