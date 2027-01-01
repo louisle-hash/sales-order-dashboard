@@ -28,7 +28,7 @@ export default function SupplyArea({ page, access, salesRows, onPartsChanged }: 
   }, []);
   if (overview) return <SupplyOverview />;
   if (err) return <div className="inline-error">Không tải được Part Master: {err}</div>;
-  if (parts && (page === "ongoing" || page === "supplierPricing")) return <Purchasing page={page} parts={parts} />;
+  if (parts && (page === "ongoing" || page === "supplierPricing")) return <Purchasing page={page} parts={parts} canEdit={SUPPLY_MANAGE_ROLES.has(access.profile.role_key)} />;
   if (!parts || !salesRows) return <section className="panel"><h2>Đang tải dữ liệu từ Supabase…</h2></section>;
   if (page === "forecasting" || page === "forecastAlerts") return <Forecasting view={page === "forecastAlerts" ? "alerts" : "table"} salesRows={salesRows} parts={parts} settings={settings} settingsError={settingsErr}
     canApprove={["admin", "supply_admin"].includes(access.profile.role_key)} partsImport={SUPPLY_MANAGE_ROLES.has(access.profile.role_key) ? partsImport : ""}

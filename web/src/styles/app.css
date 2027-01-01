@@ -12284,3 +12284,8 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 .ongoing-po .ongoing-eta button { border: 0; background: none; padding: 2px; cursor: pointer; color: #627d98; display: inline-flex; }
 .ongoing-po .ongoing-eta button svg { width: 13px; height: 13px; }
 .ongoing-po .ongoing-note { margin: 0 16px 8px; color: #627d98; font-size: 11px; }
+.ongoing-po .ongoing-err button { margin-left: 8px; border: 1px solid #b42318; background: #fff; color: #b42318; border-radius: 5px; padding: 1px 8px; font: inherit; font-size: 11px; cursor: pointer; }
+.ongoing-po th.ongoing-pin, .ongoing-po td.ongoing-pin { position: sticky; left: 0; z-index: 2; min-width: 150px; box-shadow: inset -1px 0 0 #d8e0e8; }
+.ongoing-po th.ongoing-pin { z-index: 3; }
+.ongoing-po { margin-bottom: 56px; } /* keep the last ETA cell clear of the floating Hỏi AI button */
+.ongoing-po.po-table-card table { min-width: 980px; }

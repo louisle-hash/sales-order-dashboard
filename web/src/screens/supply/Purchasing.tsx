@@ -12,7 +12,7 @@ export function Kpi({ label, value, note, tone = "", icon: Icon }: { label: stri
   return <article className={`po-kpi ${tone}`}><Icon /><div><span>{label}</span><strong>{value}</strong><small>{note}</small></div></article>;
 }
 
-export default function Purchasing({ page, parts }: { page: "ongoing" | "supplierPricing"; parts: PartRow[] }) {
+export default function Purchasing({ page, parts, canEdit = false }: { page: "ongoing" | "supplierPricing"; parts: PartRow[]; canEdit?: boolean }) {
   const [data, setData] = useState<PoDataset | null>(cachedPo()), [loading, setLoading] = useState(!cachedPo()), [err, setErr] = useState("");
   useEffect(() => {
     let alive = true;
@@ -52,7 +52,7 @@ export default function Purchasing({ page, parts }: { page: "ongoing" | "supplie
         </nav>
       ) : null}
       {ongoing && view === "mattress" ? <OngoingByMattress /> : null}
-      {data && ongoing && view === "po" ? <Ongoing rows={data.rows} parts={parts} /> : null}
+      {data && ongoing && view === "po" ? <Ongoing rows={data.rows} parts={parts} canEdit={canEdit} /> : null}
       {data && !ongoing ? <Suppliers rows={data.rows} parts={parts} /> : null}
     </div>
   );
