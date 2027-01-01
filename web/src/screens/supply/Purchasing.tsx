@@ -24,33 +24,41 @@ export default function Purchasing({ page, parts, canEdit = false }: { page: "on
   const pick = (v: "po" | "mattress") => { setView(v); sessionStorage.setItem("ongoing-view", v); };
   return (
     <div className="purchase-order-workspace">
+      {ongoing ? (
+        // Louis 2027-01-01 "thu gọn": title, data source and tabs on one compact line
+        <section className="ong-topbar">
+          <h2>{isEn() ? "Ongoing — open POs" : "Ongoing — PO đang về"}</h2>
+          <span className="ong-src" title={isEn() ? "Status ID 10, 20, 40; ETA = official ETA or the PO's Date Scheduled" : "Status ID 10, 20, 40; ETA = ETA chính thức hoặc Date Scheduled của PO"}><Cloud />{data ? `${data.fileName} · ${data.poCount.toLocaleString()} PO · ${data.rowCount.toLocaleString()} ${isEn() ? "lines" : "dòng"} · ${isEn() ? "updated" : "cập nhật"} ${dayVi(data.updatedAt.slice(0, 10))}` : (isEn() ? "No PO file yet (Data management)" : "Chưa có file PO (Quản trị dữ liệu)")}</span>
+          <nav className="forecast-subtabs ong-tabs" role="tablist">
+            <button type="button" className={view === "po" ? "active" : ""} onClick={() => pick("po")}>{isEn() ? "By PO" : "Theo PO"}</button>
+            <button type="button" className={view === "mattress" ? "active" : ""} onClick={() => pick("mattress")}>{isEn() ? "By mattress: materials short / excess" : "Theo nệm: NVL thiếu / dư"}</button>
+          </nav>
+        </section>
+      ) : (
+        <>
       <section className="supply-hero po-hero">
-        <div>
-          <span>{ongoing ? "NGUỒN CUNG ĐANG THỰC HIỆN" : "VẬN HÀNH & HOẠCH ĐỊNH"}</span>
-          <h2>{ongoing ? "Ongoing — PO đang về" : "Quản lý Nhà cung cấp (NCC)"}</h2>
-          <p>{ongoing ? "Theo dõi đúng Status ID 10, 20, 40; ngày nhận dự kiến lấy từ Date Scheduled của PO." : "Phân tích lịch sử mua hàng, mức tập trung NCC và so sánh giá theo CF-Part Group."}</p>
-        </div>
-      </section>
-      <section className="po-data-bar">
-        <div className="po-data-source">
-          <Cloud />
           <div>
-            <small>NGUỒN DỮ LIỆU CLOUD</small>
-            <strong>{data ? `${data.fileName} · ${data.poCount.toLocaleString()} PO` : "Chưa có PurchaseOrder.csv trên Supabase"}</strong>
-            <span>{data ? (isEn() ? `${data.rowCount.toLocaleString()} material lines · updated ${dayVi(data.updatedAt.slice(0, 10))}` : `${data.rowCount.toLocaleString()} dòng vật tư · cập nhật ${dayVi(data.updatedAt.slice(0, 10))}`) : "Tải file tại màn hình Quản trị dữ liệu."}</span>
+            <span>{ongoing ? "NGUỒN CUNG ĐANG THỰC HIỆN" : "VẬN HÀNH & HOẠCH ĐỊNH"}</span>
+            <h2>{ongoing ? "Ongoing — PO đang về" : "Quản lý Nhà cung cấp (NCC)"}</h2>
+            <p>{ongoing ? "Theo dõi đúng Status ID 10, 20, 40; ngày nhận dự kiến lấy từ Date Scheduled của PO." : "Phân tích lịch sử mua hàng, mức tập trung NCC và so sánh giá theo CF-Part Group."}</p>
           </div>
-        </div>
-        <b className="po-import-note">Nguồn được quản lý tập trung</b>
-      </section>
+        </section>
+        <section className="po-data-bar">
+          <div className="po-data-source">
+            <Cloud />
+            <div>
+              <small>NGUỒN DỮ LIỆU CLOUD</small>
+              <strong>{data ? `${data.fileName} · ${data.poCount.toLocaleString()} PO` : "Chưa có PurchaseOrder.csv trên Supabase"}</strong>
+              <span>{data ? (isEn() ? `${data.rowCount.toLocaleString()} material lines · updated ${dayVi(data.updatedAt.slice(0, 10))}` : `${data.rowCount.toLocaleString()} dòng vật tư · cập nhật ${dayVi(data.updatedAt.slice(0, 10))}`) : "Tải file tại màn hình Quản trị dữ liệu."}</span>
+            </div>
+          </div>
+          <b className="po-import-note">Nguồn được quản lý tập trung</b>
+        </section>
+        </>
+      )}
       {err ? <div className="po-error"><TriangleAlert />{err}</div> : null}
       {loading && !data ? <div className="po-loading">Đang tải dữ liệu Purchase Order từ Supabase…</div> : null}
       {!data && !loading ? <section className="po-empty"><FileSpreadsheet /><strong>Chưa có dữ liệu Purchase Order</strong><span>Nhập PurchaseOrder.csv tại nút phía trên để tạo báo cáo.</span></section> : null}
-      {ongoing ? (
-        <nav className="forecast-subtabs" role="tablist">
-          <button type="button" className={view === "po" ? "active" : ""} onClick={() => pick("po")}>{isEn() ? "By PO" : "Theo PO"}</button>
-          <button type="button" className={view === "mattress" ? "active" : ""} onClick={() => pick("mattress")}>{isEn() ? "By mattress: materials short / excess" : "Theo nệm: NVL thiếu / dư"}</button>
-        </nav>
-      ) : null}
       {ongoing && view === "mattress" ? <OngoingByMattress /> : null}
       {data && ongoing && view === "po" ? <Ongoing rows={data.rows} parts={parts} canEdit={canEdit} /> : null}
       {data && !ongoing ? <Suppliers rows={data.rows} parts={parts} /> : null}

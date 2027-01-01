@@ -17,7 +17,7 @@ import Accounts from "./screens/Accounts";
 import MasterData from "./screens/MasterData";
 import ForecastSettings from "./screens/ForecastSettings";
 import DataManagement from "./screens/DataManagement";
-import SupplyArea, { SUPPLY_READY } from "./screens/supply/SupplyArea";
+import SupplyArea, { SUPPLY_MANAGE_ROLES, SUPPLY_READY } from "./screens/supply/SupplyArea";
 import PlanPage from "./screens/plan/PlanPage";
 import MrpWorkspace from "./screens/supply/MrpWorkspace";
 import { planOverdue, preloadPlan } from "./screens/plan/planModule.js";
@@ -272,7 +272,7 @@ export default function App() {
                 // Louis 2026-12-27: the old app's Forecasting table only (rule forecast, category per row, Excel, Part analysis, "Duyệt cho MRP").
                 <SupplyArea page={current.id === "forecast-alerts" ? "forecastAlerts" : "forecasting"} access={access} salesRows={data?.sales.rows || null} onPartsChanged={refreshParts} />
               ) : current.id === "mrp" || current.id === "mps" || current.id === "purchase-order" ? (
-                <MrpWorkspace key={current.id} page={current.id} />
+                <MrpWorkspace key={current.id} page={current.id} canEdit={SUPPLY_MANAGE_ROLES.has(access.profile.role_key)} />
               ) : PLAN_PAGES.has(current.id) ? (
                 <PlanPage id={current.id} />
               ) : SUPPLY_READY.has(current.id) ? (
