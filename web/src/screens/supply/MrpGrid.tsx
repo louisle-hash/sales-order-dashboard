@@ -24,7 +24,7 @@ const BTP_GROUP: Partial<Record<Key, string>> = { safety: "policy", max: "policy
 const BTP_ROWS: RowDef[] = [
   { k: "safety", vi: "Tồn an toàn", en: "Safety stock", tip: ["Làm tròn lên của MIN(1,645 × độ lệch forecast × √(lead time tháng), forecast TB 3 tháng tới)", "Rounded up MIN(1.645 × forecast error × √(lead time months), average forecast of the next 3 months)"], total: "none" },
   { k: "max", vi: "Tồn tối đa", en: "Maximum stock", tip: ["Tổng bán thực tế 4 tháng gần nhất đã đủ tháng. Chỉ để cảnh báo, không cắt số đặt", "Actual sales of the last 4 complete months. A warning only, quantities are never cut"], total: "none" },
-  { k: "opening", vi: "Tồn đầu kỳ", en: "Opening stock", tip: ["Tồn đầu tháng: thành phẩm + Cover/Qpad trong kho tính theo bộ (tháng đầu = tồn hiện tại)", "Stock at the start of the month: finished goods + Cover/QPAD in stock as sets"], total: "first" },
+  { k: "opening", vi: "Tồn đầu kỳ", en: "Opening stock", tip: ["Tồn đầu tháng: thành phẩm + Cover/Qpad trong kho tính theo bộ (tháng đầu của lần chạy MRP = tồn lúc chạy; nếu đã ẩn tháng đã qua thì là số dự kiến, nên Chạy MRP lại)", "Stock at the start of the month: finished goods + Cover/QPAD in stock as sets (first month of the run = stock at run time; when past months are hidden it is projected, run MRP again)"], total: "first" },
   { k: "receipts", vi: "Hàng đang về", en: "On the way", tip: ["PO Cover/Qpad đang mở, đổi thành bộ, tính vào tháng hàng về (ETA + 5 ngày; từ ngày 20 tính sang tháng sau)", "Open Cover/QPAD POs as sets, in the arrival month (ETA + 5 days; from the 20th it counts next month)"], total: "sum" },
   { k: "planned", vi: "Hàng về theo đơn mới", en: "Arriving from new orders", tip: ["Số bộ cần về trong tháng từ các đơn sẽ đặt (đã làm tròn theo MOQ)", "Sets that must arrive in the month from new orders (whole MOQs)"], total: "sum" },
   { k: "forecast", vi: "Forecast bán", en: "Sales forecast", tip: ["Forecast bán của nệm trong tháng", "Sales forecast of the mattress for the month"], total: "sum" },
@@ -43,7 +43,7 @@ const LEVEL: Record<string, [string, string, string]> = {
   ok: ["Đủ hàng", "Enough stock", "grey"],
 };
 const ROWS: { k: Key; vi: string; en: string; tip: [string, string]; total: "sum" | "first" | "last" | "none" }[] = [
-  { k: "opening", vi: "Tồn đầu kỳ", en: "Opening stock", tip: ["Tồn đầu tháng (tháng đầu = tồn kho hiện tại)", "Stock at the start of the month (first month = current stock)"], total: "first" },
+  { k: "opening", vi: "Tồn đầu kỳ", en: "Opening stock", tip: ["Tồn đầu tháng (tháng đầu của lần chạy MRP = tồn lúc chạy; nếu đã ẩn tháng đã qua thì là số dự kiến, nên Chạy MRP lại)", "Stock at the start of the month (first month of the run = stock at run time; when past months are hidden it is projected, run MRP again)"], total: "first" },
   { k: "receipts", vi: "Hàng đang về", en: "On the way", tip: ["PO đang mở dự kiến về trong tháng", "Open POs due in the month"], total: "sum" },
   { k: "gross", vi: "Nhu cầu", en: "Demand", tip: ["Nhu cầu gộp = MPS × BOM (+ đơn hàng mở)", "Gross demand = MPS × BOM (+ open orders)"], total: "sum" },
   { k: "before", vi: "Tồn trước khi đặt", en: "Stock before ordering", tip: ["Tồn đầu kỳ + hàng đang về − nhu cầu; số âm là thiếu", "Opening + on the way − demand; negative means short"], total: "none" },
@@ -72,7 +72,9 @@ function fromCurrentMonth(data: FlowData): FlowData & { hidden: string[] } {
     x.pastOrder = r.planned.slice(0, off).reduce((t, v) => t + (v > 0 ? v : 0), 0);
     return x as Rec;
   });
-  return { ...data, months: data.months.slice(off), recs, hidden: data.months.slice(0, off) };
+  // U238: material rows without a supplier ("Chưa có NCC") and their pegging follow the same months
+  const mats = data.mats.map((m) => ({ ...m, demand: m.demand.slice(off), pegs: m.pegs.map((p) => ({ ...p, qty: Array.isArray(p.qty) ? p.qty.slice(off) : p.qty })) }));
+  return { ...data, months: data.months.slice(off), recs, mats, hidden: data.months.slice(0, off) };
 }
 
 export default function MrpGrid({ data: raw, onRan, scope = "general" }: { data: FlowData; onRan: () => void; scope?: "general" | "btp" }) {
@@ -92,7 +94,8 @@ export default function MrpGrid({ data: raw, onRan, scope = "general" }: { data:
   const [onlyOrder, setOnlyOrder] = useState(false), [noSup, setNoSup] = useState(false), [open, setOpen] = useState(""), [limit, setLimit] = useState(PAGE);
   useEffect(() => { localStorage.setItem(LS, JSON.stringify(shown)); }, [shown, LS]);
   useEffect(() => setLimit(PAGE), [q, by, pick, onlyOrder, noSup]);
-  const rows = ALL.filter((r) => shown.includes(r.k));
+  const noPast = !data.months.some((m, i) => i > 0 && m.slice(0, 7) < todayIso().slice(0, 7)); // U239: grid starts at the current month → no complete month to compare
+  const rows = ALL.filter((r) => shown.includes(r.k) && !(noPast && (r.k === "actual" || r.k === "diff")));
   const toggle = (k: Key) => setShown((s) => (s.includes(k) ? (s.length > 1 ? s.filter((x) => x !== k) : s) : ALL.map((r) => r.k).filter((x) => x === k || s.includes(x))));
 
   const matById = useMemo(() => new Map<string, MatRow>(data.mats.map((m) => [m.itemId, m])), [data.mats]);
@@ -199,7 +202,7 @@ export default function MrpGrid({ data: raw, onRan, scope = "general" }: { data:
               const sp = rs[0];
               return (
                 <Fragment key={g}>
-                  <tr className="demand-group-row"><td colSpan={span}><span className="mg-stick"><strong>{g}</strong><small>{rs.length} {V("mã", "items")}{by === "supplier" && sp.leadTime ? ` · lead time ${sp.leadTime} ${V("ngày", "days")}` : ""} · {rs.filter((r) => r.planned.some((v) => v > 0)).length} {V("cần đặt", "to order")}</small></span></td></tr>
+                  <tr className="demand-group-row"><td colSpan={span}><span className="mg-stick"><strong>{g}</strong><small>{rs.length} {V("mã", "items")}{by === "supplier" && sp.leadTime ? ` · lead time ${sp.leadTime} ${V("ngày", "days")}` : ""} · {rs.filter((r) => r.planned.some((v) => v > 0) || !!(r as Rec).pastOrder).length} {V("cần đặt", "to order")}</small></span></td></tr>
                   {rs.map((r) => {
                     if (count++ >= limit) return null;
                     const isOpen = open === `${r.itemId}|${r.supplierId}`;
@@ -281,6 +284,7 @@ function SetPanel({ r }: { r: MrpRec }) {
         <dt>MOQ</dt><dd>{r.moq ? qn(r.moq) : "—"}</dd>
         {r.recent?.length ? (() => { const a = r.recent.reduce((x, y) => x + y.qty, 0) / r.recent.length, f = r.forecast.slice(1, 5), fa = f.length ? f.reduce((x, y) => x + y, 0) / f.length : 0, d = fa ? (a - fa) / fa : null; return <>
           <dt title={r.recent.map((x) => `${mHead(x.month)}: ${qn(x.qty) || 0}`).join(" · ")}>{V("Bán thực tế TB/tháng (4 tháng gần nhất)", "Actual sales / month (last 4 months)")}</dt><dd>{qn(a) || "0"}</dd>
+          <dt>{V("Bán thực tế từng tháng", "Actual sales by month")}</dt><dd className="mg-recent">{r.recent.map((x) => `${mHead(x.month)}: ${qn(x.qty) || 0}`).join(" · ")}</dd>
           <dt>{V("Forecast TB/tháng (4 tháng tới)", "Forecast / month (next 4 months)")}</dt><dd>{qn(fa) || "0"}</dd>
           {d != null ? <><dt>{V("Chênh lệch thực tế so với forecast", "Actual vs forecast")}</dt><dd className={d < -0.2 || d > 0.2 ? "bad" : ""}>{d > 0 ? "+" : ""}{Math.round(d * 100)}%</dd></> : null}
         </>; })() : null}

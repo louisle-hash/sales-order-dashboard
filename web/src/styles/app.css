@@ -12330,3 +12330,4 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 @media (max-width: 600px) { .hv-po .ong-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ong-m i { font-style: normal; font-weight: 400; color: #627d98; font-size: 10px; }
 .mrp-grid-card .mg-toolbar .mg-badge.warn { max-width: 340px; background: #fde9c8; }
+.mg-setpanel dd.mg-recent { font-size: 10px; font-weight: 400; color: #486581; }
