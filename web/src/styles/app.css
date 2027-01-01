@@ -12399,3 +12399,18 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 @media (prefers-reduced-motion: reduce) { .mg-run .mg-running svg, .mg-run button svg.spin { animation-duration: 2.4s; } }
 .sp .sp-k span, .sp .sp-sh span { white-space: nowrap; }
 .sp .sp-sh { flex-wrap: wrap; } .sp .sp-sh em { margin-left: auto; white-space: nowrap; }
+/* U243–U245 (audit 100) */
+.hvo-warn { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid #fecdca; border-radius: 7px; background: #fef3f2; color: #b42318; font-size: 11px; font-weight: 600; }
+.hvo-warn svg { width: 14px; height: 14px; flex: none; }
+.hvo-table tfoot small.miss-note { display: block; font-size: 10px; font-weight: 600; color: #b54708; }
+.hvo-table .mg-level { white-space: nowrap; }
+.hvo-table td, .hvo-table th button, .hvo-table th:not(.hvo-sort) { padding-left: 6px; padding-right: 6px; }
+.hvo-table { min-width: 1020px; }
+.hvo-table .hvo-pin { min-width: 190px; max-width: 230px; }
+.hvo-table td.hvo-pin small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.hvo-table td.cover { min-width: 84px; } .hvo-table .hvo-cv { width: 34px; }
+.hvo .hvo-stats { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.hvo .hvo-stats .ong-stat { min-width: 0; } .hvo .hvo-stats .ong-stat span, .hvo .hvo-stats .ong-stat small { overflow-wrap: anywhere; }
+@media (max-width: 1100px) { .hvo .hvo-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .hvo .hvo-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hvo-note { margin-left: 0; } .hvo-search input { width: 120px; } .hvo-bar .btp-levels { flex-wrap: wrap; } }
+.hvo, .hvo-bar, .hvo-scroll { max-width: 100%; min-width: 0; }

@@ -319,14 +319,24 @@ function BtpHead({ r, span }: { r: MrpRec; span: number }) {
 
 /** U148: the Run MRP control, also shown when there is no completed run yet. */
 /** Louis 2027-01-01: a run in progress (this one or someone else's) shows a spinner, and the screen reloads by itself when it ends. */
-const runningRun = async () => { const r = (await rest<any[]>("mrp_run?select=id,started_at,created_at&status=eq.running&order=created_at.desc&limit=1"))[0]; return !!r && Date.now() - new Date(r.started_at || r.created_at).getTime() < 15 * 60000; };
+// U241: a run cut off midway (tab closed) stays "running" in the DB; real runs take 30-50 s, so one older than 4 minutes counts as interrupted
+const RUN_MAX_MS = 4 * 60000;
+const runningRun = async (): Promise<string | null> => { const r = (await rest<any[]>("mrp_run?select=id,started_at,created_at&status=eq.running&order=created_at.desc&limit=1"))[0]; return r && Date.now() - new Date(r.started_at || r.created_at).getTime() < RUN_MAX_MS ? String(r.id) : null; };
+const runState = async (id: string): Promise<{ status: string; age: number }> => { const r = (await rest<any[]>(`mrp_run?select=status,started_at,created_at&id=eq.${encodeURIComponent(id)}`))[0]; return r ? { status: String(r.status), age: Date.now() - new Date(r.started_at || r.created_at).getTime() } : { status: "missing", age: 0 }; };
 export function RunMrpBar({ onRan }: { onRan: () => void }) {
-  const [canRun, setCanRun] = useState(false), [runDate, setRunDate] = useState(todayIso()), [running, setRunning] = useState(false), [busy, setBusy] = useState(false), [fetching, setFetching] = useState(false), [msg, setMsg] = useState(""), [warn, setWarn] = useState(false);
-  useEffect(() => { void canRunMrp().then(setCanRun).catch(() => setCanRun(false)); void runningRun().then((b) => b && setBusy(true)).catch(() => undefined); }, []);
+  const [canRun, setCanRun] = useState(false), [runDate, setRunDate] = useState(todayIso()), [running, setRunning] = useState(false), [busy, setBusy] = useState<string | null>(null), [fetching, setFetching] = useState(false), [msg, setMsg] = useState(""), [warn, setWarn] = useState(false);
+  useEffect(() => { void canRunMrp().then(setCanRun).catch(() => setCanRun(false)); void runningRun().then((id) => id && setBusy(id)).catch(() => undefined); }, []);
   useEffect(() => {
     if (!busy) return;
     let on = true;
-    const t = setInterval(() => { void runningRun().then((b) => { if (on && !b) { setBusy(false); setWarn(false); setMsg(V("Lần chạy MRP đã xong, đã tải lại.", "The MRP run finished and the screen was reloaded.")); void loadNew(); } }).catch(() => undefined); }, 10000);
+    const t = setInterval(() => { void runState(busy).then(({ status, age }) => {
+      if (!on) return;
+      if (status === "running" && age < RUN_MAX_MS) return;
+      setBusy(null);
+      if (status === "completed") { setWarn(false); setMsg(V("Lần chạy MRP đã xong, đã tải kết quả mới.", "The MRP run finished and the new results were loaded.")); void loadNew(); }
+      else if (status === "running") { setWarn(true); setMsg(V("Lần chạy MRP trước bị ngắt giữa chừng (quá 4 phút chưa xong). Kết quả đang hiện là của lần chạy xong gần nhất. Hãy bấm Chạy MRP lại.", "The previous MRP run was interrupted (not finished after 4 minutes). The results shown are from the last completed run. Press Run MRP again.")); }
+      else { setWarn(true); setMsg(V("Lần chạy MRP không thành công. Kết quả đang hiện là của lần chạy xong gần nhất. Hãy bấm Chạy MRP lại.", "The MRP run failed. The results shown are from the last completed run. Press Run MRP again.")); }
+    }).catch(() => undefined); }, 10000);
     return () => { on = false; clearInterval(t); };
   }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
   // Louis 2027-01-01 "vòng tròn chạy xong là load xong": the spinner stops only once the new results are loaded
@@ -334,10 +344,10 @@ export function RunMrpBar({ onRan }: { onRan: () => void }) {
   const run = async () => {
     setRunning(true); setWarn(false); setMsg(V("Đang chạy MRP… (khoảng 1 phút)", "Running MRP… (about a minute)"));
     try { const w = await runMrpNow(runDate); setWarn(!!w); setMsg(w || V("Đã chạy xong MRP, đã tải kết quả mới.", "MRP run finished, new results loaded.")); setFetching(true); setRunning(false); await loadNew(); }
-    catch (e) { const m = e instanceof Error ? e.message : String(e); if (await runningRun().catch(() => false)) { setBusy(true); setMsg(""); } else setMsg(m); }
+    catch (e) { const m = e instanceof Error ? e.message : String(e); const id = await runningRun().catch(() => null); if (id) { setBusy(id); setMsg(""); } else { setWarn(true); setMsg(m); } }
     finally { setRunning(false); }
   };
-  const spin = running || busy || fetching;
+  const spin = running || !!busy || fetching;
   return (
     <div className="mg-run">
       {spin ? <span className="mg-running" role="status"><Loader2 className="spin" />{fetching ? V("Đang tải kết quả MRP mới…", "Loading the new MRP results…") : running ? V("Đang chạy MRP… (khoảng 1 phút)", "Running MRP… (about a minute)") : V("Đang có lần chạy MRP chưa xong · tự tải lại khi xong", "An MRP run is in progress · reloads when done")}</span>

@@ -1233,7 +1233,7 @@ export async function canRunMrp() {
 export async function runMrpNow(runDate) {
   if (!(await canRunMrp())) throw new Error(V("Tài khoản này không có quyền chạy MRP.", "This account cannot run MRP."));
   const busy = (await rest("mrp_run?select=id,started_at,created_at&status=eq.running&order=created_at.desc&limit=1"))[0];
-  if (busy && Date.now() - new Date(busy.started_at || busy.created_at).getTime() < 15 * 60000) throw new Error(V("Đang có một lần chạy MRP chưa xong. Hãy đợi nó xong rồi bấm Tải lại.", "An MRP run is still in progress. Wait for it to finish, then press Reload."));
+  if (busy && Date.now() - new Date(busy.started_at || busy.created_at).getTime() < 4 * 60000) throw new Error(V("Đang có một lần chạy MRP chưa xong. Hãy đợi nó xong rồi bấm Tải lại.", "An MRP run is still in progress. Wait for it to finish, then press Reload."));
   let res = null;
   try { res = await invokeFn("mrp-run", { runDate: runDate || todayLocal() }); } catch (err) { throw new Error(friendly(err)); }
   S.data = null; S.loadedAt = 0;

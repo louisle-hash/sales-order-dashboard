@@ -9,6 +9,7 @@ import { isHavas, loadPurchasing, ONGOING, type PoRow } from "../../lib/purchasi
 import { loadPoTracking, type PoTrack } from "../../lib/poTracking";
 import { cmpBySize } from "../../lib/supplyCommon";
 import { LEVEL, fromCurrentMonth } from "./MrpGrid";
+import { shellNameOf } from "../../../../packages/mrp-engine/src/bundle.ts"; // U242: same name rule as the engine (U226)
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
 const nf = (d = 0) => new Intl.NumberFormat(isEn() ? "en-US" : "vi-VN", { maximumFractionDigits: d, minimumFractionDigits: 0 });
@@ -19,17 +20,18 @@ const shellKey = (code: string) => String(code || "").toUpperCase().replace(/^(Q
 const isShell = (code: string) => /Q-?PAD|COVER/i.test(code || "");
 const RANK: Record<string, number> = { short_before_arrival: 0, order_review: 1, order: 2, below_ss_covered: 3, excess: 4, ok: 5 };
 
-interface Row { r: MrpRec; level: string; opening: number; sea: number; prod: number; onWay: number; fc: number; cover: number | null; order: number; arrival: string; bales: number | null; cont: number | null; short: number }
+interface Row { miss: "" | "pcs" | "bpc"; r: MrpRec; level: string; opening: number; sea: number; prod: number; onWay: number; fc: number; cover: number | null; order: number; arrival: string; bales: number | null; cont: number | null; short: number }
 type SortKey = "model" | "level" | "opening" | "onWay" | "cover" | "order" | "cont";
 
 export default function HavasOverview({ data: raw }: { data: FlowData }) {
   const data = useMemo(() => fromCurrentMonth(raw), [raw]);
   const [po, setPo] = useState<PoRow[] | null>(null), [track, setTrack] = useState<Map<string, PoTrack> | null>(null);
+  const [poErr, setPoErr] = useState(false), [trErr, setTrErr] = useState(false);
   const [q, setQ] = useState(""), [lvl, setLvl] = useState("all"), [sort, setSort] = useState<{ k: SortKey; asc: boolean }>({ k: "model", asc: true });
   useEffect(() => {
     let on = true;
-    loadPurchasing().then((d) => on && setPo(d ? d.rows.filter((r) => isHavas(r.vendorName) && ONGOING.has(r.statusId) && r.remainingQuantity > 0) : [])).catch(() => on && setPo([]));
-    loadPoTracking().then((m) => on && setTrack(m)).catch(() => on && setTrack(new Map()));
+    loadPurchasing().then((d) => on && setPo(d ? d.rows.filter((r) => isHavas(r.vendorName) && ONGOING.has(r.statusId) && r.remainingQuantity > 0) : [])).catch(() => { if (on) { setPo([]); setPoErr(true); } });
+    loadPoTracking().then((m) => on && setTrack(m)).catch(() => { if (on) { setTrack(new Map()); setTrErr(true); } });
     return () => { on = false; };
   }, []);
   // share of open shell quantity that is at sea, per shell key (PO goods status set on Ongoing)
@@ -40,13 +42,16 @@ export default function HavasOverview({ data: raw }: { data: FlowData }) {
   }, [po, track]);
   const rows = useMemo<Row[]>(() => data.recs.filter((r) => r.isSet).map((r) => {
     const p = r.plan || {}, onWay = r.receipts.reduce((t, v) => t + v, 0);
-    const keys = [...new Set((data.setComps[r.itemId] || []).filter((c) => isShell(c.code)).map((c) => shellKey(c.code)))];
+    let keys = [...new Set((data.setComps[r.itemId] || []).filter((c) => isShell(c.code)).map((c) => shellKey(c.code)))];
+    // U242: a set whose BOM has no Cover/QPAD gets its shell by mattress name, as the engine does (Cover-/QPAD-<name>)
+    if (!keys.length) keys = [shellNameOf(r.code).toUpperCase()];
     const s = keys.reduce((t, k) => { const e = seaShare.get(k); return e ? { sea: t.sea + e.sea, all: t.all + e.all } : t; }, { sea: 0, all: 0 });
     const sea = s.all > 0 ? Math.round(onWay * (s.sea / s.all)) : 0;
     const f = r.forecast.slice(0, 3), fc = f.length ? f.reduce((t, v) => t + v, 0) / f.length : 0;
     const order = Number(p.orderNow) || 0, pcs = r.pack?.pcsPerBale || 0, bpc = r.pack?.balesPerContainer || 0;
     const bales = order > 0 ? (pcs > 0 ? Math.ceil(order / pcs - 1e-9) : null) : 0;
-    return { r, level: p.level || "ok", opening: r.opening[0] || 0, sea, prod: Math.max(0, onWay - sea), onWay, fc, cover: p.monthsOfCover ?? null, order, arrival: p.orderNowArrival ? String(p.orderNowArrival).slice(0, 7) : "", bales, cont: bales == null ? null : bales && bpc ? bales / bpc : bales ? null : 0, short: Number(p.shortBeforeArrival) || 0 };
+    const miss: Row["miss"] = order > 0 ? (pcs > 0 ? (bpc > 0 ? "" : "bpc") : "pcs") : "";
+    return { miss, r, level: p.level || "ok", opening: r.opening[0] || 0, sea, prod: Math.max(0, onWay - sea), onWay, fc, cover: p.monthsOfCover ?? null, order, arrival: p.orderNowArrival ? String(p.orderNowArrival).slice(0, 7) : "", bales, cont: bales == null ? null : bales && bpc ? bales / bpc : bales ? null : 0, short: Number(p.shortBeforeArrival) || 0 };
   }), [data, seaShare]);
   const counts = useMemo(() => { const m = new Map<string, number>(); for (const x of rows) m.set(x.level, (m.get(x.level) || 0) + 1); return m; }, [rows]);
   const list = useMemo(() => {
@@ -58,7 +63,7 @@ export default function HavasOverview({ data: raw }: { data: FlowData }) {
   const tot = useMemo(() => {
     const sum = (f: (x: Row) => number) => rows.reduce((t, x) => t + f(x), 0), ord = rows.filter((x) => x.order > 0);
     const fc = sum((x) => x.fc);
-    return { sets: rows.length, opening: sum((x) => x.opening), sea: sum((x) => x.sea), prod: sum((x) => x.prod), order: sum((x) => x.order), nOrder: ord.length, cont: sum((x) => x.cont || 0), noPack: ord.filter((x) => x.cont == null).length, short: rows.filter((x) => x.level === "short_before_arrival").length, cover: fc > 0 ? (sum((x) => x.opening + x.onWay)) / fc : null };
+    return { sets: rows.length, opening: sum((x) => x.opening), sea: sum((x) => x.sea), prod: sum((x) => x.prod), order: sum((x) => x.order), nOrder: ord.length, cont: sum((x) => x.cont || 0), noPack: ord.filter((x) => x.miss === "pcs").length, noBpc: ord.filter((x) => x.miss === "bpc").length, short: rows.filter((x) => x.level === "short_before_arrival").length, cover: fc > 0 ? (sum((x) => x.opening + x.onWay)) / fc : null };
   }, [rows]);
   const th = (k: SortKey, vi: string, en: string, cls = "") => <th className={`${cls} hvo-sort${sort.k === k ? " on" : ""}`} aria-sort={sort.k === k ? (sort.asc ? "ascending" : "descending") : "none"}><button type="button" onClick={() => setSort((s) => ({ k, asc: s.k === k ? !s.asc : k === "model" || k === "cover" || k === "level" }))}>{V(vi, en)}{sort.k === k ? (sort.asc ? " ↑" : " ↓") : ""}</button></th>;
   const coverCls = (c: number | null) => (c == null ? "ok" : c < 3 ? "low" : c > 6 ? "high" : "ok");
@@ -70,9 +75,10 @@ export default function HavasOverview({ data: raw }: { data: FlowData }) {
         <div className="ong-stat amber"><Factory /><span>{V("Đang sản xuất tại NCC", "In production")}</span><strong>{q0(tot.prod)}</strong><small>{V("bộ (gồm PO chưa chọn trạng thái)", "sets (incl. POs without status)")}</small></div>
         <div className="ong-stat"><CalendarClock /><span>{V("Bán hết sau (toàn bộ)", "Cover (all sets)")}</span><strong>{tot.cover == null ? "–" : nf(1).format(tot.cover)}</strong><small>{V("tháng · tồn + đang về ÷ forecast TB 3 tháng", "months · stock + on way ÷ 3-month forecast")}</small></div>
         <div className={`ong-stat ${tot.order ? "go" : ""}`}><PackageCheck /><span>{V("Cần đặt kỳ này", "To order now")}</span><strong>{q0(tot.order)}</strong><small>{V(`bộ · ${tot.nOrder} mã nệm`, `sets · ${tot.nOrder} SKUs`)}</small></div>
-        <div className={`ong-stat ${tot.order ? "go" : ""}`}><Container /><span>{V("Container 40HC", "40HC containers")}</span><strong>{tot.cont ? nf(1).format(tot.cont) : "–"}</strong><small>{tot.noPack ? V(`${tot.noPack} mã chưa có số bộ/kiện`, `${tot.noPack} SKUs lack sets/bale`) : V("kỳ này", "this period")}</small></div>
+        <div className={`ong-stat ${tot.order ? "go" : ""}`}><Container /><span>{V("Container 40HC", "40HC containers")}</span><strong>{tot.cont ? nf(1).format(tot.cont) : "–"}</strong><small>{tot.noPack || tot.noBpc ? V(`chưa tính ${tot.noPack + tot.noBpc} mã thiếu số bộ/kiện hoặc kiện/cont`, `excludes ${tot.noPack + tot.noBpc} SKUs lacking sets/bale or bales/container`) : V("kỳ này", "this period")}</small></div>
         <div className={`ong-stat ${tot.short ? "danger" : ""}`}><TriangleAlert /><span>{V("Thiếu trước khi hàng về", "Short before arrival")}</span><strong>{tot.short}</strong><small>{V("mã nệm", "SKUs")}</small></div>
       </div>
+      {poErr || trErr ? <div className="hvo-warn" role="alert"><TriangleAlert />{poErr ? V("Không tải được danh sách PO Havas, nên chưa tách được hàng trên biển / đang sản xuất (tạm tính hết là đang sản xuất). Hãy tải lại trang.", "Could not load the Havas PO lines, so at sea / in production cannot be split (all shown as in production). Reload the page.") : V("Không tải được trạng thái PO (trên biển / đang sản xuất), nên tạm tính hết là đang sản xuất. Hãy tải lại trang.", "Could not load the PO goods status (at sea / in production), so everything is shown as in production. Reload the page.")}</div> : null}
       <div className="hvo-bar">
         <label className="hvo-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={V("Tìm mã nệm…", "Search mattress…")} /></label>
         <div className="btp-levels">
@@ -102,7 +108,7 @@ export default function HavasOverview({ data: raw }: { data: FlowData }) {
                 <td className={`num cover ${coverCls(x.cover)}`}><span className="hvo-cv"><i style={{ width: `${Math.min(100, ((x.cover ?? 12) / 12) * 100)}%` }} /></span><b>{x.cover == null ? "∞" : nf(1).format(x.cover)}</b></td>
                 <td className={`num ${x.order ? "order" : ""}`}><b>{q0(x.order)}</b></td>
                 <td className="num">{x.bales == null ? <span className="miss" title={V("Chưa có số bộ/kiện", "Sets per bale missing")}>?</span> : q0(x.bales)}</td>
-                <td className="num">{x.cont == null ? <span className="miss" title={V("Chưa có số bộ/kiện hoặc kiện/cont", "Packing missing")}>?</span> : x.cont ? nf(2).format(x.cont) : "–"}</td>
+                <td className="num">{x.cont == null ? <span className="miss" title={x.miss === "bpc" ? V("Chưa có số kiện/container", "Bales per container missing") : V("Chưa có số bộ/kiện", "Sets per bale missing")}>?</span> : x.cont ? nf(2).format(x.cont) : "–"}</td>
                 <td>{x.order && x.arrival ? mHead(x.arrival) : "–"}</td>
               </tr>
             ); })}
@@ -111,7 +117,7 @@ export default function HavasOverview({ data: raw }: { data: FlowData }) {
             <td className="hvo-pin">{V("Tổng", "Total")} · {list.length}</td><td />
             <td className="num">{q0(list.reduce((t, x) => t + x.opening, 0))}</td><td className="num">{q0(list.reduce((t, x) => t + x.sea, 0))}</td><td className="num">{q0(list.reduce((t, x) => t + x.prod, 0))}</td>
             <td className="num">{q0(list.reduce((t, x) => t + x.onWay, 0))}</td><td className="num">{q0(list.reduce((t, x) => t + x.fc, 0))}</td><td />
-            <td className="num">{q0(list.reduce((t, x) => t + x.order, 0))}</td><td className="num">{q0(list.reduce((t, x) => t + (x.bales || 0), 0))}</td><td className="num">{nf(1).format(list.reduce((t, x) => t + (x.cont || 0), 0))}</td><td />
+            <td className="num">{q0(list.reduce((t, x) => t + x.order, 0))}</td><td className="num">{q0(list.reduce((t, x) => t + (x.bales || 0), 0))}{list.some((x) => x.bales == null) ? <small className="miss-note">{V(`chưa tính ${list.filter((x) => x.bales == null).length} mã "?"`, `excl. ${list.filter((x) => x.bales == null).length} "?"`)}</small> : null}</td><td className="num">{list.reduce((t, x) => t + (x.cont || 0), 0) ? nf(1).format(list.reduce((t, x) => t + (x.cont || 0), 0)) : "–"}{list.some((x) => x.cont == null) ? <small className="miss-note">{V(`chưa tính ${list.filter((x) => x.cont == null).length} mã "?"`, `excl. ${list.filter((x) => x.cont == null).length} "?"`)}</small> : null}</td><td />
           </tr></tfoot>
         </table>
       </div>
