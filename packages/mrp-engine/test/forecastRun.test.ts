@@ -189,3 +189,15 @@ test("seasonal_index uses the planner's growth-vs-previous-month factors, chaine
   const lvl = (8 * 1.05 * 0.8 + 8 * 1.05 + 8) / 3;
   assert.equal(v.lines.find((l) => l.item_code === "EF11-Q" && l.month === "2026-12")?.statistical_qty, Math.ceil(lvl * 0.8 * 0.75 - 1e-9));
 });
+
+test("QA U264: add mode warns when the old model has a size the new model lacks", () => {
+  const ps = [
+    { part_number: "M2-QUEEN", is_active: true, forecast_enabled: true, product_model_name: "M 2.0" },
+    { part_number: "M-QUEEN", is_active: true, forecast_enabled: false, lifecycle_status: "death", product_model_name: "M" },
+    { part_number: "M-CKING", is_active: true, forecast_enabled: false, lifecycle_status: "death", product_model_name: "M" },
+  ];
+  const sales = [];
+  for (const d of ["2026-09-10", "2026-10-10", "2026-11-10", "2026-11-30"]) sales.push(sale("M2-QUEEN", d, 10), sale("M-QUEEN", d, 20), sale("M-CKING", d, 3));
+  const v = runForecastFromSales(sales, ps, { runDate: "2026-12-05", horizonMonths: 2, seasonality: Array(12).fill(1), historyMappings: [{ targetProduct: "M 2.0", sourceProduct: "M", mode: "add" }] });
+  assert.ok(v.warnings.some((w: string) => /Cal King \(12 bán 3 tháng\)/.test(w)), v.warnings.join("\n"));
+});
