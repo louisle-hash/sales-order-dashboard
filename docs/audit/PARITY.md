@@ -1474,6 +1474,12 @@ Script r114.js chart, v114.js, r113.js run; dữ liệu mẫu.
 - U305 | P2 | Mở: "Dư / không có nhu cầu" chỉ gồm mã có trong MRP; 440 mã có tồn nhưng không có nhu cầu, hàng về hay đơn đặt không được tính, cần ghi chú phạm vi.
 - U292, U294 | P1 | Vẫn chờ đo: từ 14:25 UTC chưa có lượt đọc nào vào hai view gọn trên production.
 
+### Lần 117 (2027-01-02, web 58ffd4e): kiểm lại báo cáo Tổng quan cung ứng
+- Đóng (web 58ffd4e): U298, U302, U303, U304 (chạy thử, cả trường hợp kế hoạch NCC tải lỗi rồi thử lại); U300, U301, U305 (đọc code).
+- U299 | P1 | Đóng phần cảnh báo: tiêu đề, KPI, hạn đặt PO, biểu đồ và bảng đều báo chưa có giá, kể cả bộ chỉ có giá một phần. Giá thật vẫn phải chờ nhập.
+- U306 | P1 | Mở: mã Havas đặt lẻ (không phải bộ nệm, `components` rỗng kiểu null) bị đếm là "bộ thiếu Cover hoặc Foam Box". Dữ liệu thật: 33 mã lẻ trong 4 tháng đầu có đơn sẽ bị đếm nhầm. Chỉ xét dòng có `components` là danh sách.
+- U307 | P2 | Mở: khi kế hoạch NCC đang tải hoặc tải lỗi, tiêu đề ghi "Cần đặt $0 kỳ này cho 0 nhà cung cấp".
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
