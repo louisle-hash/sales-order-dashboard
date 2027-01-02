@@ -1398,9 +1398,9 @@ Dữ liệu còn thiếu, đếm trên production: 12 mã có bán chưa có tro
 
 Kiểm tra với mô tả dài, cuộn ngang, ở 1440, 1280 và 390 px. MRP (NCC chung, BTP), MPS, Ongoing, Tổng quan Havas, Forecast: mô tả hiện đủ, cột ghim đúng ở máy tính, chiều cao dòng hợp lý.
 
-- U272 | P1 | Mở: Purchase Order, cột mã hàng thực tế rộng 220 px (điện thoại 150) nhưng cột "Mục" ghim ở 199 (điện thoại 119), nên che mất chữ cuối mỗi dòng mô tả khi cuộn ngang; cả hai cách xem.
-- U273 | P2 | Mở: MRP trên điện thoại, tiêu đề cột đầu vẫn rộng 220 px (luật 150 px bị luật viết sau ghi đè), cột kế ghim ở 150.
-- U274 | P2 | Mở: tab Cảnh báo forecast, cột mô tả (`missed-desc`) vẫn cắt bằng "…".
+- U272 | P1 | Đóng (web f4c8798): Purchase Order, cột mã hàng thực tế rộng 220 px (điện thoại 150) nhưng cột "Mục" ghim ở 199 (điện thoại 119), nên che mất chữ cuối mỗi dòng mô tả khi cuộn ngang; cả hai cách xem.
+- U273 | P2 | Đóng (web f4c8798): MRP trên điện thoại, tiêu đề cột đầu vẫn rộng 220 px (luật 150 px bị luật viết sau ghi đè), cột kế ghim ở 150.
+- U274 | P2 | Đóng (web f4c8798): tab Cảnh báo forecast, cột mô tả (`missed-desc`) vẫn cắt bằng "…".
 
 ## 8. Chưa kiểm tra được
 
