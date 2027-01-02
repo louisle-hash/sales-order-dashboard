@@ -9,6 +9,7 @@ import { isoDay, money, money2, num1, pct } from "../../lib/format";
 import { rowDate, type SalesRow } from "../../lib/sales";
 import type { PartRow } from "../../lib/partMaster";
 import type { ForecastLine } from "../../lib/forecastPlan";
+import PartStockPlan from "./PartStockPlan";
 import { partResolver, type ForecastSettingsData } from "../../lib/supplyCommon";
 
 const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -89,8 +90,10 @@ export default function PartDrill({ line, salesRows, parts, settings, plan, onCl
             </ResponsiveContainer>
           </section>
 
+          <PartStockPlan partNumber={line.partNumber} />
+
           <section className="drilldown-section forecast-section">
-            <div className="drilldown-section-head"><div><span>02</span><h3>{en ? "How this forecast is built" : "Forecast của mã này được tính thế nào"}</h3></div><p>{en ? "level × factors chained from the base month × Part mix, rounded up" : "mức nền × hệ số nhân dồn từ tháng nền × tỷ trọng Part, làm tròn lên"}</p></div>
+            <div className="drilldown-section-head"><div><span>03</span><h3>{en ? "How this forecast is built" : "Forecast của mã này được tính thế nào"}</h3></div><p>{en ? "level × factors chained from the base month × Part mix, rounded up" : "mức nền × hệ số nhân dồn từ tháng nền × tỷ trọng Part, làm tròn lên"}</p></div>
             <div className="forecast-summary">
               <article><span>{en ? "Model level (at the base month)" : "Mức nền Product Model (quy về tháng nền)"}</span><strong>{num2.format(line.level)}</strong><small>{METHOD[line.method][en ? 1 : 0]}{line.historySourceProduct ? (line.historySourceApplied ? (en ? ` · from ${line.historySourceProduct}` : ` · theo ${line.historySourceProduct}`) : (en ? ` · no history found for ${line.historySourceProduct}` : ` · chưa có lịch sử của ${line.historySourceProduct}`)) : ""}</small></article>
               <article><span>{en ? "Part mix (12 months)" : "Tỷ trọng Part (12 tháng)"}</span><strong>{pct.format(line.sizeMix)}</strong><small>{`${num1.format(line.part12)} / ${num1.format(line.model12)}`}{line.sizeLabel ? ` · size ${line.sizeLabel}` : ""}{line.sizeStopped ? (en ? " · size not sold for 6 months" : " · size 6 tháng không bán") : ""}</small></article>
@@ -109,7 +112,7 @@ export default function PartDrill({ line, salesRows, parts, settings, plan, onCl
 
           <div className="drilldown-related">
             <section className="drilldown-section">
-              <div className="drilldown-section-head"><div><span>03</span><h3>{en ? "Top customers" : "Khách hàng mua nhiều nhất"}</h3></div><p>{en ? "By shipped revenue" : "Theo doanh thu đã giao"}</p></div>
+              <div className="drilldown-section-head"><div><span>04</span><h3>{en ? "Top customers" : "Khách hàng mua nhiều nhất"}</h3></div><p>{en ? "By shipped revenue" : "Theo doanh thu đã giao"}</p></div>
               <div className="drilldown-ranks">
                 {v.cust.map((d, i) => (
                   <article key={d.name}><b>{i + 1}</b><div><strong title={d.name}>{d.name}</strong><i><em style={{ width: `${v.cust[0]?.revenue ? (d.revenue / v.cust[0].revenue) * 100 : 0}%` }} /></i></div><span>{money.format(d.revenue)}</span></article>
@@ -120,7 +123,7 @@ export default function PartDrill({ line, salesRows, parts, settings, plan, onCl
           </div>
 
           <section className="drilldown-section drilldown-ledger">
-            <div className="drilldown-section-head"><div><span>04</span><h3>{en ? "Latest orders" : "Giao dịch gần nhất"}</h3></div><p>{en ? "Source rows" : "Dùng để truy vết về dòng dữ liệu nguồn"}</p></div>
+            <div className="drilldown-section-head"><div><span>05</span><h3>{en ? "Latest orders" : "Giao dịch gần nhất"}</h3></div><p>{en ? "Source rows" : "Dùng để truy vết về dòng dữ liệu nguồn"}</p></div>
             <div className="table-wrap">
               <table>
                 <thead><tr><th>{en ? "Date" : "Ngày"}</th><th>SO #</th><th>{en ? "Customer" : "Khách hàng"}</th><th>{en ? "Salesperson" : "Nhân viên bán hàng"}</th><th className="num">{en ? "Qty" : "Số lượng bán"}</th><th className="num">{en ? "Revenue" : "Doanh thu"}</th></tr></thead>
