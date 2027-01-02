@@ -33,6 +33,13 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
   const [status, setStatus] = useState<Record<string, Status | null>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<Kind | "">(""), [progress, setProgress] = useState(""), [msg, setMsg] = useState(""), [isErr, setIsErr] = useState(false);
+  const [syncErr, setSyncErr] = useState("");
+  const retrySync = async () => {
+    setBusy("part"); setMsg("Đang đồng bộ dữ liệu hoạch định…"); setIsErr(false);
+    try { await syncPlanningMaster(); setSyncErr(""); window.dispatchEvent(new Event("planning-data-changed")); setMsg("Đã đồng bộ dữ liệu hoạch định. Lần chạy MRP tới sẽ dùng dữ liệu mới."); }
+    catch (e) { setSyncErr(e instanceof Error ? e.message : String(e)); setMsg(""); }
+    finally { setBusy(""); }
+  };
   const files = useRef<Record<string, HTMLInputElement | null>>({});
   /* stock file without Month/Year: wait for the planner to pick the stock date */
   const [invPending, setInvPending] = useState<{ file: File; inv: Awaited<ReturnType<typeof parseInventoryFile>>; date: string; gone: { partNumber: string; uom: string; quantity: number }[] | null; prevName: string } | null>(null);
@@ -83,7 +90,10 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
         await uploadBom(f.name, b, prog);
       }
       // Keeps the supply-planning master tables (items, BOM, suppliers, open POs) in step with the new file.
-      if (kind === "part" || kind === "purchasing" || kind === "bom") await syncPlanningMaster().catch(() => undefined);
+      // U287: a failed sync leaves MRP on the old master / POs, so say so and offer a retry
+      let syncFailed = "";
+      if (kind === "part" || kind === "purchasing" || kind === "bom") await syncPlanningMaster().catch((e) => { syncFailed = e instanceof Error ? e.message : String(e); });
+      setSyncErr(syncFailed);
       window.dispatchEvent(new Event("planning-data-changed")); // plan screens read fresh data next time
       await load();
       setMsg(`Đã cập nhật ${f.name} lên Supabase thành công.`);
@@ -124,6 +134,7 @@ function Sources({ canImport, onSalesImported, onPartsChanged }: { canImport: bo
         </div>
         <button type="button" className="secondary" onClick={() => void load()} disabled={loading || !!busy}><RefreshCw />Làm mới trạng thái</button>
       </div>
+      {syncErr ? <div className="data-source-message error" role="alert"><Database /><span>{`File đã lưu, nhưng chưa đồng bộ được sang dữ liệu hoạch định (${syncErr}). MRP vẫn đang dùng dữ liệu cũ cho tới khi đồng bộ xong.`}</span><button type="button" className="primary" disabled={!!busy} onClick={() => void retrySync()}>Thử đồng bộ lại</button></div> : null}
       {msg ? <div className={`data-source-message ${isErr ? "error" : "success"}`}>{isErr ? <Database /> : <CircleCheck />}<span style={{ whiteSpace: "pre-line" }}>{msg}</span></div> : null}
       <div className="data-source-grid">
         {SOURCES.map((s) => {

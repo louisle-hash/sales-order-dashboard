@@ -1,7 +1,7 @@
 // App shell: login, access check, sidebar navigation, filters and screens.
 // Same layout and CSS classes as the old app (legacy B2e). Screens not yet ported link back to the old app.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
-import { LoadError, friendlyError } from "./components/ui";
+import { LoadError, ScreenBoundary, friendlyError } from "./components/ui";
 import {
   AlertTriangle, Boxes, BriefcaseBusiness, CircleDollarSign, Database, Earth, ExternalLink, Gauge, Layers, ListPlus, Lock, LogOut,
   Download, Languages, Menu, Factory, Send, PackageSearch, RefreshCw, SlidersHorizontal, TrendingUp, Upload, UserCog, UserRound, Users, X,
@@ -190,7 +190,7 @@ export default function App() {
   const allowed = (id: string) => access.profile.role_key === "admin" || access.pages.includes(ALL.find((p) => p.id === id)?.acc || id);
   const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((p) => allowed(p.id) && !p.hidden) })).filter((s) => s.items.length);
   const firstAllowed = sections[0]?.items[0];
-  if (sections.some((x) => x.items.some((p) => p.id === "tong-quan"))) setTimeout(preloadPlan, 0);
+  if (sections.some((x) => x.items.some((p) => p.id === "tong-quan"))) setTimeout(preloadPlan, 3000); /* U292: after the open screen has loaded its own data */
   const current = ALL.find((p) => p.id === page) || ALL[0];
   if (!allowed(current.id) && firstAllowed && firstAllowed.id !== current.id) {
     if (firstAllowed.href) location.href = firstAllowed.href; else location.hash = `#/${firstAllowed.id}`;
@@ -271,6 +271,7 @@ export default function App() {
           <>
             {err && !(SALES_PAGES.has(current.id) && !data) && <div className="inline-error"><AlertTriangle />{friendlyError(err)}<button onClick={() => setErr("")}>Đóng</button></div>}
             <div className="page-wrap">
+              <ScreenBoundary resetKey={current.id}>
               <Suspense fallback={<section className="panel load-wait" aria-busy="true"><span className="psp-spin" /><h2>Đang mở màn hình…</h2></section>}>
               {SALES_PAGES.has(current.id) && !data && err ? (
                 <LoadError what="Không tải được dữ liệu bán hàng" error={err} onRetry={() => { setErr(""); setReload((r) => r + 1); }} />
@@ -295,6 +296,7 @@ export default function App() {
                 <NotYet page={current} />
               )}
               </Suspense>
+              </ScreenBoundary>
             </div>
           </>
         )}

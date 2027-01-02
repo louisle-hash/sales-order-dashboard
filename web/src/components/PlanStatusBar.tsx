@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { RefreshCw, TriangleAlert } from "lucide-react";
 import { isEn } from "../lib/i18n";
 import { loadPlanStatus, type PlanStatus } from "../lib/planStatus";
-import { canRunMrp, publishForecast, runMrpNow } from "../screens/plan/planModule.js";
+import { canRunMrp, publishForecast, runConfirmText, runMrpNow } from "../screens/plan/planModule.js";
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
 const WHY: Record<string, [string, string]> = {
@@ -20,25 +20,29 @@ const day = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.ge
 const dayTime = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "—" : `${day(iso)} ${two(d.getHours())}:${two(d.getMinutes())}`; };
 
 export default function PlanStatusBar() {
-  const [s, setS] = useState<PlanStatus | null>(null), [can, setCan] = useState(false);
+  const [s, setS] = useState<PlanStatus | null>(null), [can, setCan] = useState(false), [loadErr, setLoadErr] = useState(false);
   const [step, setStep] = useState<"" | "forecast" | "mrp">(""), [err, setErr] = useState(""), [n, setN] = useState(0);
   // U284: runMrpNow's warning (U222) survives the reload
   const [warn, setWarn] = useState(() => sessionStorage.getItem("plan-run-warn") || "");
   useEffect(() => {
     let on = true;
-    loadPlanStatus().then((x) => on && setS(x)).catch(() => undefined);
+    loadPlanStatus().then((x) => { if (on) { setS(x); setLoadErr(false); } }).catch(() => on && setLoadErr(true));
     canRunMrp().then((x) => on && setCan(!!x)).catch(() => undefined);
     const again = () => setN((k) => k + 1);
-    addEventListener("plan-run-finished", again); addEventListener("plan-forecast-approved", again);
-    return () => { on = false; removeEventListener("plan-run-finished", again); removeEventListener("plan-forecast-approved", again); };
+    // U289: recheck after imports, when the tab gets focus again (other users / tabs), at most every 30 s
+    let last = Date.now();
+    const focus = () => { if (Date.now() - last > 30000) { last = Date.now(); again(); } };
+    addEventListener("plan-run-finished", again); addEventListener("plan-forecast-approved", again); addEventListener("planning-data-changed", again); addEventListener("focus", focus);
+    return () => { on = false; removeEventListener("plan-run-finished", again); removeEventListener("plan-forecast-approved", again); removeEventListener("planning-data-changed", again); removeEventListener("focus", focus); };
   }, [n]);
   const warnEl = warn ? <div className="plan-run-warn" role="alert"><TriangleAlert /><span>{warn}</span><button type="button" aria-label={V("Đóng", "Close")} onClick={() => { sessionStorage.removeItem("plan-run-warn"); setWarn(""); }}>×</button></div> : null;
-  if (!s) return warnEl;
+  if (!s) return loadErr ? <div className="plan-status">{warnEl}<p className="plan-stamp plan-stamp-err">{V("Không đọc được trạng thái forecast / MRP.", "Could not read the forecast / MRP status.")} <button type="button" className="link" onClick={() => setN((k) => k + 1)}>{V("Thử lại", "Retry")}</button></p></div> : warnEl;
   const update = async () => {
     const msg = s.forecastOutdated
       ? V("Lưu forecast mới nhất thành bản duyệt cho MRP, rồi chạy lại MRP? Mất khoảng 1–2 phút.", "Save the latest forecast as the approved version, then re-run MRP? Takes about 1–2 minutes.")
       : V("Chạy lại MRP với forecast đã duyệt? Mất khoảng 1 phút.", "Re-run MRP with the approved forecast? Takes about 1 minute.");
-    if (!window.confirm(msg)) return;
+    const lost = await runConfirmText(); /* U288: name the hand-edited PO quantities the run replaces */
+    if (!window.confirm(lost ? `${msg}\n\n${lost}` : msg)) return;
     setErr("");
     try {
       let fv = s.forecast?.id || "";
@@ -57,6 +61,8 @@ export default function PlanStatusBar() {
       <p className="plan-stamp">
         <span>{V("Forecast", "Forecast")}: <b title={s.forecast?.name}>{s.forecast ? s.forecast.name : V("chưa có bản duyệt", "none approved")}</b>{s.forecast ? V(`, duyệt ${day(s.forecast.approvedAt)}`, `, approved ${day(s.forecast.approvedAt)}`) : ""}</span>
         <span>· MRP {s.run ? V(`chạy ${dayTime(s.run.startedAt)}`, `run ${dayTime(s.run.startedAt)}`) : V("chưa chạy", "not run yet")}</span>
+        {s.run?.stockDate ? <span>· {V(`tồn kho ngày ${day(s.run.stockDate)}`, `stock of ${day(s.run.stockDate)}`)}</span> : null}
+        {s.run?.poDate ? <span>· {V(`file PO nạp ${day(s.run.poDate)}`, `PO file of ${day(s.run.poDate)}`)}</span> : null}
         {s.running ? <span className="plan-stamp-run"><RefreshCw className="spin" />{V("MRP đang chạy…", "MRP is running…")}</span> : null}
       </p>
       {out ? (

@@ -9,3 +9,5 @@ export function approvedForecast(): Promise<{ id: string; version_name: string; 
 export function canRunMrp(): Promise<boolean>;
 export function runMrpNow(runDate?: string, forecastVersionId?: string): Promise<string>;
 export function setMsgText(t: string, fallback?: string): string;
+export function editedPlanLines(): Promise<number>;
+export function runConfirmText(): Promise<string>;

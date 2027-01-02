@@ -127,13 +127,14 @@ export default function Bom({ parts, canManage }: { parts: PartRow[]; canManage:
     try {
       const s = { outputPartNumber: pn, bomNumber: d.bomNumber, revision: d.revision };
       await saveSelection(s);
-      await syncPlanningMaster().catch(() => undefined); // the MRP engine reads BOMs from the planning master
+      let syncFailed = false; await syncPlanningMaster().catch(() => { syncFailed = true; }); // the MRP engine reads BOMs from the planning master
       const applied = await applyBomChoices(); // Agent 2: re-applies the BOM choice now instead of at the next sync
       window.dispatchEvent(new Event("planning-data-changed"));
       setSelections((cur) => [...cur.filter((x) => x.outputPartNumber !== pn), s]);
       setPreview((p) => ({ ...p, [pn]: d.key }));
       setOk(`Đã chọn “${d.bomNumber}” cho MRP của ${pn}.`);
-      if (!applied) setErr(V("Đã lưu, nhưng chưa áp lại được lựa chọn BOM ngay; lần chạy MRP tới sẽ tự áp dụng.", "Saved, but the BOM choice could not be re-applied now; the next MRP run applies it.")); /* U131 */
+      if (syncFailed) setErr(V("Đã lưu lựa chọn BOM, nhưng chưa đồng bộ được sang dữ liệu hoạch định, nên MRP vẫn dùng BOM cũ. Hãy chọn lại hoặc tải lại trang rồi thử lần nữa.", "The BOM choice was saved, but the planning data could not be synced, so MRP still uses the old BOM. Pick it again or reload and retry."));
+      else if (!applied) setErr(V("Đã lưu, nhưng chưa áp lại được lựa chọn BOM ngay; lần chạy MRP tới sẽ tự áp dụng.", "Saved, but the BOM choice could not be re-applied now; the next MRP run applies it.")); /* U131 */
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
   };
   const quickRequired = () => { setTab("structures"); setStatus("required"); };

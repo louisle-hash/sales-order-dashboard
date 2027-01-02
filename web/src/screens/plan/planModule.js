@@ -257,7 +257,9 @@ async function loadPlanning() {
   if (D.run) {
     const rid = D.run.id;
     jobs.push(
-      restAll(`mrp_item_month?select=*,item:item_master(item_code,item_name,base_uom),supplier:suppliers(id,supplier_code,supplier_name,lead_time_days)&mrp_run_id=eq.${rid}&order=month.asc,id.asc`).then((x) => (D.months = x)),
+      // U292 (speed): only the overview chart reads these rows here (open POs per month); the MRP grid has its own slim copy (lib/mrpFlow).
+      // Was: every column + embedded item and supplier for all ~17,600 rows. Now: 4 columns, rows with receipts only.
+      restAll(`mrp_item_month?select=item_id,supplier_id,month,scheduled_receipts&mrp_run_id=eq.${rid}&scheduled_receipts=gt.0&order=month.asc,id.asc`).then((x) => (D.months = x)),
       restAll(`mrp_alert?select=*,item:item_master(item_code),supplier:suppliers(supplier_code,supplier_name)&mrp_run_id=eq.${rid}&is_resolved=eq.false&order=severity.asc,id.asc`).then((x) => (D.alerts = x)),
     );
   }
@@ -1230,6 +1232,20 @@ export async function canRunMrp() {
   if (!S.session || S.session.user.id !== sess.user.id) { S.session = sess; S.profile = null; }
   if (!S.profile) { try { await loadProfile(); } catch { return false; } }
   return can.edit();
+}
+/** U288: a new MRP run replaces the draft plans, so PO quantities typed by hand are lost. Count lines edited after the latest run. */
+export async function editedPlanLines() {
+  const run = (await rest("mrp_run?select=id,completed_at,created_at&status=in.(completed,approved)&order=created_at.desc&limit=1"))[0];
+  if (!run) return 0;
+  const plans = await rest(`supplier_order_plan?select=id&mrp_run_id=eq.${run.id}&status=eq.draft`);
+  if (!plans.length) return 0;
+  const after = new Date(Date.parse(run.completed_at || run.created_at) + 60000).toISOString();
+  return restCount("supplier_order_plan_line", `&plan_id=in.(${plans.map((p) => p.id).join(",")})&updated_at=gt.${encodeURIComponent(after)}`);
+}
+/** Confirm text before a run, naming the hand edits it will replace. */
+export async function runConfirmText() {
+  let n = 0; try { n = await editedPlanLines(); } catch { n = 0; }
+  return n ? V(`Chạy lại MRP sẽ tạo kế hoạch đặt hàng mới và XOÁ ${n} số lượng PO đã sửa tay trên màn Purchase Order. Vẫn chạy?`, `Running MRP again creates new order plans and DISCARDS ${n} PO quantities edited by hand on the Purchase Order screen. Run anyway?`) : "";
 }
 export async function runMrpNow(runDate, forecastVersionId) {
   if (!(await canRunMrp())) throw new Error(V("Tài khoản này không có quyền chạy MRP.", "This account cannot run MRP."));

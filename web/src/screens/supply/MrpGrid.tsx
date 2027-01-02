@@ -8,7 +8,7 @@ import { rest } from "../../lib/supabase";
 import { isEn, monShort } from "../../lib/i18n";
 import { loadFlow, sum, type FlowData, type MatRow, type MrpRec, type SetPlan } from "../../lib/mrpFlow";
 import { cmpBySize } from "../../lib/supplyCommon";
-import { canRunMrp, runMrpNow, setMsgText } from "../plan/planModule.js";
+import { canRunMrp, runConfirmText, runMrpNow, setMsgText } from "../plan/planModule.js";
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
 const nf = () => new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -345,6 +345,7 @@ export function RunMrpBar({ onRan }: { onRan: () => void }) {
   // Louis 2027-01-01 "vòng tròn chạy xong là load xong": the spinner stops only once the new results are loaded
   const loadNew = async () => { setFetching(true); try { await loadFlow(true); } catch { /* the screen shows its own error */ } finally { setFetching(false); onRan(); } };
   const run = async () => {
+    const ask = await runConfirmText(); if (ask && !window.confirm(ask)) return; /* U288 */
     setRunning(true); setWarn(false); setMsg(V("Đang chạy MRP… (khoảng 1 phút)", "Running MRP… (about a minute)"));
     try { const w = await runMrpNow(runDate); setWarn(!!w); setMsg(w || V("Đã chạy xong MRP, đã tải kết quả mới.", "MRP run finished, new results loaded.")); setFetching(true); setRunning(false); await loadNew(); }
     catch (e) { const m = e instanceof Error ? e.message : String(e); const id = await runningRun().catch(() => null); if (id) { setBusy(id); setMsg(""); } else { setWarn(true); setMsg(m); } }
