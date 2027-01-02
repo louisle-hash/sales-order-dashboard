@@ -1484,6 +1484,9 @@ Script r114.js chart, v114.js, r113.js run; dữ liệu mẫu.
 - Đóng (web f3719ce): U306, U307.
 - U308 | P2 | Mở: khi kế hoạch NCC chưa tải xong hoặc tải lỗi, ô "Hạn đặt PO" ghi "Không còn PO chờ gửi", dù thật ra chưa biết.
 
+### Lần 119 (2027-01-02, web 87a94b5)
+- Đóng (web 87a94b5): U308, chạy thử lúc kế hoạch tải lỗi và sau khi thử lại.
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
