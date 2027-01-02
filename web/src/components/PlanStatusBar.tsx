@@ -41,11 +41,14 @@ export default function PlanStatusBar() {
     if (!window.confirm(msg)) return;
     setErr("");
     try {
-      if (s.forecastOutdated) { setStep("forecast"); await publishForecast(); dispatchEvent(new CustomEvent("plan-forecast-approved")); }
-      setStep("mrp"); const w = await runMrpNow();
+      let fv = s.forecast?.id || "";
+      if (s.forecastOutdated) { setStep("forecast"); const r = await publishForecast(); fv = r.forecastVersionId || fv; dispatchEvent(new CustomEvent("plan-forecast-approved")); }
+      setStep("mrp");
+      let w = "";
+      try { w = await runMrpNow(undefined, fv); } catch (e) { throw new Error(s.forecastOutdated ? V(`Đã duyệt forecast mới, nhưng chạy MRP lỗi: ${e instanceof Error ? e.message : String(e)}`, `The new forecast was approved, but MRP failed: ${e instanceof Error ? e.message : String(e)}`) : (e instanceof Error ? e.message : String(e))); }
       if (w) sessionStorage.setItem("plan-run-warn", w); else sessionStorage.removeItem("plan-run-warn");
       location.reload();
-    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setStep(""); }
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setStep(""); setN((k) => k + 1); }
   };
   const out = s.forecastOutdated || s.mrpOutdated;
   return (

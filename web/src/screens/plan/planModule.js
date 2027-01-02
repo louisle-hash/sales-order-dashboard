@@ -1231,12 +1231,15 @@ export async function canRunMrp() {
   if (!S.profile) { try { await loadProfile(); } catch { return false; } }
   return can.edit();
 }
-export async function runMrpNow(runDate) {
+export async function runMrpNow(runDate, forecastVersionId) {
   if (!(await canRunMrp())) throw new Error(V("Tài khoản này không có quyền chạy MRP.", "This account cannot run MRP."));
   const busy = (await rest("mrp_run?select=id,started_at,created_at&status=eq.running&order=created_at.desc&limit=1"))[0];
   if (busy && Date.now() - new Date(busy.started_at || busy.created_at).getTime() < 4 * 60000) throw new Error(V("Đang có một lần chạy MRP chưa xong. Hãy đợi nó xong rồi bấm Tải lại.", "An MRP run is still in progress. Wait for it to finish, then press Reload."));
   let res = null;
-  try { res = await invokeFn("mrp-run", { runDate: runDate || todayLocal() }); } catch (err) { throw new Error(friendly(err)); }
+  // Louis 2027-01-02: always run on the APPROVED forecast version (the planning cycle may hold an older one)
+  let fv = forecastVersionId || "";
+  if (!fv) { try { fv = (await approvedForecast())?.id || ""; } catch { fv = ""; } }
+  try { res = await invokeFn("mrp-run", fv ? { runDate: runDate || todayLocal(), forecastVersionId: fv } : { runDate: runDate || todayLocal() }); } catch (err) { throw new Error(friendly(err)); }
   S.data = null; S.loadedAt = 0;
   window.dispatchEvent(new CustomEvent("plan-run-finished"));
   return runWarn(res);
