@@ -1452,6 +1452,12 @@ Script r113.js (run | imp <file PO>), r113b.js chart, lazy111.js; dữ liệu m�
 - U296 | P1 | Mở: biểu đồ Tổng quan cung ứng chỉ còn các tháng có hàng đang về (4 trên 13 tháng ở lần chạy thật), do thay đổi của U292.
 - U297 | P2 | Mở: không đếm được số PO gõ tay thì MRP vẫn chạy mà không hỏi.
 
+### Lần 114 (2027-01-02): kiểm tra lại bản web 2a1a117
+Script r114.js chart, v114.js, r113.js run; dữ liệu mẫu.
+- Đóng (web 2a1a117): U296, U297. Ở lần chạy MRP thật, tháng có hàng về cộng tháng của kế hoạch là đủ 13 tháng.
+- U292 | P1 | Một phần: web đã đọc hai view gọn; MPS, MRP, Purchase Order và Tổng quan cho chữ giống hệt khi có view và khi chưa có. Migration 20270102100000 chưa chạy nên tốc độ thật chưa đổi nhiều.
+- U294 | P1 | Mở: chờ cùng migration.
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
