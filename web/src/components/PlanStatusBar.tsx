@@ -10,6 +10,8 @@ const V = (vi: string, en: string) => (isEn() ? en : vi);
 const WHY: Record<string, [string, string]> = {
   sales_import: ["file bán hàng mới", "new sales file"], part_master_import: ["file Part Master mới", "new Part Master file"],
   no_run: ["chưa chạy MRP", "no MRP run"], forecast_version: ["forecast đã duyệt khác bản MRP đã dùng", "approved forecast differs from the run's"],
+  bom: ["BOM", "BOM"], route: ["phương thức sản xuất", "production route"], supplier_policy: ["chính sách NCC – mã hàng (MOQ, NCC, lead time)", "supplier item policy (MOQ, supplier, lead time)"],
+  bundle_policy: ["MOQ / số bộ mỗi kiện Havas", "Havas MOQ / sets per bale"], suppliers: ["thông tin NCC (lead time)", "suppliers (lead time)"], settings: ["cài đặt MRP", "MRP settings"],
   inventory_import: ["file tồn kho mới", "new stock file"], purchase_order_import: ["file PO mới", "new PO file"], po_eta_edit: ["sửa ETA / tình trạng PO ở Ongoing", "PO ETA / status edited on Ongoing"],
 };
 const two = (n: number) => String(n).padStart(2, "0");
@@ -19,6 +21,8 @@ const dayTime = (iso: string) => { const d = new Date(iso); return Number.isNaN(
 export default function PlanStatusBar() {
   const [s, setS] = useState<PlanStatus | null>(null), [can, setCan] = useState(false);
   const [step, setStep] = useState<"" | "forecast" | "mrp">(""), [err, setErr] = useState(""), [n, setN] = useState(0);
+  // U284: runMrpNow's warning (U222) survives the reload
+  const [warn, setWarn] = useState(() => sessionStorage.getItem("plan-run-warn") || "");
   useEffect(() => {
     let on = true;
     loadPlanStatus().then((x) => on && setS(x)).catch(() => undefined);
@@ -27,7 +31,8 @@ export default function PlanStatusBar() {
     addEventListener("plan-run-finished", again); addEventListener("plan-forecast-approved", again);
     return () => { on = false; removeEventListener("plan-run-finished", again); removeEventListener("plan-forecast-approved", again); };
   }, [n]);
-  if (!s) return null;
+  const warnEl = warn ? <div className="plan-run-warn" role="alert"><TriangleAlert /><span>{warn}</span><button type="button" aria-label={V("Đóng", "Close")} onClick={() => { sessionStorage.removeItem("plan-run-warn"); setWarn(""); }}>×</button></div> : null;
+  if (!s) return warnEl;
   const update = async () => {
     const msg = s.forecastOutdated
       ? V("Lưu forecast mới nhất thành bản duyệt cho MRP, rồi chạy lại MRP? Mất khoảng 1–2 phút.", "Save the latest forecast as the approved version, then re-run MRP? Takes about 1–2 minutes.")
@@ -36,13 +41,15 @@ export default function PlanStatusBar() {
     setErr("");
     try {
       if (s.forecastOutdated) { setStep("forecast"); await publishForecast(); dispatchEvent(new CustomEvent("plan-forecast-approved")); }
-      setStep("mrp"); await runMrpNow();
+      setStep("mrp"); const w = await runMrpNow();
+      if (w) sessionStorage.setItem("plan-run-warn", w); else sessionStorage.removeItem("plan-run-warn");
       location.reload();
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setStep(""); }
   };
   const out = s.forecastOutdated || s.mrpOutdated;
   return (
     <div className="plan-status">
+      {warnEl}
       <p className="plan-stamp">
         <span>{V("Forecast", "Forecast")}: <b title={s.forecast?.name}>{s.forecast ? s.forecast.name : V("chưa có bản duyệt", "none approved")}</b>{s.forecast ? V(`, duyệt ${day(s.forecast.approvedAt)}`, `, approved ${day(s.forecast.approvedAt)}`) : ""}</span>
         <span>· MRP {s.run ? V(`chạy ${dayTime(s.run.startedAt)}`, `run ${dayTime(s.run.startedAt)}`) : V("chưa chạy", "not run yet")}</span>
