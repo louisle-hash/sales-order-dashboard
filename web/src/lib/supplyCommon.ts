@@ -78,7 +78,7 @@ export async function loadForecastSettings(): Promise<ForecastSettingsData> {
 let partsCache: Promise<{ meta: PartImport | null; rows: PartRow[] }> | null = null;
 /** Part Master rows shared by the supply screens (loaded once per session, reset after a Part import). */
 let partsDone: { meta: PartImport | null; rows: PartRow[] } | null = null;
-export function supplyParts(reset = false) { if (reset || !partsCache) partsCache = loadPartMaster().then((r) => { partsDone = r; return r; }).catch((e) => { partsCache = null; throw e; }); return partsCache; }
+export function supplyParts(reset = false) { if (reset || !partsCache) partsCache = loadPartMaster(reset).then((r) => { partsDone = r; return r; }).catch((e) => { partsCache = null; throw e; }); return partsCache; }
 /** Part Master already loaded in this tab (no network): supply screens open without a loading step. */
 export const peekParts = () => partsDone;
 

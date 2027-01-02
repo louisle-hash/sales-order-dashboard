@@ -1,6 +1,6 @@
 // App shell: login, access check, sidebar navigation, filters and screens.
 // Same layout and CSS classes as the old app (legacy B2e). Screens not yet ported link back to the old app.
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { LoadError, friendlyError } from "./components/ui";
 import {
   AlertTriangle, Boxes, BriefcaseBusiness, CircleDollarSign, Database, Earth, ExternalLink, Gauge, Layers, ListPlus, Lock, LogOut,
@@ -14,13 +14,14 @@ import Overview from "./screens/Overview";
 import Scorecard from "./screens/Scorecard";
 import Geography from "./screens/Geography";
 import Matrix from "./screens/Matrix";
-import Accounts from "./screens/Accounts";
-import MasterData from "./screens/MasterData";
-import ForecastSettings from "./screens/ForecastSettings";
-import DataManagement from "./screens/DataManagement";
-import SupplyArea, { SUPPLY_MANAGE_ROLES, SUPPLY_READY } from "./screens/supply/SupplyArea";
-import PlanPage from "./screens/plan/PlanPage";
-import MrpWorkspace from "./screens/supply/MrpWorkspace";
+const Accounts = lazy(() => import("./screens/Accounts"));
+const MasterData = lazy(() => import("./screens/MasterData"));
+const ForecastSettings = lazy(() => import("./screens/ForecastSettings"));
+const DataManagement = lazy(() => import("./screens/DataManagement"));
+import { SUPPLY_MANAGE_ROLES, SUPPLY_READY } from "./screens/supply/roles";
+const SupplyArea = lazy(() => import("./screens/supply/SupplyArea"));
+const PlanPage = lazy(() => import("./screens/plan/PlanPage"));
+const MrpWorkspace = lazy(() => import("./screens/supply/MrpWorkspace"));
 import { planOverdue, preloadPlan } from "./screens/plan/planModule.js";
 import { supplyParts } from "./lib/supplyCommon";
 import { num1 } from "./lib/format";
@@ -183,7 +184,8 @@ export default function App() {
   }, [page, phase, !!data, navCheck]);
   if (phase === "boot") return <div className="boot"><div className="loader" /><strong>Đang kiểm tra phiên đăng nhập</strong><span>Đang xác thực quyền truy cập với Supabase…</span></div>;
   if (phase === "login" || !access || setupPw) return <Login notice={notice} passwordSetup={setupPw} onPasswordSet={async () => { await signOut(); setSetupPw(false); setAccess(null); setNotice("Mật khẩu đã được tạo. Hãy đăng nhập để vào hệ thống."); setPhase("login"); }} onDone={() => { setNotice(""); setPhase("boot"); void start(); }} />;
-  if (!data && !err) return <div className="boot"><div className="loader" /><strong>Đang đối soát dữ liệu bán hàng</strong><span>{progress[1] ? `Đang tải ${num1.format(progress[0])} / ${num1.format(progress[1])} dòng từ Supabase…` : "Đang đọc file và kiểm tra các cân đối…"}</span></div>;
+  // Louis 2027-01-02 (speed): only the sales screens wait for the sales rows; every other screen opens at once.
+  if (!data && !err && SALES_PAGES.has((ALL.find((p) => p.id === page) || ALL[0]).id)) return <div className="boot"><div className="loader" /><strong>Đang đối soát dữ liệu bán hàng</strong><span>{progress[1] ? `Đang tải ${num1.format(progress[0])} / ${num1.format(progress[1])} dòng từ Supabase…` : "Đang đọc file và kiểm tra các cân đối…"}</span></div>;
 
   const allowed = (id: string) => access.profile.role_key === "admin" || access.pages.includes(ALL.find((p) => p.id === id)?.acc || id);
   const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((p) => allowed(p.id) && !p.hidden) })).filter((s) => s.items.length);
@@ -269,6 +271,7 @@ export default function App() {
           <>
             {err && !(SALES_PAGES.has(current.id) && !data) && <div className="inline-error"><AlertTriangle />{friendlyError(err)}<button onClick={() => setErr("")}>Đóng</button></div>}
             <div className="page-wrap">
+              <Suspense fallback={<section className="panel load-wait" aria-busy="true"><span className="psp-spin" /><h2>Đang mở màn hình…</h2></section>}>
               {SALES_PAGES.has(current.id) && !data && err ? (
                 <LoadError what="Không tải được dữ liệu bán hàng" error={err} onRetry={() => { setErr(""); setReload((r) => r + 1); }} />
               ) : !allowed(current.id) ? (
@@ -291,6 +294,7 @@ export default function App() {
               ) : (
                 <NotYet page={current} />
               )}
+              </Suspense>
             </div>
           </>
         )}

@@ -2,6 +2,8 @@
 // Ported from the legacy bundle (legacy/app.pretty.js: Vde, D4, Ga, kr, QI, gh, R2e, Ka).
 import { api, rest, restAll } from "./supabase";
 import { monthKey } from "./format";
+import { cachedLoad, type LoadCtx } from "./dataCache";
+import { PM_DEPS, pmRev } from "./partMaster";
 
 export interface SalesRow {
   so: string;
@@ -333,7 +335,8 @@ export function deriveClassification(rows: SalesRow[], parts: PartClass[]): Clas
 }
 const LIFE_OK = new Set(["new", "growth", "decline", "stable", "death"]);
 /** Latest complete Part Master import (skipping imports whose rows are missing, legacy Kb). */
-export async function loadPartClasses(): Promise<PartClass[]> {
+export function loadPartClasses(): Promise<PartClass[]> { return cachedLoad(`partClasses|${pmRev()}`, PM_DEPS, (ctx) => loadPartClassesRaw(ctx)); }
+async function loadPartClassesRaw(ctx?: LoadCtx): Promise<PartClass[]> {
   try {
     const imps = await rest<{ id: string; row_count: number }[]>("part_master_imports?select=id,row_count&import_status=eq.complete&order=imported_at.desc&limit=25");
     for (const imp of imps) {
@@ -346,7 +349,7 @@ export async function loadPartClasses(): Promise<PartClass[]> {
         industry: u.industry === "Foam" || u.industry === "Mattress" ? u.industry : "", lifecycleStatus: LIFE_OK.has(u.lifecycle_status) ? u.lifecycle_status : "", parentGroup: u.parent_group || "",
       }));
     }
-  } catch { /* no Part Master access: fall back to name-based rules */ }
+  } catch { /* no Part Master access: fall back to name-based rules */ if (ctx) ctx.failed = true; }
   return [];
 }
 export async function loadClassification(rows: SalesRow[]): Promise<Classification> {

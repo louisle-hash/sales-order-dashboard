@@ -1,5 +1,6 @@
 // Part Master (Master Data) rows: latest complete import, edit one row. Ported from legacy rfe / Fde / Q_ / W_ / ag.
 import { api, restAll } from "./supabase";
+import { cachedLoad, dropCached } from "./dataCache";
 import { modelFromName } from "../../../packages/mrp-engine/src/salesHistory.ts";
 
 export interface PartRow {
@@ -39,7 +40,15 @@ export function normCategory(v: string) {
 
 const LIFECYCLES = new Set(["new", "growth", "decline", "stable", "death"]);
 /** Latest complete Part Master import (legacy Kb + tfe). Revision = number of complete imports. */
-export async function loadPartMaster(): Promise<{ meta: PartImport | null; rows: PartRow[] }> {
+/* Louis 2027-01-02 (speed): Part Master rows (~3 MB) are kept in the browser and re-read only when an import or a row edit changed them.
+ * "part_master_rows" = Agent 2's stamp key for row edits; pmRev() = edits made from this browser (applied at once). */
+export const PM_DEPS = ["part_master_imports", "part_master_rows"];
+export const pmRev = () => { try { return localStorage.getItem("pm-rev") || "0"; } catch { return "0"; } };
+function bumpPm() { try { localStorage.setItem("pm-rev", String(Date.now())); } catch { /* private mode */ } dropCached(`partMaster|${pmRev()}`); }
+export function loadPartMaster(force = false): Promise<{ meta: PartImport | null; rows: PartRow[] }> {
+  return cachedLoad(`partMaster|${pmRev()}`, PM_DEPS, () => loadPartMasterRaw(), { force });
+}
+async function loadPartMasterRaw(): Promise<{ meta: PartImport | null; rows: PartRow[] }> {
   const res = await api<PartImport[]>("/rest/v1/part_master_imports?select=id,file_name,row_count,active_row_count,imported_at&import_status=eq.complete&order=imported_at.desc&limit=25", { headers: { Prefer: "count=exact", Range: "0-24" } });
   const revision = Math.max(1, Number((res.headers.get("content-range") || "").split("/").pop()) || 0);
   const base = (res.data || []).find((m) => m.id && Number(m.row_count) > 0);
@@ -89,5 +98,6 @@ export async function savePart(importId: string, r: PartRow) {
     },
   });
   if (!Array.isArray(data) || data.length !== 1) throw new Error("Supabase không xác nhận đã lưu dòng Part Master.");
+  bumpPm();
   return n;
 }

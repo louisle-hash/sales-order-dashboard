@@ -12646,3 +12646,4 @@ td.missed-desc { white-space: normal !important; overflow: visible !important; t
 .plan-run-warn span { flex: 1; }
 .plan-run-warn button { border: 0; background: none; color: #7a271a; font-size: 14px; cursor: pointer; min-width: 28px; min-height: 28px; }
 .plan-run-warn > svg { flex: none; width: 16px; height: 16px; color: #b42318; }
+.load-wait { display: flex; align-items: center; gap: 10px; } .load-wait h2 { margin: 0; font-size: 13px; }
