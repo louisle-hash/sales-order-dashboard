@@ -1458,6 +1458,10 @@ Script r114.js chart, v114.js, r113.js run; dữ liệu mẫu.
 - U292 | P1 | Một phần: web đã đọc hai view gọn; MPS, MRP, Purchase Order và Tổng quan cho chữ giống hệt khi có view và khi chưa có. Migration 20270102100000 chưa chạy nên tốc độ thật chưa đổi nhiều.
 - U294 | P1 | Mở: chờ cùng migration.
 
+### Lần 115 (2027-01-02, 14:30 UTC): migration 20270102100000 đã chạy
+- Hai view gọn đúng trên lần chạy 37a6e408 (chỉ đọc): không mất dòng nào có số đặt, nhu cầu hay hàng về; anon không đọc được. Số dòng còn 4.056 trên 17.654 và 2.050 trên 14.142.
+- U292, U294 | P1 | Chờ đo: chưa ai mở màn hình hoạch định và chưa có lần chạy MRP nào sau migration, nên chưa có số đo thật.
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
