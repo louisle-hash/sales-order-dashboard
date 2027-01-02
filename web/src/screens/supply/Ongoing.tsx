@@ -171,7 +171,7 @@ export default function Ongoing({ rows, parts, canEdit = false, mode = "all" }: 
                       const m = res.resolve(r.partNumber, r.vendorPartNumber, r.description), lateL = !!(r.scheduledReceiptDate && r.scheduledReceiptDate < today);
                       return (
                         <tr key={`${r.sourceRow}-${r.poNumber}`} className="ongoing-line">
-                          <td className="ongoing-pin"><strong>{m?.partNumber || r.partNumber || "—"}</strong><small>{m?.description || r.vendorPartNumber || r.description}</small></td>
+                          <td className="ongoing-pin"><strong>{m?.partNumber || r.partNumber || "—"}</strong><span className="mg-desc">{m?.description || r.description || r.vendorPartNumber}</span></td>
                           <td>{m?.partGroup || V("Chưa có Master", "Not in Part Master")}</td>
                           <td className="number">{num2.format(r.orderedQuantity)}<small>{V("đặt", "ordered")}</small></td>
                           <td className="number emphasis">{num2.format(r.remainingQuantity)} {r.uom}<small>{V("đã nhận", "received")} {num2.format(r.fulfilledQuantity)}</small></td>

@@ -406,6 +406,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
                       <td><strong>{l.productName}</strong></td>
                       <td>
                         <strong className="forecast-part-link" title={l.description}>{l.partNumber}</strong>
+                        {l.description && l.description !== l.partNumber ? <span className="mg-desc fc-desc">{l.description}</span> : null}
                         {l.historySourceProduct ? <small className={`forecast-line-history-note${l.historySourceApplied ? "" : " missing"}`}>{l.historySourceApplied ? `Dùng lịch sử sale của ${l.historySourceProduct}` : `Chưa tìm thấy lịch sử của ${l.historySourceProduct}`}</small> : null}
                       </td>
                       {years.map((y) => [...ym(y).map((m) => <td key={m}><Value cell={l.cells.find((c) => c.month === m)} /></td>), <td key={`t${y}`}><Value total cell={yearCell(l, y)} /></td>])}
