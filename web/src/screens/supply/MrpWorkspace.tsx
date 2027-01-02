@@ -7,6 +7,7 @@ import { rest } from "../../lib/supabase";
 import { LoadError } from "../../components/ui";
 import { ArrowRight, Boxes, LayoutDashboard, Calculator, Factory, FileSpreadsheet, Layers, PackageMinus, RefreshCw, Search, Send, Settings2, TrendingUp, TriangleAlert } from "lucide-react";
 import PlanPage from "../plan/PlanPage";
+import PlanStatusBar from "../../components/PlanStatusBar";
 import HavasOverview from "./HavasOverview";
 import MrpGrid, { RunMrpBar } from "./MrpGrid";
 import { isEn, monShort } from "../../lib/i18n";
@@ -69,6 +70,7 @@ export default function MrpWorkspace({ page = "mrp", canEdit = false }: { page?:
   ];
   return (
     <div className="mrp-ws">
+      <PlanStatusBar />
       {PLAN_ROUTE[tab] ? null : <section className="mrp-ws-head">
         <div>
           <span>{V("HOẠCH ĐỊNH CUNG ỨNG", "SUPPLY PLANNING")}{page === "mps" ? " · MPS" : page === "purchase-order" ? " · PURCHASE ORDER" : " · MRP"}</span>
