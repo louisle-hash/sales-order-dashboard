@@ -156,7 +156,7 @@ function MpsTab({ data }: { data: FlowData }) {
                 <tr key={`g-${g}`} className="demand-group-row"><td colSpan={2}><strong>{g}</strong><small>{fs.length} {V("mã", "items")}</small></td><td className="num">{q0(sum(fs.map((f) => f.stock)))}</td>{cells((k2, i) => (i < 0 ? sum(T[k2]) : T[k2][i]))}</tr>,
                 ...fs.map((f) => (
                   <tr key={f.itemId}>
-                    <td><span className="mrp-fg" title={`${f.code}\n${f.name}`}><strong>{f.code}</strong><small>{f.name}</small>{!f.hasBom ? <em className="mrp-tag red">{V("Chưa có BOM", "No BOM")}</em> : null}</span></td>
+                    <td><span className="mrp-fg" title={`${f.code}\n${f.name}`}><strong>{f.code}</strong><span className="mg-desc">{f.name}</span>{!f.hasBom ? <em className="mrp-tag red">{V("Chưa có BOM", "No BOM")}</em> : null}</span></td>
                     <td><span className={`mrp-route ${f.route || "none"}`}>{V(...ROUTE[f.route])}</span></td>
                     <td className="num">{q0(f.stock)}</td>
                     {cells((k2, i) => (i < 0 ? sum(f[k2]) : f[k2][i]))}
