@@ -1419,10 +1419,11 @@ Thử trên dữ liệu mẫu bộ Havas, nệm AS tự làm, mã không có tro
 - U275 đến U281 kiểm tra lại đạt (`psp.js`), gồm vật tư chưa có NCC được liệt kê với đúng nhu cầu.
 - Thanh trạng thái hiện đúng ở Forecast, MPS, MRP (mọi tab), Purchase Order, Ongoing; VI, EN, 390 px. Nút gọi forecast-run rồi mrp-run đúng thứ tự; khi MRP lỗi thì báo lỗi và còn nút "Chạy lại MRP". Thử bằng dữ liệu giả, không bấm trên dữ liệu thật.
 - Dữ liệu thật (chỉ đọc): trạng thái đúng. Forecast duyệt ngày 02/01/2027, chốt tháng 12/2026; lần chạy MRP gần nhất vẫn dùng bản forecast trước đó và chạy trước khi nhập ETA.
-- U282 | P1 | Mở: thanh nhắc không biết khi MOQ, nhà cung cấp, lead time, BOM, phương thức sản xuất hoặc cài đặt đổi sau lần chạy MRP.
-- U283 | P2 | Mở: trong cửa sổ của mã, câu nhắc luôn bảo "Duyệt cho MRP" kể cả khi bản mới đã duyệt và chỉ cần chạy lại MRP.
-- U284 | P2 | Mở: nút cập nhật tải lại trang ngay, làm mất cảnh báo "không đọc được số bán thực tế" của lần chạy.
-- U285 | P2 | Mở: viền cam của ô khác bản duyệt đè lên dòng tiền trong ô.
+- U282 | P1 | Đã sửa trong mã (web 0b09d5c, migration 20270102080000 đã đọc, chờ đưa lên): thanh nhắc không biết khi MOQ, nhà cung cấp, lead time, BOM, phương thức sản xuất hoặc cài đặt đổi sau lần chạy MRP.
+- U283 | P2 | Đóng (web 0b09d5c): trong cửa sổ của mã, câu nhắc luôn bảo "Duyệt cho MRP" kể cả khi bản mới đã duyệt và chỉ cần chạy lại MRP.
+- U284 | P2 | Đóng (web 0b09d5c): nút cập nhật tải lại trang ngay, làm mất cảnh báo "không đọc được số bán thực tế" của lần chạy.
+- U285 | P2 | Đóng (web 0b09d5c): viền cam của ô khác bản duyệt đè lên dòng tiền trong ô.
+- U286 | P2 | Mở: hai lý do mới của forecast (`forecast_settings`, `part_master_edit`) hiện bằng mã thô, và câu chính vẫn ghi "Có số bán mới" dù không có file bán hàng mới.
 
 ## 8. Chưa kiểm tra được
 
