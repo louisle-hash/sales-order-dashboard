@@ -1,5 +1,5 @@
 // Supabase Edge Function: forecast-run
-// POST { "runDate"?: "YYYY-MM-DD", "horizonMonths"?: number, "dryRun"?: boolean }
+// POST { "runDate"?: "YYYY-MM-DD", "horizonMonths"?: number, "dryRun"?: boolean, "approve"?: boolean }
 // Builds a forecast version automatically from the sales history already in Supabase,
 // for when the planner has not uploaded a forecast. Runs with the CALLER's JWT (RLS applies).
 // Reads: latest complete dashboard_imports → sales_order_rows (payload fields only),
@@ -10,7 +10,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { runForecastFromSales, type PartMasterRow, type SalesPayload } from "../../../packages/mrp-engine/src/index.ts";
 
-const ENGINE_VERSION = "mrp-engine@0.12.0";
+const ENGINE_VERSION = "mrp-engine@0.12.3";
 const PAGE = 1000;
 
 const cors = {
@@ -128,6 +128,12 @@ Deno.serve(async (req) => {
 
     const { data: versionId, error } = await sb.rpc("save_forecast_version", { p_payload: payload });
     if (error) throw new Error(`save_forecast_version: ${error.message}`);
+    // Louis 2027-01-02 "một forecast duy nhất": {approve:true} saves and approves in one call, so the app's
+    // "Cập nhật forecast + chạy MRP" button can then run mrp-run on this version.
+    if (body.approve === true) {
+      const { error: apErr } = await sb.rpc("approve_forecast_version", { p_version_id: versionId });
+      if (apErr) return json({ forecastVersionId: versionId, ...summary, status: "draft", error: `approve_forecast_version: ${apErr.message}` }, apErr.code === "42501" ? 403 : 500);
+    }
     const { data: saved } = await sb.from("forecast_version").select("version_name, status, algorithm_parameters").eq("id", versionId).maybeSingle();
     const skipped = ((saved?.algorithm_parameters as { skipped_item_codes?: string[] } | null)?.skipped_item_codes) ?? [];
     return json({ forecastVersionId: versionId, ...summary, version_name: saved?.version_name ?? summary.version_name, status: saved?.status ?? "draft", skipped_item_codes: skipped });
