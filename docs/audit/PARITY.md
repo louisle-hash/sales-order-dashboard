@@ -1444,6 +1444,14 @@ Mã nguồn b39f8c2; dữ liệu thật chỉ đọc. Chưa thử trên app đan
 - Web: 12 màn hình mở được trên dữ liệu mẫu. U293 | P2 | Một phần: 589 còn 451 KB (gzip).
 - U295 | P1 | Mở: tab mở từ trước khi có bản mới, vào màn hình tải theo yêu cầu thì trắng cả trang (tệp cũ không còn, không có vùng chặn lỗi). Script lazy111.js.
 
+### Lần 113 (2027-01-02): kiểm tra lại bản web 22ebda0
+Script r113.js (run | imp <file PO>), r113b.js chart, lazy111.js; dữ liệu mẫu.
+- Đóng (web 22ebda0): U287, U288, U289, U291, U295. U290 đóng theo mã nguồn, chưa thử trên màn hình.
+- U292 | P1 | Một phần: màn kế hoạch chỉ đọc dòng có hàng về; còn chờ hai view chỉ gồm mã có phát sinh (migration 20270102100000, chưa chạy). Trước khi sửa: 154 lượt đọc trong 30 giây sau lần chạy MRP 37a6e408; chưa có số đo thật sau khi sửa.
+- U294 | P1 | Mở: đã đọc migration 20270102100000, không thấy sai khác kết quả; chưa chạy trên dữ liệu thật.
+- U296 | P1 | Mở: biểu đồ Tổng quan cung ứng chỉ còn các tháng có hàng đang về (4 trên 13 tháng ở lần chạy thật), do thay đổi của U292.
+- U297 | P2 | Mở: không đếm được số PO gõ tay thì MRP vẫn chạy mà không hỏi.
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
