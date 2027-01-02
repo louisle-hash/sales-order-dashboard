@@ -1462,6 +1462,18 @@ Script r114.js chart, v114.js, r113.js run; dữ liệu mẫu.
 - Hai view gọn đúng trên lần chạy 37a6e408 (chỉ đọc): không mất dòng nào có số đặt, nhu cầu hay hàng về; anon không đọc được. Số dòng còn 4.056 trên 17.654 và 2.050 trên 14.142.
 - U292, U294 | P1 | Chờ đo: chưa ai mở màn hình hoạch định và chưa có lần chạy MRP nào sau migration, nên chưa có số đo thật.
 
+### Lần 116 (2027-01-02, web bb7e6de): báo cáo mới "Tổng quan cung ứng"
+Đạt: tiền PO kỳ này theo từng NCC bằng màn Purchase Order; trạng thái tính lại trên lần chạy 37a6e408 (chỉ đọc) khớp quy tắc MRP: 59 mã "thiếu" đúng bằng 59 mã hết hàng trong lead time; bấm lọc từ 4 biểu đồ, chip, link cũ `#/mrp/havas`, tiếng Anh, 390/1280/1440 px, không lỗi trang, mô tả không bị cắt.
+- U298 | P1 | Mở: ô KPI ghi "N mã cần đặt kỳ này" chỉ đếm mã có trạng thái "Cần đặt" (17), trong khi 75 dòng có PO kỳ này, vì mã "Thiếu" cũng có PO. Hai ô KPI cạnh nhau nói hai số khác nhau.
+- U299 | P1 | Mở: tiền hàng bộ nệm Havas thiếu nhiều. Trong 30 bộ của PO kỳ này, 21 bộ không có giá (1.060 trên 1.608 bộ), 2 bộ chỉ có giá một phần linh kiện, 6 bộ BOM chưa đủ vỏ và foam box. Màn hình chỉ ghi chú nhỏ số dòng chưa có giá ở một ô; tiêu đề, tiền 6 tháng, biểu đồ, hạn đặt PO và bảng chi tiết (hiện "–") không cảnh báo, còn bộ có giá một phần thì không được đếm.
+- U300 | P1 | Mở: mã có nhu cầu nhưng chưa có NCC (59 mã) không nằm trong báo cáo và không có ghi chú.
+- U301 | P2 | Mở: biểu đồ theo NCC/nhóm cắt còn 12 mà không nói (dữ liệu thật: 13 NCC, 19 nhóm trong 6 tháng); cần cột "Khác".
+- U302 | P2 | Mở: KPI và tiêu đề không theo bộ lọc; lọc theo trạng thái, số tháng đủ bán, tháng hết hàng không tác động lên biểu đồ tiền, trong khi ghi "lọc toàn bộ báo cáo".
+- U303 | P2 | Mở (đọc code): `snapErr` không được xoá nên cảnh báo lỗi vẫn còn sau khi tải lại được; "Tải lại" không tải lại kế hoạch NCC; lỗi này không có nút thử lại.
+- U304 | P2 | Mở: ở 1440 px cột "Ngày phải đặt" bị cắt, phải kéo ngang; biểu đồ tháng hết hàng bỏ nhãn đúng tháng có cột (T10/26).
+- U305 | P2 | Mở: "Dư / không có nhu cầu" chỉ gồm mã có trong MRP; 440 mã có tồn nhưng không có nhu cầu, hàng về hay đơn đặt không được tính, cần ghi chú phạm vi.
+- U292, U294 | P1 | Vẫn chờ đo: từ 14:25 UTC chưa có lượt đọc nào vào hai view gọn trên production.
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
