@@ -1416,7 +1416,7 @@ Thử trên dữ liệu mẫu bộ Havas, nệm AS tự làm, mã không có tro
 
 ## Lần 110 (2027-01-02, web 9197ef9: một forecast dùng chung, thanh nhắc dữ liệu cũ)
 
-- U275 đến U281 kiểm tra lại đạt (`psp.js`); riêng U277 mới đọc mã nguồn, chưa chạy thử với vật tư thiếu NCC.
+- U275 đến U281 kiểm tra lại đạt (`psp.js`), gồm vật tư chưa có NCC được liệt kê với đúng nhu cầu.
 - Thanh trạng thái hiện đúng ở Forecast, MPS, MRP (mọi tab), Purchase Order, Ongoing; VI, EN, 390 px. Nút gọi forecast-run rồi mrp-run đúng thứ tự; khi MRP lỗi thì báo lỗi và còn nút "Chạy lại MRP". Thử bằng dữ liệu giả, không bấm trên dữ liệu thật.
 - Dữ liệu thật (chỉ đọc): trạng thái đúng. Forecast duyệt ngày 02/01/2027, chốt tháng 12/2026; lần chạy MRP gần nhất vẫn dùng bản forecast trước đó và chạy trước khi nhập ETA.
 - U282 | P1 | Mở: thanh nhắc không biết khi MOQ, nhà cung cấp, lead time, BOM, phương thức sản xuất hoặc cài đặt đổi sau lần chạy MRP.
