@@ -1274,22 +1274,31 @@ function runWarn(res) {
 function snapOf() {
   const P = D();
   if (!P || !P.installed) return { installed: false, run: null, cycle: null, plans: [], alerts: [] };
+  const priceOf = new Map((P.policies || []).map((x) => [`${x.supplier_id}|${String(x.item?.item_code || "").toUpperCase()}`, Number(x.unit_cost) || 0]));
   const plans = P.plans.map((p) => {
+    const bundle = (P.suppliers || []).some((s) => s.id === p.supplier_id && s.order_mode === "bundle");
     const months = planMonths(p), zoneOf = new Map(months.map((m) => [m.month, m.zone])), f = firmOf(p), dl = deadline(p);
     return {
       id: p.supplier_id, name: p.supplier?.supplier_name || p.supplier?.supplier_code || "", leadTime: Number(p.supplier?.lead_time_days) || 0, status: p.status,
-      bundle: (P.suppliers || []).some((s) => s.id === p.supplier_id && s.order_mode === "bundle"),
+      bundle,
       deadline: { k: dl.k, txt: dl.txt, left: dl.left ?? null }, firm: f ? { month: f.month, orderByDate: f.orderByDate, arrivalDate: f.arrivalDate } : null,
-      lines: (p.lines || []).filter((l) => zoneOf.has(ym(l.month)) && qtyOf(l) > 0).map((l) => ({
-        code: l.item?.item_code || l.item_code || "", name: l.item?.item_name || "", group: l.item?.part_group || "", month: ym(l.month), zone: zoneOf.get(ym(l.month)),
-        qty: qtyOf(l), cost: Number(l.unit_cost) || 0, val: qtyOf(l) * (Number(l.unit_cost) || 0),
-      })),
+      lines: (p.lines || []).filter((l) => zoneOf.has(ym(l.month)) && qtyOf(l) > 0).map((l) => {
+        const comps = Array.isArray(l.components) ? l.components : [], name = l.item?.item_name || "";
+        /* U299: a set is priced from its parts; flag sets with no price, some parts without a price, or a set missing its cover / foam box */
+        const priced = comps.filter((c) => (priceOf.get(`${p.supplier_id}|${String(c.itemCode || "").toUpperCase()}`) || 0) > 0).length;
+        const cost = Number(l.unit_cost) || 0;
+        const price = !cost ? "none" : comps.length && priced < comps.length ? "partial" : "ok";
+        const hasCover = comps.some((c) => /cover|q-?pad/i.test(c.itemCode || "")), hasBox = comps.some((c) => /foam\s*box/i.test(c.itemCode || ""));
+        const incomplete = !!bundle && (!comps.length || !hasCover || (!hasBox && !/foundation/i.test(name)));
+        return { code: l.item?.item_code || l.item_code || "", name, group: l.item?.part_group || "", month: ym(l.month), zone: zoneOf.get(ym(l.month)), qty: qtyOf(l), cost, val: qtyOf(l) * cost, price, incomplete };
+      }),
     };
   });
   const alerts = (P.alerts || []).map((a) => ({ type: a.type, severity: a.severity, code: a.item?.item_code || "", supplier: a.supplier?.supplier_name || "", message: alertText(a.message) }));
   return { installed: true, run: P.run ? { id: P.run.id, runDate: P.run.run_date, completedAt: P.run.completed_at } : null, cycle: P.cycle ? { month: P.cycle.cycle_month, needDay: P.cycle.need_day } : null, plans, alerts };
 }
-export function planSnapshot() {
+export function planSnapshot(force = false) {
+  if (force) { S.session = S.session || readSession(); return loadAll().then(() => { if (S.data?.plan) return snapOf(); throw new Error(S.err || V("Không tải được kế hoạch đặt hàng", "The order plan did not load")); }); } /* U303: Tải lại reads the plans again */
   if (S.data?.plan) return Promise.resolve(snapOf());
   return new Promise((res, rej) => {
     const done = () => { removeEventListener("plan-data-loaded", done); if (S.data?.plan) res(snapOf()); else rej(new Error(S.err || V("Không tải được kế hoạch đặt hàng", "The order plan did not load"))); };

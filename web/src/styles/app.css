@@ -12724,3 +12724,17 @@ button.srp-kpi { cursor: pointer; } button.srp-kpi:hover { background: #f6f9fc; 
 @media (max-width: 1200px) { .srp-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .srp-panel.span8, .srp-panel.span4, .srp-panel.span6, .srp-panel.span7, .srp-panel.span5 { grid-column: span 12; } }
 @media (max-width: 640px) { .srp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .srp-head h2 { font-size: 16px; } .srp-table .pin { min-width: 180px; } }
 @media (prefers-reduced-motion: reduce) { .srp .recharts-bar-rectangle path { transition: none !important; } }
+/* audit round 116 */
+.srp-warn { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #f1b4b4; border-left: 3px solid #c73737; border-radius: 8px; background: #fff7f7; color: #7f1d1d; font-size: var(--fs-body); }
+.srp-warn.amber { border-color: #f5d29a; border-left-color: #d97706; background: #fffaf2; color: #7c4a03; }
+.srp-warn svg { width: 14px; height: 14px; flex: none; }
+.srp-warn a { margin-left: auto; font-weight: 650; color: inherit; white-space: nowrap; }
+.hvo-warn button { margin-left: 8px; }
+.srp-fbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; background: #eef5fc; border: 1px solid #c9dcef; border-radius: 8px; font-size: var(--fs-body); position: sticky; top: 0; z-index: 5; }
+.srp-fbar > span { font-weight: 650; color: #163e6c; } .srp-fbar small { color: #486581; font-size: var(--fs-label); flex-basis: 100%; }
+.srp-kpi.warnp small { color: #b42323; }
+.srp-dl .dl-v em { font-style: normal; font-size: var(--fs-label); color: #b42323; font-weight: 600; }
+.srp-nop { color: #b42323; font-weight: 600; white-space: nowrap; }
+.srp-detail, .srp-scroll { min-width: 0; max-width: 100%; }
+.srp-table th, .srp-table td { padding-left: 6px; padding-right: 6px; }
+.srp-table .pin { min-width: 220px; max-width: 300px; }
