@@ -1402,6 +1402,18 @@ Kiểm tra với mô tả dài, cuộn ngang, ở 1440, 1280 và 390 px. MRP (NC
 - U273 | P2 | Đóng (web f4c8798): MRP trên điện thoại, tiêu đề cột đầu vẫn rộng 220 px (luật 150 px bị luật viết sau ghi đè), cột kế ghim ở 150.
 - U274 | P2 | Đóng (web f4c8798): tab Cảnh báo forecast, cột mô tả (`missed-desc`) vẫn cắt bằng "…".
 
+## Lần 109 (2027-01-02, web 9a3c49f: bấm mã ở Forecast có thêm mục "Tồn kho và kế hoạch đặt hàng")
+
+Thử trên dữ liệu mẫu bộ Havas, nệm AS tự làm, mã không có trong MRP; VI, EN, 390 px, và khi MRP chạy từ tháng trước. Số của bộ Havas khớp MRP → Đặt BTP Havas từng tháng; phép tính MPS của nệm AS đúng. Dữ liệu thật (chỉ đọc): 318 mã có forecast đều rơi đúng nhóm (80 bộ Havas, 238 tự làm).
+
+- U275 | P1 | Mở: "Đủ bán" và "Bán hết vào" cộng dồn mọi PO đang về bất kể tháng về; hết hàng trước khi PO tới vẫn báo "Hơn 13 tháng".
+- U276 | P1 | Mở: PO lấy ETA mới nhất, bảng tháng lấy từ lần chạy MRP cũ; không báo cần chạy lại MRP khi ETA, PO, tồn kho hoặc BOM đổi sau lần chạy.
+- U277 | P1 | Mở: danh sách vật tư cần đặt bỏ qua vật tư chưa có NCC mà không báo (60 vật tư, có trong BOM của đa số nệm tự làm).
+- U278 | P2 | Mở: mã chưa có BOM hiện "Tự sản xuất tại AS" và "Chưa có vật tư nào cần đặt".
+- U279 | P2 | Mở: sang tháng mới mà chưa chạy lại MRP, "Tồn hiện tại" là tồn lúc chạy nhưng "Đủ bán" tính từ tháng hiện tại; với nệm tự làm "Bán hết vào" lệch với tháng bắt đầu cần sản xuất.
+- U280 | P2 | Mở: câu của bộ tính MRP còn tiếng Việt khi xem EN.
+- U281 | P2 | Mở: số ở hai cột tháng đầu căn trái, tiêu đề căn phải.
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
