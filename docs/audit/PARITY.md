@@ -1423,7 +1423,7 @@ Thử trên dữ liệu mẫu bộ Havas, nệm AS tự làm, mã không có tro
 - U283 | P2 | Đóng (web 0b09d5c): trong cửa sổ của mã, câu nhắc luôn bảo "Duyệt cho MRP" kể cả khi bản mới đã duyệt và chỉ cần chạy lại MRP.
 - U284 | P2 | Đóng (web 0b09d5c): nút cập nhật tải lại trang ngay, làm mất cảnh báo "không đọc được số bán thực tế" của lần chạy.
 - U285 | P2 | Đóng (web 0b09d5c): viền cam của ô khác bản duyệt đè lên dòng tiền trong ô.
-- U286 | P2 | Mở: hai lý do mới của forecast (`forecast_settings`, `part_master_edit`) hiện bằng mã thô, và câu chính vẫn ghi "Có số bán mới" dù không có file bán hàng mới.
+- U286 | P2 | Đóng (web 79cf251): hai lý do mới của forecast (`forecast_settings`, `part_master_edit`) hiện bằng mã thô, và câu chính vẫn ghi "Có số bán mới" dù không có file bán hàng mới.
 
 ## 8. Chưa kiểm tra được
 
