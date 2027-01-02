@@ -1,5 +1,5 @@
 // Shared building blocks, same markup and CSS classes as the old app (legacy Tn, Jo, gC).
-import type { ReactNode } from "react";
+import { Component, type ReactNode } from "react";
 import { money, num1, pct } from "../lib/format";
 import type { Ranked } from "../lib/sales";
 
@@ -89,4 +89,23 @@ export function LoadError({ what, error, onRetry }: { what: string; error: unkno
       <button type="button" onClick={onRetry || (() => location.reload())}>Thử lại</button>
     </div>
   );
+}
+
+/** U295: keeps the menu when a screen fails to load (e.g. an old chunk after a deploy) or throws while drawing. */
+export class ScreenBoundary extends Component<{ children: ReactNode; resetKey?: string }, { failed: string }> {
+  state = { failed: "" };
+  static getDerivedStateFromError(e: unknown) { return { failed: e instanceof Error ? e.message : String(e) }; }
+  componentDidCatch(e: unknown) { console.error("Screen failed", e); }
+  componentDidUpdate(prev: { resetKey?: string }) { if (prev.resetKey !== this.props.resetKey && this.state.failed) this.setState({ failed: "" }); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    const chunk = /dynamically imported module|Importing a module script|Loading chunk/i.test(this.state.failed);
+    return (
+      <section className="panel load-error" role="alert">
+        <h2>{chunk ? "Ứng dụng vừa được cập nhật" : "Không mở được màn hình này"}</h2>
+        <p>{chunk ? "Bấm Tải lại để dùng phiên bản mới." : this.state.failed}</p>
+        <button type="button" className="primary" onClick={() => location.reload()}>Tải lại</button>
+      </section>
+    );
+  }
 }

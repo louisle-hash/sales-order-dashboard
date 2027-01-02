@@ -12647,3 +12647,5 @@ td.missed-desc { white-space: normal !important; overflow: visible !important; t
 .plan-run-warn button { border: 0; background: none; color: #7a271a; font-size: 14px; cursor: pointer; min-width: 28px; min-height: 28px; }
 .plan-run-warn > svg { flex: none; width: 16px; height: 16px; color: #b42318; }
 .load-wait { display: flex; align-items: center; gap: 10px; } .load-wait h2 { margin: 0; font-size: 13px; }
+.plan-stamp-err { color: #b42318; } .plan-stamp-err .link { border: 0; background: none; color: #1d4f80; font-weight: 700; text-decoration: underline; cursor: pointer; min-height: 24px; }
+.ong-nomrp { display: inline-flex; margin-top: 2px; padding: 1px 6px; border-radius: 999px; background: #fde8e8; color: #b42318; font-size: 10px; font-weight: 700; }

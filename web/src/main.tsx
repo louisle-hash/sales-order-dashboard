@@ -5,6 +5,12 @@ import "./styles/new.css";
 import App from "./App";
 import { initLocale } from "./lib/i18n";
 
+// U295: after a deploy, an open tab may ask for a screen chunk that no longer exists. Reload once to get the new build.
+addEventListener("vite:preloadError", (e) => {
+  const last = Number(sessionStorage.getItem("chunk-reload") || 0);
+  if (Date.now() - last > 60000) { e.preventDefault(); sessionStorage.setItem("chunk-reload", String(Date.now())); location.reload(); }
+});
+
 initLocale();
 
 createRoot(document.getElementById("root")!).render(
