@@ -5,10 +5,9 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { rest } from "../../lib/supabase";
 import { LoadError } from "../../components/ui";
-import { ArrowRight, Boxes, LayoutDashboard, Calculator, Factory, FileSpreadsheet, Layers, PackageMinus, RefreshCw, Search, Send, Settings2, TrendingUp, TriangleAlert } from "lucide-react";
+import { ArrowRight, Boxes, Calculator, Factory, FileSpreadsheet, Layers, PackageMinus, RefreshCw, Search, Send, Settings2, TrendingUp, TriangleAlert } from "lucide-react";
 import PlanPage from "../plan/PlanPage";
 import PlanStatusBar from "../../components/PlanStatusBar";
-import HavasOverview from "./HavasOverview";
 import MrpGrid, { RunMrpBar } from "./MrpGrid";
 import { isEn, monShort } from "../../lib/i18n";
 import { loadFlow, peekFlow, storedFlow, sum, type FgRow, type FlowData } from "../../lib/mrpFlow";
@@ -24,6 +23,7 @@ export type WsPage = "mrp" | "mps" | "purchase-order";
 const PAGE_TAB: Record<WsPage, Tab | null> = { mrp: null, mps: "mps", "purchase-order": "po" };
 const TAB_PAGE: Partial<Record<Tab, WsPage>> = { mps: "mps", po: "purchase-order" };
 const tabFromHash = (): Tab => {
+  if (/^#\/?mrp\/havas(?!po)/.test(location.hash)) location.replace("#/tong-quan/havas"); // Louis 2027-01-02: Havas overview moved to Tổng quan cung ứng
   if (/^#\/?mrp\/havaspo/.test(location.hash)) { sessionStorage.setItem("ongoing-view", "havas"); location.replace("#/ongoing"); } // Louis 2027-01-01: Havas PO analysis lives under Ongoing
   const h = location.hash.replace(/^#\/?/, "").split("?")[0], [p, s] = h.split("/"); const fixed = PAGE_TAB[p as WsPage]; if (fixed) return fixed; const t = s as Tab; return OLD[h] || (TABS.includes(t) && !TAB_PAGE[t] && t !== "calc" ? t : "demand"); }; // Louis 06:41: calculation merged into the demand grid
 const nf = (d: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: d });
@@ -93,7 +93,7 @@ export default function MrpWorkspace({ page = "mrp", canEdit = false }: { page?:
         })}
       </nav>
       {page === "mrp" ? <nav className="mrp-tabs" role="tablist">
-        {([["demand", Layers, "Đặt NCC chung (theo mã NVL)", "General suppliers (per material)"], ["btp", Boxes, "Đặt BTP Havas (theo bộ nệm)", "Havas BTP (per mattress set)"], ["havas", LayoutDashboard, "Tổng quan Havas (ban giám đốc)", "Havas overview (board)"]] as const).map(([t, Icon, vi, en]) => (
+        {([["demand", Layers, "Đặt NCC chung (theo mã NVL)", "General suppliers (per material)"], ["btp", Boxes, "Đặt BTP Havas (theo bộ nệm)", "Havas BTP (per mattress set)"] ] as const).map(([t, Icon, vi, en]) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}><Icon />{V(vi, en)}</button>
         ))}
         <span className="mrp-tabs-gap" />
@@ -109,7 +109,6 @@ export default function MrpWorkspace({ page = "mrp", canEdit = false }: { page?:
           {loading && !data ? <div className="demand-empty"><RefreshCw className="spin" /><strong>{V("Đang tải kết quả MRP…", "Loading the MRP result…")}</strong></div> : null}
           {!loading && !data && !err ? <div className="demand-empty"><Calculator /><strong>{V("Chưa có lần chạy MRP hoàn tất", "No completed MRP run yet")}</strong><span>{V("Bấm Chạy MRP để tính.", "Press Run MRP to calculate.")}</span><RunMrpBar onRan={() => setReload((r) => ({ n: r.n + 1, force: false }))} /></div> : null}
           {data && tab === "mps" ? <MpsTab data={data} /> : null}
-          {data && tab === "havas" ? <HavasOverview data={data} /> : null}
           {data && (tab === "demand" || tab === "btp") ? <MrpGrid key={tab} scope={tab === "btp" ? "btp" : "general"} data={data} onRan={() => setReload((r) => ({ n: r.n + 1, force: false }))} /> : null}
         </>
       )}

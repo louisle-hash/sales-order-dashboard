@@ -11,3 +11,7 @@ export function runMrpNow(runDate?: string, forecastVersionId?: string): Promise
 export function setMsgText(t: string, fallback?: string): string;
 export function editedPlanLines(): Promise<number>;
 export function runConfirmText(): Promise<string>;
+export interface SnapLine { code: string; name: string; group: string; month: string; zone: string; qty: number; cost: number; val: number }
+export interface SnapPlan { id: string; name: string; leadTime: number; status: string; bundle: boolean; deadline: { k: "sent" | "none" | "over" | "soon" | "ok"; txt: string; left: number | null }; firm: { month: string; orderByDate: string; arrivalDate: string } | null; lines: SnapLine[] }
+export interface PlanSnap { installed: boolean; run: { id: string; runDate: string; completedAt: string } | null; cycle: { month: string; needDay: number } | null; plans: SnapPlan[]; alerts: { type: string; severity: string; code: string; supplier: string; message: string }[] }
+export function planSnapshot(): Promise<PlanSnap>;

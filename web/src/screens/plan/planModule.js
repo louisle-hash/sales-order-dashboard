@@ -1268,3 +1268,32 @@ function runWarn(res) {
   const e = res && (res.salesHistoryError || res.data?.salesHistoryError);
   return e ? V(`Đã chạy xong MRP, nhưng không đọc được số bán thực tế (${e}). Tồn tối đa và cảnh báo "vượt tồn tối đa / cần duyệt" của bộ Havas chưa có. Hãy kiểm tra dữ liệu bán hàng rồi chạy lại.`, `MRP finished, but actual sales could not be read (${e}). Maximum stock and the "over maximum / needs review" warnings for Havas sets are missing. Check the sales data and run again.`) : "";
 }
+
+/* Louis 2027-01-02: the React "Tổng quan cung ứng" report reads the supplier plans through this summary, so the
+   money, deadline and zone rules stay in one place (planTotals, deadline, firmOf). Waits for the first load. */
+function snapOf() {
+  const P = D();
+  if (!P || !P.installed) return { installed: false, run: null, cycle: null, plans: [], alerts: [] };
+  const plans = P.plans.map((p) => {
+    const months = planMonths(p), zoneOf = new Map(months.map((m) => [m.month, m.zone])), f = firmOf(p), dl = deadline(p);
+    return {
+      id: p.supplier_id, name: p.supplier?.supplier_name || p.supplier?.supplier_code || "", leadTime: Number(p.supplier?.lead_time_days) || 0, status: p.status,
+      bundle: (P.suppliers || []).some((s) => s.id === p.supplier_id && s.order_mode === "bundle"),
+      deadline: { k: dl.k, txt: dl.txt, left: dl.left ?? null }, firm: f ? { month: f.month, orderByDate: f.orderByDate, arrivalDate: f.arrivalDate } : null,
+      lines: (p.lines || []).filter((l) => zoneOf.has(ym(l.month)) && qtyOf(l) > 0).map((l) => ({
+        code: l.item?.item_code || l.item_code || "", name: l.item?.item_name || "", group: l.item?.part_group || "", month: ym(l.month), zone: zoneOf.get(ym(l.month)),
+        qty: qtyOf(l), cost: Number(l.unit_cost) || 0, val: qtyOf(l) * (Number(l.unit_cost) || 0),
+      })),
+    };
+  });
+  const alerts = (P.alerts || []).map((a) => ({ type: a.type, severity: a.severity, code: a.item?.item_code || "", supplier: a.supplier?.supplier_name || "", message: alertText(a.message) }));
+  return { installed: true, run: P.run ? { id: P.run.id, runDate: P.run.run_date, completedAt: P.run.completed_at } : null, cycle: P.cycle ? { month: P.cycle.cycle_month, needDay: P.cycle.need_day } : null, plans, alerts };
+}
+export function planSnapshot() {
+  if (S.data?.plan) return Promise.resolve(snapOf());
+  return new Promise((res, rej) => {
+    const done = () => { removeEventListener("plan-data-loaded", done); if (S.data?.plan) res(snapOf()); else rej(new Error(S.err || V("Không tải được kế hoạch đặt hàng", "The order plan did not load"))); };
+    addEventListener("plan-data-loaded", done);
+    if (!S.data && !S.loading) { S.session = S.session || readSession(); if (!S.session) { removeEventListener("plan-data-loaded", done); rej(new Error(V("Chưa đăng nhập", "Not signed in"))); return; } void ensureData(); }
+  });
+}

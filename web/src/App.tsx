@@ -22,6 +22,7 @@ import { SUPPLY_MANAGE_ROLES, SUPPLY_READY } from "./screens/supply/roles";
 const SupplyArea = lazy(() => import("./screens/supply/SupplyArea"));
 const PlanPage = lazy(() => import("./screens/plan/PlanPage"));
 const MrpWorkspace = lazy(() => import("./screens/supply/MrpWorkspace"));
+const SupplyReport = lazy(() => import("./screens/supply/SupplyReport"));
 import { planOverdue, preloadPlan } from "./screens/plan/planModule.js";
 import { supplyParts } from "./lib/supplyCommon";
 import { num1 } from "./lib/format";
@@ -75,9 +76,9 @@ const SECTIONS: { id: string; vi: string; items: Page[] }[] = [
     ],
   },
 ];
-const PLAN_PAGES = new Set(["tong-quan", "forecast"]);
+const PLAN_PAGES = new Set(["forecast"]); // Louis 2027-01-02: Tổng quan cung ứng is the React management report (SupplyReport)
 // Old links to screens that left the menu land on their replacement.
-const MOVED: Record<string, string> = { supplyOverview: "tong-quan", forecasting: "forecast", planOverview: "tong-quan", planForecast: "forecast",
+const MOVED: Record<string, string> = { "mrp/havas": "tong-quan/havas", supplyOverview: "tong-quan", forecasting: "forecast", planOverview: "tong-quan", planForecast: "forecast",
   demand: "mrp/demand", "chay-mrp": "mrp/demand", planRun: "mrp/demand", "mrp/calc": "mrp/demand", "ke-hoach-ncc": "purchase-order", planSupplier: "purchase-order", "mrp/po": "purchase-order", "mrp/mps": "mps", "lead-time": "mrp/policy", planLeadTime: "mrp/policy", "nap-du-lieu": "mrp/import", planImport: "mrp/import" };
 const ALL = SECTIONS.flatMap((s) => s.items);
 const SALES_PAGES = new Set(SECTIONS[0].items.map((p) => p.id));
@@ -288,6 +289,8 @@ export default function App() {
                 <SupplyArea page={current.id === "forecast-alerts" ? "forecastAlerts" : "forecasting"} access={access} salesRows={data?.sales.rows || null} onPartsChanged={refreshParts} />
               ) : current.id === "mrp" || current.id === "mps" || current.id === "purchase-order" ? (
                 <MrpWorkspace key={current.id} page={current.id} canEdit={SUPPLY_MANAGE_ROLES.has(access.profile.role_key)} />
+              ) : current.id === "tong-quan" ? (
+                <SupplyReport />
               ) : PLAN_PAGES.has(current.id) ? (
                 <PlanPage id={current.id} />
               ) : SUPPLY_READY.has(current.id) ? (
