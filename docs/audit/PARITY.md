@@ -1406,13 +1406,23 @@ Kiểm tra với mô tả dài, cuộn ngang, ở 1440, 1280 và 390 px. MRP (NC
 
 Thử trên dữ liệu mẫu bộ Havas, nệm AS tự làm, mã không có trong MRP; VI, EN, 390 px, và khi MRP chạy từ tháng trước. Số của bộ Havas khớp MRP → Đặt BTP Havas từng tháng; phép tính MPS của nệm AS đúng. Dữ liệu thật (chỉ đọc): 318 mã có forecast đều rơi đúng nhóm (80 bộ Havas, 238 tự làm).
 
-- U275 | P1 | Mở: "Đủ bán" và "Bán hết vào" cộng dồn mọi PO đang về bất kể tháng về; hết hàng trước khi PO tới vẫn báo "Hơn 13 tháng".
-- U276 | P1 | Mở: PO lấy ETA mới nhất, bảng tháng lấy từ lần chạy MRP cũ; không báo cần chạy lại MRP khi ETA, PO, tồn kho hoặc BOM đổi sau lần chạy.
-- U277 | P1 | Mở: danh sách vật tư cần đặt bỏ qua vật tư chưa có NCC mà không báo (60 vật tư, có trong BOM của đa số nệm tự làm).
-- U278 | P2 | Mở: mã chưa có BOM hiện "Tự sản xuất tại AS" và "Chưa có vật tư nào cần đặt".
-- U279 | P2 | Mở: sang tháng mới mà chưa chạy lại MRP, "Tồn hiện tại" là tồn lúc chạy nhưng "Đủ bán" tính từ tháng hiện tại; với nệm tự làm "Bán hết vào" lệch với tháng bắt đầu cần sản xuất.
-- U280 | P2 | Mở: câu của bộ tính MRP còn tiếng Việt khi xem EN.
-- U281 | P2 | Mở: số ở hai cột tháng đầu căn trái, tiêu đề căn phải.
+- U275 | P1 | Đóng (web 9197ef9): "Đủ bán" và "Bán hết vào" cộng dồn mọi PO đang về bất kể tháng về; hết hàng trước khi PO tới vẫn báo "Hơn 13 tháng".
+- U276 | P1 | Đóng (web 9197ef9): PO lấy ETA mới nhất, bảng tháng lấy từ lần chạy MRP cũ; không báo cần chạy lại MRP khi ETA, PO, tồn kho hoặc BOM đổi sau lần chạy.
+- U277 | P1 | Đóng (web 9197ef9): danh sách vật tư cần đặt bỏ qua vật tư chưa có NCC mà không báo (60 vật tư, có trong BOM của đa số nệm tự làm).
+- U278 | P2 | Đóng (web 9197ef9): mã chưa có BOM hiện "Tự sản xuất tại AS" và "Chưa có vật tư nào cần đặt".
+- U279 | P2 | Đóng (web 9197ef9): sang tháng mới mà chưa chạy lại MRP, "Tồn hiện tại" là tồn lúc chạy nhưng "Đủ bán" tính từ tháng hiện tại; với nệm tự làm "Bán hết vào" lệch với tháng bắt đầu cần sản xuất.
+- U280 | P2 | Đóng (web 9197ef9): câu của bộ tính MRP còn tiếng Việt khi xem EN.
+- U281 | P2 | Đóng (web 9197ef9): số ở hai cột tháng đầu căn trái, tiêu đề căn phải.
+
+## Lần 110 (2027-01-02, web 9197ef9: một forecast dùng chung, thanh nhắc dữ liệu cũ)
+
+- U275 đến U281 kiểm tra lại đạt (`psp.js`); riêng U277 mới đọc mã nguồn, chưa chạy thử với vật tư thiếu NCC.
+- Thanh trạng thái hiện đúng ở Forecast, MPS, MRP (mọi tab), Purchase Order, Ongoing; VI, EN, 390 px. Nút gọi forecast-run rồi mrp-run đúng thứ tự; khi MRP lỗi thì báo lỗi và còn nút "Chạy lại MRP". Thử bằng dữ liệu giả, không bấm trên dữ liệu thật.
+- Dữ liệu thật (chỉ đọc): trạng thái đúng. Forecast duyệt ngày 02/01/2027, chốt tháng 12/2026; lần chạy MRP gần nhất vẫn dùng bản forecast trước đó và chạy trước khi nhập ETA.
+- U282 | P1 | Mở: thanh nhắc không biết khi MOQ, nhà cung cấp, lead time, BOM, phương thức sản xuất hoặc cài đặt đổi sau lần chạy MRP.
+- U283 | P2 | Mở: trong cửa sổ của mã, câu nhắc luôn bảo "Duyệt cho MRP" kể cả khi bản mới đã duyệt và chỉ cần chạy lại MRP.
+- U284 | P2 | Mở: nút cập nhật tải lại trang ngay, làm mất cảnh báo "không đọc được số bán thực tế" của lần chạy.
+- U285 | P2 | Mở: viền cam của ô khác bản duyệt đè lên dòng tiền trong ô.
 
 ## 8. Chưa kiểm tra được
 
