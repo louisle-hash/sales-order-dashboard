@@ -8,15 +8,20 @@ import { RetireConfirm, type RetireAsk } from "./RetireConfirm";
 import { savePart, LIFECYCLE_VI, type PartRow } from "../../lib/partMaster";
 import { forecastWorkbook } from "../../lib/forecastExcel";
 import { approvedForecast, publishForecast } from "../plan/planModule";
+import PlanStatusBar from "../../components/PlanStatusBar";
+import { restAll } from "../../lib/supabase";
 import PartDrill from "./PartDrill";
 import { loadRoutes, saveCollectionRoute, savePartRoutes, ROUTE_LABEL, type Route, type RouteData } from "../../lib/productionRoute";
 import { buildForecast, monthTotals, type Cell, type ForecastLine } from "../../lib/forecastPlan";
 import { isEn, monShort } from "../../lib/i18n";
 import { moneyShort, qtyFmt, sum, type ForecastSettingsData } from "../../lib/supplyCommon";
 
-function Value({ cell, total = false }: { cell?: Cell; total?: boolean }) {
-  if (!cell || Math.abs(cell.qty) < 1e-6) return <div className={`forecast-value ${cell?.kind || "actual"} ${total ? "total" : ""} empty`} aria-label="0" />;
-  return <div className={`forecast-value ${cell.kind} ${total ? "total" : ""}`}><strong>{qtyFmt.format(cell.qty)}</strong><small>{moneyShort(cell.revenue)}</small></div>;
+/** approvedQty: the approved (MRP) version's qty for this month; a different live number is outlined (Louis 2027-01-02) */
+function Value({ cell, total = false, approvedQty }: { cell?: Cell; total?: boolean; approvedQty?: number }) {
+  const diff = !!cell && cell.kind === "forecast" && approvedQty != null && Math.abs(Math.ceil(cell.qty - 1e-9) - Math.ceil(approvedQty - 1e-9)) >= 1;
+  const tip = diff ? (isEn() ? `Approved for MRP: ${qtyFmt.format(approvedQty!)}` : `Bản đã duyệt cho MRP: ${qtyFmt.format(approvedQty!)}`) : undefined;
+  if (!cell || Math.abs(cell.qty) < 1e-6) return <div className={`forecast-value ${cell?.kind || "actual"} ${total ? "total" : ""} empty${diff ? " fc-diff" : ""}`} aria-label="0" title={tip} />;
+  return <div className={`forecast-value ${cell.kind} ${total ? "total" : ""}${diff ? " fc-diff" : ""}`} title={tip}><strong>{qtyFmt.format(cell.qty)}</strong><small>{moneyShort(cell.revenue)}</small></div>;
 }
 const agg = (cells: Cell[], month: string): Cell => ({ month, qty: sum(cells.map((c) => c.qty)), revenue: sum(cells.map((c) => c.revenue)), kind: cells.some((c) => c.kind === "forecast") ? "forecast" : "actual" });
 const yearCell = (l: ForecastLine, y: string) => agg(l.cells.filter((c) => c.month.startsWith(y)), y);
@@ -216,6 +221,18 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
   // Approve for MRP (admin / supply_admin): forecast-run saves this same rule forecast as a version, then it is approved.
   const [approved, setApproved] = useState<Awaited<ReturnType<typeof approvedForecast>>>(null), [busy, setBusy] = useState(false);
   useEffect(() => { approvedForecast().then(setApproved).catch(() => setApproved(null)); }, []);
+  // the approved version's lines, to outline live numbers that differ from what MRP uses
+  const [apLines, setApLines] = useState<Map<string, number> | null>(null);
+  useEffect(() => {
+    let on = true; if (!approved?.id) { setApLines(null); return; }
+    restAll<any>(`forecast_line?select=demand_month,final_qty,item:item_master(item_code)&version_id=eq.${approved.id}&order=id.asc`).then((rows) => {
+      const m = new Map<string, number>(); for (const r of rows) { const k = `${String(r.item?.item_code || "").toUpperCase()}|${String(r.demand_month).slice(0, 7)}`; m.set(k, (m.get(k) || 0) + (Number(r.final_qty) || 0)); }
+      if (on) setApLines(m);
+    }).catch(() => on && setApLines(null));
+    return () => { on = false; };
+  }, [approved?.id]);
+  const apQty = (pn: string, m: string) => { if (!apLines || !approved) return undefined; const mm = m.slice(0, 7); if (mm < String(approved.start_month).slice(0, 7) || mm > String(approved.end_month).slice(0, 7)) return undefined; return apLines.get(`${pn.toUpperCase()}|${mm}`) ?? 0; };
+  const diffN = useMemo(() => { let n = 0; for (const l of lines) for (const c of l.cells) { if (c.kind !== "forecast") continue; const q = apQty(l.partNumber, c.month); if (q != null && Math.abs(Math.ceil(c.qty - 1e-9) - Math.ceil(q - 1e-9)) >= 1) n++; } return n; }, [lines, apLines, approved]); // eslint-disable-line react-hooks/exhaustive-deps
   const publish = async () => {
     if (!window.confirm(en ? "Save this forecast as a new version and approve it for MRP? The previous approved version is archived." : "Lưu forecast này thành phiên bản mới và duyệt cho MRP? Bản đang được duyệt sẽ chuyển sang lưu trữ.")) return;
     setBusy(true); setErr(""); setMsg("");
@@ -225,6 +242,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
       setMsg((en ? `Saved and approved ${r.version_name || ""}. The next MRP run uses it.` : `Đã lưu và duyệt ${r.version_name || ""}. Lần chạy MRP sau sẽ dùng bản này.`));
       setApproveNotes(notes); /* U68: notes inline, kept until closed */
       setApproved(await approvedForecast());
+      dispatchEvent(new CustomEvent("plan-forecast-approved"));
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
   };
@@ -339,6 +357,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
 
   return (
     <div className="forecasting-page">
+      <PlanStatusBar />
       {tabsEl("table")}
       {/* Louis 2026-12-27: compact top so the table gets the screen */}
       <section className="forecast-compact-head">
@@ -359,6 +378,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
             <button type="button" className="forecast-export" disabled={exporting || !lines.length} onClick={() => void exportExcel()}><FileDown />{exporting ? (en ? "Exporting…" : "Đang xuất…") : en ? "Export Excel" : "Xuất Excel"}</button>
             <span className="forecast-mrp" title={approved?.approved_at ? `${en ? "approved" : "duyệt"} ${dmy(approved.approved_at)}` : undefined}>
               {en ? "MRP uses" : "MRP đang dùng"}: <em className="forecast-mrp-name" title={approved?.version_name || undefined}>{approved ? approved.version_name : en ? "none approved" : "chưa có bản duyệt"}</em>
+              {diffN ? <small className="fc-diff-note" title={en ? "The table is recalculated from the latest data. Outlined cells differ from the version MRP uses; hover a cell for the approved number." : "Bảng tính lại từ dữ liệu mới nhất. Ô viền cam khác bản MRP đang dùng; rê chuột vào ô để xem số đã duyệt."}>{en ? `Draft: ${diffN} cells differ` : `Bản nháp: ${diffN} ô khác bản duyệt`}</small> : null}
               {canApprove ? <button type="button" disabled={busy || !!settingsError} title={settingsError ? (en ? "Forecast settings did not load" : "Chưa tải được Cài đặt Forecast") : undefined} onClick={() => void publish()}><CheckCircle2 />{busy ? (en ? "Saving…" : "Đang lưu…") : en ? "Approve for MRP" : "Duyệt cho MRP"}</button> : null}
             </span>
         </div>
@@ -409,7 +429,7 @@ export default function Forecasting({ salesRows, parts, settings, settingsError 
                         {l.description && l.description !== l.partNumber ? <span className="mg-desc fc-desc">{l.description}</span> : null}
                         {l.historySourceProduct ? <small className={`forecast-line-history-note${l.historySourceApplied ? "" : " missing"}`}>{l.historySourceApplied ? `Dùng lịch sử sale của ${l.historySourceProduct}` : `Chưa tìm thấy lịch sử của ${l.historySourceProduct}`}</small> : null}
                       </td>
-                      {years.map((y) => [...ym(y).map((m) => <td key={m}><Value cell={l.cells.find((c) => c.month === m)} /></td>), <td key={`t${y}`}><Value total cell={yearCell(l, y)} /></td>])}
+                      {years.map((y) => [...ym(y).map((m) => <td key={m}><Value cell={l.cells.find((c) => c.month === m)} approvedQty={apQty(l.partNumber, m)} /></td>), <td key={`t${y}`}><Value total cell={yearCell(l, y)} /></td>])}
                       <td>{grand([l])}</td>
                     </tr>
                   )),

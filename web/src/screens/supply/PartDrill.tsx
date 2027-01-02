@@ -90,7 +90,7 @@ export default function PartDrill({ line, salesRows, parts, settings, plan, onCl
             </ResponsiveContainer>
           </section>
 
-          <PartStockPlan partNumber={line.partNumber} />
+          <PartStockPlan partNumber={line.partNumber} liveFc={v.fc} />
 
           <section className="drilldown-section forecast-section">
             <div className="drilldown-section-head"><div><span>03</span><h3>{en ? "How this forecast is built" : "Forecast của mã này được tính thế nào"}</h3></div><p>{en ? "level × factors chained from the base month × Part mix, rounded up" : "mức nền × hệ số nhân dồn từ tháng nền × tỷ trọng Part, làm tròn lên"}</p></div>

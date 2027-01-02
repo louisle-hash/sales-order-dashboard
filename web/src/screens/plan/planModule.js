@@ -770,9 +770,10 @@ async function invokeFn(name, body) {
 
 /** Used by the React Forecast screen (web/src/screens/supply/Forecasting.tsx): save the rule forecast as a version and approve it for MRP. */
 export async function publishForecast() {
-  const r = await invokeFn("forecast-run", {});
+  // forecast-run v11 (Agent 3): {approve:true} saves and approves in one call
+  const r = await invokeFn("forecast-run", { approve: true });
   if (!r.forecastVersionId) throw new Error("forecast-run không trả về phiên bản.");
-  await rpc("approve_forecast_version", { p_version_id: r.forecastVersionId });
+  if (r.status !== "approved") await rpc("approve_forecast_version", { p_version_id: r.forecastVersionId });
   S.data = null; S.loadedAt = 0;
   return r;
 }
