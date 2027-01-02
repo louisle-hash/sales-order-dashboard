@@ -9,7 +9,7 @@ import { loadFlow, peekFlow, type FlowData, type MrpRec } from "../../lib/mrpFlo
 import { loadPurchasing, ONGOING, type PoRow } from "../../lib/purchasing";
 import { loadPoTracking, SHIP_LABEL, type PoTrack } from "../../lib/poTracking";
 import { LEVEL, fromCurrentMonth } from "./MrpGrid";
-import { setMsgText } from "../plan/planModule.js";
+import { approvedForecast, setMsgText } from "../plan/planModule.js";
 import { representativeParts, shellNameOf } from "../../../../packages/mrp-engine/src/bundle.ts";
 
 const V = (vi: string, en: string) => (isEn() ? en : vi);
@@ -49,6 +49,7 @@ export default function PartStockPlan({ partNumber, liveFc = [] }: { partNumber:
   const [err, setErr] = useState(false), [tryN, setTryN] = useState(0);
   const [po, setPo] = useState<PoRow[] | null>(null), [track, setTrack] = useState<Map<string, PoTrack>>(new Map());
   const [stockAt, setStockAt] = useState("");
+  const [apName, setApName] = useState<string | null>(null);
   const [poAt, setPoAt] = useState(""), [trackAt, setTrackAt] = useState(""), [runAt, setRunAt] = useState("");
   useEffect(() => {
     let on = true; setErr(false);
@@ -56,6 +57,7 @@ export default function PartStockPlan({ partNumber, liveFc = [] }: { partNumber:
     loadPurchasing().then((d) => on && (setPoAt(d?.updatedAt || ""), setPo(d ? d.rows.filter((r) => ONGOING.has(r.statusId) && r.remainingQuantity > 0) : []))).catch(() => on && setPo([]));
     rest<any[]>("po_tracking?select=updated_at&order=updated_at.desc&limit=1").then((r) => on && setTrackAt(String(r[0]?.updated_at || ""))).catch(() => undefined);
     loadPoTracking().then((m) => on && setTrack(m)).catch(() => undefined);
+    approvedForecast().then((f) => on && setApName(f?.version_name || "")).catch(() => undefined);
     rest<any[]>("v_latest_inventory_import?select=snapshot_date,imported_at&limit=1").then((r) => on && setStockAt(String(r[0]?.snapshot_date || r[0]?.imported_at || "").slice(0, 10))).catch(() => undefined);
     return () => { on = false; };
   }, [tryN]);
@@ -135,7 +137,8 @@ export default function PartStockPlan({ partNumber, liveFc = [] }: { partNumber:
   if (v.kind === "none") return <section className="drilldown-section psp">{head}<div className="psp-empty">{V("Mã này không có trong lần chạy MRP gần nhất: forecast của mã chưa được duyệt cho MRP, đang tắt Forecast, hoặc chưa có BOM / NCC. Duyệt forecast rồi Chạy MRP lại để có số.", "This part is not in the latest MRP run: its forecast is not approved for MRP, Forecast is off, or it has no BOM / supplier. Approve the forecast and run MRP again.")} <a href="#/mrp/demand">{V("Mở MRP", "Open MRP")}</a></div></section>;
 
   const { H } = v;
-  const fcBar = fcDiff ? <p className="psp-msg bad" role="status">{V(`Số ở phần này theo forecast "${raw.versionName}" đã duyệt cho lần chạy MRP, khác forecast đang hiện ở trên (ví dụ ${mHead(fcDiff.month)}: MRP ${q0(fcDiff.mrp)}, bảng trên ${q0(fcDiff.live)}). Để cập nhật: bấm "Duyệt cho MRP" ở bảng Forecast, rồi vào MRP bấm "Chạy MRP".`, `These numbers use the forecast "${raw.versionName}" approved for the MRP run, which differs from the forecast above (e.g. ${mHead(fcDiff.month)}: MRP ${q0(fcDiff.mrp)}, above ${q0(fcDiff.live)}). To update: press "Approve for MRP" on the Forecast table, then "Run MRP" in MRP.`)} <a href="#/mrp/demand">{V("Mở MRP", "Open MRP")}</a></p> : null;
+  const mrpOnly = !!apName && apName !== raw.versionName; // U283: the approved version is newer than the run's
+  const fcBar = fcDiff ? <p className="psp-msg bad" role="status">{V(`Số ở phần này theo forecast "${raw.versionName}" đã duyệt cho lần chạy MRP, khác forecast đang hiện ở trên (ví dụ ${mHead(fcDiff.month)}: MRP ${q0(fcDiff.mrp)}, bảng trên ${q0(fcDiff.live)}). ${mrpOnly ? `Bản forecast mới "${apName}" đã được duyệt, chỉ cần vào MRP bấm "Chạy MRP".` : `Để cập nhật: bấm "Duyệt cho MRP" ở bảng Forecast, rồi vào MRP bấm "Chạy MRP".`}`, `These numbers use the forecast "${raw.versionName}" approved for the MRP run, which differs from the forecast above (e.g. ${mHead(fcDiff.month)}: MRP ${q0(fcDiff.mrp)}, above ${q0(fcDiff.live)}). ${mrpOnly ? `The newer forecast "${apName}" is already approved; just press "Run MRP" in MRP.` : `To update: press "Approve for MRP" on the Forecast table, then "Run MRP" in MRP.`}`)} <a href="#/mrp/demand">{V("Mở MRP", "Open MRP")}</a></p> : null;
   const coverTxt = v.cover == null ? V(`Hơn ${H.length} tháng`, `Over ${H.length} months`) : `${nf(1).format(v.cover)} ${V("tháng", "months")}`;
   const outIdx = v.cover == null ? -1 : Math.floor(v.cover + 1e-9);
   const outTxt = v.cover == null || outIdx >= H.length ? V(`Sau ${mHead(H[H.length - 1])}`, `After ${mHead(H[H.length - 1])}`) : mLong(H[outIdx]);
