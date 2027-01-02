@@ -90,12 +90,12 @@ export default function SupplyReport() {
       if (peekFlow() === undefined) { const s = await storedFlow(); if (on && s !== undefined) { setFlow(s); setLoading(false); } }
       try { const d = await loadFlow(reload.force); if (on) setFlow(d); } catch (e) { if (on) setErr(e instanceof Error ? e.message : String(e)); } finally { if (on) setLoading(false); }
     })();
-    planSnapshot().then((s) => on && setSnap(s)).catch((e) => on && setSnapErr(e instanceof Error ? e.message : String(e)));
+    planSnapshot(reload.force).then((s) => { if (on) { setSnap(s); setSnapErr(""); } }).catch((e) => on && setSnapErr(e instanceof Error ? e.message : String(e)));
     return () => { on = false; };
   }, [reload]);
   useEffect(() => {
     const f = () => setReload((r) => ({ n: r.n + 1, force: false }));
-    const g = () => planSnapshot().then(setSnap).catch(() => undefined);
+    const g = () => planSnapshot().then((s) => { setSnap(s); setSnapErr(""); }).catch(() => undefined);
     addEventListener("planning-data-changed", f); addEventListener("plan-run-finished", f); addEventListener("plan-data-loaded", g);
     return () => { removeEventListener("planning-data-changed", f); removeEventListener("plan-run-finished", f); removeEventListener("plan-data-loaded", g); };
   }, []);
@@ -115,14 +115,17 @@ export default function SupplyReport() {
   const byMonth = useMemo(() => months.map((m) => { const x = { m, label: mHead(m), firm: 0, fc: 0 }; for (const l of lines) if (l.month === m && lineOk(l)) { if (l.zone === "firm") x.firm += l.val; else x.fc += l.val; } return x; }), [months, lines, flt.supplier, flt.group]); // eslint-disable-line react-hooks/exhaustive-deps
   const six = new Set(months.slice(0, 6));
   const byDim = useMemo(() => {
-    const m = new Map<string, { k: string; firm: number; fc: number }>();
+    const m = new Map<string, { k: string; firm: number; fc: number; other?: boolean }>();
     for (const l of lines) {
       if (!six.has(l.month)) continue;
       if (by === "supplier" ? flt.group && (l.group || V("Chưa phân nhóm", "No group")) !== flt.group : flt.supplier && l.supplier !== flt.supplier) continue;
       const k = by === "supplier" ? l.supplier : l.group || V("Chưa phân nhóm", "No group"), e = m.get(k) || { k, firm: 0, fc: 0 };
       if (l.zone === "firm") e.firm += l.val; else e.fc += l.val; m.set(k, e);
     }
-    return [...m.values()].sort((a, b) => b.firm + b.fc - (a.firm + a.fc)).slice(0, 12);
+    const all = [...m.values()].sort((a, b) => b.firm + b.fc - (a.firm + a.fc));
+    if (all.length <= 12) return all;
+    const rest = all.slice(11);
+    return [...all.slice(0, 11), { k: V(`Khác (${rest.length})`, `Other (${rest.length})`), firm: rest.reduce((t, x) => t + x.firm, 0), fc: rest.reduce((t, x) => t + x.fc, 0), other: true }];
   }, [lines, by, flt.supplier, flt.group, months]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* item views */
@@ -132,22 +135,37 @@ export default function SupplyReport() {
   const groups = useMemo(() => {
     const m = new Map<string, Record<St, number> & { g: string; n: number }>();
     for (const x of items) { if (!itemOk(x, "group")) continue; const g = x.r.group || V("Chưa phân nhóm", "No group"); const e = m.get(g) || { g, n: 0, short: 0, order: 0, below: 0, ok: 0, excess: 0 }; e[x.st]++; e.n++; m.set(g, e); }
-    return [...m.values()].sort((a, b) => b.short + b.order - (a.short + a.order) || b.n - a.n).slice(0, 12);
+    const all = [...m.values()].sort((a, b) => b.short + b.order - (a.short + a.order) || b.n - a.n);
+    if (all.length <= 12) return all;
+    const rest = all.slice(11), o: any = { g: V(`Khác (${rest.length} nhóm)`, `Other (${rest.length} groups)`), n: 0, short: 0, order: 0, below: 0, ok: 0, excess: 0, other: true };
+    for (const r of rest) for (const k of ["n", ...ST_ORDER] as const) o[k] += r[k];
+    return [...all.slice(0, 11), o];
   }, [items, flt]); // eslint-disable-line react-hooks/exhaustive-deps
   const runOuts = useMemo(() => (data ? data.months.slice(0, 12).map((m) => ({ m, label: mHead(m), short: items.filter((x) => x.runOut === m && x.st === "short" && itemOk(x, "month")).length, later: items.filter((x) => x.runOut === m && x.st !== "short" && itemOk(x, "month")).length })) : []), [data, items, flt]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const price = useMemo(() => {
+    const f = lines.filter((l) => l.zone === "firm" || six.has(l.month)), none = f.filter((l) => l.price === "none");
+    const bySup = new Map<string, number>(); for (const l of none) bySup.set(l.supplier, (bySup.get(l.supplier) || 0) + 1);
+    const top = [...bySup.entries()].sort((a, b) => b[1] - a[1])[0];
+    const keyOf = (l: SnapLine & { supplier: string }) => `${l.supplier}|${l.code}`;
+    return { none: none.length, noneQty: none.reduce((t, l) => t + l.qty, 0), noneSup: top && top[1] >= none.length / 2 ? top[0] : "", partial: new Set(f.filter((l) => l.price === "partial").map(keyOf)).size, incomplete: new Set(f.filter((l) => l.incomplete).map(keyOf)).size, firmNone: new Set(lines.filter((l) => l.zone === "firm" && l.price !== "ok").map(keyOf)) };
+  }, [lines, months]); // eslint-disable-line react-hooks/exhaustive-deps
+  const priceMiss = useMemo(() => { const m = new Map<string, string>(); for (const l of lines) if (l.zone === "firm" && l.price !== "ok") { const k = `${l.supplier}|${l.code}`.toUpperCase(); if (m.get(k) !== "none") m.set(k, l.price); } return m; }, [lines]);
+  const noSup = useMemo(() => (data ? data.mats.filter((m) => m.noSupplier && m.demand.some((v) => v > 0)) : []), [data]);
+  const active = !!(flt.supplier || flt.group || flt.st || flt.bucket || flt.month);
   const k = useMemo(() => {
     const firm = lines.filter((l) => l.zone === "firm"), sixV = lines.filter((l) => six.has(l.month)).reduce((t, l) => t + l.val, 0);
     const plans = snap?.plans || [], over = plans.filter((p) => p.deadline.k === "over"), soon = plans.filter((p) => p.deadline.k === "soon");
     const next = plans.filter((p) => p.firm && p.deadline.k !== "sent" && p.lines.some((l) => l.zone === "firm")).sort((a, b) => a.firm!.orderByDate.localeCompare(b.firm!.orderByDate))[0];
-    const cnt = (s: St) => items.filter((x) => x.st === s).length;
+    const cnt = (s: St) => items.filter((x) => x.st === s).length, ordered = items.filter((x) => x.orderQty > 0).length;
     const withDem = items.filter((x) => x.cover != null).map((x) => x.cover!).sort((a, b) => a - b);
-    return { firmVal: firm.reduce((t, l) => t + l.val, 0), firmSup: new Set(firm.map((l) => l.supplier)).size, firmItems: new Set(firm.map((l) => l.code)).size, noCost: firm.filter((l) => !l.cost).length, sixV, over, soon, next, short: cnt("short"), below: cnt("below"), order: cnt("order"), excess: cnt("excess"), median: withDem.length ? withDem[Math.floor(withDem.length / 2)] : null, under1: withDem.filter((c) => c < 1).length, onWay: items.filter((x) => x.onWay > 0).length };
+    return { firmVal: firm.reduce((t, l) => t + l.val, 0), firmSup: new Set(firm.map((l) => l.supplier)).size, firmItems: new Set(firm.map((l) => l.code)).size, noCost: firm.filter((l) => !l.cost).length, sixV, over, soon, next, short: cnt("short"), below: cnt("below"), order: cnt("order"), excess: cnt("excess"), ordered, median: withDem.length ? withDem[Math.floor(withDem.length / 2)] : null, under1: withDem.filter((c) => c < 1).length, onWay: items.filter((x) => x.onWay > 0).length };
   }, [lines, snap, items, months]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const headline = !data ? "" : k.over.length ? V(`${k.over.length} nhà cung cấp đã quá hạn đặt PO · ${k.short} mã sẽ thiếu trước khi hàng về`, `${k.over.length} suppliers are past their PO deadline · ${k.short} items short before arrival`)
     : k.short ? V(`${k.short} mã sẽ thiếu hàng trước khi kịp về · cần đặt ${usdK(k.firmVal)} kỳ này`, `${k.short} items run short before goods can arrive · ${usdK(k.firmVal)} to order this period`)
     : V(`Cần đặt ${usdK(k.firmVal)} kỳ này cho ${k.firmSup} nhà cung cấp`, `${usdK(k.firmVal)} to order this period from ${k.firmSup} suppliers`);
+  const headNote = price.firmNone.size && headline ? V(` (chưa tính ${price.firmNone.size} mã/bộ chưa có giá)`, ` (excl. ${price.firmNone.size} unpriced items/sets)`) : "";
 
   const havasN = data ? data.recs.filter((r) => r.isSet).length : 0;
   return (
@@ -156,7 +174,7 @@ export default function SupplyReport() {
       <section className="srp-head">
         <div>
           <span>{V("HOẠCH ĐỊNH CUNG ỨNG · BÁO CÁO QUẢN TRỊ", "SUPPLY PLANNING · MANAGEMENT REPORT")}{data ? V(` · MRP ngày ${dmy(data.runDate)}`, ` · MRP run ${dmy(data.runDate)}`) : ""}{data?.versionName ? ` · Forecast ${data.versionName}` : ""}</span>
-          <h2>{view === "havas" ? V("BTP Havas: tồn, đang về và cần đặt theo bộ nệm", "Havas BTP: stock, on the way and orders per mattress set") : headline || V("Tổng quan cung ứng", "Supply overview")}</h2>
+          <h2>{view === "havas" ? V("BTP Havas: tồn, đang về và cần đặt theo bộ nệm", "Havas BTP: stock, on the way and orders per mattress set") : headline + headNote || V("Tổng quan cung ứng", "Supply overview")}</h2>
         </div>
         <nav className="srp-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={view === "all"} className={view === "all" ? "on" : ""} onClick={() => go("all")}><LayoutDashboard />{V("Toàn cảnh", "Overview")}</button>
@@ -173,22 +191,25 @@ export default function SupplyReport() {
       {data && view === "all" ? (
         <>
           <div className="srp-kpis">
-            <Kpi tone="blue" icon={CircleDollarSign} label={V("Tiền hàng PO kỳ này", "PO value this period")} value={snap ? usd(k.firmVal) : "…"} note={snap ? V(`${k.firmSup} NCC · ${k.firmItems} mã${k.noCost ? ` · ${k.noCost} dòng chưa có giá` : ""}`, `${k.firmSup} suppliers · ${k.firmItems} items${k.noCost ? ` · ${k.noCost} lines without price` : ""}`) : ""} />
-            <Kpi icon={CalendarClock} label={V("Tiền hàng 6 tháng tới", "Next 6 months value")} value={snap ? usd(k.sixV) : "…"} note={V("PO kỳ này + forecast gửi NCC", "PO this period + forecast sent to suppliers")} />
+            <Kpi icon={CircleDollarSign} label={V("Tiền hàng PO kỳ này", "PO value this period")} tone={price.firmNone.size ? "blue warnp" : "blue"} value={snap ? usd(k.firmVal) + (price.firmNone.size ? "+" : "") : "…"} note={snap ? (price.firmNone.size ? V(`chưa tính ${price.firmNone.size} mã/bộ chưa đủ giá · `, `excl. ${price.firmNone.size} items/sets not fully priced · `) : "") + V(`${k.firmSup} NCC · ${k.firmItems} mã${k.noCost ? ` · ${k.noCost} dòng chưa có giá` : ""}`, `${k.firmSup} suppliers · ${k.firmItems} items${k.noCost ? ` · ${k.noCost} lines without price` : ""}`) : ""} />
+            <Kpi icon={CalendarClock} label={V("Tiền hàng 6 tháng tới", "Next 6 months value")} tone={price.none ? "warnp" : ""} value={snap ? usd(k.sixV) + (price.none ? "+" : "") : "…"} note={price.none ? V(`chưa tính ${price.none} dòng chưa có giá`, `excl. ${price.none} unpriced lines`) : V("PO kỳ này + forecast gửi NCC", "PO this period + forecast sent to suppliers")} />
             <Kpi tone={k.over.length ? "red" : k.soon.length ? "amber" : ""} icon={AlarmClock} label={V("Hạn đặt PO", "PO deadline")} value={k.over.length ? V(`${k.over.length} NCC quá hạn`, `${k.over.length} overdue`) : k.next?.firm ? dmy(k.next.firm.orderByDate) : "–"} note={k.next ? `${k.next.name} · ${k.next.deadline.txt.toLowerCase()}` : V("Không còn PO chờ gửi", "No PO waiting")} onClick={() => (location.hash = "#/purchase-order")} />
             <Kpi tone={k.short ? "red" : ""} icon={PackageX} label={V("Thiếu trước khi hàng về", "Short before arrival")} value={`${k.short}`} note={V("mã · đặt mới cũng không kịp", "items · a new order is too late")} active={flt.st === "short"} onClick={() => toggle("st", "short")} />
-            <Kpi tone={k.below ? "amber" : ""} icon={ShieldAlert} label={V("Dưới tồn an toàn", "Below safety stock")} value={`${k.below}`} note={V(`mã · ${k.order} mã cần đặt kỳ này`, `items · ${k.order} to order this period`)} active={flt.st === "below"} onClick={() => toggle("st", "below")} />
+            <Kpi tone={k.below ? "amber" : ""} icon={ShieldAlert} label={V("Dưới tồn an toàn", "Below safety stock")} value={`${k.below}`} note={V(`mã · ${k.ordered} mã có PO kỳ này`, `items · ${k.ordered} with a PO this period`)} active={flt.st === "below"} onClick={() => toggle("st", "below")} />
             <Kpi icon={Truck} label={V("Tồn kho đủ bán (trung vị)", "Stock cover (median)")} value={k.median == null ? "–" : V(`${nf(1).format(k.median)} tháng`, `${nf(1).format(k.median)} mo`)} note={V(`${k.under1} mã < 1 tháng · ${k.onWay} mã có hàng đang về`, `${k.under1} items < 1 month · ${k.onWay} with goods on the way`)} />
           </div>
-          {snapErr ? <div className="hvo-warn" role="alert">{V(`Không tải được kế hoạch đặt hàng NCC (${snapErr}), nên chưa có số tiền hàng.`, `The supplier order plans did not load (${snapErr}), so order values are missing.`)}</div> : null}
+          {snapErr ? <div className="hvo-warn" role="alert">{V(`Không tải được kế hoạch đặt hàng NCC (${snapErr}), nên chưa có số tiền hàng.`, `The supplier order plans did not load (${snapErr}), so order values are missing.`)}<button type="button" className="secondary" onClick={() => setReload((r) => ({ n: r.n + 1, force: true }))}>{V("Thử lại", "Retry")}</button></div> : null}
+          {price.none || price.partial || price.incomplete ? <div className="srp-warn" role="note"><CircleDollarSign /><span>{V(`Tiền hàng đang thấp hơn thực tế: ${price.none} dòng đặt hàng chưa có giá (${nf().format(price.noneQty)} sp/bộ${price.noneSup ? `, chủ yếu ${price.noneSup}` : ""})${price.partial ? `, ${price.partial} bộ mới có giá một phần linh kiện` : ""}${price.incomplete ? `, ${price.incomplete} bộ Havas thiếu Cover hoặc Foam Box trong BOM` : ""}. Nhập giá mua ở MRP → Lead time & chính sách NCC.`, `Values are understated: ${price.none} order lines have no price (${nf().format(price.noneQty)} units${price.noneSup ? `, mostly ${price.noneSup}` : ""})${price.partial ? `, ${price.partial} sets priced on some parts only` : ""}${price.incomplete ? `, ${price.incomplete} Havas sets lack a Cover or Foam Box in the BOM` : ""}. Enter purchase prices in MRP → Lead time & supplier policy.`)}</span><a href="#/mrp/policy">{V("Nhập giá", "Enter prices")}</a></div> : null}
+          {noSup.length ? <div className="srp-warn amber" role="note"><PackageX /><span>{V(`${noSup.length} mã NVL có nhu cầu nhưng chưa có nhà cung cấp nên không có trong báo cáo (không có số đặt, không có tiền hàng).`, `${noSup.length} materials have demand but no supplier, so they are not in this report (no orders, no value).`)}</span><a href="#/mrp/demand">{V("Xem ở MRP", "See in MRP")}</a></div> : null}
+          {active ? <div className="srp-fbar"><span>{V("Đang lọc:", "Filtered:")}</span><FilterChips flt={flt} setFlt={setFlt} /><small>{V("Chỉ số đầu trang luôn tính toàn bộ. Lọc NCC / nhóm hàng áp cho mọi biểu đồ và bảng; lọc tình trạng, số tháng đủ bán, tháng hết hàng chỉ áp cho biểu đồ tồn kho và bảng chi tiết.", "The KPIs above always count everything. Supplier / group filters apply to every chart and the table; status, cover and run-out filters apply to the stock charts and the table only.")}</small></div> : null}
 
           <div className="srp-grid">
-            <Panel cls="span8" title={V("Tiền hàng cần đặt theo tháng hàng về", "Order value by arrival month")} sub={V("PO kỳ này (đậm) và forecast gửi NCC (nhạt), 12 tháng tới. Lọc theo NCC hoặc nhóm hàng ở các biểu đồ bên dưới.", "PO this period (dark) and forecast sent to suppliers (light), next 12 months.")}
+            <Panel cls="span8" title={V("Tiền hàng cần đặt theo tháng hàng về", "Order value by arrival month")} sub={V(`PO kỳ này (đậm) và forecast gửi NCC (nhạt), 12 tháng tới. Lọc theo NCC hoặc nhóm hàng ở các biểu đồ bên dưới.${price.none ? " Chưa tính các dòng chưa có giá." : ""}`, "PO this period (dark) and forecast sent to suppliers (light), next 12 months.")}
               legend={[["#163e6c", V("PO kỳ này", "PO this period")], ["#9ec1e0", V("Forecast gửi NCC", "Forecast to suppliers")]]}>
               <ResponsiveContainer width="100%" height={230}>
                 <BarChart data={byMonth} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%">
                   <CartesianGrid vertical={false} stroke="#e6ecf2" />
-                  <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "#c9d5e1" }} />
+                  <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "#c9d5e1" }} interval={0} tick={{ fontSize: 10 }} />
                   <YAxis tickFormatter={usdK} tickLine={false} axisLine={false} width={52} />
                   <Tooltip cursor={{ fill: "#eef3f8" }} content={<MoneyTip />} />
                   <Bar dataKey="firm" stackId="a" fill="#163e6c" stroke="#fff" strokeWidth={1} name={V("PO kỳ này", "PO this period")} />
@@ -205,7 +226,7 @@ export default function SupplyReport() {
                     <li key={p.id} className={`dl-${p.deadline.k} ${flt.supplier === p.name ? "on" : ""}`}>
                       <button type="button" onClick={() => toggle("supplier", p.name)} title={V("Lọc báo cáo theo NCC này", "Filter the report by this supplier")}>
                         <b>{p.name}</b><small>{V(`PO ${p.firm ? mHead(p.firm.month) : ""} · LT ${p.leadTime} ngày`, `PO ${p.firm ? mHead(p.firm.month) : ""} · LT ${p.leadTime} d`)}</small>
-                        <span className="dl-v">{usdK(v)}</span><span className="dl-chip">{p.deadline.txt}</span>
+                        <span className="dl-v">{usdK(v)}{p.lines.some((l) => l.zone === "firm" && l.price !== "ok") ? <em title={V(`${p.lines.filter((l) => l.zone === "firm" && l.price !== "ok").length} dòng PO kỳ này chưa có đủ giá, số tiền đang thấp hơn thực tế`, "Some PO lines have no full price, so the value is understated")}>{V(" + chưa có giá", " + unpriced")}</em> : null}</span><span className="dl-chip">{p.deadline.txt}</span>
                       </button>
                     </li>
                   );
@@ -216,7 +237,7 @@ export default function SupplyReport() {
               <a className="srp-link" href="#/purchase-order">{V("Mở Purchase Order →", "Open Purchase Order →")}</a>
             </Panel>
 
-            <Panel cls="span6" title={by === "supplier" ? V("Tiền hàng 6 tháng tới theo nhà cung cấp", "Next 6 months value by supplier") : V("Tiền hàng 6 tháng tới theo nhóm hàng", "Next 6 months value by item group")} sub={V("Bấm một thanh để lọc toàn bộ báo cáo", "Click a bar to filter the whole report")}
+            <Panel cls="span6" title={by === "supplier" ? V("Tiền hàng 6 tháng tới theo nhà cung cấp", "Next 6 months value by supplier") : V("Tiền hàng 6 tháng tới theo nhóm hàng", "Next 6 months value by item group")} sub={V(`Bấm một thanh để lọc các biểu đồ và bảng chi tiết.${price.none ? " Chưa tính các dòng chưa có giá." : ""}`, `Click a bar to filter the charts and the detail table.${price.none ? " Unpriced lines not counted." : ""}`)}
               right={<div className="srp-seg"><button type="button" className={by === "supplier" ? "on" : ""} onClick={() => setBy("supplier")}>{V("Theo NCC", "By supplier")}</button><button type="button" className={by === "group" ? "on" : ""} onClick={() => setBy("group")}>{V("Theo nhóm hàng", "By group")}</button></div>}>
               <ResponsiveContainer width="100%" height={Math.max(160, byDim.length * 24 + 24)}>
                 <BarChart data={byDim} layout="vertical" margin={{ top: 0, right: 12, left: 0, bottom: 0 }} barCategoryGap="20%">
@@ -224,10 +245,10 @@ export default function SupplyReport() {
                   <XAxis type="number" tickFormatter={usdK} tickLine={false} axisLine={false} />
                   <YAxis type="category" dataKey="k" width={150} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} interval={0} />
                   <Tooltip cursor={{ fill: "#eef3f8" }} content={<MoneyTip />} />
-                  <Bar dataKey="firm" stackId="a" fill="#163e6c" stroke="#fff" strokeWidth={1} cursor="pointer" onClick={(d: any) => toggle(by, d.k)} name={V("PO kỳ này", "PO this period")}>
+                  <Bar dataKey="firm" stackId="a" fill="#163e6c" stroke="#fff" strokeWidth={1} cursor="pointer" onClick={(d: any) => { if (!d.other) toggle(by, d.k); }} name={V("PO kỳ này", "PO this period")}>
                     {byDim.map((d) => <Cell key={d.k} fillOpacity={(by === "supplier" ? flt.supplier : flt.group) && (by === "supplier" ? flt.supplier : flt.group) !== d.k ? 0.35 : 1} />)}
                   </Bar>
-                  <Bar dataKey="fc" stackId="a" fill="#9ec1e0" stroke="#fff" strokeWidth={1} radius={[0, 4, 4, 0]} cursor="pointer" onClick={(d: any) => toggle(by, d.k)} name={V("Forecast gửi NCC", "Forecast to suppliers")}>
+                  <Bar dataKey="fc" stackId="a" fill="#9ec1e0" stroke="#fff" strokeWidth={1} radius={[0, 4, 4, 0]} cursor="pointer" onClick={(d: any) => { if (!d.other) toggle(by, d.k); }} name={V("Forecast gửi NCC", "Forecast to suppliers")}>
                     {byDim.map((d) => <Cell key={d.k} fillOpacity={(by === "supplier" ? flt.supplier : flt.group) && (by === "supplier" ? flt.supplier : flt.group) !== d.k ? 0.35 : 1} />)}
                   </Bar>
                 </BarChart>
@@ -257,7 +278,7 @@ export default function SupplyReport() {
                   <YAxis type="category" dataKey="g" width={150} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} interval={0} />
                   <Tooltip cursor={{ fill: "#eef3f8" }} content={<StatusTip />} />
                   {ST_ORDER.map((s, i) => (
-                    <Bar key={s} dataKey={s} stackId="s" fill={ST[s].color} stroke="#fff" strokeWidth={1} radius={i === ST_ORDER.length - 1 ? [0, 4, 4, 0] : undefined} cursor="pointer" name={V(ST[s].vi, ST[s].en)} onClick={(d: any) => setFlt((f) => (f.group === d.g && f.st === s ? { ...f, group: undefined, st: undefined } : { ...f, group: d.g, st: s }))}>
+                    <Bar key={s} dataKey={s} stackId="s" fill={ST[s].color} stroke="#fff" strokeWidth={1} radius={i === ST_ORDER.length - 1 ? [0, 4, 4, 0] : undefined} cursor="pointer" name={V(ST[s].vi, ST[s].en)} onClick={(d: any) => !d.other && setFlt((f) => (f.group === d.g && f.st === s ? { ...f, group: undefined, st: undefined } : { ...f, group: d.g, st: s }))}>
                       {groups.map((g) => <Cell key={g.g} fillOpacity={(flt.st && flt.st !== s) || (flt.group && flt.group !== g.g) ? 0.3 : 1} />)}
                     </Bar>
                   ))}
@@ -270,7 +291,7 @@ export default function SupplyReport() {
               <ResponsiveContainer width="100%" height={200}>
                 <BarChart data={runOuts} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%">
                   <CartesianGrid vertical={false} stroke="#e6ecf2" />
-                  <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "#c9d5e1" }} />
+                  <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "#c9d5e1" }} interval={0} tick={{ fontSize: 10 }} />
                   <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={30} />
                   <Tooltip cursor={{ fill: "#eef3f8" }} />
                   <Bar dataKey="short" stackId="r" fill="#c73737" stroke="#fff" strokeWidth={1} cursor="pointer" name={V("Trong lead time", "Inside lead time")} onClick={(d: any) => toggle("month", d.m)}>
@@ -284,8 +305,8 @@ export default function SupplyReport() {
             </Panel>
           </div>
 
-          <DetailTable items={items.filter((x) => itemOk(x))} flt={flt} setFlt={setFlt} />
-          <p className="srp-foot">{V(`Nguồn: lần chạy MRP ngày ${dmy(data.runDate)} (chỉ tính tồn ở kho WC-Stock, WC-Receiving, WC-Material, MNX-Stock) và kế hoạch đặt hàng NCC của lần chạy đó. Tiền hàng = số lượng × đơn giá trong chính sách NCC.`, `Source: MRP run of ${dmy(data.runDate)} (stock in WC-Stock, WC-Receiving, WC-Material, MNX-Stock only) and its supplier order plans. Value = quantity × supplier policy price.`)}{data.hidden.length ? V(` Các tháng đã qua (${data.hidden.map(mHead).join(", ")}) không hiện.`, ` Past months (${data.hidden.map(mHead).join(", ")}) are hidden.`) : ""}</p>
+          <DetailTable items={items.filter((x) => itemOk(x))} flt={flt} setFlt={setFlt} priceMiss={priceMiss} />
+          <p className="srp-foot">{V(`Nguồn: lần chạy MRP ngày ${dmy(data.runDate)} (chỉ tính tồn ở kho WC-Stock, WC-Receiving, WC-Material, MNX-Stock) và kế hoạch đặt hàng NCC của lần chạy đó. Tiền hàng = số lượng × đơn giá trong chính sách NCC. Báo cáo gồm các mã có trong lần chạy MRP; mã còn tồn nhưng không nằm trong MRP xem ở màn Tồn kho.`, `Source: MRP run of ${dmy(data.runDate)} (stock in WC-Stock, WC-Receiving, WC-Material, MNX-Stock only) and its supplier order plans. Value = quantity × supplier policy price. Only items in the MRP run are included; stocked items outside MRP are on the Inventory screen.`)}{data.hidden.length ? V(` Các tháng đã qua (${data.hidden.map(mHead).join(", ")}) không hiện.`, ` Past months (${data.hidden.map(mHead).join(", ")}) are hidden.`) : ""}</p>
         </>
       ) : null}
     </div>
@@ -317,7 +338,7 @@ function StatusTip({ active, payload }: any) {
 }
 
 type SortK = "model" | "st" | "stock" | "onWay" | "avg" | "cover" | "order" | "val";
-function DetailTable({ items, flt, setFlt }: { items: Item[]; flt: Filter; setFlt: (f: Filter) => void }) {
+function DetailTable({ items, flt, setFlt, priceMiss }: { items: Item[]; flt: Filter; setFlt: (f: Filter) => void; priceMiss: Map<string, string> }) {
   const [q, setQ] = useState(""), [sort, setSort] = useState<{ k: SortK; asc: boolean }>({ k: "model", asc: true }), [max, setMax] = useState(100);
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -325,12 +346,23 @@ function DetailTable({ items, flt, setFlt }: { items: Item[]; flt: Filter; setFl
     const val = (x: Item) => ({ model: 0, st: ST_ORDER.indexOf(x.st), stock: x.stock, onWay: x.onWay, avg: x.avg, cover: x.cover ?? 1e9, order: x.orderQty, val: x.orderVal }[sort.k]);
     return l.sort((a, b) => (sort.k === "model" ? cmpBySize(a.r, b.r) : val(a) - val(b) || cmpBySize(a.r, b.r)) * (sort.asc ? 1 : -1));
   }, [items, q, sort]);
+  return <DetailBody items={items} flt={flt} setFlt={setFlt} q={q} setQ={setQ} sort={sort} setSort={setSort} max={max} setMax={setMax} list={list} priceMiss={priceMiss} />;
+}
+function chipsOf(flt: Filter): [keyof Filter, string][] {
   const chips: [keyof Filter, string][] = [];
   if (flt.supplier) chips.push(["supplier", `${V("NCC", "Supplier")}: ${flt.supplier}`]);
   if (flt.group) chips.push(["group", `${V("Nhóm", "Group")}: ${flt.group}`]);
   if (flt.st) chips.push(["st", V(ST[flt.st].vi, ST[flt.st].en)]);
   if (flt.bucket) { const b = BUCKETS.find((x) => x.k === flt.bucket); if (b) chips.push(["bucket", `${V("Đủ bán", "Cover")} ${V(b.vi, b.en)} ${V("tháng", "months")}`]); }
   if (flt.month) chips.push(["month", `${V("Hết hàng", "Runs out")} ${mHead(flt.month)}`]);
+  return chips;
+}
+function FilterChips({ flt, setFlt }: { flt: Filter; setFlt: (f: Filter) => void }) {
+  const chips = chipsOf(flt);
+  return chips.length ? <div className="srp-chips">{chips.map(([k, t]) => <button key={k} type="button" onClick={() => setFlt({ ...flt, [k]: undefined })}>{t}<X /></button>)}<button type="button" className="clear" onClick={() => setFlt({})}>{V("Bỏ tất cả bộ lọc", "Clear all filters")}</button></div> : null;
+}
+type SortS = { k: SortK; asc: boolean };
+function DetailBody({ flt, setFlt, q, setQ, sort, setSort, max, setMax, list, priceMiss }: { items: Item[]; flt: Filter; setFlt: (f: Filter) => void; q: string; setQ: (v: string) => void; sort: SortS; setSort: React.Dispatch<React.SetStateAction<SortS>>; max: number; setMax: React.Dispatch<React.SetStateAction<number>>; list: Item[]; priceMiss: Map<string, string> }) {
   const th = (k: SortK, vi: string, en: string, cls = "num") => <th className={cls} aria-sort={sort.k === k ? (sort.asc ? "ascending" : "descending") : "none"}><button type="button" onClick={() => setSort((s) => ({ k, asc: s.k === k ? !s.asc : k === "model" || k === "cover" || k === "st" }))}>{V(vi, en)}{sort.k === k ? (sort.asc ? " ↑" : " ↓") : ""}</button></th>;
   const tot = list.reduce((t, x) => t + x.orderVal, 0);
   return (
@@ -339,7 +371,7 @@ function DetailTable({ items, flt, setFlt }: { items: Item[]; flt: Filter; setFl
         <div><h3>{V("Chi tiết theo mã hàng", "Detail per item")}</h3><p>{V(`${nf().format(list.length)} mã · tiền hàng PO kỳ này ${usd(tot)}. Sắp xếp theo model rồi size; bấm tiêu đề cột để đổi.`, `${nf().format(list.length)} items · PO value this period ${usd(tot)}. Sorted by model then size; click a header to change.`)}</p></div>
         <label className="hvo-search"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={V("Tìm mã, mô tả, NCC…", "Search code, description, supplier…")} /></label>
       </header>
-      {chips.length ? <div className="srp-chips">{chips.map(([k, t]) => <button key={k} type="button" onClick={() => setFlt({ ...flt, [k]: undefined })}>{t}<X /></button>)}<button type="button" className="clear" onClick={() => setFlt({})}>{V("Bỏ tất cả bộ lọc", "Clear all filters")}</button></div> : null}
+      <FilterChips flt={flt} setFlt={setFlt} />
       <div className="srp-scroll">
         <table className="srp-table">
           <thead><tr>
@@ -356,7 +388,7 @@ function DetailTable({ items, flt, setFlt }: { items: Item[]; flt: Filter; setFl
                 <td className="num">{q0(x.stock)}</td><td className="num">{q0(x.onWay)}</td><td className="num">{q0(x.avg)}</td>
                 <td className="num"><span className={`srp-cv ${x.cover == null ? "" : x.cover < 1 ? "bad" : x.cover < 3 ? "warn" : ""}`}>{x.cover == null ? "–" : x.runOut ? nf(1).format(x.cover) : `> ${x.cover}`}</span></td>
                 <td>{x.runOut ? mHead(x.runOut) : "–"}</td>
-                <td className="num"><b>{q0(x.orderQty)}</b></td><td className="num">{x.orderVal ? usd(x.orderVal) : "–"}</td><td>{x.orderBy ? dmy(x.orderBy) : "–"}</td>
+                <td className="num"><b>{q0(x.orderQty)}</b></td><td className="num">{x.orderQty > 0 && priceMiss.get(`${x.r.supplier}|${x.r.code}`.toUpperCase()) ? <span className="srp-nop" title={V("Chưa có giá mua (hoặc bộ mới có giá một phần linh kiện): tiền hàng đang thấp hơn thực tế", "No purchase price (or a set priced on some parts only): value understated")}>{priceMiss.get(`${x.r.supplier}|${x.r.code}`.toUpperCase()) === "none" ? V("chưa có giá", "no price") : `${usd(x.orderVal)} ${V("(thiếu giá)", "(part)")}`}</span> : x.orderVal ? usd(x.orderVal) : "–"}</td><td>{x.orderBy ? dmy(x.orderBy) : "–"}</td>
               </tr>
             ))}
             {!list.length ? <tr><td colSpan={12} className="hvo-empty">{V("Không có mã nào khớp bộ lọc. Bấm \"Bỏ tất cả bộ lọc\" hoặc xoá ô tìm kiếm.", "No item matches. Clear the filters or the search.")}</td></tr> : null}
