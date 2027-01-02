@@ -1,0 +1,35 @@
+{
+  "name": "american-star-sales-supply",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build && node -e \"const f=require('fs');f.cpSync('../supply','dist/supply',{recursive:true});f.mkdirSync('dist/supply/vendor',{recursive:true});f.copyFileSync('node_modules/xlsx/dist/xlsx.full.min.js','dist/supply/vendor/xlsx.full.min.js')\"",
+    "preview": "vite preview",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "d3-geo": "^3.1.2",
+    "exceljs": "^4.4.0",
+    "lucide-react": "^1.96.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0",
+    "read-excel-file": "^5.8.8",
+    "recharts": "^3.2.0",
+    "topojson-client": "^3.1.0",
+    "us-atlas": "^3.0.1",
+    "write-excel-file": "^4.1.23"
+  },
+  "devDependencies": {
+    "@types/d3-geo": "^3.1.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/topojson-client": "^3.1.5",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.1.0",
+    "xlsx": "^0.18.5"
+  }
+}

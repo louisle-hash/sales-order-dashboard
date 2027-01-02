@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoạch định cung ứng · American Star</title>
+<link rel="icon" href="logo.png">
+<!-- These screens now live inside the main app (menu Hoạch định cung ứng). The standalone page is kept in git only. -->
+<script>location.replace("../#/" + (location.hash.slice(1) || "tong-quan"));</script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app"><div class="loading"><div class="spin"></div>Đang mở Hoạch định cung ứng…</div></div>
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

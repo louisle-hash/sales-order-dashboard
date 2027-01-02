@@ -1,66 +1,57 @@
-# GitHub Pages publish package
+# American Star – Sales & Supply Chain app
 
-This folder is ready to upload to a GitHub repository.
+Everything needed to build and run the app lives in this repository. Business data
+(sales, inventory, purchase orders, suppliers, plans) lives only in Supabase and is
+read at runtime after sign-in; never commit data files here.
 
-## 1. Supabase foundation
+## Layout
 
-The production app uses the dedicated project **American Star Sales Supply
-Chain**. Its versioned schema is stored under `supabase/migrations/`.
+| Path | What it is |
+|---|---|
+| `index.html` | The current Sales & Supply Chain app (built bundle; its source is not in this repo yet). Served by GitHub Pages. A small script at the end adds a menu link to the new supply module. |
+| `supply/` | **Hoạch định cung ứng** module: plain HTML/CSS/JS, no build step. Reads Supabase with the same sign-in session as `index.html`. |
+| `packages/mrp-engine/` | Forecast & MRP engine (pure TypeScript) + tests + DB contract. |
+| `supabase/migrations/` | Database schema, in order. `20261220…` files are the supply-planning v2 tables (see `supabase/supply-planning-v2.md`). |
+| `supabase/functions/` | Edge Functions: `admin-users`, `sales-analyst`, `mrp-run` (runs the engine with the caller's JWT). |
+| `supabase/checks/`, `supabase/tests/`, `supabase/seed/` | Read-only pre-checks, smoke test, settings seed (no business data). |
+| `design/` | Design sources: the supply-planning screen preview (`design/supply-preview/index.src.html`; sample data not included). |
 
-Do not run the legacy `supabase-schema.sql` file for a new installation.
-Never put a secret or service-role key in the HTML dashboard.
+## Design tokens (match the existing app)
 
-## 2. Publish on GitHub Pages
+Sidebar navy `#102a43`, 244 px · blue `#163e6c` / `#2f6da1` · amber `#d97706` · line `#d8e0e8` ·
+muted `#627d98` · font Segoe UI. Chart palette `#163e6c, #2f6da1, #d97706, #5f7f9b, #8da4b8, #b1c0cc, #139c8c, #7c5aa6`.
+Screens are a hero (eyebrow, title, description, KPI row) followed by panels. Tokens live in `supply/styles.css`.
 
-1. Create a GitHub repository.
-2. Upload the files from this folder to the repository root.
-3. Open **Settings → Pages**.
-4. Choose **Deploy from a branch**, branch `main`, folder `/ (root)`.
-5. Open the Pages URL provided by GitHub.
+## Run locally
 
-## 3. Connect the dashboard
+```bash
+python3 -m http.server 8000      # then open http://localhost:8000/ and /supply/
+cd packages/mrp-engine && npm install && npm run typecheck && npm test
+```
 
-1. Sign in with an internal account.
-2. Open **Supabase data sync** in the dashboard.
-3. Test the connection.
-4. Keep automatic upload enabled if every successful Excel import should be saved.
+Sign in with an internal account (username or full email). The session is shared by
+`index.html` and `supply/` because both use the same browser storage key.
 
-The Excel import is parsed in the browser. Authorized uploads are sent to
-Supabase in batches and verified before the import is marked complete. Reloading
-the page reuses the browser cache when it matches the latest complete cloud
-revision.
+## Supabase
 
-## 4. Enable the AI analyst
+Project **American Star Sales Supply Chain** (`qkomdvikqfptfdhbedny`). Only the publishable
+key appears in the front end; RLS protects every table.
 
-The floating AI assistant sends only the current filtered aggregates and top-ranked summaries to a Supabase Edge Function. The function calls Cloudflare Workers AI so the browser never receives a provider credential.
+1. Pre-check (read only): `supabase/checks/kiem-tra-truoc-khi-migrate.sql`.
+2. Apply migrations: `supabase db push --project-ref qkomdvikqfptfdhbedny`.
+3. Fill planning master data once: `select public.sync_planning_master_from_imports();`
+   then `supabase/seed/seed-havas.sql` (lead time settings).
+4. Deploy the MRP function: `supabase functions deploy mrp-run --project-ref qkomdvikqfptfdhbedny`.
 
-1. In the Cloudflare dashboard, open **Workers AI → Use REST API**, create a Workers AI API token, and copy the Account ID.
+Until step 2 is done the supply module shows how current each data source is and a clear
+"not installed yet" state; it never shows sample numbers.
 
-2. Add both values in **Supabase Dashboard → Edge Functions → Secrets**, or run this command locally:
+The AI analyst (`sales-analyst`) setup: set `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`,
+`CLOUDFLARE_AI_MODEL` as Supabase Edge Function secrets, then
+`supabase functions deploy sales-analyst --no-verify-jwt --project-ref qkomdvikqfptfdhbedny`.
+Never put a provider token or service-role key in the repository or browser.
 
-   ```bash
-   supabase secrets set \
-     CLOUDFLARE_ACCOUNT_ID='YOUR_ACCOUNT_ID' \
-     CLOUDFLARE_API_TOKEN='YOUR_API_TOKEN' \
-     CLOUDFLARE_AI_MODEL='@cf/openai/gpt-oss-20b' \
-     --project-ref qkomdvikqfptfdhbedny
-   ```
+## Deploy
 
-3. Apply the rate-limit migration and deploy the function when setting up a new Supabase project:
-
-   ```bash
-   supabase db push --project-ref qkomdvikqfptfdhbedny
-   supabase functions deploy sales-analyst --no-verify-jwt --project-ref qkomdvikqfptfdhbedny
-   ```
-
-4. Never paste the Cloudflare API token into the dashboard, GitHub repository, or browser storage.
-
-The deployed function uses origin restrictions, request-size validation, per-IP
-rate limits, short chat history and a server-side model configuration.
-
-## Security
-
-The publishable key is visible by design and carries only anonymous privileges.
-RLS is enabled on every application table. Anonymous dashboard reads remain
-temporarily enabled during the account rollout; uploads, configuration writes
-and all operational supply-chain data require an authenticated authorized role.
+GitHub Pages: Settings → Pages → Deploy from branch `main`, folder `/ (root)`.
+The supply module is then at `/<repo>/supply/`.

@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoạch định cung ứng – bản xem trước</title>
+<meta name="claude:search" content="Bản xem trước các màn hình Hoạch định cung ứng của app Sales &amp; Supply Chain: tổng quan hạn đặt PO theo nhà cung cấp, chạy MRP theo mã hàng và tháng, kế hoạch đặt hàng cuốn chiếu gửi nhà cung cấp kèm xuất Excel, và lead time từng nhà cung cấp. Giao diện dashboard với thanh điều hướng xanh navy, thẻ KPI và bảng số liệu.">
+<style>
+:root{color-scheme:light;font-family:"Segoe UI","Segoe UI Variable",system-ui,-apple-system,BlinkMacSystemFont,Arial,sans-serif;color:#102a43;background:#f4f7fa;--navy:#102a43;--blue:#163e6c;--blue2:#2f6da1;--amber:#d97706;--line:#d8e0e8;--muted:#627d98;--danger:#c73737;--ok:#1f7a45}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;overflow-x:clip}
+button,input,select{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid rgba(47,109,161,.4);outline-offset:2px}
+.app-shell{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh}
+.sidebar{background:#102a43;color:#fff;position:fixed;inset:0 auto 0 0;width:244px;padding:18px 14px;display:flex;flex-direction:column;z-index:50;overflow-y:auto}
+.brand{display:flex;gap:12px;align-items:center;padding:4px 6px 20px;border-bottom:1px solid #294760}
+.brand img{width:44px;height:44px;object-fit:contain;background:#fff;border-radius:6px;padding:3px}
+.brand strong{display:block;font-size:14px}
+.brand span{font-size:10px;color:#9fb3c8;letter-spacing:.03em}
+.sidebar nav{display:grid;gap:14px;padding:16px 0}
+.nav-section{display:grid;gap:3px;padding-top:13px;border-top:1px solid #294760}
+.nav-section:first-child{border-top:0;padding-top:0}
+.nav-section-label{display:block;padding:0 11px 7px;color:#f0b45a;font-size:8px;font-weight:800;letter-spacing:.15em;text-transform:uppercase}
+.nav-item{height:40px;display:flex;gap:11px;align-items:center;border:0;border-radius:6px;padding:0 11px;color:#bcccdc;background:transparent;text-align:left;font-size:13px;width:100%;text-decoration:none}
+.nav-item svg{width:17px;height:17px;flex:none}
+.nav-item:hover,.nav-item:focus-visible{background:#1d4261;color:#fff}
+.nav-item.active{background:#fff;color:#102a43;font-weight:600;box-shadow:inset 3px 0 #d97706}
+.nav-item b{margin-left:auto;background:#b42318;color:#fff;border-radius:99px;padding:2px 6px;font-size:10px}
+.nav-item i{margin-left:auto;font-style:normal;font-size:9px;color:#7893aa;border:1px solid #33546f;border-radius:99px;padding:1px 6px}
+.nav-item.old{opacity:.75}
+.source-card{margin-top:auto;border:1px solid #33546f;border-radius:8px;padding:12px;background:#0d2235}
+.source-card span{display:block;font-size:9px;color:#f0b45a;letter-spacing:.12em}
+.source-card strong{display:block;font-size:11px;margin:6px 0;color:#e8f1f8}
+.source-card small{color:#829ab1;font-size:10px;line-height:1.4;display:block}
+main{grid-column:2;min-width:0}
+.topbar{min-height:84px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 30px;position:sticky;top:0;z-index:30;flex-wrap:wrap}
+.eyebrow{font-size:9px;color:var(--amber);letter-spacing:.13em;font-weight:700}
+.topbar h1{font-size:23px;line-height:1.1;margin:5px 0 0;letter-spacing:-.03em}
+.top-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top-actions label{font-size:10px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:6px}
+.top-actions select{height:40px;border:1px solid var(--line);border-radius:6px;background:#fbfcfd;padding:0 8px;font-size:12px;color:#102a43}
+.primary,.secondary{min-height:40px;border-radius:6px;padding:0 14px;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);font-weight:600;font-size:12px;white-space:nowrap}
+.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.secondary{background:#fff;color:var(--navy)}
+.primary:disabled,.secondary:disabled{opacity:.45;cursor:not-allowed}
+button svg{width:16px;height:16px}
+.mobile{display:none}
+.icon{border:0;background:transparent;width:44px;height:44px;place-items:center;color:inherit}
+.rail{min-height:44px;background:#fff3de;border-bottom:1px solid #ead3ae;display:flex;align-items:center;gap:10px;padding:8px 30px;font-size:11px;color:#7a4a00}
+.rail svg{width:15px;flex:none;color:var(--amber)}
+.page-wrap{padding:22px 30px 50px;max-width:1700px;margin:auto}
+.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;background:#fff;border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:8px;padding:19px 20px;margin-bottom:12px;flex-wrap:wrap}
+.hero>div:first-child{max-width:760px}
+.hero>div>span{font-size:9px;color:var(--amber);letter-spacing:.13em;font-weight:700}
+.hero h2{font-size:28px;letter-spacing:-.045em;margin:5px 0 4px;line-height:1.1}
+.hero p{font-size:11px;line-height:1.5;color:#627d98;margin:0}
+.hero .meta{display:flex;gap:18px;flex-wrap:wrap}
+.hero .meta div{border-left:1px solid var(--line);padding-left:14px}
+.hero .meta small{display:block;font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;font-weight:700}
+.hero .meta b{font-size:15px}
+.kpi-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-top:3px solid #7893aa;border-radius:7px;padding:14px;box-shadow:0 2px 5px #102a4309}
+.kpi.blue{border-top-color:var(--blue)}.kpi.amber{border-top-color:var(--amber)}.kpi.red{border-top-color:var(--danger)}.kpi.teal{border-top-color:#139c8c}
+.kpi>span{display:block;text-transform:uppercase;letter-spacing:.07em;color:#627d98;font-size:9px;font-weight:700}
+.kpi strong{display:block;font-weight:600;font-size:clamp(17px,1.35vw,25px);letter-spacing:-.04em;margin:8px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi small{font-size:9px;color:#829ab1;line-height:1.3;display:block}
+.grid-2{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px;margin-bottom:14px;box-shadow:0 3px 10px #102a4309}
+.grid-2>.panel{margin-bottom:0}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.panel h2{font-size:14px;margin:0;letter-spacing:-.01em}
+.panel-head p{font-size:10px;color:#829ab1;margin:4px 0 0;line-height:1.45}
+.table-wrap{overflow:auto;border:1px solid #e5ebf0;border-radius:6px}
+table{width:100%;border-collapse:collapse;font-size:11px;white-space:nowrap}
+th{position:sticky;top:0;background:#f1f5f8;color:#486581;text-transform:uppercase;letter-spacing:.06em;font-size:9px;text-align:left;padding:10px;border-bottom:1px solid var(--line);z-index:1}
+td{padding:9px 10px;border-bottom:1px solid #edf1f4}
+tbody tr:hover{background:#f8fafc}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+th.num{text-align:right}
+.muted{color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:3px 8px;font-size:10px;font-weight:600;background:#e7eef4;color:#315779;white-space:nowrap}
+.pill svg{width:12px;height:12px}
+.pill.red{background:#fdecec;color:#a32020}.pill.amber{background:#fff3de;color:#8a4b00}.pill.green{background:#e8f4ec;color:#1f6a3d}.pill.gray{background:#eef2f6;color:#627d98}
+.zone{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.z-locked{background:#e3e9ef}.z-firm{background:#f6c77d}.z-reference{background:#cfe0ef}
+td.c-locked{background:#f6f8fa;color:#829ab1}
+td.c-firm{background:#fff6e6;font-weight:700}
+td.c-short{color:#a32020;font-weight:700}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:10px;color:#486581;align-items:center}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.deadlines{display:grid;gap:10px}
+.dl{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2.4fr) auto;gap:16px;align-items:center;border:1px solid var(--line);border-left:4px solid var(--blue2);border-radius:7px;padding:12px 14px}
+.dl.over{border-left-color:var(--danger);background:#fffafa}.dl.soon{border-left-color:var(--amber)}.dl.sent{border-left-color:var(--ok)}
+.dl h3{margin:0;font-size:13px}
+.dl small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
+.track{position:relative;height:30px;margin-top:4px}
+.track .bar{position:absolute;top:12px;height:6px;border-radius:3px;background:#dbe6f0}
+.track .bar.firm{background:#f6c77d}
+.track .tick{position:absolute;top:2px;height:26px;width:2px;background:#102a43}
+.track .tick.today{background:var(--danger);width:2px}
+.track .lbl{position:absolute;top:-10px;font-size:9px;color:var(--muted);transform:translateX(-50%);white-space:nowrap}
+.track .lbl.b{top:28px}
+.dl-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.alerts{display:grid;gap:8px;max-height:430px;overflow:auto}
+.alert{display:grid;grid-template-columns:18px minmax(0,1fr);gap:9px;padding:9px 10px;border:1px solid #edf1f4;border-radius:6px;font-size:11px;line-height:1.45}
+.alert svg{width:16px;height:16px;margin-top:1px}
+.alert.high svg{color:var(--danger)}.alert.medium svg,.alert.low svg{color:var(--amber)}
+.alert b{display:block;font-size:10px;margin-bottom:2px}
+.rule{background:#102a43;color:#d9e2ec;border-color:#102a43}
+.rule h2{color:#fff}
+.rule .panel-head p{color:#9fb3c8}
+.rule ol{margin:0;padding-left:18px;font-size:11px;line-height:1.6}
+.rule b{color:#fff}
+.rule .ex{margin-top:12px;border-top:1px solid #33546f;padding-top:10px;font-size:11px;line-height:1.6}
+.rule .ex span{color:#f0b45a}
+.chart{width:100%;height:280px;display:block}
+.chart text{font-size:10px;fill:#627d98;font-family:inherit}
+.tip{position:fixed;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:8px;font-size:11px;box-shadow:0 12px 32px rgba(16,42,67,.12);padding:8px 10px;z-index:99;display:none;line-height:1.5;max-width:280px}
+.tip b{display:block;margin-bottom:2px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tab{min-height:40px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:0 14px;font-size:12px;font-weight:600;color:#486581;display:inline-flex;gap:8px;align-items:center}
+.tab.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.tab .dot{width:8px;height:8px;border-radius:50%}
+.form-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:end}
+.form-grid label{font-size:9px;color:#526d82;font-weight:600;letter-spacing:.03em}
+.form-grid input,.form-grid select,.cell-in,.lt-in{display:block;width:100%;height:36px;margin-top:4px;border:1px solid var(--line);border-radius:5px;background:#fbfcfd;color:#102a43;padding:0 8px;font-size:12px}
+.cell-in{width:74px;height:30px;margin:0 0 0 auto;text-align:right;font-weight:700;background:#fff}
+.cell-in.warn{border-color:var(--amber);background:#fff8ec}
+.lt-in{width:86px;margin:0;text-align:right}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.steps span{display:flex;align-items:center;gap:6px;font-size:10px;color:#1f6a3d;background:#e8f4ec;border-radius:99px;padding:4px 9px}
+.steps svg{width:12px;height:12px}
+tr.sel{background:#eef4fa!important}
+tr.click{cursor:pointer}
+tr.grp td{background:#f8fafc;font-weight:700;color:#163e6c;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+tr.tot td{background:#f1f5f8;font-weight:700}
+.delta{display:block;font-size:9px;font-weight:600}
+.delta.up{color:#1f6a3d}.delta.down{color:#a32020}
+.note{font-size:10px;color:var(--muted);margin:8px 0 0;line-height:1.5}
+.doc-head{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin-bottom:12px}
+.doc-head div{border:1px solid var(--line);border-radius:7px;padding:10px 12px;background:#fbfcfd}
+.doc-head small{display:block;font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;font-weight:700}
+.doc-head b{display:block;font-size:15px;margin-top:4px}
+.toast{position:fixed;right:20px;bottom:20px;background:#102a43;color:#fff;border-radius:7px;padding:10px 14px;font-size:12px;z-index:100;display:none;max-width:360px}
+.empty{border:1px dashed #bcccdc;border-radius:8px;padding:40px;text-align:center;color:var(--muted);font-size:12px;background:#fff}
+.sample{font-size:10px;color:#829ab1;margin-top:14px}
+@media(max-width:1250px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.form-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.doc-head{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1100px){.grid-2{grid-template-columns:minmax(0,1fr)}.dl{grid-template-columns:minmax(0,1fr)}.dl-act{justify-content:flex-start}}
+@media(max-width:900px){.app-shell{display:block}.sidebar{transform:translate(-100%);transition:transform .2s}.sidebar.open{transform:none}.mobile{display:grid}.topbar,.rail{padding-left:18px;padding-right:18px}.page-wrap{padding:16px 14px 40px}.scrim{position:fixed;inset:0;background:#05121d8c;z-index:45;border:0}}
+@media(max-width:600px){.kpi-grid,.doc-head{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero h2{font-size:22px}.topbar h1{font-size:18px}.panel{padding:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar" id="sb">
+  <div class="brand"><img src="__LOGO__" alt="Logo American Star"><div><strong>SALES &amp; SUPPLY CHAIN</strong><span>AMERICANSTARUS</span></div><button class="icon mobile" id="sbClose" aria-label="Đóng điều hướng">✕</button></div>
+  <nav id="nav" aria-label="Điều hướng chính"></nav>
+  <div class="source-card"><span>NGUỒN DỮ LIỆU</span><strong>Bản xem trước · dữ liệu mẫu</strong><small>Chưa nối Supabase. Havas dùng lịch sử bán thật của 8 mã nệm; tồn kho, PO đang về, giá và 2 NCC mẫu là giả định.</small></div>
+</aside>
+<main>
+  <header class="topbar">
+    <div style="display:flex;gap:8px;align-items:center"><button class="icon mobile" id="sbOpen" aria-label="Mở điều hướng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div><div class="eyebrow" id="tbEyebrow">HOẠCH ĐỊNH CUNG ỨNG</div><h1 id="tbTitle">Tổng quan cung ứng</h1></div></div>
+    <div class="top-actions">
+      <label for="today">Giả lập hôm nay
+        <select id="today">
+          <option value="2027-01-05">05/01/2027 (ngày chạy MRP)</option>
+          <option value="2027-01-07">07/01/2027</option>
+          <option value="2027-01-09">09/01/2027</option>
+        </select></label>
+    </div>
+  </header>
+  <div class="rail" id="rail"></div>
+  <div class="page-wrap" id="view"></div>
+</main>
+</div>
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const ICON={
+ home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+ users:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M17 11a3 3 0 1 0 0-6M21 20c0-2-1.5-4-4-4.6"/>',
+ box:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+ grid:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
+ pin:'<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+ gauge:'<path d="M12 14l4-4"/><path d="M3.5 18a10 10 0 1 1 17 0"/>',
+ trend:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+ layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+ play:'<circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/>',
+ file:'<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8 13h8M8 17h5"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ truck:'<path d="M2 6h11v10H2zM13 10h5l3 3v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+ db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+ alert:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
+ check:'<path d="M5 12l5 5 9-10"/>',
+ send:'<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
+ down:'<path d="M12 3v12M6 10l6 6 6-6M4 21h16"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'
+};
+const ic=(n)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[n]+'</svg>';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=new Intl.NumberFormat('vi-VN');
+const n0=v=>nf.format(Math.round(v||0));
+const usd=v=>'$'+nf.format(Math.round(v||0));
+const dmy=d=>{const[y,m,dd]=d.split('-');return dd+'/'+m+'/'+y};
+const dm=d=>{const[y,m,dd]=d.split('-');return dd+'/'+m};
+const mlab=m=>{const[y,mm]=m.split('-');return 'T'+(+mm)+'/'+y.slice(2)};
+const mlabL=m=>{const[y,mm]=m.split('-');return 'Tháng '+(+mm)+'/'+y};
+const dnum=d=>{const[y,m,dd]=d.split('-').map(Number);return Date.UTC(y,m-1,dd)/864e5};
+const addDays=(d,k)=>{const t=new Date((dnum(d)+k)*864e5);return t.toISOString().slice(0,10)};
+const SUPCOL={HAVAS:'#163e6c','MAU-A':'#d97706','MAU-B':'#139c8c'};
+const OPENCOL='#b1c0cc';
+const SHORT={HAVAS:'Havas','MAU-A':'NCC mẫu A','MAU-B':'NCC mẫu B'};
+
+const NAV=[
+ {label:'Phân tích bán hàng',items:[['Tổng quan điều hành','home'],['Hiệu suất bán hàng','chart'],['Khách hàng','users'],['Sản phẩm & SKU','box'],['Ma trận sản phẩm','grid'],['Khu vực & địa điểm','pin']].map(([t,i])=>({t,i,old:1}))},
+ {label:'Hoạch định cung ứng',items:[
+  {id:'tong-quan',t:'Tổng quan cung ứng',i:'gauge'},
+  {id:'chay-mrp',t:'Chạy MRP',i:'play'},
+  {id:'ke-hoach-ncc',t:'Kế hoạch đặt hàng NCC',i:'file'},
+  {id:'lead-time',t:'Lead time & chính sách NCC',i:'clock'},
+  {t:'Forecast',i:'trend',later:1},{t:'BOM & nhu cầu vật tư',i:'layers',later:1},{t:'Tồn kho & hàng đang về',i:'truck',later:1}]},
+ {label:'Quản trị hệ thống',items:[['Master Data','db'],['Cài đặt Forecast','gear'],['Quản trị dữ liệu','db'],['Quản trị tài khoản','user']].map(([t,i])=>({t,i,old:1}))}
+];
+const TITLES={'tong-quan':'Tổng quan cung ứng','chay-mrp':'Chạy MRP','ke-hoach-ncc':'Kế hoạch đặt hàng NCC','lead-time':'Lead time & chính sách NCC'};
+
+let D=null;
+const S={today:'2027-01-05',sup:'HAVAS',item:null,status:{HAVAS:{s:'draft'},'MAU-A':{s:'approved'},'MAU-B':{s:'sent',on:'2027-01-05'}},edits:{},lt:{}};
+try{const sv=JSON.parse(localStorage.getItem('sp-preview-v1')||'null');if(sv){Object.assign(S.status,sv.status||{});S.edits=sv.edits||{};S.lt=sv.lt||{}}}catch(e){}
+const save=()=>{try{localStorage.setItem('sp-preview-v1',JSON.stringify({status:S.status,edits:S.edits,lt:S.lt}))}catch(e){}};
+
+const $=id=>document.getElementById(id);
+const view=$('view'),tip=$('tip');
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',3500)}
+
+/* ---------- derived ---------- */
+function plans(){return D.result.supplierPlans}
+function firmOf(p){return p.months.find(m=>m.zone==='firm')}
+function deadlineState(p){
+ const f=firmOf(p),st=S.status[p.supplierCode]||{s:'draft'};
+ const left=dnum(f.orderByDate)-dnum(S.today);
+ if(st.s==='sent')return{k:'sent',left,txt:'Đã gửi '+dm(st.on||S.today),cls:'green',ico:'check'};
+ if(left<0)return{k:'over',left,txt:'Quá hạn '+(-left)+' ngày',cls:'red',ico:'alert'};
+ if(left===0)return{k:'soon',left,txt:'Hạn hôm nay',cls:'amber',ico:'clock'};
+ if(left<=2)return{k:'soon',left,txt:'Còn '+left+' ngày',cls:'amber',ico:'clock'};
+ return{k:'ok',left,txt:'Còn '+left+' ngày',cls:'',ico:'clock'};
+}
+const stLabel=s=>({draft:'Nháp',approved:'Đã duyệt',sent:'Đã gửi NCC'}[s]);
+function cellQty(code,item,month,orig){const k=code+'|'+item+'|'+month;return k in S.edits?S.edits[k]:orig}
+function planTotals(p){
+ const pol=Object.fromEntries(D.result.items.map(i=>[i.itemCode,i.policy]));
+ return p.months.map(m=>{let q=0,cbm=0,val=0;for(const l of p.lines){const c=l.cells.find(c=>c.month===m.month);const v=cellQty(p.supplierCode,l.itemCode,m.month,c.qty);q+=v;cbm+=v*(pol[l.itemCode].unitCbm||0);val+=v*(pol[l.itemCode].unitCost||0)}
+  const cont=D.suppliers.find(s=>s.supplierCode===p.supplierCode).containerCbm||68;return{month:m.month,zone:m.zone,qty:q,cbm,cont:cbm/cont,val}});
+}
+function overdueCount(){return plans().filter(p=>deadlineState(p).k==='over').length}
+
+/* ---------- nav ---------- */
+function renderNav(route){
+ const od=overdueCount();
+ $('nav').innerHTML=NAV.map(sec=>'<section class="nav-section"><span class="nav-section-label">'+sec.label+'</span>'+sec.items.map(it=>{
+  if(it.id)return '<a class="nav-item'+(route===it.id?' active':'')+'" href="#'+it.id+'">'+ic(it.i)+'<span>'+it.t+'</span>'+(it.id==='tong-quan'&&od?'<b>'+od+'</b>':'')+'</a>';
+  return '<button class="nav-item old" data-old="'+(it.later?'later':'old')+'">'+ic(it.i)+'<span>'+it.t+'</span>'+(it.later?'<i>sau</i>':'')+'</button>';
+ }).join('')+'</section>').join('');
+}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('[data-old]');if(!b)return;toast(b.dataset.old==='later'?'Màn hình này sẽ làm ở bước sau.':'Màn hình này giữ nguyên như app hiện tại, không có trong bản xem trước.')});
+
+/* ---------- rail (alerts strip) ---------- */
+function renderRail(){
+ const over=plans().filter(p=>deadlineState(p).k==='over'),soon=plans().filter(p=>deadlineState(p).k==='soon');
+ const r=$('rail');
+ if(over.length){r.style.background='#fdecec';r.style.borderColor='#f0caca';r.style.color='#8a1c1c';r.innerHTML=ic('alert')+'<span><b>Quá hạn đặt PO:</b> '+over.map(p=>esc(p.supplierName)+' (hạn '+dm(firmOf(p).orderByDate)+')').join(', ')+'. Hàng tháng '+over.map(p=>mlab(firmOf(p).month)).join(', ')+' có thể về trễ ngày 7.</span>'}
+ else if(soon.length){r.style.background='#fff3de';r.style.borderColor='#ead3ae';r.style.color='#7a4a00';r.innerHTML=ic('clock')+'<span><b>Sắp đến hạn PO:</b> '+soon.map(p=>esc(p.supplierName)+' '+deadlineState(p).txt.toLowerCase()+' (hạn '+dm(firmOf(p).orderByDate)+')').join(' · ')+'</span>'}
+ else{r.style.background='#e8f4ec';r.style.borderColor='#c1dfca';r.style.color='#1f5a35';r.innerHTML=ic('check')+'<span>Tất cả PO kỳ này đã gửi nhà cung cấp.</span>'}
+}
+
+/* ---------- Overview ---------- */
+function vOverview(){
+ const ps=plans(),R=D.result;
+ const firmVal=ps.reduce((a,p)=>{const t=planTotals(p).find(t=>t.zone==='firm');return a+t.val},0);
+ const firmQty=ps.reduce((a,p)=>a+planTotals(p).find(t=>t.zone==='firm').qty,0);
+ const hi=R.alerts.filter(a=>a.severity==='high').length;
+ const next=[...ps].filter(p=>deadlineState(p).k!=='sent').sort((a,b)=>firmOf(a).orderByDate.localeCompare(firmOf(b).orderByDate))[0];
+ const sent=ps.filter(p=>(S.status[p.supplierCode]||{}).s==='sent').length;
+ const kpis=[
+  ['blue','PO kỳ này',usd(firmVal),n0(firmQty)+' sp · '+ps.length+' NCC (giá giả định)'],
+  ['amber','Hạn PO gần nhất',next?dm(firmOf(next).orderByDate):'—',next?esc(next.supplierName)+' · '+deadlineState(next).txt.toLowerCase():'Đã gửi hết'],
+  [overdueCount()?'red':'teal','PO đã gửi NCC',sent+'/'+ps.length,overdueCount()?overdueCount()+' NCC quá hạn':'Không có NCC quá hạn'],
+  ['red','Mã sắp hết hàng',hi+' mã',"Hết hàng trước khi kịp đặt mới → cần đẩy nhanh PO đang về"],
+  ['','Mã dưới tồn an toàn',R.alerts.filter(a=>a.type==='expedite'&&a.severity!=='high').length+' mã','Chưa hết hàng, theo dõi']
+ ];
+ view.innerHTML=
+ '<section class="hero"><div><span>KỲ ĐẶT HÀNG 01/2027 · CHẠY MRP NGÀY '+dmy(R.settings.runDate)+'</span><h2>'+heroTitle(ps)+'</h2><p>Mỗi nhà cung cấp có một lead time do anh khai báo. Hàng cần về kho ngày 7 của tháng, nên hạn đặt PO = ngày 7 của tháng nhận trừ lead time. Kỳ này mỗi NCC nhận một file: PO cho tháng gần nhất còn kịp đặt, cộng forecast các tháng sau.</p></div>'+
+ '<div class="meta"><div><small>Ngày chạy</small><b>'+dmy(R.settings.runDate)+'</b></div><div><small>Ngày hàng về</small><b>Ngày '+R.settings.needDay+'</b></div><div><small>Kỳ sau</small><b>05/02/2027</b></div></div></section>'+
+ '<div class="kpi-grid">'+kpis.map(k=>'<div class="kpi '+k[0]+'"><span>'+k[1]+'</span><strong>'+k[2]+'</strong><small>'+k[3]+'</small></div>').join('')+'</div>'+
+ '<div class="grid-2"><section class="panel"><div class="panel-head"><div><h2>Hạn đặt PO theo nhà cung cấp</h2><p>Thanh: từ ngày đặt PO tới ngày hàng về kho (lead time). Vạch đỏ là hôm nay.</p></div><div class="legend"><span><i style="background:#f6c77d"></i>Lead time của PO kỳ này</span><span><i style="background:#c73737;width:3px"></i>Hôm nay</span></div></div><div class="deadlines">'+ps.map(dlRow).join('')+'</div></section>'+
+ '<section class="panel rule"><div class="panel-head"><div><h2>Cách app chọn tháng đặt PO</h2><p>Áp dụng như nhau cho mọi nhà cung cấp</p></div></div><ol><li>Hạn đặt của tháng M = <b>ngày 7 tháng M − lead time</b>.</li><li>Tháng có hạn đặt <b>đã qua</b> → khoá, chỉ theo dõi PO đang về.</li><li>Tháng đầu tiên có hạn đặt <b>trước kỳ sau</b> (30 ngày) → <b>PO</b>.</li><li>Các tháng sau → <b>forecast</b> gửi kèm để NCC chuẩn bị.</li></ol>'+
+ '<div class="ex"><span>Ví dụ kỳ này, chạy 05/01/2027</span><br>'+ps.map(p=>{const f=firmOf(p);return esc(p.supplierName)+' (LT '+p.leadTimeDays+' ngày): PO <b>'+mlabL(f.month)+'</b>, hạn '+dmy(f.orderByDate)}).join('<br>')+'</div></section></div>'+
+ '<div class="grid-2"><section class="panel"><div class="panel-head"><div><h2>Hàng dự kiến về kho theo tháng</h2><p>Giá trị theo giá mua giả định. Đặc: PO kỳ này. Gạch chéo: forecast gửi NCC. Xám: PO đã đặt đang về.</p></div><div class="legend" id="lg1"></div></div><svg class="chart" id="ch1" role="img" aria-label="Biểu đồ cột chồng giá trị hàng về theo tháng và nhà cung cấp"></svg></section>'+
+ '<section class="panel"><div class="panel-head"><div><h2>Cảnh báo từ MRP</h2><p>'+R.alerts.length+' cảnh báo · sắp xếp theo mức độ</p></div></div><div class="alerts">'+[...R.alerts].sort((a,b)=>(a.severity==='high'?0:1)-(b.severity==='high'?0:1)).map(a=>'<div class="alert '+a.severity+'">'+ic('alert')+'<div><b>'+(a.type==='expedite'?(a.severity==='high'?'Sắp hết hàng':'Dưới tồn an toàn'):'Tồn dư')+' · '+esc(SHORT[a.supplierCode]||a.supplierCode)+'</b>'+esc(a.message.replace(/(\d{4})-(\d{2})/g,(x,y,m)=>'T'+(+m)+'/'+y))+'</div></div>').join('')+'</div></section></div>'+
+ '<p class="sample">Dữ liệu mẫu: Havas dùng lịch sử bán thật của 8 mã nệm (đến 06/2026); tồn kho, PO đang về, giá mua, NCC mẫu A và B là giả định để minh hoạ.</p>';
+ drawOverviewChart();
+}
+function heroTitle(ps){
+ const over=ps.filter(p=>deadlineState(p).k==='over'),open=ps.filter(p=>deadlineState(p).k!=='sent');
+ if(over.length)return over.length+' nhà cung cấp đã quá hạn đặt PO';
+ if(!open.length)return 'Đã gửi PO cho cả '+ps.length+' nhà cung cấp';
+ return open.length+' nhà cung cấp còn phải đặt PO, hạn chót '+dm(open.map(p=>firmOf(p).orderByDate).sort().pop());
+}
+function dlRow(p){
+ const f=firmOf(p),st=deadlineState(p),s=(S.status[p.supplierCode]||{s:'draft'}).s;
+ const t0=dnum('2027-01-01'),t1=dnum('2027-05-01'),pct=d=>Math.max(0,Math.min(100,(dnum(d)-t0)/(t1-t0)*100));
+ const a=pct(f.orderByDate),b=pct(f.arrivalDate),td=pct(S.today);
+ return '<div class="dl '+st.k+'"><div><h3>'+esc(p.supplierName)+'</h3><small>Lead time '+p.leadTimeDays+' ngày · PO '+mlabL(f.month)+'</small><small>'+p.lines.length+' mã · trạng thái: '+stLabel(s)+'</small></div>'+
+ '<div class="track" aria-label="Đặt '+dmy(f.orderByDate)+', về kho '+dmy(f.arrivalDate)+'"><div class="bar" style="left:0;right:0"></div><div class="bar firm" style="left:'+a+'%;width:'+(b-a)+'%"></div><div class="tick" style="left:'+a+'%"></div><span class="lbl" style="left:'+a+'%">Hạn đặt '+dm(f.orderByDate)+'</span><span class="lbl b" style="left:'+Math.min(b,92)+'%">Về kho '+dm(f.arrivalDate)+'</span><div class="tick today" style="left:'+td+'%"></div></div>'+
+ '<div class="dl-act"><span class="pill '+st.cls+'">'+ic(st.ico)+st.txt+'</span><a class="secondary" style="text-decoration:none" href="#ke-hoach-ncc" data-sup="'+p.supplierCode+'">Mở kế hoạch</a></div></div>';
+}
+function drawOverviewChart(){
+ const svg=$('ch1');if(!svg)return;
+ const R=D.result,months=R.months,pol=Object.fromEntries(R.items.map(i=>[i.itemCode,i.policy]));
+ const sups=plans().map(p=>p.supplierCode);
+ const rows=months.map(m=>{
+  let open=0;for(const o of R.openPurchases)if(o.etaDate.slice(0,7)===m)open+=o.openQty*(pol[o.itemCode].unitCost||0);
+  const segs=sups.map(code=>{const p=plans().find(p=>p.supplierCode===code);const t=planTotals(p).find(t=>t.month===m);return{code,val:t?t.val:0,zone:t?t.zone:null}});
+  return{m,open,segs,total:open+segs.reduce((a,s)=>a+s.val,0)};
+ });
+ $('lg1').innerHTML=sups.map(c=>'<span><i style="background:'+SUPCOL[c]+'"></i>'+SHORT[c]+'</span>').join('')+'<span><i style="background:'+OPENCOL+'"></i>PO đang về</span>';
+ const draw=()=>{
+  const W=svg.clientWidth||600,H=280,pl=52,pr=8,pt=10,pb=26,iw=W-pl-pr,ih=H-pt-pb;
+  const max=Math.max(...rows.map(r=>r.total))*1.08||1;
+  const step=niceStep(max/4);const bw=Math.min(34,iw/months.length*0.62);
+  let g='<defs>'+sups.map(c=>'<pattern id="h-'+c+'" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="'+SUPCOL[c]+'" fill-opacity=".22"/><rect width="2.5" height="6" fill="'+SUPCOL[c]+'"/></pattern>').join('')+'</defs>';
+  for(let v=0;v<=max;v+=step){const y=pt+ih-v/max*ih;g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="#edf1f4"/><text x="'+(pl-6)+'" y="'+(y+3)+'" text-anchor="end">'+(v>=1000?'$'+Math.round(v/1000)+'K':'$'+v)+'</text>'}
+  rows.forEach((r,i)=>{
+   const cx=pl+iw*(i+.5)/months.length,x=cx-bw/2;let y=pt+ih;
+   const parts=[{c:OPENCOL,v:r.open,l:'PO đang về',op:1}].concat(r.segs.map(s=>({c:s.zone==='firm'?SUPCOL[s.code]:'url(#h-'+s.code+')',v:s.val,l:SHORT[s.code]+(s.zone==='firm'?' · PO kỳ này':' · forecast'),op:1})));
+   parts.forEach((p,k)=>{if(p.v<=0)return;const h=p.v/max*ih;y-=h;const isTop=parts.slice(k+1).every(q=>q.v<=0);
+    g+='<rect x="'+x+'" y="'+(y+ (k?0:0))+'" width="'+bw+'" height="'+Math.max(0,h-2)+'" rx="'+(isTop?3:0)+'" fill="'+p.c+'" fill-opacity="'+p.op+'" data-t="'+esc(mlabL(r.m))+'|'+esc(p.l)+'|'+usd(p.v)+'|'+usd(r.total)+'"/>'});
+   if(i%(W<520?2:1)===0)g+='<text x="'+cx+'" y="'+(H-8)+'" text-anchor="middle">'+mlab(r.m)+'</text>';
+  });
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.innerHTML=g;
+ };
+ draw();const ro=new ResizeObserver(draw);ro.observe(svg);
+}
+function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x)));const f=x/p;return (f<1.5?1:f<3?2:f<7?5:10)*p}
+document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.closest('[data-t]');if(!t){tip.style.display='none';return}
+ const[a,b,c,d]=t.dataset.t.split('|');tip.innerHTML='<b>'+a+'</b>'+b+': '+c+(d?'<br><span class="muted">Tổng tháng: '+d+'</span>':'');tip.style.display='block';
+ const x=Math.min(e.clientX+14,innerWidth-290);tip.style.left=x+'px';tip.style.top=(e.clientY+14)+'px'});
+
+/* ---------- MRP ---------- */
+function vMrp(){
+ const R=D.result,st=R.settings;
+ if(!S.item)S.item=R.items.find(i=>R.alerts.some(a=>a.itemCode===i.itemCode&&a.severity==='high'))?.itemCode||R.items[0].itemCode;
+ const bySup=plans().map(p=>({p,items:R.items.filter(i=>i.supplierCode===p.supplierCode)}));
+ view.innerHTML=
+ '<section class="hero"><div><span>CHẠY MRP · KỲ 01/2027</span><h2>Nhu cầu, tồn dự kiến và lượng cần nhận theo từng mã</h2><p>Nhu cầu = max(forecast, đơn đã nhận). Trừ tồn hiện có và PO đang về, giữ tồn an toàn, làm tròn theo MOQ và bội số đóng gói. Ô vàng là tháng đặt PO kỳ này của từng NCC.</p></div><div class="meta"><div><small>Mã hàng</small><b>'+R.items.length+'</b></div><div><small>Tầm nhìn</small><b>'+st.horizonMonths+' tháng</b></div><div><small>Lần chạy</small><b>'+dmy(st.runDate)+' 08:00</b></div></div></section>'+
+ '<section class="panel"><div class="panel-head"><div><h2>Thông số lần chạy</h2><p>Sales thực tế chốt ngày 4 → đề xuất chạy cố định ngày 5 hằng tháng (chờ anh xác nhận).</p></div><button class="primary" id="runBtn">'+ic('play')+'Chạy lại MRP</button></div>'+
+ '<div class="form-grid"><label>Ngày chạy<input id="f-run" value="'+dmy(st.runDate)+'" readonly></label><label>Kỳ<input id="f-cyc" value="01/2027" readonly></label><label>Ngày hàng cần về kho<select id="f-need"><option>7</option><option>1</option><option>15</option></select></label><label>Tầm nhìn (tháng)<select id="f-hz"><option>12</option><option>6</option><option>18</option></select></label><label>Nhu cầu<select id="f-dem"><option>max(forecast, đơn hàng)</option><option>forecast + đơn hàng</option></select></label><label>Phiên bản forecast<select id="f-fc"><option>Thống kê 01/2027 (đã duyệt)</option></select></label></div>'+
+ '<div class="steps" id="steps">'+['Lấy tồn kho 04/01','Lấy PO đang về (21 dòng)','Lấy forecast đã duyệt','Tính MRP '+R.items.length+' mã','Tạo kế hoạch 3 NCC'].map(s=>'<span>'+ic('check')+s+'</span>').join('')+'</div></section>'+
+ '<section class="panel"><div class="panel-head"><div><h2>Lượng cần nhận theo tháng</h2><p>Số trong ô = lượng đề xuất nhận về kho tháng đó. Bấm một dòng để xem chi tiết tồn dự kiến.</p></div><div class="legend"><span><i class="z-locked"></i>Đã khoá (quá hạn đặt)</span><span><i class="z-firm"></i>PO kỳ này</span><span><i class="z-reference"></i>Forecast</span><span style="color:#a32020;font-weight:700">Đỏ = thiếu hàng</span></div></div>'+
+ '<div class="table-wrap" style="max-height:520px"><table><thead><tr><th>Mã hàng</th><th class="num">LT</th><th class="num">Tồn</th><th class="num">Tồn AT</th>'+R.months.map(m=>'<th class="num">'+mlab(m)+'</th>').join('')+'</tr></thead><tbody>'+
+ bySup.map(g=>'<tr class="grp"><td colspan="'+(4+R.months.length)+'">'+esc(g.p.supplierName)+' · LT '+g.p.leadTimeDays+' ngày · PO '+mlab(firmOf(g.p).month)+', hạn '+dm(firmOf(g.p).orderByDate)+'</td></tr>'+g.items.map(it=>'<tr class="click'+(it.itemCode===S.item?' sel':'')+'" data-item="'+esc(it.itemCode)+'" tabindex="0"><td>'+esc(it.itemCode)+'</td><td class="num">'+it.policy.leadTimeDays+'</td><td class="num">'+n0(it.openingAvailable)+'</td><td class="num">'+n0(it.policy.safetyStockQty)+'</td>'+it.months.map(m=>{const sh=m.shortage>0;return '<td class="num c-'+m.zone+(sh?' c-short':'')+'" title="'+esc(mlabL(m.month))+': nhu cầu '+n0(m.grossDemand)+', tồn cuối '+n0(m.projectedEnd)+'">'+(sh?'−'+n0(m.shortage):(m.plannedReceipt?n0(m.plannedReceipt):'<span class="muted">·</span>'))+'</td>'}).join('')+'</tr>').join('')).join('')+
+ '</tbody></table></div></section>'+
+ '<section class="panel" id="detail"></section>';
+ renderDetail();
+}
+function renderDetail(){
+ const it=D.result.items.find(i=>i.itemCode===S.item),el=$('detail');if(!it||!el)return;
+ const p=plans().find(p=>p.supplierCode===it.supplierCode);
+ el.innerHTML='<div class="panel-head"><div><h2>'+esc(it.itemCode)+'</h2><p>'+esc(p.supplierName)+' · LT '+it.policy.leadTimeDays+' ngày · MOQ '+it.policy.moqQty+' · bội số '+it.policy.orderMultiple+' · tồn an toàn '+it.policy.safetyStockQty+' · nhu cầu TB '+n0(it.avgMonthlyDemand)+'/tháng</p></div><div class="legend"><span><i style="background:#163e6c;height:3px"></i>Tồn cuối tháng</span><span><i style="background:#d97706;height:3px"></i>Tồn an toàn</span><span><i style="background:'+OPENCOL+'"></i>PO đang về</span><span><i style="background:#2f6da1"></i>Đề xuất nhận</span></div></div>'+
+ '<svg class="chart" id="ch2" role="img" aria-label="Biểu đồ tồn dự kiến theo tháng"></svg>'+
+ '<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Tháng</th><th>Vùng</th><th>Hạn đặt</th><th class="num">Forecast</th><th class="num">Đơn hàng</th><th class="num">Nhu cầu</th><th class="num">PO đang về</th><th class="num">Cần thêm</th><th class="num">Đề xuất nhận</th><th class="num">Tồn cuối</th><th class="num">Kỳ trước gửi</th></tr></thead><tbody>'+
+ it.months.map(m=>'<tr><td>'+mlabL(m.month)+'</td><td><span class="zone z-'+m.zone+'"></span>'+({locked:'Khoá',firm:'PO kỳ này',reference:'Forecast'}[m.zone])+'</td><td>'+dmy(m.orderByDate)+'</td><td class="num">'+n0(m.forecastQty)+'</td><td class="num">'+n0(m.openSalesQty)+'</td><td class="num">'+n0(m.grossDemand)+'</td><td class="num">'+n0(m.scheduledReceipts)+'</td><td class="num">'+n0(m.netRequirement)+'</td><td class="num"><b>'+n0(m.plannedReceipt)+'</b></td><td class="num'+(m.projectedEnd<0?' c-short':'')+'">'+n0(m.projectedEnd)+'</td><td class="num">'+(m.previousQty==null?'—':n0(m.previousQty))+'</td></tr>').join('')+'</tbody></table></div>';
+ const svg=$('ch2');
+ const draw=()=>{
+  const W=svg.clientWidth||600,H=280,pl=40,pr=10,pt=12,pb=26,iw=W-pl-pr,ih=H-pt-pb,ms=it.months;
+  const vals=ms.flatMap(m=>[m.projectedEnd,m.safetyStock,m.scheduledReceipts+m.plannedReceipt]);
+  const max=Math.max(...vals)*1.1,min=Math.min(0,...ms.map(m=>m.projectedEnd))*1.1,rng=max-min||1;
+  const Y=v=>pt+ih-(v-min)/rng*ih,X=i=>pl+iw*(i+.5)/ms.length,bw=Math.min(22,iw/ms.length*.45);
+  let g='';const step=niceStep(rng/4);
+  for(let v=Math.ceil(min/step)*step;v<=max;v+=step)g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="'+(v===0?'#9fb3c8':'#edf1f4')+'"/><text x="'+(pl-6)+'" y="'+(Y(v)+3)+'" text-anchor="end">'+n0(v)+'</text>';
+  ms.forEach((m,i)=>{
+   const x=X(i)-bw/2;let y=Y(0);
+   if(m.scheduledReceipts>0){const h=Y(0)-Y(m.scheduledReceipts);y-=h;g+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+Math.max(0,h-2)+'" fill="'+OPENCOL+'" rx="'+(m.plannedReceipt?0:3)+'"/>'}
+   if(m.plannedReceipt>0){const h=Y(0)-Y(m.plannedReceipt);y-=h;g+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+Math.max(0,h-2)+'" fill="#2f6da1" rx="3"/>'}
+   if(m.zone==='firm')g+='<text x="'+X(i)+'" y="'+(y-5)+'" text-anchor="middle" style="fill:#8a4b00;font-weight:700">PO</text>';
+   if(i%(W<520?2:1)===0)g+='<text x="'+X(i)+'" y="'+(H-8)+'" text-anchor="middle">'+mlab(m.month)+'</text>';
+  });
+  const line=(k,c,dash)=>'<path d="'+ms.map((m,i)=>(i?'L':'M')+X(i)+' '+Y(m[k])).join('')+'" fill="none" stroke="'+c+'" stroke-width="2"'+(dash?' stroke-dasharray="5 4"':'')+'/>';
+  g+=line('safetyStock','#d97706',1)+line('projectedEnd','#163e6c');
+  ms.forEach((m,i)=>{g+='<circle cx="'+X(i)+'" cy="'+Y(m.projectedEnd)+'" r="4" fill="'+(m.projectedEnd<0?'#c73737':'#163e6c')+'" stroke="#fff" stroke-width="2"/>';
+   g+='<rect x="'+(X(i)-iw/ms.length/2)+'" y="'+pt+'" width="'+(iw/ms.length)+'" height="'+ih+'" fill="transparent" data-t="'+esc(mlabL(m.month))+'|Tồn cuối '+n0(m.projectedEnd)+' · tồn AT '+n0(m.safetyStock)+'|Nhận: PO đang về '+n0(m.scheduledReceipts)+', đề xuất '+n0(m.plannedReceipt)+'|"/>'});
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.innerHTML=g;
+ };
+ draw();const ro2=new ResizeObserver(draw);ro2.observe(svg);
+}
+
+/* ---------- Supplier plan ---------- */
+function vPlan(){
+ const p=plans().find(p=>p.supplierCode===S.sup)||plans()[0];S.sup=p.supplierCode;
+ const f=firmOf(p),st=deadlineState(p),status=(S.status[p.supplierCode]||{s:'draft'}).s,locked=status==='sent';
+ const tot=planTotals(p),ft=tot.find(t=>t.zone==='firm');
+ const pol=Object.fromEntries(D.result.items.map(i=>[i.itemCode,i.policy]));
+ view.innerHTML=
+ '<div class="tabs" role="tablist">'+plans().map(q=>{const s=deadlineState(q);return '<button class="tab'+(q.supplierCode===p.supplierCode?' on':'')+'" data-tab="'+q.supplierCode+'" role="tab"><span class="dot" style="background:'+(s.k==='over'?'#c73737':s.k==='sent'?'#1f7a45':s.k==='soon'?'#d97706':'#9fb3c8')+'"></span>'+esc(q.supplierName)+'</button>'}).join('')+'</div>'+
+ '<section class="hero"><div><span>KẾ HOẠCH ĐẶT HÀNG CUỐN CHIẾU · '+esc(p.supplierName.toUpperCase())+' · KỲ 01/2027</span><h2>PO '+mlabL(f.month)+': '+n0(ft.qty)+' sản phẩm, đặt trước '+dmy(f.orderByDate)+'</h2><p>Một file gửi '+esc(p.supplierName)+' gồm PO cho '+mlabL(f.month)+' và forecast '+(p.months.length-1)+' tháng tiếp theo để NCC chuẩn bị. Số trong cột PO sửa được trước khi duyệt; app báo nếu không khớp MOQ hoặc bội số.</p></div>'+
+ '<div class="dl-act"><span class="pill '+st.cls+'">'+ic(st.ico)+st.txt+'</span><span class="pill gray">'+stLabel(status)+'</span>'+
+ '<button class="secondary" id="xl">'+ic('down')+'Xuất Excel</button>'+
+ (status==='draft'?'<button class="secondary" id="approve">'+ic('check')+'Duyệt</button>':'')+
+ (status!=='sent'?'<button class="primary" id="sent">'+ic('send')+'Đánh dấu đã gửi NCC</button>':'<button class="secondary" id="reopen">Mở lại</button>')+'</div></section>'+
+ '<div class="doc-head"><div><small>Lead time</small><b>'+p.leadTimeDays+' ngày</b></div><div><small>Hạn đặt PO</small><b>'+dmy(f.orderByDate)+'</b></div><div><small>Hàng về kho</small><b>'+dmy(f.arrivalDate)+'</b></div><div><small>Giá trị PO</small><b>'+usd(ft.val)+'</b></div><div><small>Thể tích PO</small><b>'+ft.cbm.toFixed(1)+' m³ · '+ft.cont.toFixed(2)+' cont</b></div></div>'+
+ '<section class="panel"><div class="panel-head"><div><h2>Bảng gửi nhà cung cấp</h2><p>Dòng nhỏ dưới số: chênh lệch so với kế hoạch đã gửi kỳ 12/2026.</p></div><div class="legend"><span><i class="z-firm"></i>PO (cam kết đặt)</span><span><i class="z-reference"></i>Forecast (tham khảo)</span></div></div>'+
+ '<div class="table-wrap"><table><thead><tr><th>Mã hàng</th><th>Mã NCC</th><th class="num">MOQ / bội số</th>'+p.months.map(m=>'<th class="num" style="'+(m.zone==='firm'?'background:#fde7c2;color:#7a4a00':'')+'">'+(m.zone==='firm'?'PO ':'')+mlab(m.month)+'<br><span style="font-weight:400;text-transform:none;letter-spacing:0">hạn '+dm(m.orderByDate)+'</span></th>').join('')+'</tr></thead><tbody>'+
+ p.lines.map(l=>'<tr><td>'+esc(l.itemCode)+'</td><td class="muted">'+esc(l.supplierItemCode)+'</td><td class="num">'+l.moqQty+' / '+l.orderMultiple+'</td>'+l.cells.map(c=>{const v=cellQty(p.supplierCode,l.itemCode,c.month,c.qty);const d=c.previousQty==null?null:v-c.previousQty;
+  const dd=d?'<span class="delta '+(d>0?'up':'down')+'">'+(d>0?'+':'')+n0(d)+'</span>':'';
+  if(c.zone==='firm'){const bad=v>0&&(v<l.moqQty||v%l.orderMultiple);return '<td class="num c-firm"><input class="cell-in'+(bad?' warn':'')+'" type="number" min="0" step="'+l.orderMultiple+'" value="'+v+'" data-cell="'+esc(l.itemCode)+'|'+c.month+'" aria-label="PO '+esc(l.itemCode)+'" '+(locked?'disabled':'')+'>'+dd+'</td>'}
+  return '<td class="num">'+(v?n0(v):'<span class="muted">0</span>')+dd+'</td>'}).join('')+'</tr>').join('')+
+ [['Tổng số lượng',t=>n0(t.qty)],['Thể tích (m³)',t=>t.cbm.toFixed(1)],['Container 40HQ',t=>t.cont.toFixed(2)],['Giá trị (giả định)',t=>usd(t.val)]].map(([lab,fn])=>'<tr class="tot"><td colspan="3">'+lab+'</td>'+tot.map(t=>'<td class="num" id="tot-'+lab.length+'-'+t.month+'">'+fn(t)+'</td>').join('')+'</tr>').join('')+
+ '</tbody></table></div><p class="note">File Excel xuất bằng engine (tiếng Anh, gửi NCC) gồm: bảng PO + forecast, so sánh kỳ trước, và danh sách PO đang về để NCC xác nhận ETA. Bản xem trước xuất số engine đề xuất, chưa gồm số anh sửa.</p></section>'+
+ '<section class="panel"><div class="panel-head"><div><h2>PO đang về cần NCC xác nhận ETA</h2><p>'+p.openPurchases.length+' dòng</p></div></div><div class="table-wrap" style="max-height:300px"><table><thead><tr><th>Số PO</th><th>Mã hàng</th><th class="num">SL còn về</th><th>ETA kho</th></tr></thead><tbody>'+
+ p.openPurchases.map(o=>'<tr><td>'+esc(o.poNumber)+'</td><td>'+esc(o.itemCode)+'</td><td class="num">'+n0(o.openQty)+'</td><td>'+dmy(o.etaDate)+'</td></tr>').join('')+'</tbody></table></div></section>';
+}
+view.addEventListener('click',async e=>{
+ const t=e.target.closest('button,[data-item],a[data-sup]');if(!t)return;
+ if(t.dataset.sup){S.sup=t.dataset.sup;return}
+ if(t.dataset.tab){S.sup=t.dataset.tab;route();return}
+ if(t.dataset.item){S.item=t.dataset.item;document.querySelectorAll('tr.sel').forEach(r=>r.classList.remove('sel'));t.classList.add('sel');renderDetail();$('detail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});return}
+ if(t.id==='approve'){S.status[S.sup]={s:'approved'};save();route();toast('Đã duyệt kế hoạch '+SHORT[S.sup]+'.')}
+ if(t.id==='sent'){S.status[S.sup]={s:'sent',on:S.today};save();route();toast('Đã đánh dấu gửi '+SHORT[S.sup]+' ngày '+dmy(S.today)+'. Kế hoạch được khoá.')}
+ if(t.id==='reopen'){S.status[S.sup]={s:'approved'};save();route()}
+ if(t.id==='runBtn'){const st=$('steps');st.style.opacity=.4;setTimeout(()=>{st.style.opacity=1;toast('Bản xem trước dùng kết quả chạy sẵn. Khi nối Supabase, nút này gọi engine trên server.')},500)}
+ if(t.id==='xl'){
+  const p=plans().find(p=>p.supplierCode===S.sup);const b64=D.xlsx[S.sup];
+  const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));const fn=p.supplierName.replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'')+'_RollingOrderPlan_2027-01.xlsx';
+  try{const dl=await window.claude?.use?.('downloads');if(!dl){toast('Trang này chưa cho tải file trong chế độ xem hiện tại.');return}await dl.save({filename:fn,data:bin});toast('Đã tải '+fn)}
+  catch(err){toast(err&&err.code==='declined'?'Đã huỷ tải file.':'Không tải được file ('+(err&&err.code||'lỗi')+').')}
+ }
+});
+view.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.item)e.target.click()});
+view.addEventListener('input',e=>{
+ const el=e.target;
+ if(el.dataset.cell){const[item,m]=el.dataset.cell.split('|');const v=Math.max(0,Math.round(+el.value||0));S.edits[S.sup+'|'+item+'|'+m]=v;save();
+  const l=plans().find(p=>p.supplierCode===S.sup).lines.find(l=>l.itemCode===item);el.classList.toggle('warn',v>0&&(v<l.moqQty||v%l.orderMultiple));
+  const p=plans().find(p=>p.supplierCode===S.sup);const t=planTotals(p).find(t=>t.month===m);
+  const set=(lab,val)=>{const c=$('tot-'+lab.length+'-'+m);if(c)c.textContent=val};
+  set('Tổng số lượng',n0(t.qty));set('Thể tích (m³)',t.cbm.toFixed(1));set('Container 40HQ',t.cont.toFixed(2));set('Giá trị (giả định)',usd(t.val));
+ }
+ if(el.dataset.lt){const v=Math.max(1,Math.round(+el.value||0));S.lt[el.dataset.lt]=v;save();updLt(el.dataset.lt)}
+});
+
+/* ---------- Lead time ---------- */
+function poFor(lt,run){ // first month with orderBy >= run date; cycle 30d
+ let [y,m]=run.split('-').map(Number);
+ for(let k=0;k<24;k++){const mm=((m-1+k)%12)+1,yy=y+Math.floor((m-1+k)/12);const need=yy+'-'+String(mm).padStart(2,'0')+'-07';const ob=addDays(need,-lt);if(ob>=run)return{month:need.slice(0,7),ob}}
+}
+function vLt(){
+ const R=D.result;
+ view.innerHTML='<section class="hero"><div><span>LEAD TIME &amp; CHÍNH SÁCH NCC</span><h2>Mỗi nhà cung cấp một lead time do anh khai báo</h2><p>Lead time tính từ ngày đặt PO đến ngày hàng về kho của mình (sản xuất + vận chuyển). Có thể đặt riêng cho từng mã nếu khác. Thử đổi lead time để xem tháng PO và hạn đặt thay đổi thế nào ở lần chạy 05/01/2027.</p></div></section>'+
+ '<section class="panel"><div class="panel-head"><div><h2>Nhà cung cấp</h2><p>Sửa ở đây chỉ để thử trong bản xem trước, không thay kết quả MRP đã chạy.</p></div></div><div class="table-wrap"><table><thead><tr><th>Nhà cung cấp</th><th class="num">Lead time (ngày)</th><th>PO cho tháng</th><th>Hạn đặt PO</th><th class="num">Số mã</th><th class="num">Container</th><th>Ghi chú</th></tr></thead><tbody>'+
+ D.suppliers.map(s=>'<tr><td><b>'+esc(s.supplierName)+'</b></td><td class="num"><input class="lt-in" type="number" min="1" data-lt="'+s.supplierCode+'" value="'+(S.lt[s.supplierCode]||s.leadTimeDays)+'" aria-label="Lead time '+esc(s.supplierName)+'"></td><td id="ltm-'+s.supplierCode+'"></td><td id="lto-'+s.supplierCode+'"></td><td class="num">'+R.items.filter(i=>i.supplierCode===s.supplierCode).length+'</td><td class="num">40HQ · '+s.containerCbm+' m³</td><td class="muted">'+(s.supplierCode==='HAVAS'?'Anh xác nhận 90 ngày (20/12/2026)':'NCC mẫu để minh hoạ')+'</td></tr>').join('')+'</tbody></table></div></section>'+
+ '<section class="panel"><div class="panel-head"><div><h2>Chính sách theo mã hàng</h2><p>Trống = dùng lead time của NCC. MOQ, bội số và thể tích là giả định.</p></div></div><div class="table-wrap" style="max-height:460px"><table><thead><tr><th>Mã hàng</th><th>NCC</th><th>Mã NCC</th><th class="num">LT riêng</th><th class="num">MOQ</th><th class="num">Bội số</th><th class="num">Tồn an toàn</th><th class="num">m³/sp</th><th class="num">Giá mua</th></tr></thead><tbody>'+
+ R.items.map(i=>'<tr><td>'+esc(i.itemCode)+'</td><td>'+esc(SHORT[i.supplierCode])+'</td><td class="muted">'+esc(i.supplierItemCode)+'</td><td class="num muted">—</td><td class="num">'+i.policy.moqQty+'</td><td class="num">'+i.policy.orderMultiple+'</td><td class="num">'+n0(i.policy.safetyStockQty)+'</td><td class="num">'+i.policy.unitCbm+'</td><td class="num">'+usd(i.policy.unitCost)+'</td></tr>').join('')+'</tbody></table></div></section>';
+ D.suppliers.forEach(s=>updLt(s.supplierCode));
+}
+function updLt(code){const s=D.suppliers.find(s=>s.supplierCode===code);const lt=S.lt[code]||s.leadTimeDays;const r=poFor(lt,D.result.settings.runDate);
+ const a=$('ltm-'+code),b=$('lto-'+code);if(a)a.textContent=mlabL(r.month);if(b)b.textContent=dmy(r.ob)}
+
+/* ---------- router ---------- */
+function route(){
+ const h=location.hash.slice(1);const r=TITLES[h]?h:'tong-quan';
+ $('tbTitle').textContent=TITLES[r];renderNav(r);renderRail();
+ tip.style.display='none';
+ ({'tong-quan':vOverview,'chay-mrp':vMrp,'ke-hoach-ncc':vPlan,'lead-time':vLt})[r]();
+ $('sb').classList.remove('open');
+}
+addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
+$('today').addEventListener('change',e=>{S.today=e.target.value;route()});
+$('sbOpen').addEventListener('click',()=>$('sb').classList.add('open'));
+$('sbClose').addEventListener('click',()=>$('sb').classList.remove('open'));
+view.innerHTML='<div class="empty">Đang tải dữ liệu mẫu…</div>';
+fetch('data.json').then(r=>r.json()).then(d=>{D=d;route()}).catch(()=>{view.innerHTML='<div class="empty">Không tải được dữ liệu mẫu.</div>'});
+}
+</script>
+</body>
+</html>

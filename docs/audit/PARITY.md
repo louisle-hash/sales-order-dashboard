@@ -1,0 +1,752 @@
+# Kiểm tra app mới so với app cũ (parity audit)
+
+Quy tắc: app mới phải giống app cũ 100% (biểu đồ, bố cục, chữ, màn hình phụ). Khi lời khuyên thiết kế khác app cũ thì theo app cũ.
+Ngoại lệ duy nhất: phần Hoạch định cung ứng được thiết kế lại có chủ ý, chỉ cần không mất chức năng.
+
+Nguồn đối chiếu: `legacy/app.pretty.js` (số dòng ghi trong ngoặc). Bản mới: `web/`, `supply/`.
+Trạng thái: `THIẾU` chưa có · `LỆCH` có nhưng khác · `ĐẠT` đã đối chiếu mã nguồn khớp · `ĐÓNG` đã sửa và kiểm tra lại.
+Mức: **P0** sai số liệu hoặc hỏng chức năng · **P1** mất chức năng/màn hình · **P2** lệch chữ hoặc hiển thị.
+
+Bản đối chiếu lần 1: commit `f0fc820`.
+
+## 0. Dữ liệu dùng chung
+
+| ID | Mức | Trạng thái | App cũ | App mới lần 1 |
+|---|---|---|---|---|
+| D1 | P0 | ĐÓNG | Phân loại sản phẩm lấy từ **Part Master** lần nhập hoàn tất mới nhất: ghép từng dòng bán với Part theo mã, mã chuẩn hoá, rồi tới các tên mô tả không trùng (`$2e` 72775, `Ac` 45233). Từ đó ra tên Collection, danh mục, ngành, trạng thái, nhóm mẹ (sắp theo ABC) và danh mục con (sắp theo nhóm mẹ rồi theo bậc giá) | Đọc `dashboard_shared_config.product_mappings`, bảng này **đang rỗng**. Hậu quả: Sản phẩm & SKU và Ma trận thành "Chưa phân loại" hết, tỷ trọng Foam/Nệm chỉ còn đoán theo tên, bộ lọc Ngành sai |
+| D2 | P0 | ĐÓNG | Cách ghép: một `productKey` có nhiều Part thì giữ giá trị khác rỗng đầu tiên của từng trường. Mã chuẩn hoá hoặc mô tả bị trùng thì bỏ qua, không ghép | Chưa có. Phải port đúng quy tắc này |
+| D3 | P1 | ĐÓNG | Lưu đệm bộ dữ liệu trong trình duyệt, chỉ tải lại khi có phiên mới (`Sde`, `gO`, `xde`) | Tải lại toàn bộ mỗi lần mở trang |
+| D4 | P1 | LỆCH | Bỏ qua phiên nhập không có dòng nào, lấy phiên hoàn tất kế tiếp (`Gb`) | Lấy phiên hoàn tất đầu tiên, không kiểm tra số dòng thực có |
+| D5 | P2 | ĐÓNG | Hiện số phiên bản dữ liệu `DỮ LIỆU: R{n} · CẬP NHẬT dd/mm/yyyy` ở chân thanh bên | Hiện chữ "BẢN MỚI · ĐANG CHUYỂN TỪNG MÀN" và một dòng "Dữ liệu: …" trên đầu mỗi màn mà app cũ không có |
+
+Công thức KPI (`Ga`, `kr`, `D4`, `L2e`, `QI`, `I4`, `use`, `nbe`, `rbe`, `tbe`): **ĐẠT**, khớp từng phép tính.
+
+## 1. Khung app
+
+| ID | Mức | Trạng thái | App cũ (73002–73880) | App mới lần 1 |
+|---|---|---|---|---|
+| S1 | P1 | THIẾU | Đổi ngôn ngữ EN / VI ở thanh bên và màn đăng nhập, nhớ lựa chọn (`american-star-locale`), đổi `html lang`; mọi chữ trong app có 2 bản | Chỉ có tiếng Việt |
+| S2 | P1 | ĐÓNG | Nút **In** trên thanh trên: chụp biểu đồ thành SVG, thêm class `printing`, bản in riêng trong CSS; Ctrl+P cũng chạy (`vC`, `WI` 72957) | Không có |
+| S3 | P1 | ĐÓNG | Nút **Quản trị dữ liệu** trên thanh trên (người không có quyền nhập thì mở bảng tài khoản) | Không có |
+| S4 | P1 | ĐÓNG | Bấm tên người dùng mở **bảng tài khoản** bên phải: tên, email, vai trò, mô tả quyền, nút Đăng xuất (`C0e` 61225) | Nút có nhưng bấm không ra gì |
+| S5 | P1 | THIẾU | Nút nổi **Hỏi AI** ở mọi màn, mở bảng trợ lý: ngữ cảnh màn hình (số dòng, R, ngày), hội thoại, câu gợi ý riêng cho 18 màn (`aC` 60677), xoá hội thoại, Enter/Shift+Enter, Esc để đóng, trả lời chạy chữ dần, thông báo lỗi (`O0e` 60889, ngữ cảnh `z2e` 72851). Gửi tới dự án Supabase khác | Không có |
+| S6 | P2 | THIẾU | Số lỗi dữ liệu nghiêm trọng (đỏ) cạnh menu Quản trị dữ liệu | Không có |
+| S7 | P1 | ĐÓNG | Tài khoản không được xem Tổng quan thì tự chuyển sang màn đầu tiên được cấp | Hiện "Tài khoản chưa được cấp màn hình này" |
+| S8 | P2 | LỆCH | Màn chờ có vòng xoay, tiêu đề và mô tả; màn lỗi có nút Chọn file dữ liệu | Chỉ có một dòng chữ |
+| S9 | P2 | LỆCH | Dòng lỗi chung có nút Đóng | Không có nút Đóng |
+| S10 | P1 | THIẾU | Kiểm tra lại phiên đăng nhập mỗi 30 phút và khi tab khác đăng nhập/đăng xuất | Chỉ kiểm tra lúc mở |
+
+## 2. Đăng nhập (`$0e` 62351)
+
+| ID | Mức | Trạng thái | App cũ | App mới lần 1 |
+|---|---|---|---|---|
+| L1 | P1 | THIẾU | Nút EN / VI | Không có |
+| L2 | P1 | THIẾU | Mở từ liên kết mời/đặt lại mật khẩu thì ra màn **Tạo mật khẩu** (nhập 2 lần, tối thiểu 10 ký tự), xong quay về đăng nhập | Không có |
+| L3 | P2 | LỆCH | Lỗi tách 2 loại: sai mật khẩu / không kết nối được | Luôn báo sai mật khẩu, kể cả khi mất mạng |
+| L4 | P2 | THIẾU | Đăng xuất xong báo "Bạn đã đăng xuất an toàn." | Không có |
+
+## 3. Phạm vi phân tích (`F2e`, `H2e`, `G2e` 73985–74425)
+
+| ID | Mức | Trạng thái | App cũ | App mới lần 1 |
+|---|---|---|---|---|
+| F1 | P1 | ĐÓNG | **Biểu đồ dòng thời gian** dưới bộ lọc: cột doanh thu từng tháng, bấm cột để chọn tháng; 4 nút xu hướng (Mới phát triển, Đang tăng trưởng, Đang suy giảm, Ổn định; luôn giữ ít nhất 1) làm mờ cột khác; dòng "Kỳ chọn … · So với …"; chú giải; tooltip; trạng thái trống | Không có |
+| F2 | P1 | ĐÓNG | Kỳ nhanh: 3M, 6M, 12M, Lũy kế 2026, **Năm 2025**, Toàn kỳ | 3T, 6T, 12T, Lũy kế, Tất cả; thiếu Năm 2025 |
+| F3 | P2 | LỆCH | Đếm bộ lọc tính cả ô "Bao gồm dữ liệu tương lai" | Không tính |
+| F4 | P2 | LỆCH | Danh sách trong các ô lọc thu theo Ngành đang chọn | Luôn hiện toàn bộ |
+| F5 | P2 | LỆCH | Ô nhân viên bị khoá có chú thích "Tài khoản chỉ được xem dữ liệu của …" | Không có |
+
+## 4. Màn bán hàng
+
+| ID | Mức | Trạng thái | App cũ | App mới lần 1 |
+|---|---|---|---|---|
+| O1 | - | ĐẠT | Tổng quan điều hành: 8 KPI, dải Foam/Nệm, Nhịp doanh thu, Tóm tắt tự động, 2 bảng xếp hạng, biểu đồ tròn (`K2e`). Các biểu đồ ở màn này **không** mở màn hình phụ ở app cũ | Mã khớp; số Foam/Nệm phụ thuộc D1 |
+| C1 | P1 | ĐÓNG | Hiệu suất bán hàng: bấm chấm trên đường của từng Sales mở màn hình phụ (`$2` 75709) | Không bấm được |
+| C2 | P2 | ĐÓNG | Bảng chi tiết: biểu tượng mở ở mỗi dòng, phím Space cũng mở; dòng phụ chỉ ghi "N đối tượng đã xếp hạng" | Thiếu biểu tượng, thiếu Space, thêm chữ |
+| C3 | P2 | ĐÓNG | Tooltip xếp hạng hiện tên đầy đủ | Kiểm tra lại khi chạy |
+| M1 | P2 | LỆCH | Ma trận: câu mô tả đầy đủ "…số lượng đã giao sau khi gom." | Khác câu cuối |
+| G1 | P2 | LỆCH | Khu vực: dòng phụ có "· màu đậm theo doanh thu"; mô tả "dữ liệu thiếu thông tin địa lý" | Khác chữ |
+
+### Màn hình phụ khi bấm (`ZI` 75059)
+
+| ID | Mức | Trạng thái | App cũ | App mới lần 1 |
+|---|---|---|---|---|
+| X1 | P1 | ĐÓNG | Biểu đồ dự báo: Thực tế là **vùng tô** xanh, Dự báo là đường đứt cam, có **vạch dọc** ở tháng thực tế cuối, trục `YY/MM`, cao 260. Không có dải dao động | Thực tế là đường, thêm dải dao động, thiếu vạch dọc, trục khác, cao 250 |
+| X2 | P2 | ĐÓNG | Ô "So với 3 tháng trước": chú thích "Độ dao động khoảng x%" ; dấu trừ "−" | "Xu hướng …" |
+| X3 | P2 | ĐÓNG | Chân biểu đồ 2 ý: tên phương pháp và "Xu hướng: tăng/giảm/đi ngang" | Một đoạn văn khác |
+| X4 | P2 | ĐÓNG | Biểu đồ tháng: tooltip không có chữ "Tháng", cột rộng tối đa 32, trục phải định dạng số | Rộng 34, trục phải để thô |
+| X5 | P2 | ĐÓNG | Ngày giao dịch dạng `YYYY-MM-DD` | `DD/MM/YYYY` |
+| X6 | P1 | LỆCH | Bấm nhóm "(Chưa khai báo)" trong Ma trận: app cũ so tên không khớp nên ra trống | App mới đã sửa để ra đúng dữ liệu. Giữ bản mới |
+
+## 5. Quản trị hệ thống
+
+### 5.1 Master Data (`obe` 76807)
+
+| ID | Mức | Trạng thái | App cũ | App mới lần 1 |
+|---|---|---|---|---|
+| MD1 | P1 | ĐÓNG | Nút **Xuất Excel**: file `American-Star-Part-Master-R{n}.xlsx`, đủ cột gốc, ô phân loại còn thiếu tô vàng | Không có |
+| MD2 | P1 | ĐÓNG | Khối đầu trang màu (`master-data-hero`) với 4 số | Dùng khối khác |
+| MD3 | P1 | ĐÓNG | Sửa Part bằng **ngăn kéo bên phải** (`master-edit-drawer`): Mô tả nhiều dòng, **UOM**, Loại Part, CF-Part Group, Lead time, Ngành, Collection, Product Model (có chú thích), Nhóm mẹ, Danh mục, Trạng thái, ô Forecast = Yes có chú thích | Sửa trong khung đầu trang, thiếu UOM |
+| MD4 | P2 | ĐÓNG | Bảng 13 cột có UOM, nút bút chì cạnh mã, nhãn Forecast Yes, tối đa 1.000 dòng và câu báo giới hạn | Thiếu UOM, cột Sửa riêng, 500 dòng |
+| MD5 | P2 | ĐÓNG | Dòng nguồn "tên file · R{n} · ngày giờ"; ô tìm và 2 ô lọc nằm một hàng; đếm "N dòng" | Bố cục khác |
+
+### 5.2 Cài đặt Forecast (`C2e` 71638)
+
+| ID | Mức | Trạng thái | App cũ | App mới lần 1 |
+|---|---|---|---|---|
+| FS1 | P1 | ĐÓNG | **Bảng mùa vụ 12 tháng** gồm hàng nhập hệ số và 8 hàng tham khảo: mùa vụ theo SO, Actual SO, mùa vụ theo Qty, Actual Qty của năm trước và năm nay (`z0e` 62701) | Chỉ có 12 ô nhập |
+| FS2 | P1 | ĐÓNG | Nút **Sao chép năm trước** / **Sao chép năm nay** vào bản nháp | Không có |
+| FS3 | P1 | ĐÓNG | Khối **Cách tính dễ hiểu**: 4 bước, công thức, ví dụ ECOFLEX 10 TWIN, ghi chú | Không có |
+| FS4 | P1 | ĐÓNG | Ánh xạ lịch sử: thẻ riêng, ví dụ, ô tìm có gợi ý theo Collection từ Part Master, bắt buộc chọn từ danh sách, báo khi thiếu | Gợi ý lấy từ tên sản phẩm bán hàng chứ không phải Product Model; không kiểm tra |
+| FS5 | P2 | ĐÓNG | Khối đầu trang có ngày giờ lưu Supabase; câu báo tài khoản chỉ xem | Bố cục khác |
+
+### 5.3 Quản trị dữ liệu (`U2e` 73880)
+
+| ID | Mức | Trạng thái | App cũ | App mới lần 1 |
+|---|---|---|---|---|
+| DM1 | P1 | ĐÓNG | 5 thẻ con: Nguồn dữ liệu đầu vào, Chất lượng dữ liệu, Từ điển chỉ số, Đồng bộ Supabase, Hướng dẫn sử dụng | Chỉ một trang |
+| DM2 | P0 | ĐÓNG | **Nhập file ngay trên app** cho cả 5 nguồn: Part Master, Tồn kho, Purchasing, Bán hàng, BOM (`Zpe` 53067, cách đọc từng file: `X_`, `f3`, `Fpe`, `Gpe`, `Kpe`; cách ghi: `nfe`, `efe`, `Jde`, `afe`). Kiểm tra lại số dòng rồi mới kích hoạt | Chỉ nhập được file bán hàng; 3 nguồn trỏ về app cũ |
+| DM3 | P1 | ĐÓNG | Mỗi nguồn một thẻ: tên, file mẫu, R{n}/CHƯA CÓ, mô tả, file hiện tại, cập nhật lúc, phạm vi, tiến độ, nút Tải file mới; nút Làm mới trạng thái; ô Quy tắc quản trị | Bảng |
+| DM4 | P1 | ĐÓNG | **Chất lượng dữ liệu**: tổng cảnh báo và 8 thẻ kiểm tra có mức độ, số dòng, tỷ lệ (`R4` 40362, `cbe` 77818) | Không có |
+| DM5 | P1 | ĐÓNG | **Từ điển chỉ số**: bảng 8 chỉ số × 5 cột và khối Mô-đun dữ liệu tương lai (`pbe` 78599, `hbe`) | Không có |
+| DM6 | P1 | LỆCH | **Đồng bộ Supabase**: cài đặt kết nối, Kiểm tra kết nối, Lưu, trạng thái tải, nút Tải dữ liệu hiện tại, khối mô hình lưu trữ (`dbe` 77935) | Không có |
+| DM7 | P1 | LỆCH | **Hướng dẫn sử dụng**: 6 bước, 4 nút đi nhanh, 4 câu hỏi thường gặp (`fbe` 78214) | Không có |
+
+### 5.4 Quản trị tài khoản (`R0e` 61707)
+
+| ID | Mức | Trạng thái | App cũ | App mới lần 1 |
+|---|---|---|---|---|
+| A1 | P1 | ĐÓNG | Sửa ngay trong bảng: họ tên, vai trò, bật/khoá, Sales Person, nút Lưu từng dòng; bấm "N màn hình" thì mở hàng chi tiết | Chọn dòng rồi sửa ở khung riêng |
+| A2 | P1 | ĐÓNG | Hàng chi tiết: đặt lại mật khẩu, màn hình chia 3 nhóm, nút Chọn tất cả / Bỏ chọn, ghi chú quyền của quản trị viên | Danh sách phẳng, không có 2 nút |
+| A3 | P0 | ĐÓNG | **Không cho tự đổi vai trò hoặc tự khoá** chính tài khoản đang dùng | Không chặn: quản trị viên có thể tự khoá mình |
+| A4 | P2 | ĐÓNG | Mật khẩu tối thiểu 8 ký tự, hiện chữ để chuyển cho người dùng | Tối thiểu 10, che chữ |
+| A5 | P2 | ĐÓNG | Khối đầu trang với tổng tài khoản, thứ tự ô, câu chữ | Bố cục khác |
+
+## 6. Hoạch định cung ứng (được thiết kế lại; chỉ kiểm tra mất chức năng)
+
+| ID | Mức | Trạng thái | App cũ | App mới lần 1 |
+|---|---|---|---|---|
+| SP1 | P1 | ĐÃ KHỚP (lần 5) | **BOM** (`H0e` 63695): 5 KPI, thẻ Cấu trúc / Nhiều tầng / Đã bỏ qua, lọc trạng thái, tìm; mở dòng xem các phương thức và từng lớp vật tư; **chọn BOM dùng cho MRP** (`ife`, bảng lựa chọn BOM) | Menu có, bấm vào báo "đang chuyển" |
+| SP2 | P1 | ĐÃ KHỚP (lần 5) | **Nhu cầu vật tư** (`K0e` 64726): 4 KPI, chọn năm, lọc nhóm, tìm, bảng theo tháng gom CF-Part Group, mở dòng xem thành phẩm tạo ra nhu cầu | Menu có, bấm vào báo "đang chuyển" |
+| SP3 | P1 | ĐÃ KHỚP (lần 5) | **Ongoing** (`p2e` 67195): 5 KPI, 3 thẻ trạng thái 10/20/40, lịch hàng về theo tháng, 3 ô lọc + tìm, bảng 12 cột, đánh dấu quá lịch | Menu có, bấm vào báo "đang chuyển" |
+| SP4 | P1 | ĐÃ KHỚP (lần 5) | **Quản lý NCC** (`v2e` 68507): thẻ Tổng quan NCC (4 KPI, 3 biểu đồ, danh sách mở rộng, NCC theo nhóm) và So sánh giá theo CF-Part Group (ma trận giá, mở tới từng Part), ô lọc, ẩn NCC ngưng giao dịch, **Xuất Excel 2 sheet** | Chỉ có Lead time & chính sách |
+| SP5 | P1 | ĐÃ KHỚP (lần 5) | **Màn hình phụ NCC** (`m2e` 67607), mở khi bấm cột biểu đồ, tên NCC hoặc ô giá: 6 KPI; thẻ Phân tích giá (giá trị theo tháng, lịch sử giá từng Part, cơ cấu nhóm, Part đổi giá mạnh), PO đã mua, Chi tiết dòng PO | Không có |
+| SP6 | P1 | ĐÃ KHỚP (lần 5) | **Tồn kho** (`x2e` 69980): 4 KPI, biểu đồ theo location, cơ cấu UOM, bảng lọc/tìm, phân trang 100 dòng | Chỉ có màn nạp file |
+| SP7 | P1 | THAY BẰNG MÀN MỚI (lần 8) | **Forecast** (`B0e` 63028): bảng Actual + Forecast 2026–2027 theo Part, qty và $, gộp theo Collection, tổng năm, lọc danh mục/Collection, tìm, cảnh báo dữ liệu thưa, ghi chú mượn lịch sử | Có bảng forecast số lượng theo phiên bản, tìm theo mã. Xác nhận khi đọc `vForecast`: thiếu Actual cạnh Forecast, giá trị $, tổng từng năm, gộp theo Collection, lọc danh mục/Collection |
+| SP8 | P1 | THAY BẰNG MÀN MỚI (lần 8) | **MRP** (`i2e` 66105): mức dịch vụ, sai số forecast, độ lệch lead time, tồn an toàn, MOQ và lead time sửa ngay trong bảng, lọc trạng thái/nhóm, bảng "Cách ra con số", cảnh báo thiếu khẩn và lệch UOM | Đã đọc `supply/app.js` và `packages/mrp-engine`: bộ tính có hỗ trợ tồn an toàn theo mức dịch vụ nhưng **màn hình không có chỗ chỉnh** mức dịch vụ, sai số forecast, độ lệch lead time. MOQ chỉ sửa được qua file Excel mẫu (`vLt` chỉ hiển thị). Bảng MRP không có tìm, lọc trạng thái, lọc nhóm. Không thấy cảnh báo lệch UOM |
+| SP9 | - | THAY BẰNG MÀN MỚI (lần 8) | Tổng quan cung ứng của app cũ chỉ là khung trống "Đang chờ format dữ liệu" | Bản mới đầy đủ hơn |
+
+## 7. Lần 2: chạy hai app cạnh nhau (commit `b1847e6`)
+
+Cách làm: chạy bản cũ (từ `main`) và bản mới (`web/`) trên máy kiểm tra bằng Chromium, mọi yêu cầu Supabase được trả lời bằng cùng một bộ dữ liệu bán hàng, Part Master thì dùng dữ liệu giả lập, đồng hồ cố định cùng ngày. So từng chữ, từng số trong nội dung màn hình rồi so ảnh chụp.
+
+Kết quả **ĐẠT**:
+
+- 6 màn bán hàng × 12 cách lọc (3M, 6M, 12M, lũy kế, năm 2025, Foam, Nệm + 12M, một nhân viên + 6M, một bang, tìm kiếm + dữ liệu tương lai, khoảng ngày tự chọn, không có kết quả): số liệu khớp hết. Chỉ lệch các chữ ghi ở V3 và V6.
+- D1/D2: Foam/Nệm, danh mục, trạng thái và nhóm mẹ khớp app cũ khi lấy từ Part Master.
+- F1: bấm cột chọn tháng, tô màu, 4 nút xu hướng (giữ ít nhất 1), Đặt lại: giống hệt.
+- Tooltip của Nhịp doanh thu, Tỷ trọng ngành, Xếp hạng, đường theo thời gian: khớp.
+- Màn hình phụ mở từ dòng bảng, cột biểu đồ, thẻ sản phẩm và nhóm ma trận, đóng bằng Esc: KPI và số dự báo khớp. Còn lệch X1–X5.
+- Điện thoại 390 px (đầu màn Tổng quan): bố cục khớp, không tràn ngang.
+
+Lệch mới tìm thấy:
+
+| ID | Mức | Trạng thái | App cũ | App mới |
+|---|---|---|---|---|
+| V1 | P2 | ĐÓNG | Biểu tượng menu, nút Đặt lại, tài khoản, "Hành động" (Tóm tắt tự động), thẻ Quản trị dữ liệu | Dùng biểu tượng khác ở phần lớn mục |
+| V2 | P2 | ĐÓNG | Menu Quản trị hệ thống: Cài đặt Forecast đứng trước Master Data | Thứ tự ngược |
+| V3 | P2 | ĐÓNG | Không có dòng "Dữ liệu: …" trên đầu màn | Thừa dòng này, đẩy nội dung xuống (xem D5) |
+| V4 | P2 | LỆCH | Tiêu đề nhóm "Hoạch định cung ứng", "Quản trị hệ thống" luôn hiện, kể cả khi tài khoản không có màn nào trong nhóm | Ẩn nhóm trống. Đề nghị giữ bản mới |
+| V5 | P1 | ĐÓNG | Tài khoản chỉ được cấp Khách hàng + Ma trận: mở app ra ngay Khách hàng | Dừng ở "Tổng quan điều hành" không có nội dung (chính là S7, đã xác nhận khi chạy) |
+| V6 | P2 | ĐÓNG | Ma trận: "…số lượng đã giao sau khi gom."; Khu vực: "…thiếu thông tin địa lý." | "…trong phạm vi lọc."; "…thiếu thông tin khu vực." |
+| V7 | P1 | ĐÓNG | Cài đặt Forecast: bảng 12 tháng đầy đủ | Ô nhập chưa có kiểu dáng của app cũ (ô mặc định của trình duyệt), thiếu bảng tham khảo (xem FS) |
+| V8 | P2 | ĐÓNG | Quản trị tài khoản: ô Vai trò có kiểu dáng, khung lỗi rộng bằng trang | Ô Vai trò là ô mặc định của trình duyệt, khung lỗi bị thụt |
+
+Quyền truy cập phía máy chủ (chỉ đọc cấu hình, không thử bằng tài khoản thật):
+
+- Mọi bảng đều bật RLS, không bảng nào mở cho khách chưa đăng nhập. Giới hạn theo nhân viên bán hàng được chặn ở `sales_order_rows`.
+- Quyền theo màn hình chỉ là ẩn menu, giống app cũ: tài khoản đang hoạt động vẫn đọc được các bảng cung ứng qua API.
+
+### Lần 3 (commit `5b4e8cf`)
+
+- 72/72 lượt so (6 màn bán hàng × 12 cách lọc): không còn khác chữ hay số nào.
+- So điểm ảnh 6 màn ở khổ 1440 px: chiều cao trang bằng nhau, phần nội dung chỉ còn khác nút Hỏi AI (S5) và biểu tượng nút In.
+- Màn hình phụ mở từ cột, chấm đường xu hướng, dòng bảng, thẻ sản phẩm, nhóm ma trận: nội dung khớp.
+- Bản in Tổng quan, bảng tài khoản, nút Quản trị dữ liệu, chuyển màn đầu tiên theo quyền, lưu đệm: khớp khi chạy.
+- S6, S8, S9, S10, D4, L3, L4: đã sửa trong mã, chưa thử khi chạy.
+- V1: còn biểu tượng nút In (app cũ dùng mũi tên tải xuống).
+
+### Lần 4: màn quản trị (commit `10f60b7`)
+
+Chạy với 3 tài khoản mẫu và file mẫu tự tạo. Mọi yêu cầu ghi bị chặn lại và so nội dung giữa hai app, không có gì ghi vào cơ sở dữ liệu thật.
+
+- **Quản trị tài khoản**: mở quyền, Chọn tất cả, Bỏ chọn, lưu, tạo tài khoản: màn hình và nội dung gửi đi giống hệt. Không tự khoá được chính mình (A3).
+- **Cài đặt Forecast**: bảng mùa vụ, Sao chép 2025, Mặc định, lưu, thêm ánh xạ: giống hệt, kể cả nội dung lưu.
+- **Master Data**: danh sách, tìm, ngăn kéo sửa, nội dung lưu: giống hệt. File Excel cùng tên, cùng cột, cùng số dòng.
+- **Nhập 5 loại file** (Part Master, Tồn kho, Mua hàng, Bán hàng, BOM): mọi dòng và phần tóm tắt gửi lên giống hệt app cũ.
+- **Nguồn dữ liệu, Chất lượng dữ liệu, Từ điển chỉ số**: chữ và số khớp.
+
+Còn lệch:
+
+| ID | Mức | Trạng thái | App cũ | App mới |
+|---|---|---|---|---|
+| R1 | P1 | ĐÃ KHỚP (lần 5) | DM6, thẻ Đồng bộ Supabase: số "Dòng sẵn sàng" ở đầu; ô URL và khóa, ô tự động tải lên, nút Lưu cài đặt; khung "Đang sử dụng dữ liệu Supabase mới nhất" với nút Tải dữ liệu hiện tại; khối Mô hình lưu trữ và bảo mật | Chỉ có URL, nút Kiểm tra kết nối và bảng phiên nhập |
+| R2 | P2 | ĐÃ KHỚP (lần 5) | DM7, Hướng dẫn: "Dùng 3M, 6M, 12M, YTD 26, FY2025 hoặc Toàn kỳ"; "Nhấn Toàn kỳ hoặc Đặt lại"; hai câu trả lời dài hơn | Vẫn ghi "3T, 6T, 12T, Lũy kế hoặc Tất cả", không còn đúng tên nút |
+| R3 | P2 | ĐÃ KHỚP (lần 5) | Xuất Excel Master Data giữ nguyên khoảng trắng đôi trong mô tả | Gộp thành một khoảng trắng. Ảnh hưởng không đáng kể |
+
+### Lần 5: cung ứng (commit `e78d8f8`)
+
+Chạy với BOM, PO và tồn kho mẫu tự tạo, nạp giống nhau vào hai app. Mọi yêu cầu ghi bị chặn lại và so nội dung.
+
+- **8 màn cung ứng** (Tổng quan, Forecasting, BOM, Nhu cầu vật tư, Tồn kho, Ongoing, MRP, Quản lý NCC): chữ, số và chiều cao trang giống nhau, kể cả khi lọc, tìm và mở dòng (khác biệt duy nhất: R5). Ảnh chụp chỉ khác nút trợ lý AI và vài điểm ảnh ở biểu tượng.
+- **MRP**: đổi mức dịch vụ, sai số forecast, độ lệch lead time, sửa lead time và MOQ: kết quả và nội dung lưu giống hệt.
+- **BOM**: chọn BOM dùng cho MRP lưu cùng nội dung.
+- **Màn hình phụ NCC**: mở từ cột biểu đồ, tên NCC, ô giá; cả 3 thẻ đều khớp. File Excel cùng tên, cùng nội dung ô.
+- **R1, R2, R3**: đã khớp.
+
+| ID | Mức | Trạng thái | App cũ | App mới |
+|---|---|---|---|---|
+| R4 | P1 | ĐÃ SỬA (lần 6) | (không có trong app cũ) | Phần cung ứng thiết kế lại ở `supply/` (Chạy MRP, Kế hoạch đặt hàng theo NCC, Lead time và chính sách NCC, lưu và duyệt forecast, nạp file mẫu MRP) vẫn được build nhưng không còn mục menu nào dẫn tới |
+| R5 | P2 | KHÁC, không cần sửa | BOM: Part có khoảng trắng đôi trong mã thì không tìm thấy mô tả ở Part Master, hiện mô tả trong BOM | Tìm thấy và hiện mô tả của Part Master, đúng hơn app cũ |
+
+Khác có chủ ý: Tồn kho và MRP chỉ đọc tồn kho từ Supabase, không dùng file Inventory.xlsx nhúng sẵn trong app cũ. Khi chưa nạp tồn kho, hai màn này trống.
+
+Chưa chạy: hàm `sync_planning_master_from_imports` sau khi nhập file; trạng thái lỗi mạng ở các màn cung ứng.
+
+### Lần 6: EN/VI, trợ lý AI, đặt mật khẩu, lối vào `supply/` (commit `0d1e2f1`)
+
+Đã khớp:
+
+- **Đặt mật khẩu**: mở từ link mời, hai lần nhập không trùng, tải lại trang giữa chừng, lưu xong quay về đăng nhập: chữ và yêu cầu gửi đi giống app cũ ở cả EN và VI. Khi link hỏng, app mới báo lỗi trên màn đăng nhập, app cũ không báo gì.
+- **Trợ lý AI, giao diện**: bảng hỏi đáp, câu gợi ý ở 18 màn, trả lời dạng dòng chảy, báo hết hạn mức, báo lỗi: giống app cũ (chạy với dịch vụ AI giả lập).
+- **R4**: 6 mục mới mở đúng màn trong `supply/`. Người chỉ có quyền màn bán hàng không thấy nhóm này. Phần `supply/` chỉ có tiếng Việt.
+- **Đổi EN về VI**: chữ trở lại đúng như ban đầu ở 6 màn đã thử.
+
+Còn lệch:
+
+| ID | Mức | Trạng thái | App cũ | App mới |
+|---|---|---|---|---|
+| E1 | P1 | ĐÃ KHỚP (lần 7) | Số liệu gửi cho AI: đếm sản phẩm theo tên rút gọn (`Uf`); xu hướng tính riêng từng mã rồi cộng (`eR`) | Đếm theo mã khi chưa có tên gộp, nên số sản phẩm mỗi nhóm lớn hơn; xu hướng lấy từ sản phẩm đã gộp của ma trận, nên doanh thu theo xu hướng khác. AI có thể trả lời sai số |
+| E2 | P2 | ĐÃ KHỚP (lần 7) | Tên lỗi dữ liệu gửi cho AI luôn là tiếng Anh | Luôn là tiếng Việt |
+| E3 | P1 | ĐÃ KHỚP (lần 7) | EN: số kiểu Mỹ ở Nhu cầu vật tư và MRP (`17,069.25`) | EN: vẫn kiểu Việt (`17.069,25`), dễ đọc nhầm |
+| E4 | P1 | ĐÃ KHỚP (lần 7) | EN: ngày tháng/ngày/năm | EN: ngày/tháng/năm (chân menu, BOM, Nhu cầu vật tư, Ongoing, NCC, Master Data, Quản trị dữ liệu). `04/08/2026` dễ hiểu nhầm tháng |
+| E5 | P1 | ĐÃ KHỚP (lần 7) | EN: Quản trị dữ liệu dịch đủ | Còn tiếng Việt: mô tả 5 nguồn dữ liệu, toàn bộ Chất lượng dữ liệu, phần lớn Từ điển chỉ số và Hướng dẫn sử dụng |
+| E6 | P1 | ĐÃ KHỚP (lần 7) | EN: các màn bán hàng dịch đủ | Còn tiếng Việt: trạng thái đơn (Báo giá, Hoàn tất, Đang xử lý), "doanh thu ·", Ma trận (số sản phẩm, nhóm mẹ, dải ASP, Tự động, chú thích), Khu vực ("KH" trên bản đồ, chú thích), màn hình phụ (tháng đầu → cuối, Độ dao động, Xu hướng) |
+| E7 | P2 | ĐÃ KHỚP (lần 7) | EN: tháng Jan–Dec, MRP dùng `2026-08`, Cài đặt Forecast dịch đủ | Tháng T1–T12 (Forecasting, Nhu cầu vật tư, Cài đặt Forecast, MRP); còn tiếng Việt: Sao chép, Mùa vụ theo SO/Qty, Dữ liệu đến; "dòng" ở Ongoing |
+| E8 | P2 | ĐÃ KHỚP (d03264d) | EN: Customers, Supply overview, Data administration, Quick period, Supplier overview, PO quantity, Avg price/unit, OPENING STOCK, No Master, Lifecycle, Sales user, Emergency shortage, lines, Skip to dashboard | Customer, Supply planning overview, Manage data, Quick time period, Supplier Overview, Ordered, Average price/unit, OPENING, Not in Master, Product status, Sales person, Emergency gap, rows, câu bỏ qua tới nội dung chưa dịch |
+| E9 | P2 | ĐÃ KHỚP (lần 7) | Câu trả lời của AI giữ nguyên | EN: "Doanh thu" ở đầu một đoạn trả lời bị đổi thành "Revenue". Khung AI đã đánh dấu không dịch, nhưng nội dung thêm sau vẫn bị dịch từng nút chữ |
+| E10 | P2 | CHỦ Ý | Lần đầu mở là tiếng Anh | Lần đầu mở là tiếng Việt |
+
+Chưa kiểm tra được: dịch vụ AI thật có trả lời hay không (máy chủ nằm ngoài quyền truy cập), link mời thật gửi qua email.
+
+### Lần 7: sau khi sửa tiếng Anh và trợ lý AI (commit `a2747fd`)
+
+- **Tiếng Anh**: so lại 18 màn, 4 thẻ còn lại của Quản trị dữ liệu và các màn hình phụ. E3–E7 đã khớp: số, ngày, tháng, các đoạn chưa dịch.
+- **Trợ lý AI**: số liệu gửi đi giống hệt app cũ ở cả 18 màn khi dùng tiếng Việt, và ở 6 màn bán hàng khi dùng tiếng Anh, kể cả sau khi lọc theo kỳ (E1, E2, E9).
+- **Chạy lại tiếng Việt trên bản mới**: 72 so sánh màn bán hàng, màn hình phụ khi bấm, 4 nhóm màn quản trị và 8 màn cung ứng không phát sinh lệch mới. Màn MRP có thêm dòng ghi chú có chủ ý.
+
+| ID | Mức | Trạng thái | App cũ | App mới |
+|---|---|---|---|---|
+| E11 | P2 | ĐÃ KHỚP (d03264d) | EN: Quản lý NCC ghi Supplier overview, "4 NCC", PO quantity, Avg price/unit, CF-Part Groups; Tồn kho ghi No Master, Missing; Nhu cầu vật tư ghi "5 Raw Goods"; MRP ghi "day 1", "Emergency gap" trong bảng chi tiết | Supplier Overview, "4 Supplier", Ordered, Average price/unit; Not in Master; "days 1"; vài nhãn chưa đổi. Nhãn cho trình đọc màn hình ở NCC còn tiếng Việt. Không ảnh hưởng số liệu |
+| E12 | P1 | CẦN CẤU HÌNH | Trợ lý AI chạy từ địa chỉ của app cũ | Dịch vụ `sales-analyst` (dự án Supabase cũ `mfqptbdjkeggtykjjhgc`) chỉ nhận yêu cầu từ các địa chỉ được khai báo. Theo mã nguồn trong repo, địa chỉ app mới sẽ bị từ chối cho đến khi thêm `DASHBOARD_ALLOWED_ORIGINS=https://as-supply-chain-app.vercel.app` hoặc triển khai lại hàm từ nhánh này |
+
+Chạy lại ở `d03264d`: E8 và E11 đã khớp trên các màn cung ứng, tiếng Việt không đổi. Còn đúng một nhãn trong màn hình phụ NCC khi dùng tiếng Anh: app cũ ghi "CF-Part Groups" (số nhiều), app mới ghi khác. Không cần sửa.
+
+"Not declared" ở Forecasting (app cũ để "Chưa khai báo" cả khi dùng tiếng Anh) là khác có chủ ý.
+
+### Lần 8: gộp còn một phần Hoạch định cung ứng (commit `9da942a`)
+
+Yêu cầu mới: app chỉ có một phần Hoạch định cung ứng, theo thiết kế mới. Yêu cầu giống app cũ 100% chỉ còn áp dụng cho Phân tích bán hàng, Quản trị và 5 màn cung ứng được giữ lại (BOM, Nhu cầu vật tư, Tồn kho, Ongoing, Quản lý NCC). SP7, SP8, SP9 không còn so với app cũ.
+
+Đã kiểm tra bằng dữ liệu mẫu:
+
+- **6 màn hoạch định chuyển vào app chính** (Tổng quan, Kế hoạch đặt hàng NCC, Chạy MRP, Forecast & phê duyệt, Lead time, Nạp dữ liệu MRP): chữ, số và chiều cao trang giống bản `supply/` trước đó. Sửa số PO, chốt kế hoạch, chạy MRP, xem trước và duyệt forecast, sửa lead time gửi đi cùng nội dung.
+- **Link cũ** `#/supplyOverview`, `#/forecasting`, `#/mrp` và `supply/` mở đúng màn mới.
+- **Phân quyền**: người xem chỉ thấy màn được cấp, không sửa số được; mở thẳng link màn khác thì về màn được cấp.
+- **Không phát sinh lệch**: 72 so sánh màn bán hàng, 4 nhóm màn quản trị và nội dung lưu, 5 màn cung ứng giữ lại. Màn cấp quyền đổi tên hai mục theo màn mới, có chủ ý.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U1 | P1 | ĐẠT (lần 9) | Chọn "BOM cho MRP" ở màn BOM không ảnh hưởng tới Chạy MRP cho đến lần nhập file tiếp theo: MRP mới chỉ đọc lựa chọn này khi `sync_planning_master_from_imports` chạy, mà hàm đó chỉ được gọi sau khi nhập file |
+| U2 | P1 | CÒN MỘT PHẦN (lần 9) | Dữ liệu các màn hoạch định chỉ tải một lần. Nhập file ở Quản trị dữ liệu xong quay lại vẫn thấy số cũ cho tới khi tải lại trang; nút "Tải lại" trước đây đã mất, `reloadPlan` chưa được gọi ở đâu |
+| U3 | P1 | ĐẠT (lần 9) | Bấm Chạy MRP rồi sang màn khác trước khi xong: chương trình báo lỗi khi hiện thông báo, kết quả mới không được tải, quay lại vẫn thấy lần chạy cũ |
+| U4 | P1 | ĐẠT (lần 9) | Ô chú thích của biểu đồ chèn tên NCC dưới dạng HTML, nên tên chứa mã lệnh sẽ được chạy trong trình duyệt. Lỗi có từ bản `supply/`, nay nằm trong app chính |
+| U5 | P2 | ĐẠT (lần 9) | Khi không tải được thư viện Excel từ CDN, bản dự phòng trỏ sai chỗ (`vendor/` thay vì `supply/vendor/`), nên không xuất hay nạp Excel được |
+| U6 | P2 | CÒN MỘT PHẦN (lần 9) | Tiếng Anh: 5 mục menu mới và nội dung 6 màn hoạch định còn tiếng Việt, lẫn vài chữ dịch sai nghĩa ("Date 7", "FULFILLED") |
+| U7 | P2 | ĐẠT (lần 9) | Số NCC quá hạn đặt PO cạnh mục Tổng quan trong menu không còn |
+
+Chức năng của màn cũ chưa có ở màn mới:
+
+- **MRP cũ**: đặt mức dịch vụ, sai số forecast và độ lệch lead time để tính tồn an toàn; lọc theo nhóm, trạng thái, tìm mã; bảng "Cách ra con số".
+- **Forecasting cũ**: Actual cạnh Forecast 2026–2027, giá trị $, tổng năm, gộp và lọc theo Collection, danh mục.
+
+### Lần 9: kiểm tra lại các lỗi U (commit `21f1cd8`)
+
+- **Đã đạt**: chọn BOM cho MRP đồng bộ ngay; rời màn khi MRP đang chạy không còn lỗi và quay lại thấy kết quả mới; tên NCC không còn chạy được mã lệnh; xuất Excel khi CDN không tải được; số NCC quá hạn trên menu; nút "Tải lại".
+- **Bảng Actual cạnh Forecast** (nằm dưới màn Forecast & phê duyệt): chữ, số, tìm kiếm và hai bộ lọc khớp màn Forecasting cũ.
+- **Cài tồn an toàn**: lưu đúng giá trị; người xem không sửa được. Migration `20261227090000` chạy được trên cơ sở dữ liệu tạm, chạy lại lần hai không lỗi, các test SQL vẫn đạt. Mã có tồn an toàn riêng (số lượng cố định hoặc cách tính riêng) được giữ. **Chưa áp dụng trên hệ thống thật.** Khi áp dụng, mặc định bật ngay (95%, sai số 15%, lệch 7 ngày) cho mọi mã chưa có cài đặt riêng, nên lượng đề xuất của MRP sẽ tăng.
+- **Không phát sinh lệch**: 54 so sánh bán hàng, màn cấp quyền, 5 màn cung ứng giữ lại, 6 màn hoạch định và nội dung ghi.
+- Chưa có ở màn mới: lọc theo nhóm, trạng thái, tìm mã và bảng "Cách ra con số" của MRP cũ.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U2 | P2 | ĐẠT (lần 10) | Nhập file rồi mở lại màn hoạch định trong vòng 60 giây vẫn thấy số cũ. Cần gọi `reloadPlan` sau khi nhập file và sau khi chọn BOM |
+| U6 | P2 | CÒN 4 CỤM TỪ (lần 10) | Tiếng Anh còn câu lẫn tiếng Việt ở Tổng quan ("còn 18 days", "LT 90 ngày", "hết hàng T9/2026") và Kế hoạch NCC ("with PO cho Dec 2026 và forecast 8 tháng tiếp theo", "hạn 09/08") |
+| U8 | P2 | ĐẠT (lần 10) | Chú thích biểu đồ mã hoá tên NCC hai lần: "A & B" hiện thành "A &amp;amp; B" |
+| U9 | P2 | ĐẠT (lần 10) | Ô cài tồn an toàn nhận sai số 250% dù giới hạn là 100; xoá trống ô thì lưu thành 0 |
+| U10 | P2 | ĐẠT (lần 10) | Một dòng kế hoạch thiếu ngày về làm trắng cả app, vì lỗi khi vẽ màn hoạch định không được chặn lại |
+| U11 | P2 | ĐẠT (lần 10) | Dòng "Tải lúc…" trống khi dữ liệu đã được tải trước lúc mở màn |
+| U12 | P2 | ĐẠT (lần 10) | Dựng lại cơ sở dữ liệu từ repo chưa đủ: thiếu cột `dashboard_shared_config.updated_by` và quyền đọc/ghi (RLS policy) của `inventory_imports`, `inventory_import_rows`. Hệ thống thật đã có đủ quyền này |
+
+### Lần 10: các lỗi U còn lại và nhập file CSV/Excel (commit `20e2907`)
+
+- **Đã đạt**: U2, U8, U9, U10, U11. 6 màn hoạch định không phát sinh lệch và gửi đi cùng nội dung như trước.
+- **U12**: dựng lại toàn bộ cơ sở dữ liệu từ repo trên Postgres 16 tạm thành công; 5 file test SQL chạy không lỗi.
+- **Giữ lịch sử bán hàng khi nhập file mới** (`20261227100000`): trên cơ sở dữ liệu tạm, tháng không có trong file mới được giữ lại, tháng có trong file được thay bằng file mới.
+- **U6 còn sót khi xem tiếng Anh**: "hết hàng" (Tổng quan), "Số trong cột PO sửa được…" (Kế hoạch NCC), "tồn an toàn" (chi tiết mã ở Chạy MRP). "FC nháp" là tên dữ liệu mẫu, không phải lỗi.
+
+Nhập 5 loại file, so nội dung ghi với bản CSV chuẩn (dữ liệu mẫu):
+
+| File | CSV | CSV UTF-8 có BOM | Excel .xlsx | Excel cũ .xls | CSV dấu chấm phẩy |
+|---|---|---|---|---|---|
+| Bán hàng | đạt, giống app cũ | đạt | đạt, cùng ngày theo giờ Việt Nam | không đọc được | báo thiếu cột |
+| Part Master | giống app cũ, nhưng xem U13 | xem U13 | đạt | không đọc được | báo sai nguyên nhân |
+| Tồn kho | đạt | đạt | đạt | không đọc được | báo thiếu cột |
+| Mua hàng | đạt, giống app cũ | đạt | đạt | không đọc được | báo sai định dạng |
+| BOM | đạt, giống app cũ | đạt | đạt | không đọc được | báo thiếu cột |
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U13 | P1 | ĐẠT (lần 11) | Part Master dạng CSV luôn được đọc theo bảng mã Macintosh. File lưu UTF-8 bị hỏng chữ tiếng Việt mà không báo: ví dụ trạng thái "Mới" bị mất. App cũ cũng vậy. Nên đọc UTF-8 trước, không hợp lệ mới dùng Macintosh |
+| U14 | P2 | ĐỌC ĐƯỢC, xem U17 (lần 11) | Ô chọn file cho phép `.xls` nhưng cả 5 loại đều không đọc được; thông báo là "invalid zip data" hoặc "Thiếu các cột bắt buộc" |
+| U15 | P2 | ĐỌC ĐƯỢC, xem U16 (lần 11) | CSV phân cách bằng dấu chấm phẩy (Excel cài vùng Việt Nam thường lưu kiểu này) không nhập được. Không có dữ liệu nào bị ghi sai |
+
+### Lần 11: nhập file sau khi sửa (commit `42fc2dc`)
+
+- **Đã đạt**: U6 (6 màn hoạch định không còn chữ tiếng Việt khi xem tiếng Anh) và U13. File Part.csv lưu kiểu Macintosh vẫn đọc giống app cũ.
+- Cả 5 loại file: CSV dấu phẩy, dấu chấm phẩy và tab, khi số và ngày vẫn theo kiểu Mỹ, đều ghi đúng dữ liệu như CSV chuẩn.
+- 6 màn hoạch định không phát sinh lệch và gửi đi cùng nội dung như trước.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U16 | P0 | ĐẠT (lần 12) | CSV do Excel cài vùng Việt Nam lưu ra (dấu chấm phẩy, số `5,1`, ngày `15/02/2025`) được nhận nhưng ghi sai mà không báo. Dấu phẩy thập phân bị bỏ: giá trị tồn kho 7.384,8 thành 73.848, định mức BOM 1,00 thành 100. Ngày và tháng bị đảo trong file bán hàng; ngày trong file mua hàng bị đảo hoặc mất. Trước bản này, loại file đó bị từ chối nên không ghi sai. Với bán hàng, ngày sai còn làm thay nhầm tháng khi ghép lịch sử |
+| U17 | P1 | ĐẠT (lần 12) | File mua hàng `.xls` có ô kiểu ngày bị lùi một ngày khi trình duyệt ở giờ Việt Nam (1/1/2025 thành 31/12/2024). File `.xlsx` và bán hàng `.xls` đúng |
+
+### Lần 12: CSV kiểu Việt Nam và ngày trong file .xls (commit `e3d7731`)
+
+- **U16, U17 đã đạt**: cả 5 loại file, lưu bằng CSV kiểu Việt Nam, CSV dấu chấm phẩy hoặc tab kiểu Mỹ, và `.xls`, đều ghi đúng số và ngày như CSV chuẩn. File lẫn hai kiểu số hoặc ngày bị từ chối kèm thông báo.
+- **Lần nhập bán hàng thật đầu tiên qua quy tắc giữ lịch sử**: các tháng không có trong file mới giữ nguyên số dòng và số lượng so với lần nhập trước; không có ngày trong tương lai. Chỉ đọc để kiểm tra, không sửa gì.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U18 | P2 | ĐẠT (lần 13) | CSV dấu chấm phẩy kiểu Việt Nam mà mọi số lẻ đều có đúng 3 chữ số thập phân (`0,125`) vẫn bị đọc thành 125, kể cả khi ngày đã cho biết là kiểu Việt Nam. Hiếm gặp: dữ liệu BOM thật có nhiều số 1-2 chữ số lẻ nên được nhận ra đúng |
+| U19 | P2 | ĐẠT (lần 13), nhưng gây ra U20 | Việc đổi số và ngày áp dụng cho mọi cột, nên mã hàng dạng `12.000` hoặc `10-12-24` trong file kiểu Việt Nam bị đổi. Dữ liệu thật hiện không có mã nào dạng này |
+
+### Lần 13: cách nhận cột số trong CSV kiểu Việt Nam (commit `9d76480`)
+
+CSV kiểu Việt Nam của cả 5 loại file mẫu vẫn ghi đúng như CSV chuẩn. U18 và U19 đã sửa, nhưng cách sửa U19 gây ra lỗi mới:
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U20 | P0 | ĐẠT (lần 14) | File mua hàng CSV kiểu Việt Nam ghi sai đơn giá mà vẫn báo thành công: `2,00` thành 200. Số chỉ được đổi ở cột có từ một nửa ô là số, nhưng file mua hàng xen dòng PO và dòng hàng trong cùng một cột. Khi dòng PO có đủ thông tin liên hệ, địa chỉ và mỗi PO ít dòng hàng, cột giá và số lượng không đạt một nửa nên bị bỏ qua. File phẩy từ Fishbowl, `.xlsx` và `.xls` không bị ảnh hưởng |
+
+### Lần 14: kiểm tra lại nhập file (commit `8ec3ce2`)
+
+- **U20 đã đạt**: file mua hàng kiểu Việt Nam có đủ thông tin liên hệ và một dòng hàng mỗi PO ghi đúng giá và số lượng.
+- Cả 5 loại file, mỗi loại 5 kiểu (CSV thường, dấu chấm phẩy, tab, CSV kiểu Việt Nam, `.xls`), ghi đúng dữ liệu. Khác biệt duy nhất: `.xls` bán hàng lưu ngày ở 7 giờ sáng thay vì 0 giờ Việt Nam (cùng ngày), và `.xls` Part Master lưu chữ `true` thay cho `TRUE` trong bản ghi gốc, cột trạng thái không đổi.
+- File chỉ có số dạng `1.250` hoặc `1,234` và không có dấu hiệu nào khác bị từ chối kèm thông báo.
+- Các lỗi U1-U20 đã đóng. Phần cài tồn an toàn chưa bật trên hệ thống thật.
+
+### Lần 15: bảng hệ số mùa vụ mới ở Cài đặt Forecast (commit `bc84798`)
+
+Bảng cũ (tỷ lệ so với tháng trước, số SO) được thay theo yêu cầu, nên không còn so với app cũ. Trên dữ liệu mẫu: 3 dòng, số thực tế 2025 và 2026, quy đổi tháng chưa đủ, chú thích khi rê chuột, sao chép và lưu đều đúng công thức đã nêu. Tiếng Anh đủ, màn hình điện thoại không bị tràn ngang.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U21 | P1 | ĐẠT (lần 16) | Hệ số thực tế tính so với tháng trung bình của năm, nhưng công thức forecast (có từ app cũ) nhân hệ số với doanh số **tháng chốt**, không phải tháng trung bình. Nếu tháng chốt có hệ số 0,80 thì mọi tháng dự báo thấp khoảng 20%; hệ số 1,05 thì cao khoảng 5%. Cách sửa: chia doanh số tháng chốt cho hệ số của chính tháng đó trước khi nhân |
+| U22 | P2 | ĐẠT (lần 16) | "Sao chép 2026" lấy cả tháng chưa đủ dữ liệu, là số quy đổi nên có thể lệch lớn (dữ liệu mẫu: 2,95). Nên bỏ qua tháng có dấu * |
+| U23 | P2 | ĐẠT (lần 16) | Ngưỡng tô cam bỏ sót trường hợp lệch đúng 0,2 (1,20 so với 1,00) do sai số làm tròn; tháng đã hết nhưng không bán vào ngày cuối vẫn bị coi là chưa đủ tháng |
+
+### Lần 16: công thức forecast bỏ mùa vụ tháng chốt (commit `700c85d`)
+
+Đã quyết định: doanh số tháng chốt chia cho hệ số của tháng đó, rồi nhân hệ số tháng dự báo. Số forecast vì vậy khác app cũ, có chủ ý.
+
+- So với phép tính viết riêng trên dữ liệu mẫu (320 mã, 17 tháng, 5.440 ô): màn hình lệch 3 ô do làm tròn (U25), phần tính cho MRP khớp hoàn toàn khi cùng tháng chốt.
+- Sản phẩm dùng lịch sử thay thế trên màn hình khớp phép tính riêng. Danh sách "Đang cài đặt" hiện đúng số lượng và trạng thái.
+- Kiểm tra bổ sung ở `cff2c6c`: phần tính cho MRP đã đọc danh sách sản phẩm dùng lịch sử thay thế. Với 3 cài đặt mẫu và cùng tháng chốt, 5.440 ô chỉ lệch 3 ô do U25.
+- Hàm `forecast-run` trên hệ thống thật đã lên version 2. Chỉ kiểm tra số phiên bản, chưa chạy thử trên hệ thống thật.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U24 | P1 | ĐẠT (commit `9923939`) | Màn hình lấy tháng đang chạy dở làm tháng chốt, còn phần tính cho MRP lấy tháng đủ gần nhất. Hai nơi vì vậy ra số khác nhau. Theo dữ liệu thật ngày 27/12/2026, mức nền trên màn hình thấp hơn khoảng 19%. Bảng Actual cạnh Forecast và Nhu cầu vật tư bị ảnh hưởng |
+| U25 | P2 | ĐẠT (commit `9923939`) | Màn hình làm tròn lên không trừ sai số máy tính, nên thỉnh thoảng dư 1 cái (12 thành 13) |
+| U26 | P2 | ĐẠT (commit `aae20d5`) | Tháng dự báo có hệ số 0: màn hình ra 0, phần tính cho MRP coi như hệ số 1 |
+| U27 | P1 | ĐẠT (commit `cff2c6c`) | `forecast-run` không đọc danh sách sản phẩm dùng lịch sử thay thế, nên MRP bỏ qua cài đặt này. Hiện chưa có cài đặt nào được lưu |
+
+### Lần 17: màn hình và MRP dùng cùng tháng chốt (commit `9923939`, `aae20d5`)
+
+- U24, U25, U26 đã đạt. Không còn mục U nào mở.
+- Dữ liệu mẫu 320 mã, 17 tháng, 5.440 ô mỗi trường hợp: màn hình và phần tính cho MRP lệch 0 ô trong cả bốn trường hợp (tháng cuối chưa đủ, tháng cuối đã đủ, có sản phẩm dùng lịch sử thay thế, có tháng hệ số 0). Mỗi bên tự chọn tháng chốt và chọn giống nhau.
+- So với phép tính viết riêng: lệch 0 ô trong ba trường hợp. Trường hợp có lịch sử thay thế chỉ so màn hình với phần tính cho MRP.
+- Tháng chưa hết hiện doanh số tới nay, có dấu *, không cộng forecast. Đúng trên màn Forecast và Nhu cầu vật tư, tiếng Việt, tiếng Anh và điện thoại.
+- 21/21 kiểm thử của phần tính đạt. `forecast-run` trên hệ thống thật là version 3, chỉ kiểm tra số phiên bản, chưa chạy thử trên hệ thống thật.
+- Lưu ý: một tháng được coi là đủ khi có dòng bán vào ngày cuối tháng. Nếu ngày cuối tháng không bán gì, tháng đó chỉ thành tháng chốt sau khi nạp dữ liệu của tháng kế tiếp. Hai bên dùng chung quy tắc này.
+
+### Lần 18: bảng forecast theo Part Number (commit `a6b560f`, `94be879`, `652799d`)
+
+- Số trong bảng khớp số `forecast-run` sẽ lưu: lệch 0 trong 4.160 ô ở bốn trường hợp (tiếng Việt, tiếng Anh, điện thoại, có lịch sử thay thế). Riêng tháng đang chạy, bảng hiện số bán tới nay, còn bản lưu ghi forecast cả tháng. Đây là chủ ý; khi chạy MRP, tháng này chỉ tính phần ngày còn lại.
+- Dòng tổng, tổng năm, tìm kiếm và bộ lọc Collection đúng.
+- "Duyệt cho MRP" lưu rồi mới duyệt. Khi lưu hoặc duyệt lỗi, màn hình báo lỗi và không đổi bản đang dùng. Chỉ thử trên dữ liệu mẫu, chưa bấm trên hệ thống thật.
+- Quyền: planner sửa được danh mục nhưng không có nút duyệt. Tài khoản chỉ xem thấy danh mục dạng chữ.
+- Xuất Excel: 5 file đọc lại khớp bảng 100%, gồm cả dòng tổng, bản đang lọc và bản tiếng Anh. File mở được bằng LibreOffice, chưa mở bằng Excel thật.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U28 | P1 | ĐẠT (lần 19) | Đổi danh mục cho một Part làm model bị tách thành hai nhóm trên màn hình, nên forecast trên bảng đổi, còn bản lưu cho MRP không đổi. Thử đổi một Part trong model có hai Part: lệch 18 ô. Hiện dữ liệu thật chưa có model nào bị tách, nhưng sẽ xảy ra khi sửa từng Part |
+| U29 | P2 | ĐẠT (lần 19) | Đổi danh mục xong, dòng nhảy sang chỗ khác vì bảng xếp theo danh mục (thử: từ vị trí 184 lên 77) |
+| U30 | P2 | ĐẠT (lần 19) | Đổi danh mục ở bảng này không nạp lại các màn bán hàng như khi sửa ở Master Data, nên phân loại ở đó còn cũ đến khi tải lại trang |
+| U31 | P2 | ĐẠT (lần 20) | Không đọc được Cài đặt Forecast thì bảng lặng lẽ dùng hệ số mặc định, vẫn bấm duyệt được, và bản lưu dùng hệ số khác với bảng |
+| U32 | P2 | ĐẠT (lần 19) | `forecast-run` trả về danh sách mã bị bỏ qua và cảnh báo nhưng màn hình không hiện. Hiện cả 504 mã thật đều có trong danh mục hàng nên chưa mã nào bị bỏ |
+| U33 | P2 | ĐẠT (lần 19) | Từ tháng 1/2027, bản lưu có 13 tháng, đến 01/2028, còn bảng dừng ở 12/2027. Tháng cuối được duyệt mà không nhìn thấy |
+| U34 | P2 | ĐẠT (lần 19) | Tên Part dài tràn khỏi cột cố định, đè lên cột bên cạnh. Trên điện thoại, cột cố định chiếm khoảng 3/4 bề ngang và ô chọn Collection bị cắt |
+| U35 | P2 | ĐẠT (lần 20) | Excel: dòng TỔNG là số cố định, lọc trong Excel thì tổng không đổi. Tên file lấy ngày theo giờ UTC, nên trước 7 giờ sáng ghi ngày hôm trước |
+
+### Lần 19: màn Forecast kiểu bảng app cũ (commit `bc32b58`)
+
+- Số trên bảng khớp số `forecast-run` sẽ lưu ở mọi tháng dự báo (4.160 ô mỗi trường hợp, lệch 0): tiếng Việt, tiếng Anh, điện thoại, có lịch sử thay thế, và chạy trong tháng 01/2027 (bảng tự thêm cột 2028).
+- Dòng tổng, tổng nhóm, tổng năm đúng. Đổi danh mục của một Part: không ô số nào đổi (8.640 ô), dòng giữ nguyên chỗ, các màn bán hàng được nạp lại phân loại.
+- Màn phụ khi nhấn vào Part: số bán, doanh thu, giá bình quân, số khách, tỷ trọng và mức nền khớp phép tính riêng ở 4 Part. Đóng được bằng Esc và nhấn ra ngoài, mở được bằng phím Enter.
+- Excel (4 file): số lượng, tiền từng tháng, tổng nhóm và tổng năm khớp. Cột tổng các năm sai công thức, xem U36.
+- Chỉ thử trên dữ liệu mẫu, chưa bấm "Duyệt cho MRP" trên hệ thống thật.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U36 | P1 | ĐẠT (lần 20) | Excel: công thức cột "TỔNG 2 NĂM" cộng cả cột "TOTAL 2026" nên năm 2026 bị tính hai lần khi Excel tính lại. Ví dụ một dòng đúng là 553, tính lại ra 815. Có từ 3 năm trở lên thì sai thêm |
+| U37 | P2 | ĐẠT (lần 20) | Excel: tháng đang chạy có hai dấu sao (`T07**`) |
+| U38 | P2 | ĐẠT (lần 20) | Màn phụ: khi model không bán gì trong tháng làm nền, app lấy bình quân các tháng gần nhất có bán, nhưng màn phụ vẫn ghi "≈ 4 bán trong 2026-06" dù tháng đó bán 0 |
+| U39 | P2 | ĐẠT (lần 20) | Tiếng Anh: phần lưu ý sau khi duyệt còn tiếng Việt |
+| U40 | P2 | ĐẠT (lần 20) | Trình bày: hở 6 px giữa hàng năm và hàng tháng ở tiêu đề bảng. Ở màn phụ, hai cột "Nền × tỷ trọng" và "Hệ số tháng" có tiêu đề căn phải nhưng số căn trái |
+| U41 | P2 | ĐẠT (lần 20) | Từ tháng 1/2027, ô "ACTUAL QTY 2026" trên bảng và màn phụ sẽ cộng cả số bán 2027 |
+
+U31 còn lỗi vì `loadForecastSettings` (`web/src/lib/supplyCommon.ts:52`) tự bỏ qua lỗi tải và trả về danh sách rỗng, nên màn hình không biết để báo và khóa nút duyệt.
+
+### Lần 20: kiểm tra lại màn Forecast (commit `0041047`)
+
+- U31 và U35 đến U41 đã đạt. U40 (căn cột ở màn phụ) và U41 (năm 2027) xác nhận bằng đọc mã.
+- Excel: xóa kết quả lưu sẵn rồi cho LibreOffice tính lại toàn bộ công thức ở 4 file, lệch 0 ô, kể cả file có 3 năm.
+- Bảng vẫn khớp số `forecast-run` sẽ lưu (4.160 ô mỗi trường hợp, lệch 0). Khi không tải được Cài đặt Forecast, bảng báo lỗi và khóa nút duyệt.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U42 | P2 | ĐẠT (commit `9c2c42f`) | Khi không tải được Cài đặt Forecast, màn Nhu cầu vật tư vẫn dùng hệ số mặc định mà không báo. Chỉ màn Forecast có thông báo |
+| U43 | P2 | ĐÃ SỬA (commit `71f0391`, đọc mã) | Bản tiếng Anh: thông báo lỗi này ở màn Nhu cầu vật tư vẫn là tiếng Việt (màn Forecast đã có tiếng Anh) |
+
+### Lần 21: forecast tính theo file Excel (commit `18362b7`, `176199f`)
+
+Đã quyết định ngày 27/12/2026: hệ số là mức tăng/giảm so với tháng trước, nhân dồn từ tháng đủ gần nhất; tỷ trọng Part lấy 3 tháng gần nhất; không làm tròn; tháng đang chạy cũng có forecast. Quy tắc này thay cho cách bỏ mùa vụ ở Lần 15 và 16.
+
+- So phần tính với chính file Excel gốc: đưa số bán trong file vào, lấy cùng tháng nền, 206 dòng dùng công thức chuẩn, 2.884 ô, lệch 0. 193 dòng còn lại dùng công thức khác (chỉ nhân dồn, cộng hoặc chép từ dòng khác) không nằm trong phép so này.
+- Dữ liệu mẫu 320 mã, 4.160 ô mỗi trường hợp: bảng, `forecast-run` và phép tính viết riêng lệch 0, gồm cả hệ số 0, tháng đang chạy và chạy trong 01/2027. Trường hợp có lịch sử thay thế chỉ so bảng với `forecast-run`.
+- Màn phụ của Part và file Xuất Excel khớp. Tính lại toàn bộ công thức của 4 file, lệch 0.
+- Bảng mùa vụ thực tế đã là số bán tháng chia tháng trước.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U44 | P1 | ĐÃ SỬA (commit `64e54bd`) | File Xuất Excel tính đúng nhưng dòng 2 vẫn ghi công thức cũ "(tháng làm nền ÷ hệ số mùa vụ của tháng đó) × tỷ trọng × hệ số" |
+| U45 | P2 | ĐÃ SỬA (commit `64e54bd`) | Màn Nhu cầu vật tư: tháng đang chạy giờ là forecast nhưng tiêu đề vẫn ghi "* · tới nay" |
+| U46 | P2 | ĐÃ SỬA (commit `64e54bd`) | Tiếng Anh: thẻ công thức ở Cài đặt Forecast và dòng phương pháp ở màn Forecast còn tiếng Việt, có chỗ lẫn hai thứ tiếng ("Nhân dồn hệ số months") |
+| U47 | P2 | ĐÃ SỬA (commit `64e54bd`) | Thẻ công thức ghi tên riêng của người dùng, nên thay bằng "file Excel gốc" |
+
+### Lần 22: làm tròn lên từng tháng, file Xuất Excel giữ công thức (commit `d9bbca9`, `64e54bd`, bản `2596a8d`)
+
+- Mỗi tháng làm tròn lên số nguyên, phần nhân dồn giữ số lẻ. Bảng, `forecast-run` và phép tính viết riêng lệch 0 trên 4.160 ô mỗi trường hợp (trường hợp lịch sử thay thế chỉ so bảng với `forecast-run`). Tổng dòng, tổng nhóm và tổng cuối bảng đúng.
+- Màn phụ của Part: số trước khi làm tròn, hệ số và số sau khi làm tròn đúng ở 4 mã đã xem.
+- File Xuất Excel, 6 file (VI, EN, có bộ lọc, lịch sử thay thế, hệ số 0, ba năm): mọi ô forecast đều là công thức. Xóa số lưu sẵn rồi tính lại bằng LibreOffice, lệch 0.
+- Đổi hệ số T1 và T10 ngay trong 4 file (VI, EN, có bộ lọc, ba năm) rồi tính lại: số lượng của mọi tháng forecast khớp phép tính riêng, 0 ô lệch.
+- Chưa mở file bằng Microsoft Excel thật.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U48 | P2 | ĐÃ SỬA (commit `5153cb9`) | File Xuất Excel, 3 cột số lượng đầu vào dùng định dạng `#,##0.##`: Excel hiện số nguyên có dấu chấm thừa, ví dụ "26." |
+
+### Lần 23: cách tính chuẩn, mức nền × chỉ số mùa vụ × tỷ trọng (commit `f90d638`, `ba19ed3`, `forecast-run` v7)
+
+Đã quyết định ngày 27/12/2026, thay cho cách nhân dồn ở Lần 21 và 22. Forecast = mức nền của model × chỉ số mùa vụ của tháng × tỷ trọng Part 12 tháng, mỗi tháng làm tròn lên. Chỉ số được quy đổi từ 12 hệ số đã cài (so với tháng trước), trung bình bằng 1.
+
+- `forecast-run` so với phép tính viết riêng: 9 trường hợp, 4.160 ô mỗi trường hợp, lệch 0 ở số lượng, mức nền, tỷ trọng và chỉ số. Gồm hàng bán lác đác (Croston), 3 tháng không bán, lịch sử thay thế, hệ số 0, chốt ở 12/2025 và 08/2025.
+- Bảng Forecast so với số lưu cho MRP: lệch 0, tổng đúng.
+- Màn phụ: 6 mã, đủ ba cách lấy mức nền, đúng.
+- Số thật, chỉ đọc: tự tính lại một mã mẫu từ dữ liệu bán, ra đúng mức nền, tỷ trọng và 4 tháng đã báo. Chưa so toàn bộ mã trên số thật.
+- File Xuất Excel: 6 file, tính lại bằng LibreOffice, số lượng và tổng lệch 0. Doanh thu của mã dùng lịch sử thay thế lấy giá của model nguồn, chưa so bằng phép tính riêng.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U49 | P2 | ĐÃ GHI CHÚ TRONG FILE (commit `1dee242`), mức nền vẫn cố định | File Xuất Excel: sửa hệ số trong sheet "Chi so mua vu" thì chỉ số đổi nhưng mức nền (cột D) vẫn là số cố định, nên kết quả khác app khi cài cùng hệ số. Thử T10 = 1 và T1 = 0,9: 1.136/5.760 ô khác |
+| U50 | P2 | ĐÃ SỬA (commit `1dee242`) | Sheet "Chi so mua vu": cột Mức, ô Tích và ô Hệ số khép vòng lưu sẵn giá trị 0, nên chế độ xem trước hoặc Protected View có thể hiện 0 |
+| U51 | P2 | ĐÃ SỬA (commit `1dee242`) | Cài đặt Forecast, hàng Mùa vụ thực tế: tháng cuối chưa đủ dữ liệu vẫn được tính nếu tháng đó đã qua (dữ liệu đến 17/07, xem vào tháng 8), trong khi forecast coi tháng đó là chưa đủ |
+| U52 | P2 | ĐÃ SỬA (commit `7b81633`, `4484a2f`): 0 hoặc trống tính như 1 | Hệ số 0: đặt 0 cho T1 thì không có tác dụng; đặt 0 cho tháng khác thì tháng đó đến T12 bằng 0, rồi T1 có forecast lại. Màn hình không giải thích |
+| U53 | P2 | ĐÃ SỬA (commit `1dee242`) | Ví dụ ở Cài đặt Forecast còn dùng chỉ số tự tính (96,46 × 1,12), không khớp hệ số đang cài |
+
+### Lần 24: kiểm lại U49–U53 (bản `4484a2f`)
+
+- Dữ liệu mẫu: engine khớp phép tính riêng ở 9 trường hợp, file Xuất Excel tính lại lệch 0, sheet "Chi so mua vu" lưu sẵn đúng giá trị.
+- `forecast-run` trên máy chủ còn là v7, chưa có `7b81633`. Chỉ khác khi có hệ số bằng 0; hệ số đang cài không có số 0.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U54 | P1 | ĐÃ SỬA (commit `4109bfc`) | Cài đặt Forecast: gõ 0.85 bằng bàn phím vào ô hệ số thì ra 0.0185, do ô chặn dưới 0,01 ngay ở từng phím gõ. Có từ `1dee242` |
+
+### Lần 25: ô nhập hệ số ở Cài đặt Forecast (bản `4109bfc`)
+
+Trình duyệt tiếng Anh: gõ 0.85, 1.05, 2.345 và lưu đều đúng, 0 thành 1 khi rời ô và khi lưu. Còn lỗi với dấu thập phân kia:
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U55 | P1 | ĐÃ SỬA (commit `08f00be`), kiểm lại trên trình duyệt tiếng Anh và tiếng Việt, 15 cách gõ | Trình duyệt tiếng Anh gõ "0,85" ra 5, gõ ".9" ra 1.059 (nối vào số cũ). Trình duyệt tiếng Việt gõ "0.85" hoặc "1.05" ra 5, gõ "0,85" thì đúng. Số trên 5 tự thành 5 mà không báo |
+
+### Lần 26: bảng "mã có bán nhưng không được forecast" (bản `7171995`)
+
+Dữ liệu mẫu: 106 mã phải hiện, hiện đủ 106; số lượng 3 tháng, trạng thái và ngày bán gần nhất đúng. Bật Forecast hoặc đổi vòng đời thì chỉ ghi đúng dòng đó, mã rời bảng khi đã đủ điều kiện và vào bảng forecast. Mã vừa Khai tử vừa tắt Forecast vẫn ở lại nếu mới sửa một trong hai (đúng). Admin và planner có ô sửa (đã lưu thử bằng admin), viewer chỉ xem. Tiếng Anh, điện thoại và sheet mới trong Excel đạt. Ô tìm kiếm của bảng forecast không ảnh hưởng bảng này.
+
+Đối chiếu dữ liệu thật (chỉ đọc, tháng 9 đến 11/2026): tính ra bảng phải có 52 mã. Chưa mở màn hình thật bằng tài khoản thật.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U56 | P1 | ĐÃ SỬA (commit `1bc8850`), kiểm lại ở lần 27 | Mã có bán nhưng không có trong Part Master thì không được forecast và cũng không hiện trong bảng cảnh báo, vì bảng chỉ duyệt các dòng của Part Master. Dữ liệu thật có 63 mã nệm và foundation như vậy (60 nệm, 3 foundation), chiếm khoảng 25% số nệm bán trong 3 tháng. Cần thêm các mã này vào bảng và sheet Excel, trạng thái "Chưa có trong Part Master", không có ô sửa, kèm lời nhắc nạp Part Master mới |
+| U57 | P2 | ĐÃ SỬA (commit `1bc8850`), kiểm lại ở lần 27 | Bảng bỏ qua mã không thuộc nhóm thành phẩm (foam, vỏ, thùng) nhưng màn hình không ghi điều đó. Cần một dòng ghi chú kèm số mã đã bỏ qua |
+
+### Lần 27: mã chưa có trong Part Master và bảng "Đề xuất khai tử" (bản `43b4f2e`)
+
+Dữ liệu mẫu, so với phép tính riêng. Mã ngoài Part Master: phải có 12, hiện đủ 12, số lượng và ngày bán đúng, không có ô sửa, có trong sheet Excel. Bảng khai tử: đủ 122 mã, 107 mã đúng mọi cột, 15 mã sai cột ngày bán (U58). Bấm Hủy thì không ghi gì. Khai tử một mã chỉ ghi đúng dòng đó. Khai tử cả collection chỉ ghi các mã không bán, mã còn bán giữ nguyên, hộp xác nhận liệt kê đủ mã. Viewer không có nút. Tiếng Anh, điện thoại, sheet Excel đạt.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U58 | P1 | ĐÃ SỬA (commit `8b60728`), kiểm lại: 107 mã đúng mọi cột, mã chưa từng bán nằm nhóm riêng không có nút cả collection | Mã không bán 3 tháng chốt nhưng đã bán lại trong tháng đang chạy vẫn bị đề xuất khai tử. Cột "Bán gần nhất" lại hiện ngày 01 của tháng bán cũ (ngày không có thật), nên người xem không biết mã vừa bán. Dữ liệu mẫu 15 mã, dữ liệu thật 6 mã. Cần bỏ các mã này khỏi đề xuất và luôn hiện ngày bán thật |
+| U59 | P2 | ĐÃ SỬA (commit `8b60728`), kiểm lại: 107 mã đúng mọi cột, mã chưa từng bán nằm nhóm riêng không có nút cả collection | Mã chưa từng bán nằm chung với mã ngừng bán. Dữ liệu thật có khoảng 125 mã đề xuất, trong đó khoảng 70 mã chưa từng bán, và không mã nào được khai "Mới", nên câu "Không tính sản phẩm mới" không có tác dụng. Khai tử cả collection có thể tắt nhầm mã sắp bán. Cần tách nhóm hoặc bộ lọc "Chưa từng bán" và ghi số lượng trong hộp xác nhận |
+
+### Lần 28: trang "Cảnh báo forecast" (bản `b20d6b7`)
+
+Trang Forecast chỉ còn bảng forecast và nút "Cảnh báo". Trang mới, dữ liệu mẫu: 90 mã có bán không forecast, 107 mã đề xuất khai tử, 56 dòng nhóm, cảnh báo "model không bán 3 tháng" 99 mã, đều khớp phép tính riêng. Hai nhóm "Size 6 tháng" và "Dưới 3 tháng có bán" chỉ đọc code, chưa tính lại riêng. Nhóm đóng sẵn, xổ và thu gọn đúng; khai tử từng mã và cả collection ghi đúng dòng. Menu, viewer, tiếng Anh, điện thoại, file Excel đạt.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U60 | P1 | ĐÃ SỬA (commit `43df736`), kiểm lại cả 3 nút | Ba nút chuyển nhanh ở đầu trang (Có bán không forecast, Đề xuất khai tử, Cảnh báo engine) bấm vào thì nhảy về Tổng quan điều hành, vì link `#fa-...` bị bộ chuyển trang hiểu là tên trang. Cần cuộn bằng `scrollIntoView`, không đổi hash |
+| U61 | P2 | ĐÃ SỬA (commit `43df736`), kiểm lại: 294 mã khác nhau, khớp | Số trên nút "Cảnh báo" cộng trùng: một mã có thể nằm ở cả đề xuất khai tử và hai nhóm cảnh báo engine nên bị đếm 3 lần. Cần đếm mã khác nhau |
+| U62 | P2 | ĐÃ SỬA (commit `43df736` và bản `a4e33d7`), kiểm lại ở 1440 và điện thoại | Màn hình rộng 1440: cột Vòng đời, Forecast ở bảng 1 và nút Khai tử ở bảng 2 (khi xổ ra) nằm ngoài khung, phải cuộn ngang mới thấy. Cần thu hẹp cột tên, mô tả hoặc ghim cột thao tác bên phải |
+
+### Lần 29: bảng cảnh báo sau khi nạp Part Master mới (dữ liệu thật, chỉ đọc)
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U63 | P1 | ĐÃ SỬA (bản `a4e33d7`), kiểm lại: 119 mã trong Part Master phải hiện, trong đó 56 mã trống Ngành, hiện đủ và đúng số lượng | Mã mới vào Part Master từ file Fishbowl chưa có Ngành và Forecast đang tắt. Bảng "có bán nhưng không forecast" chỉ nhận mã có Ngành giống các mã đang forecast, nên 58 mã nệm và foundation có bán trong 3 tháng bị bỏ khỏi bảng và bị đếm vào "nguyên vật liệu, dịch vụ". Khi Ngành trống cần xét theo tên như với mã ngoài Part Master. Đối chiếu SQL với điều kiện lọc trong `forecastPlan.ts`, chưa mở màn hình thật |
+| U64 | P2 | ĐÃ SỬA (commit `e0a456c`, `f6ec34c`, `c30ce1c`), kiểm lại bằng SQL trên dữ liệu thật: CKing và Split của nệm, foundation đã chung model với các size khác, số mã bật Forecast và Khai tử không đổi | Mã mới nạp có Product Model tự tách từ tên nên khác tên đã khai cho các size cũ (còn đuôi độ dày, chữ "M", "-CKING", "-SPLIT"). Khoảng 12 mã thành một model riêng, không chung mức nền và tỷ lệ size với model gốc khi bật Forecast. Cần hiểu size CKing, Split và lấy tên model của các size đã khai |
+| U65 | P2 | ĐÃ SỬA (bản `e0a456c`), kiểm lại: 74 mã trong ô chọn, không còn mã Khai tử hay ngừng hoạt động | Nút mới "Bật Forecast cả Product Model" tính cả mã đang Khai tử hoặc ngừng hoạt động: báo "Đã bật Forecast" nhưng mã đó vẫn không được forecast và vẫn nằm trong bảng. Cần bỏ qua hoặc ghi rõ trong hộp xác nhận |
+
+Nút "Bật Forecast cả Product Model": số mã theo model khớp, bấm Hủy không ghi gì, xác nhận liệt kê đủ mã và chỉ ghi các mã đó, viewer không thấy nút.
+
+### Lần 30: tab Forecast / Cảnh báo (bản `e0a456c`)
+
+Mục "Cảnh báo forecast" đã rời menu, thành tab trong "Forecast & phê duyệt"; mục menu vẫn sáng khi ở tab Cảnh báo. Mở thẳng link, tải lại trang, đổi tab, nút Back của trình duyệt đều đúng. Số trên tab bằng số mã khác nhau. Tiếng Anh, viewer, điện thoại đạt; các bảng vẫn khớp phép tính riêng.
+
+| ID | Mức | Trạng thái | Vấn đề |
+|---|---|---|---|
+| U66 | P2 | ĐÃ SỬA (commit `07187a9`, forecast-run v8), màn hình và engine dùng chung một quy tắc; kiểm lại với phép tính riêng, gồm cả trường hợp mượn lịch sử có CKing và Split Queen | Engine (`packages/mrp-engine/src/salesHistory.ts`, hàm `sizeOf` và `modelFromName`) chưa có quy tắc size CKing, Split như màn hình. Khi model mới mượn lịch sử model khác mà có các size này, bản forecast lưu cho MRP sẽ chia size khác với màn hình. Hiện mọi dòng Part Master đều có Product Model nên phần tách tên chưa gây lệch |
+| U67 | P2 | ĐÃ SỬA (`757a1e6`, `forecast-run` v9 đang chạy; kiểm lần 32) | `forecast-run` đọc mô tả Part Master ở khóa `description`, trong khi dữ liệu lưu ở `PartDescription`, nên máy chủ không khớp được mã bán theo mô tả như màn hình. Dữ liệu thật có 5 mã khớp theo mô tả (chủ yếu Platform Base) và đều đang tắt Forecast nên chưa lệch số; bật Forecast cho các mã này thì bản lưu sẽ khác màn hình |
+
+### Lần 31: tab Cảnh báo có 2 tab con (bản `4109e2f`)
+
+Đã bỏ phần cảnh báo engine. Dữ liệu mẫu: 131 mã có bán không forecast và 84 mã đề xuất khai tử, khớp phép tính riêng; số trên tab là 215 mã khác nhau, khớp. Mỗi lúc chỉ hiện một tab con. Thứ tự theo Product Model rồi size từ nhỏ đến lớn đúng ở cả hai danh sách và hai sheet Excel; nhóm chưa từng bán ở cuối. Bật Forecast cả model và khai tử cả collection lưu đúng mã, số đếm cập nhật, vẫn ở đúng tab con. Tiếng Anh, viewer, điện thoại đạt. Không có lỗi mới.
+
+### Lần 32: máy chủ khớp mã theo mô tả (`757a1e6`, `forecast-run` v9)
+
+- Đọc mã của bản v9 đang chạy trên máy chủ: mô tả Part Master lấy từ `PartDescription`, mô tả dữ liệu bán lấy từ `description`, đúng với cách dữ liệu được lưu. U67 đóng.
+- Chạy bộ tính trên dữ liệu mô phỏng: có đủ hai mô tả thì ra forecast; thiếu một trong hai thì bằng 0. 9 trường hợp so với cách tính độc lập và 49.920 ô mượn lịch sử đều không lệch.
+- Chưa gọi trực tiếp hàm trên máy chủ, vì cần đăng nhập.
+- Không còn mục P1 hay P2 cần sửa; U49 là giới hạn đã biết.
+
+### Lần 33: thu gọn phần đầu tab Forecast (bản `055218e`)
+
+Đúng: số ở các ô tóm tắt, bảng và bản lưu cho MRP (9 trường hợp, không lệch); tìm kiếm, hai ô lọc, trạng thái không có kết quả; Xuất Excel (mã xuất không đổi, số lượng và công thức khớp); Duyệt cho MRP và các báo lỗi; tài khoản chỉ xem không có nút duyệt; tab Cảnh báo và việc lưu ở đó. Nội dung phương pháp còn đủ trong biểu tượng (i).
+
+| Mã | Mức | Trạng thái | Nội dung |
+| --- | --- | --- | --- |
+| U68 | P1 | ĐÃ SỬA (`8d9db40`, kiểm lần 34) | Sau khi Duyệt cho MRP, thông báo kèm các lưu ý của máy chủ (model không bán 3 tháng, bán lác đác, mã bị bỏ qua) hiện thành khung nổi cao hơn màn hình: phần đầu "Đã lưu và duyệt" bị cắt, che thanh công cụ, và tự mất sau 5 giây nên không đọc kịp. Trước đây thông báo nằm yên trên trang |
+| U69 | P2 | ĐÃ SỬA (`8d9db40`, kiểm lần 34) | Từ 1200 px trở lên thanh công cụ không xuống dòng: ở 1280 px cả trang tràn ngang 76 px (sau khi có bản duyệt là 157 px), ở 1200 px tràn 156 px, nút Duyệt cho MRP nằm ngoài màn hình; ở 1440 px, sau khi có bản duyệt, nút lòi khỏi khung 27 px |
+| U70 | P2 | ĐÃ SỬA (`8d9db40`, kiểm lần 34) | Điện thoại 390 px, tiếng Việt: ô "Actual đến…" không xuống dòng làm trang tràn ngang 67 px. Khung giải thích của (i) bị cắt bên phải ở cả hai ngôn ngữ |
+| U71 | P2 | ĐÃ SỬA (`8d9db40`, kiểm lần 34) | Từ 1200 px trở lên mất chú thích số lớn là số lượng, số nhỏ là $; ở cỡ nhỏ hơn chỉ còn "Qty · $" |
+
+### Lần 34: kiểm lại U68–U71 (bản `8d9db40`)
+
+Đã đóng cả 4 mục. Kiểm ở 8 bề rộng từ 390 đến 1920 px, tiếng Việt và tiếng Anh, trước và sau khi duyệt: không tràn ngang, nút Duyệt cho MRP luôn nằm trong khung. Thông báo duyệt chỉ còn một câu; các lưu ý của máy chủ nằm trong khối mở ra được, còn nguyên tới khi bấm đóng. Khung giải thích (i) không bị cắt. Chú thích số lớn, số nhỏ có lại khi rê chuột. Không còn mục P1 hay P2 cần sửa; U49 là giới hạn đã biết.
+
+### Lần 35: Khai tử = không forecast, nút Khai tử theo nhóm (bản `f851a60`)
+
+Đúng: bảng Forecast và 4 sheet Excel không còn mã Khai tử nào; danh sách "Có bán nhưng không forecast" bỏ các mã này và ghi đúng số lượng; chọn Khai tử ở Master Data hay tab Cảnh báo đều tắt Forecast; bật lại Forecast cho mã Khai tử thì hỏi, đồng ý mới bỏ Khai tử và lưu đúng cả hai trường. Nút Khai tử theo nhóm: hủy thì không ghi gì, đồng ý thì lưu đủ các mã và nhóm rời bảng, lỗi giữa chừng thì báo số mã đã lưu; tài khoản không có quyền Master Data không thấy nút. Dữ liệu thật (chỉ đọc): không có mã nào vừa Khai tử vừa bật Forecast; chốt chặn trong cơ sở dữ liệu đang bật; nhu cầu MRP và việc lưu forecast đã bỏ mã Khai tử (đọc mã hàm, chưa chạy thử vì chưa có bản forecast nào được lưu).
+
+| Mã | Mức | Trạng thái | Nội dung |
+| --- | --- | --- | --- |
+| U72 | P2 | ĐÃ SỬA (`0a6209f`, kiểm lần 36) | Hộp xác nhận Khai tử theo nhóm chỉ nhắc mã có bán trong 3 tháng đủ gần nhất, không nhắc mã chỉ mới bán lại trong tháng đang chạy (cùng dạng lỗi U58) |
+| U73 | P2 | ĐÃ SỬA (`0a6209f`, kiểm lần 36) | Khi đang tìm hoặc lọc, hộp ghi "toàn bộ N mã" nhưng chỉ gồm các mã đang hiện; các mã còn lại của sản phẩm vẫn được forecast mà không có lời nhắc |
+| U74 | P2 | ĐÃ SỬA (`0a6209f`, kiểm lần 36) | Khung sửa Master Data: nút Hỏi AI che gần hết nút "Lưu lên Supabase" (1440 px), bấm vào giữa nút sẽ trúng Hỏi AI |
+
+### Lần 36: chống bấm nhầm Khai tử (bản `0a6209f`)
+
+Đúng: mọi thao tác Khai tử ở màn hình Forecast (nhóm, collection, từng mã, ô Vòng đời ở tab Cảnh báo) đều mở hộp xác nhận mới; nút đỏ chỉ bấm được sau khi tích ô; Hủy, Esc và bấm ra ngoài đều không ghi gì. Hoàn tác trả lại đúng mọi trường và bảng forecast trở về như trước, vẫn dùng được khi chuyển tab. U72–U74 đóng. Tiếng Anh, điện thoại và tài khoản chỉ xem đều đạt.
+
+| Mã | Mức | Trạng thái | Nội dung |
+| --- | --- | --- | --- |
+| U75 | P2 | ĐÃ SỬA (`0c4311e`, kiểm lần 37) | Hoàn tác bị lỗi giữa chừng (ví dụ mất mạng) thì nút Hoàn tác biến mất, các mã chưa khôi phục phải sửa tay ở Master Data |
+| U76 | P2 | ĐÃ SỬA (`0c4311e`, kiểm lần 37) | Mã "Mới phát triển" không có bán 3 tháng gần nhất và tháng đang chạy vẫn bị đánh dấu "đang bán" trong hộp xác nhận nhóm |
+| U77 | P2 | ĐÃ SỬA (`0c4311e`, kiểm lần 37) | Trong lúc nút Hoàn tác đang hiện, lưu một thay đổi khác thì thông báo mới nằm đè lên nút Hoàn tác khoảng 5 giây |
+
+### Lần 37: kiểm lại U75–U77 (bản `0c4311e`)
+
+Đã đóng cả 3 mục. Hoàn tác bị lỗi giữa chừng thì nút vẫn còn với đúng các mã chưa khôi phục, bấm lại là khôi phục đủ. Dấu "đang bán" đúng ở mọi nhóm sản phẩm trong dữ liệu mô phỏng. Hai thông báo xếp chồng, không che nhau. Không còn mục P1 hay P2 cần sửa; U49 là giới hạn đã biết.
+
+### Lần 38: màn hình BOM chỉ tính mã có forecast (bản `34a19dc`)
+
+Dữ liệu mô phỏng 24 BOM có đủ các trường hợp: 1 và nhiều phiên bản, đã chọn, lựa chọn cũ không còn trong file, chưa có BOM, BOM 2 đầu ra, Khai tử, tắt Forecast, ngừng hoạt động, bán thành phẩm nhiều tầng và BOM vòng. Đúng: số trên mọi nút lọc và danh sách; bán thành phẩm chỉ lấy theo BOM đã chọn; chọn phiên bản thì lưu đúng và số đếm đổi ngay; bật lại Forecast cho mã Khai tử nhiều phiên bản thì mã hiện ở "Cần chọn"; tài khoản chỉ xem không đổi được; điện thoại không tràn ngang. Tính lại độc lập trên dữ liệu thật (chỉ đọc): 395 mã forecast, 389 có BOM, 6 chưa có BOM.
+
+| Mã | Mức | Trạng thái | Nội dung |
+| --- | --- | --- | --- |
+| U78 | P1 | ĐÃ SỬA (`dde2894`, kiểm lần 39) | Nạp file BOM mới xong, BOM cũ không còn trong file vẫn ở trạng thái "approved" nên MRP sẽ âm thầm dùng BOM cũ. Dữ liệu thật: 4 mã forecast (3 mã màn hình báo chưa có BOM; 1 mã màn hình báo "Tự động" theo BOM mới nhưng lựa chọn cũ giữ BOM cũ). Mã chỉ còn 1 phiên bản mà lựa chọn cũ đã hết hiệu lực thì `sync_bom_choice` không tự lấy BOM mới |
+| U79 | P2 | ĐÃ SỬA (`c7de823`, kiểm lần 39) | Bản tiếng Anh: các chữ mới của màn hình BOM (nút lọc, 2 ô chỉ số, "Chưa có BOM", "BOM đã chọn không còn trong file") vẫn là tiếng Việt |
+| U80 | P2 | ĐÃ SỬA (`c7de823`, kiểm lần 39) | Màn hình 1280 px: nhãn "BOM đã chọn không còn trong file" bị cắt ở mép bảng |
+| U81 | P2 | ĐÃ SỬA (`c7de823`, kiểm lần 39) | Dưới cột Số phương thức vẫn ghi "cần chọn" cho mã đã chọn xong và mã Không forecast |
+
+### Lần 39: kiểm lại màn hình BOM và BOM trong cơ sở dữ liệu (bản `c7de823`)
+
+- U78: đọc migration `bom_choice_rules` và đối chiếu chỉ đọc trên dữ liệu thật. Tính độc lập từ file BOM mới nhất: 389 BOM được dùng (352 tự động, 37 đã chọn). BOM "approved" trong cơ sở dữ liệu khớp cả 389 về mã, phiên bản, số lượng đầu ra; 7.107 dòng vật tư khớp hết, lệch 0. Không còn BOM nào ngoài file mới.
+- U79: chế độ tiếng Anh không còn chữ tiếng Việt ở cả 6 nút lọc và các chú thích.
+- U80: nhãn rút gọn thành "BOM cũ đã mất", có chú thích khi rê chuột. Ở 1280 px và điện thoại, bảng rộng 1120 px nên cột Trạng thái nằm ngoài khung và phải cuộn ngang; cuộn hết thì thấy đủ nhãn.
+- U81: "cần chọn" chỉ hiện ở mã thật sự còn phải chọn.
+- Số đếm, lưu lựa chọn, mã Khai tử bật lại forecast và quyền chỉ xem: đúng như lần 38.
+- Cảnh báo MRP `missing_bom` và `bom_needs_selection` (`3aae891`): đọc mã nguồn, định nghĩa trong migration và trạng thái dữ liệu thật; chưa chạy MRP trên dữ liệu thật. Phát hiện 3 điểm:
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U82 | P1 | ĐÃ SỬA (`68408e7`, `6366771`, kiểm lần 40) | Cảnh báo "có forecast nhưng chưa có BOM" không bao giờ hiện khi mã không có trong file BOM: `is_make` lấy từ file BOM nên mã thiếu BOM thành hàng mua, `item_bom_status` trả về trống. Dữ liệu thật: cả 6 mã forecast chưa có BOM đều bị như vậy |
+| U83 | P1 | ĐÃ SỬA (`mrp-run` phiên bản 3, kiểm lần 41) | Hàm `mrp-run` đang chạy vẫn là phiên bản 1, triển khai trước khi có 2 cảnh báo này. Cần triển khai lại trước lần chạy MRP đầu tiên |
+| U84 | P2 | ĐÃ SỬA (`3239d4b`, đọc mã lần 40) | Danh sách "Cảnh báo từ MRP" chưa có tên cho 2 loại mới nên hiện tiêu đề "Thiếu chính sách NCC" |
+
+### Lần 40: kiểm lại cảnh báo BOM của MRP (bản `1985822`)
+
+- U82: trạng thái trên dữ liệu thật (chỉ đọc) là 389 mã "ok", 6 mã "missing"; chạy bộ tính với dữ liệu mô phỏng `is_make = false` thì có cảnh báo `missing_bom`. Mã đã có chính sách NCC được coi là hàng mua nguyên chiếc, không cảnh báo.
+- U84: hai loại cảnh báo đã có tên riêng, tiếng Việt và tiếng Anh. Phần nội dung còn thiếu bản tiếng Anh (U86).
+- U83 còn mở: bản `mrp-run` mới chưa được triển khai.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U85 | P2 | ĐÃ SỬA (`e9c45f7`, kiểm lần 41) | Mã chưa có BOM bị báo hai lần: "Chưa có BOM" và thêm "Thiếu chính sách NCC", vì vẫn được tính như hàng mua. Chỉ nên giữ cảnh báo đầu |
+| U86 | P2 | ĐÃ SỬA (`c54ba43`, kiểm lần 41) | Bản tiếng Anh: tiêu đề đã dịch nhưng nội dung hai cảnh báo BOM vẫn là tiếng Việt vì danh sách `ALERT_EN` chưa có mẫu câu của chúng |
+
+### Lần 41: `mrp-run` phiên bản 3 và lưu forecast nhanh hơn (bản `9933e0d`)
+
+- U83, U85: đọc mã đang chạy của `mrp-run` phiên bản 3 (bộ tính 0.5.5): có đủ hai cảnh báo BOM, và mã chưa có BOM chỉ còn một cảnh báo. Chạy lại mẫu kiểm: đúng.
+- U86: ba mẫu câu tiếng Anh khớp nguyên văn thông báo của bộ tính.
+- Lỗi quá thời gian khi lưu forecast (`20261227100900`): đọc mã và đo chỉ đọc trên dữ liệu thật. Bước tra mã cho 395 mã mất 0,17 giây; phần bung BOM cho 13 tháng (9.451 dòng) mất 0,32 giây; giới hạn là 8 giây. Hai số đo này chạy bằng quyền quản trị, chưa đo bước ghi và chưa đo bằng tài khoản người dùng. Lúc kiểm chưa có phiên bản forecast nào được lưu.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U87 | P2 | ĐÃ SỬA (`a554f05`, `mrp-run` phiên bản 4, kiểm lần 42) | `mrp-run` đọc nhu cầu theo từng trang 1.000 dòng (khoảng 10 trang) nhưng `mrp_forecast_demand` và các bảng đọc kèm không có thứ tự cố định, nên có nguy cơ sót hoặc lặp dòng giữa các trang mà không báo lỗi. Chưa thấy xảy ra; nên thêm thứ tự sắp xếp trước lần chạy MRP đầu tiên |
+
+### Lần 42: lần chạy MRP thật đầu tiên (chỉ đọc)
+
+- U87: mã đang chạy của `mrp-run` phiên bản 4 có thứ tự cố định cho mọi bảng đọc theo trang; các cột dùng để sắp xếp đều tồn tại.
+- Forecast đã được duyệt và MRP đã chạy trên hệ thống thật, bằng phiên bản 3 (trước khi sửa U87). Đối chiếu độc lập: nhu cầu của 10.751 dòng mã-tháng khớp hết, nên lần chạy này không bị sót hay lặp dòng nhu cầu; hàng đang về cũng khớp; cân đối tồn, MOQ, vùng khóa: 0 lỗi.
+- 5 cặp dòng PO giống hệt nhau là các dòng khác nhau trong file nguồn (khác số dòng), không phải lặp do phép nối.
+- Dữ liệu đầu vào còn thiếu nên kế hoạch chưa dùng để đặt hàng được: chưa có tồn kho; cả 246 dòng PO đã quá ngày về nên đều được tính là về ngay trong tháng chạy; mới một NCC có lead time.
+- 6 mã chưa có BOM đều có forecast bằng 0, nên MRP không hiện cảnh báo cho chúng. Chúng vẫn nằm trong danh sách ở màn hình BOM.
+
+### Lần 42b: màn hình đọc kết quả MRP
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U88 | P1 | ĐÃ SỬA (`702a609`, kiểm lần 43) | `restAll` trong `planModule.js` đọc từng trang 1.000 dòng nhưng chỉ sắp theo tháng, nên dòng bị sót và lặp. Mô phỏng cùng cách đọc bằng SQL trên lần chạy thật: bảng theo mã-tháng 10.751 dòng chỉ còn 10.205 dòng khác nhau; kế hoạch đặt hàng 7.443 dòng còn 6.970, sót 62 trên 1.234 dòng có số lượng đặt, tổng một tháng lệch tới 60%. Ảnh hưởng màn hình và file gửi NCC; số lưu trong cơ sở dữ liệu vẫn đúng. Cần thêm `id` vào cuối `order` của mọi lệnh `restAll` |
+| U89 | P1 | ĐÃ SỬA (`702a609`, kiểm lần 43) | Tổng quan cung ứng: ô "Mã sắp hết hàng" đếm mọi cảnh báo mức cao, gồm cả thiếu chính sách và thiếu lead time (265 thay vì 111); ô "Mã dưới tồn an toàn" đếm cả PO quá ngày về (246 thay vì 0). Danh sách cảnh báo cũng ghi PO quá ngày về là "Dưới tồn an toàn" |
+
+### Lần 43: kiểm lại U88, U89 (bản `8419ccd`)
+
+- U88: cả 5 lệnh `restAll` đã sắp thêm theo `id`. Mô phỏng lại bằng SQL trên lần chạy thật: 10.751/10.751 và 7.443/7.443 dòng, không sót, không lặp.
+- U89: đọc mã và đối chiếu số đếm: 111 mã sắp hết hàng, 0 mã dưới tồn an toàn; cảnh báo PO có tên "PO quá ngày về".
+- Chưa mở màn hình thật bằng tài khoản đăng nhập.
+
+### Lần 44: đặt hàng theo bộ nệm cho một NCC (bản `d7b6959`, `mrp-run` phiên bản 5)
+
+Cách kiểm: chạy bộ tính với dữ liệu mô phỏng, và mô phỏng cách quy đổi PO bằng SQL chỉ đọc trên dữ liệu thật. Chưa có lần chạy MRP thật nào ở chế độ này; chưa mở màn hình có dòng theo bộ.
+
+Đúng: mỗi nệm một dòng, nhu cầu bằng forecast nệm, nhu cầu linh kiện không bị tính thêm lần nữa, giá một bộ cộng đúng trong bộ tính, NCC khác không đổi.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U90 | P1 | ĐÃ SỬA (`4e526b0`, kiểm lần 45), đã triển khai (`mrp-run` bản 7) | Tồn kho linh kiện của NCC đặt theo bộ bị bỏ qua. Mẫu kiểm: có sẵn 500 áo nệm và 500 foam, chế độ linh kiện không đặt gì, chế độ theo bộ vẫn đặt đủ như khi tồn bằng 0. Nạp tồn kho xong sẽ đặt dư |
+| U91 | P1 | ĐÃ SỬA (`4e526b0`, kiểm lần 45), đã triển khai (`mrp-run` bản 7) | PO linh kiện được quy đổi cho nệm theo thứ tự tên, không theo nhu cầu. Linh kiện dùng chung bị dồn hết cho nệm đứng đầu bảng chữ cái: mẫu kiểm cho A 180, B 0 dù cần A 60, B 120. Dữ liệu thật: 336 trên 385 nệm chỉ dùng linh kiện dùng chung; 362 trên 2.164 bộ quy đổi vượt cả nhu cầu 13 tháng của nệm được gán |
+| U92 | P1 | ĐÃ SỬA (`2f16973`, kiểm lần 45) | `save_mrp_result` lấy đơn giá và CBM từ chính sách mua của mã trên dòng; dòng theo bộ là mã nệm nên không có, giá trị PO của NCC này sẽ mất. Cần lưu giá và CBM một bộ do bộ tính đã tính |
+| U93 | P2 | ĐÃ SỬA (`b21e7fd`, kiểm lần 45) | Định mức linh kiện được làm tròn khi hiện: 945 trên 1.604 định mức nhỏ hơn 0,5 sẽ thành "× 0 / bộ". Số linh kiện làm tròn lên theo từng nệm từng tháng nên tổng bị đội lên: tháng 4/2027 có 19 trên 145 linh kiện cao hơn nhu cầu trên 10%, có mã từ 6,68 thành 110. Nên hiện số lẻ và chỉ làm tròn ở tổng theo linh kiện |
+
+### Lần 45: đặt hàng theo bộ sau khi sửa (`4e526b0`)
+
+- U90, U91: chạy lại mẫu kiểm, tồn linh kiện đã được trừ và PO linh kiện được chia theo nhu cầu (cần A 60, B 120 thì chia 59 và 118, dư 3).
+- U92: hàm lưu kết quả trên hệ thống thật đã có đơn giá và CBM theo bộ; cả 385 nệm đều tính được giá.
+- U93: mở màn hình với dữ liệu mô phỏng, tiếng Việt, tiếng Anh, tài khoản chỉ xem, 1280 px và điện thoại: định mức hiện số lẻ, tổng linh kiện khớp tính độc lập, sửa số ở cột PO thì dòng linh kiện đổi theo, Excel có đủ trang "Parts detail" và "Parts total". Ô "Đặt theo bộ" có hỏi xác nhận, bấm Hủy thì không ghi.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U94 | P1 | ĐÃ SỬA (`20b298f`, kiểm lần 46), đã triển khai (`mrp-run` bản 7) | Linh kiện có định mức nhỏ hơn 1 không được kiểm khi tính bộ có sẵn. Có áo nệm mà thiếu foam khối thì bộ vẫn coi là đủ: foam không được đặt và không có cảnh báo. Dữ liệu thật: 101 nệm có nhu cầu rơi vào trường hợp này, 16 linh kiện |
+| U95 | P1 | ĐÃ SỬA (`20b298f`, kiểm lần 46), đã triển khai (`mrp-run` bản 7) | PO linh kiện thật bị thay bằng dòng quy đổi. Trang "Open POs" trong file gửi NCC sẽ có số PO không có thật, và cảnh báo PO quá ngày về bị mất |
+
+### Lần 46: MOQ theo nệm và quy đổi container (`20b298f`, chưa triển khai)
+
+- U94, U95: chạy lại mẫu kiểm. Foam thiếu được đặt thành dòng linh kiện và có cảnh báo; PO thật còn nguyên trên kế hoạch và vẫn cảnh báo quá ngày về.
+- MOQ: nệm có khai báo dùng số khai báo, nệm chưa có dùng 50. Bảng MOQ chép từ ảnh (100 dòng) đã so từng dòng với ảnh, không sai dòng nào.
+- Kiện mỗi container 40HC: Twin/Twin XL 21, Full 14, Queen 12, King 10, đúng công thức (cạnh 12 m, 2 lớp, 90%).
+- Đọc mã SQL `20261227101300`: chưa có trên hệ thống thật lúc kiểm. Màn hình và Excel chưa hiện số kiện, chưa kiểm được.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U96 | P2 | ĐÃ SỬA (`6715ec7`, `ae7b731`, kiểm lần 47), đã triển khai (`mrp-run` bản 7) | Nệm dòng "SPLIT HEAD" có size Twin, Full, Queen, King bình thường nhưng bị coi là không có bề rộng kiện vì tên có chữ SPLIT: 25 nệm bị bỏ khỏi ước tính container |
+| U97 | P1 | ĐÃ SỬA (`6715ec7`, `ae7b731`, kiểm lần 47), đã triển khai (`mrp-run` bản 7) | Khi chưa khai báo số bộ mỗi kiện, tháng có hàng vẫn ghi 0 kiện, 0 container thay vì để trống. Khai báo thiếu một phần thì tổng thấp hơn thực tế mà chỉ có số đếm dòng thiếu đi kèm |
+| U98 | P2 | ĐÃ SỬA (`6715ec7`, `ae7b731`, kiểm lần 47), đã triển khai (`mrp-run` bản 7) | Lỗi đọc bảng MOQ bị bỏ qua, MRP lặng lẽ dùng MOQ 50 cho mọi nệm. Nệm CKING (5 mã) chưa có bề rộng kiện nhưng không có trong "Dữ liệu cần bổ sung" |
+
+### Lần 47: màn hình MOQ, kiện và container (`d9a2620`, bộ tính 0.7.1 trong mã)
+
+- U96, U97: chạy lại mẫu kiểm, nệm SPLIT HEAD tính theo size, tháng chưa có số bộ/kiện trả về trống. U98: đọc mã, đã bỏ chỗ nuốt lỗi và thêm size chưa có bề rộng kiện vào "Dữ liệu cần bổ sung".
+- Màn hình kế hoạch với dữ liệu mô phỏng: MOQ, nhãn "MOQ tạm 50", số bộ/kiện, số kiện từng tháng, dòng Kiện / Container và số dòng thiếu khớp tính độc lập. Xem được bằng tiếng Việt, tiếng Anh, tài khoản chỉ xem, 1280 px và điện thoại.
+- Bảng khai báo: sửa một ô giữ nguyên ô kia, SKU không khớp được liệt kê, tài khoản chỉ xem không có ô nhập, bảng ẩn khi cơ sở dữ liệu chưa có.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U99 | P1 | ĐÃ SỬA (`20d02da`, kiểm trên hệ thống thật lần 49) | `save_mrp_result` không lưu `packing` của dòng kế hoạch và bảng dòng kế hoạch không có cột này. Trên hệ thống thật sẽ không hiện "MOQ tạm 50", số bộ/kiện và số kiện từng dòng |
+| U100 | P1 | ĐÃ SỬA (`46cb533`, kiểm lần 48) | Sửa số ở cột PO thì dòng Kiện / Container và Excel vẫn giữ số cũ của bộ tính. Mẫu kiểm: tăng 120 lên 900 bộ, vẫn 5 kiện / 0,47 container (đúng là 13 / 1,13) |
+| U101 | P1 | ĐÃ SỬA (`46cb533`, kiểm lần 48) | Nhập file chỉ có cột MOQ sẽ xóa số bộ/kiện đã khai báo của các SKU trong file; ô để trống cũng xóa giá trị cũ |
+| U102 | P2 | ĐÃ SỬA (`46cb533`, kiểm lần 48) | File có số bộ/kiện bằng 0 bị cơ sở dữ liệu từ chối cả lô. Ô ghi chữ bị đổi thành trống mà không báo |
+| U103 | P2 | ĐÃ SỬA (`46cb533`, kiểm lần 48) | Khi chưa có số bộ/kiện, Excel ghi 0 kiện và 0 container (màn hình ghi "—"), và cột "Sets per bale" lại chứa bội số đặt hàng |
+
+### Lần 48: kiểm lại màn hình MOQ, kiện và container (`280ef17`)
+
+- U100: tăng 120 lên 900 bộ thì dòng Kiện / Container và Excel đều thành 13 / 1,13. Nệm chưa có bề rộng kiện được đếm là dòng thiếu, giống bộ tính.
+- U101, U102: file chỉ có MOQ giữ nguyên số bộ/kiện đã khai; dòng có số 0 hoặc chữ bị bỏ qua và liệt kê; file không có cột SKU thì báo lỗi, không ghi gì.
+- U103: tháng chưa có số bộ/kiện ghi "chưa tính được" trên màn hình, "n/a" trong Excel.
+- U99: đọc mã SQL, `packing` đã được lưu theo dòng kế hoạch. Lúc kiểm, migration và bộ tính 0.7.1 chưa có trên hệ thống thật.
+
+### Lần 49: MOQ trên hệ thống thật (chỉ đọc, migration `20261227101300`)
+
+- 97 dòng MOQ đã nạp khớp với ảnh, 62 dòng là nệm đang đặt theo bộ; 3 SKU không có mã hàng tương ứng. Nệm chưa có MOQ dùng 50. Cài đặt container 12 m, 2 lớp, 90%.
+- Bảng mới chỉ người đăng nhập đọc được. Cột `packing` và hàm lưu kết quả đã có (U99).
+- Bộ tính 0.7.1 chưa triển khai lúc kiểm (đang chạy bản 6), nên chưa có kế hoạch thật để đối chiếu.
+
+| Mã | Mức | Trạng thái | Nội dung |
+|---|---|---|---|
+| U104 | P1 | ĐÃ SỬA (`9de2a04`, kiểm lần 50) | 385 nệm thiếu số bộ/kiện và 5 nệm thiếu bề rộng kiện không hiện ở "Dữ liệu cần bổ sung": khung này không đọc `v_mrp_data_issues`. Danh sách trên màn hình chưa có kết quả MRP chỉ tải 200 dòng đầu, cả 200 đều là mã chưa có chính sách NCC |
+| U105 | P2 | ĐÃ SỬA (`9de2a04`, kiểm lần 50) | Bảng khai báo số bộ/kiện chỉ liệt kê nệm đã có dòng khai báo hoặc có trong kế hoạch theo bộ. Trước lần chạy MRP tới chỉ thấy 97 SKU, trong đó 35 không phải nệm đang đặt, và thiếu 323 nệm |
+
+### Lần 50: bộ tính 0.7.1 trên hệ thống thật và danh sách cần khai báo (`66fa1e0`)
+
+- Đã đọc mã `mrp-run` bản 7 đang chạy: phần đặt theo bộ, MOQ, kiện, container và phần đọc dữ liệu giống mã nguồn. U90, U91, U94 đến U98 đã lên hệ thống thật.
+- U104, U105 với 420 nệm mô phỏng: "Dữ liệu cần bổ sung" đếm đủ, bấm liên kết thì tới đúng bảng, dòng cũ xếp cuối. Xuất danh sách, điền số bộ/kiện rồi nhập lại: 420/420 dòng đúng, MOQ giữ nguyên.
+- Chưa có lần chạy MRP nào bằng bản 7, nên chưa đối chiếu được kế hoạch thật.
+
+## 8. Chưa kiểm tra được
+
+- Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
+- Trợ lý AI của app cũ trả lời được hay không: app cũ gọi sang dự án Supabase khác, nằm ngoài quyền truy cập của phiên kiểm tra. Hàm `sales-analyst` chưa có trên dự án Supabase chính.
+- Lần 2 chưa phủ: bản in, bản tiếng Anh, chấm trên đường xu hướng (C1). Các màn cung ứng có dữ liệu đã chạy ở lần 5.

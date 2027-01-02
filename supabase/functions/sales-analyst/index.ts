@@ -6,6 +6,7 @@ const MAX_HISTORY_MESSAGE_LENGTH = 2_500;
 
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://louisle-hash.github.io",
+  "https://as-supply-chain-app.vercel.app",
   "http://localhost:4173",
   "http://127.0.0.1:4173",
   "http://localhost:5173",
