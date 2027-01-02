@@ -1289,7 +1289,7 @@ function snapOf() {
         const cost = Number(l.unit_cost) || 0;
         const price = !cost ? "none" : comps.length && priced < comps.length ? "partial" : "ok";
         const hasCover = comps.some((c) => /cover|q-?pad/i.test(c.itemCode || "")), hasBox = comps.some((c) => /foam\s*box/i.test(c.itemCode || ""));
-        const incomplete = !!bundle && (!comps.length || !hasCover || (!hasBox && !/foundation/i.test(name)));
+        const incomplete = !!bundle && Array.isArray(l.components) && (!comps.length || !hasCover || (!hasBox && !/foundation/i.test(name))); /* U306: only set lines (components array); parts ordered singly have none */
         return { code: l.item?.item_code || l.item_code || "", name, group: l.item?.part_group || "", month: ym(l.month), zone: zoneOf.get(ym(l.month)), qty: qtyOf(l), cost, val: qtyOf(l) * cost, price, incomplete };
       }),
     };
