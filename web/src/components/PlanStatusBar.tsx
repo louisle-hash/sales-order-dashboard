@@ -10,6 +10,7 @@ const V = (vi: string, en: string) => (isEn() ? en : vi);
 const WHY: Record<string, [string, string]> = {
   sales_import: ["file bán hàng mới", "new sales file"], part_master_import: ["file Part Master mới", "new Part Master file"],
   no_run: ["chưa chạy MRP", "no MRP run"], forecast_version: ["forecast đã duyệt khác bản MRP đã dùng", "approved forecast differs from the run's"],
+  forecast_settings: ["đổi Cài đặt Forecast", "Forecast settings changed"], part_master_edit: ["sửa Master Data", "Master Data edited"],
   bom: ["BOM", "BOM"], route: ["phương thức sản xuất", "production route"], supplier_policy: ["chính sách NCC – mã hàng (MOQ, NCC, lead time)", "supplier item policy (MOQ, supplier, lead time)"],
   bundle_policy: ["MOQ / số bộ mỗi kiện Havas", "Havas MOQ / sets per bale"], suppliers: ["thông tin NCC (lead time)", "suppliers (lead time)"], settings: ["cài đặt MRP", "MRP settings"],
   inventory_import: ["file tồn kho mới", "new stock file"], purchase_order_import: ["file PO mới", "new PO file"], po_eta_edit: ["sửa ETA / tình trạng PO ở Ongoing", "PO ETA / status edited on Ongoing"],
@@ -59,7 +60,9 @@ export default function PlanStatusBar() {
         <div className="plan-outdated" role="status">
           <TriangleAlert />
           <span>{s.forecastOutdated
-            ? V("Có số bán mới sau bản forecast đã duyệt, nên Forecast, MPS, MRP và Purchase Order đang dùng forecast cũ.", "New sales arrived after the approved forecast, so Forecast, MPS, MRP and Purchase Order use an old forecast.")
+            ? (s.forecastReasons.length && !s.forecastReasons.includes("sales_import")
+              ? V("Dữ liệu dùng để tính forecast đã đổi sau bản đã duyệt, nên MPS, MRP và Purchase Order đang dùng forecast cũ.", "The data behind the forecast changed after the approved version, so MPS, MRP and Purchase Order use an old forecast.")
+              : V("Có số bán mới sau bản forecast đã duyệt, nên MPS, MRP và Purchase Order đang dùng forecast cũ.", "New sales arrived after the approved forecast, so MPS, MRP and Purchase Order use an old forecast."))
             : V("Dữ liệu đã đổi sau lần chạy MRP gần nhất, nên MPS, MRP và Purchase Order chưa theo số mới.", "Data changed after the latest MRP run, so MPS, MRP and Purchase Order are not up to date.")}
             {[...s.forecastReasons, ...s.mrpReasons].length ? <em>{V(" Lý do: ", " Why: ")}{[...new Set([...s.forecastReasons, ...s.mrpReasons])].map((k) => V(WHY[k]?.[0] || k, WHY[k]?.[1] || k)).join(", ")}.</em> : null}
             {err ? <b className="plan-outdated-err"> {err}</b> : null}</span>
