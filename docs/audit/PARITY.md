@@ -1425,6 +1425,19 @@ Thử trên dữ liệu mẫu bộ Havas, nệm AS tự làm, mã không có tro
 - U285 | P2 | Đóng (web 0b09d5c): viền cam của ô khác bản duyệt đè lên dòng tiền trong ô.
 - U286 | P2 | Đóng (web 79cf251): hai lý do mới của forecast (`forecast_settings`, `part_master_edit`) hiện bằng mã thô, và câu chính vẫn ghi "Có số bán mới" dù không có file bán hàng mới.
 
+### Lần 111 (2027-01-02): rà luồng dữ liệu từ nạp file đến Purchase Order, và tốc độ tải
+Mã nguồn b39f8c2; dữ liệu thật chỉ đọc. Chưa thử trên app đang chạy với đăng nhập thật.
+- Đạt: tồn kho trong MRP = file tồn mới nhất (0 mã lệch); kế hoạch của kỳ hiện tại đều thuộc lần chạy MRP mới nhất; `start_mrp_run` đang chạy đã lấy forecast duyệt mới nhất; số bán theo tháng có đủ đến 12/2026.
+- Hai lần chạy MRP ngày 02/01 vẫn dùng forecast cũ (chạy trước khi sửa), cần chạy lại.
+- U287 | P1 | Mở: đồng bộ danh mục lỗi sau khi nạp Part/PO/BOM hoặc chọn BOM bị bỏ qua, màn hình vẫn báo thành công (đọc mã).
+- U288 | P1 | Mở: chạy lại MRP xoá số PO gõ tay ở kế hoạch nháp mà hộp xác nhận không nói (hiện không có dòng nào đã sửa tay).
+- U289 | P2 | Mở: thanh trạng thái không kiểm tra lại khi dữ liệu đổi; đọc lỗi thì hiện "chưa có bản duyệt".
+- U290 | P2 | Mở: 3 dòng PO đang mở có mã không nằm trong Part Master, hiện ở Ongoing nhưng MRP bỏ qua, không đánh dấu.
+- U291 | P2 | Mở: thanh trạng thái không ghi ngày file tồn kho và file PO mà MRP dùng.
+- U292 | P1 | Mở: mở lại app sau khi chạy MRP mất 19-22 giây (log thật); tải toàn bộ 17.654 + 14.142 dòng kết quả trong khi chỉ 4.069 + 1.786 dòng thuộc mã có phát sinh, và bảng tháng bị tải hai lần.
+- U293 | P2 | Mở: gói JS chính 589 KB (gzip), chưa tách theo màn hình.
+- U294 | P1 | Mở: bước ghi kết quả MRP mất trung bình 18 giây, hai lần gần nhất 27 giây, giới hạn 60 giây.
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
