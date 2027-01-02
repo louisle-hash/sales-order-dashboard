@@ -163,7 +163,8 @@ export default function SupplyReport() {
   }, [lines, snap, items, months]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const headline = !data ? "" : k.over.length ? V(`${k.over.length} nhà cung cấp đã quá hạn đặt PO · ${k.short} mã sẽ thiếu trước khi hàng về`, `${k.over.length} suppliers are past their PO deadline · ${k.short} items short before arrival`)
-    : k.short ? V(`${k.short} mã sẽ thiếu hàng trước khi kịp về · cần đặt ${usdK(k.firmVal)} kỳ này`, `${k.short} items run short before goods can arrive · ${usdK(k.firmVal)} to order this period`)
+    : k.short ? (snap ? V(`${k.short} mã sẽ thiếu hàng trước khi kịp về · cần đặt ${usdK(k.firmVal)} kỳ này`, `${k.short} items run short before goods can arrive · ${usdK(k.firmVal)} to order this period`) : V(`${k.short} mã sẽ thiếu hàng trước khi kịp về`, `${k.short} items run short before goods can arrive`))
+    : !snap ? V("Tổng quan cung ứng", "Supply overview") /* U307: no amount until the plans load */
     : V(`Cần đặt ${usdK(k.firmVal)} kỳ này cho ${k.firmSup} nhà cung cấp`, `${usdK(k.firmVal)} to order this period from ${k.firmSup} suppliers`);
   const headNote = price.firmNone.size && headline ? V(` (chưa tính ${price.firmNone.size} mã/bộ chưa có giá)`, ` (excl. ${price.firmNone.size} unpriced items/sets)`) : "";
 
