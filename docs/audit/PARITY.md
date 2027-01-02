@@ -1480,6 +1480,10 @@ Script r114.js chart, v114.js, r113.js run; dữ liệu mẫu.
 - U306 | P1 | Mở: mã Havas đặt lẻ (không phải bộ nệm, `components` rỗng kiểu null) bị đếm là "bộ thiếu Cover hoặc Foam Box". Dữ liệu thật: 33 mã lẻ trong 4 tháng đầu có đơn sẽ bị đếm nhầm. Chỉ xét dòng có `components` là danh sách.
 - U307 | P2 | Mở: khi kế hoạch NCC đang tải hoặc tải lỗi, tiêu đề ghi "Cần đặt $0 kỳ này cho 0 nhà cung cấp".
 
+### Lần 118 (2027-01-02, web f3719ce): kiểm lại U306, U307
+- Đóng (web f3719ce): U306, U307.
+- U308 | P2 | Mở: khi kế hoạch NCC chưa tải xong hoặc tải lỗi, ô "Hạn đặt PO" ghi "Không còn PO chờ gửi", dù thật ra chưa biết.
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
