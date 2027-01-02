@@ -1438,6 +1438,12 @@ Mã nguồn b39f8c2; dữ liệu thật chỉ đọc. Chưa thử trên app đan
 - U293 | P2 | Mở: gói JS chính 589 KB (gzip), chưa tách theo màn hình.
 - U294 | P1 | Mở: bước ghi kết quả MRP mất trung bình 18 giây, hai lần gần nhất 27 giây, giới hạn 60 giây.
 
+### Lần 112 (2027-01-02): lần chạy MRP 37a6e408 và bản web a918ff2
+- Lần chạy MRP (chỉ đọc): dùng đúng forecast đang duyệt; cân đối tồn từng tháng 0 lệch; forecast thành phẩm 1.152 dòng 0 lệch; nhu cầu 166 vật tư ngoài bộ Havas tính lại độc lập, 2.158 dòng 0 lệch; 59 mã vật tư có nhu cầu nhưng chưa có NCC chỉ có cảnh báo.
+- Havas: 150 dòng đặt đều là bội số MOQ và khớp MOQ đã khai; PO kỳ này 30 bộ, trong đó 14 bộ đang dùng MOQ tạm 50. 68 dòng PO quá ngày về (39 dòng Havas thuộc một PO) được tính là về trong tháng chạy.
+- Web: 12 màn hình mở được trên dữ liệu mẫu. U293 | P2 | Một phần: 589 còn 451 KB (gzip).
+- U295 | P1 | Mở: tab mở từ trước khi có bản mới, vào màn hình tải theo yêu cầu thì trắng cả trang (tệp cũ không còn, không có vùng chặn lỗi). Script lazy111.js.
+
 ## 8. Chưa kiểm tra được
 
 - Đăng nhập thật và nhập file Fishbowl thật: cần tài khoản, không ghi thử vào dữ liệu đang chạy. Mới thử bằng file mẫu tự tạo đúng cấu trúc.
