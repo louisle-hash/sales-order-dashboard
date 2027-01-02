@@ -2,7 +2,7 @@
 // Everything comes from the latest completed MRP run, so the steps add up with the engine's calculation and the
 // supplier order plan: the run's approved forecast version, its months, the BOM chosen for MRP (v_bom_explosion),
 // stock (v_mrp_inventory_position) and the run's planned receipts.
-import { rest, restAll } from "./supabase";
+import { isMissingRelation, rest, restAll } from "./supabase";
 import { cmpBySize } from "./supplyCommon";
 import { cachedLoad, peekCached, storedCached, type LoadCtx } from "./dataCache";
 
@@ -54,7 +54,8 @@ async function loadFlowRaw({ soft }: LoadCtx): Promise<FlowData | null> {
   if (!run) return null;
   const latest = (path: string, col: string) => rest<any[]>(`${path}?select=${col}&${col}=not.is.null&order=${col}.desc&limit=1`).then((r) => String(r[0]?.[col] || "")).catch(soft(""));
   const [months, items, fc, ver, inv, bx, bundle, routes, alerts, changed, sups] = await Promise.all([
-    restAll<any>(`mrp_item_month?select=item_id,supplier_id,month,zone,order_by_date,gross_demand,forecast_qty,scheduled_receipts,projected_before_plan,net_requirement,planned_receipt,projected_end,safety_stock,previous_qty&mrp_run_id=eq.${run.id}&order=month.asc,id.asc`),
+    // U292: Agent 2's view keeps only rows of active parts (the grid hides the others anyway); the table is the fallback
+    ((q: (t: string) => string) => restAll<any>(q("v_mrp_item_month_active")).catch((e) => (isMissingRelation(e) ? restAll<any>(q("mrp_item_month")) : Promise.reject(e))))((t) => `${t}?select=item_id,supplier_id,month,zone,order_by_date,gross_demand,forecast_qty,scheduled_receipts,projected_before_plan,net_requirement,planned_receipt,projected_end,safety_stock,previous_qty&mrp_run_id=eq.${run.id}&order=month.asc,id.asc`),
     restAll<any>("item_master?select=id,item_code,item_name,base_uom,part_group,normalized_part_number&order=id.asc"),
     run.forecast_version_id ? restAll<any>(`forecast_line?select=item_id,demand_month,final_qty&version_id=eq.${run.forecast_version_id}&order=id.asc`) : Promise.resolve([]),
     run.forecast_version_id ? rest<any[]>(`forecast_version?select=version_name&id=eq.${run.forecast_version_id}`).then((r) => r[0]) : Promise.resolve(null),

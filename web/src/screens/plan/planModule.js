@@ -270,7 +270,9 @@ async function loadPlanning() {
       D.plans = [...latest.values()];
       if (D.plans.length) {
         const ids = D.plans.map((p) => p.id).join(",");
-        const lines = await restAll(`supplier_order_plan_line?select=*,item:item_master(item_code,item_name,part_group)&plan_id=in.(${ids})&order=month.asc,id.asc`);
+        // U292: Agent 2's view keeps only lines of active parts; the table is the fallback until it is live
+        const q = (t) => `${t}?select=*,item:item_master(item_code,item_name,part_group)&plan_id=in.(${ids})&order=month.asc,id.asc`;
+        const lines = await restAll(q("v_supplier_plan_line_active")).catch((e) => (isMissing(e) ? restAll(q("supplier_order_plan_line")) : Promise.reject(e)));
         for (const p of D.plans) p.lines = lines.filter((l) => l.plan_id === p.id);
       }
     }));
@@ -457,7 +459,8 @@ function dlRow(p) {
 function drawOverviewChart() {
   const svg = $("ch1"); if (!svg) return;
   const P = D();
-  const months = [...new Set(P.months.map((r) => ym(r.month)))].sort();
+  // U296: months from the plans as well; receipts (only rows with receipts are read) are a lookup
+  const months = [...new Set([...P.months.map((r) => ym(r.month)), ...P.plans.flatMap((p) => planTotals(p).map((t) => t.month))].filter(Boolean))].sort();
   if (!months.length) { svg.outerHTML = `<p class="note">Chưa có dữ liệu theo tháng.</p>`; return; }
   const sups = P.plans.map((p) => p.supplier_id);
   const rows = months.map((m) => {
@@ -1244,7 +1247,7 @@ export async function editedPlanLines() {
 }
 /** Confirm text before a run, naming the hand edits it will replace. */
 export async function runConfirmText() {
-  let n = 0; try { n = await editedPlanLines(); } catch { n = 0; }
+  let n = 0; try { n = await editedPlanLines(); } catch { return V("Không kiểm tra được có số lượng PO nào đã sửa tay hay chưa. Chạy lại MRP sẽ tạo kế hoạch mới và xoá các số đã sửa tay trên màn Purchase Order (nếu có). Vẫn chạy?", "Could not check for PO quantities edited by hand. Running MRP again creates new plans and discards any hand edits on the Purchase Order screen. Run anyway?"); } /* U297 */
   return n ? V(`Chạy lại MRP sẽ tạo kế hoạch đặt hàng mới và XOÁ ${n} số lượng PO đã sửa tay trên màn Purchase Order. Vẫn chạy?`, `Running MRP again creates new order plans and DISCARDS ${n} PO quantities edited by hand on the Purchase Order screen. Run anyway?`) : "";
 }
 export async function runMrpNow(runDate, forecastVersionId) {
