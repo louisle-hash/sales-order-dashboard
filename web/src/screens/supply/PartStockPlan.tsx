@@ -44,7 +44,7 @@ function ordersOf(r: Rec, H: string[]): Order[] {
   return out;
 }
 
-export default function PartStockPlan({ partNumber }: { partNumber: string }) {
+export default function PartStockPlan({ partNumber, liveFc = [] }: { partNumber: string; liveFc?: { month: string; qty: number }[] }) {
   const [raw, setRaw] = useState<FlowData | null | undefined>(() => peekFlow());
   const [err, setErr] = useState(false), [tryN, setTryN] = useState(0);
   const [po, setPo] = useState<PoRow[] | null>(null), [track, setTrack] = useState<Map<string, PoTrack>>(new Map());
@@ -114,6 +114,14 @@ export default function PartStockPlan({ partNumber }: { partNumber: string }) {
     }
     return { kind: "none" as const, data, H };
   }, [raw, partNumber, po]);
+  // Louis 2027-01-02: the run may use an older forecast version than the table above; say so, month by month
+  const fcDiff = useMemo(() => {
+    if (!v || v.kind === "none" || !liveFc.length) return null;
+    const mrpFc = v.kind === "make" ? v.fc : (v.rec.forecast.some((x) => x > 0) ? v.rec.forecast : v.rec.gross);
+    const live = new Map(liveFc.map((c) => [c.month.slice(0, 7), c.qty]));
+    for (let i = 0; i < v.H.length; i++) { const l = live.get(v.H[i].slice(0, 7)); if (l == null || (raw && raw.firstFrac < 1 && v.H[i] === raw.months[0])) continue; /* the run month is prorated */ if (Math.abs(Math.ceil(l - 1e-9) - Math.ceil(mrpFc[i] - 1e-9)) >= 1) return { month: v.H[i], mrp: mrpFc[i], live: l }; }
+    return null;
+  }, [v, liveFc, raw]);
 
   const staleBar = staleWhy.length ? <p className="psp-msg bad" role="status">{V(`Đã sửa ${staleWhy.join(", ")} sau lần chạy MRP này, nên bảng dưới chưa theo số mới. Chạy MRP lại để cập nhật.`, `${staleWhy.join(", ")} changed after this MRP run, so the table below is not up to date. Run MRP again.`)} <a href="#/mrp/demand">{V("Mở MRP", "Open MRP")}</a></p> : null;
   const head = (<>
@@ -127,6 +135,7 @@ export default function PartStockPlan({ partNumber }: { partNumber: string }) {
   if (v.kind === "none") return <section className="drilldown-section psp">{head}<div className="psp-empty">{V("Mã này không có trong lần chạy MRP gần nhất: forecast của mã chưa được duyệt cho MRP, đang tắt Forecast, hoặc chưa có BOM / NCC. Duyệt forecast rồi Chạy MRP lại để có số.", "This part is not in the latest MRP run: its forecast is not approved for MRP, Forecast is off, or it has no BOM / supplier. Approve the forecast and run MRP again.")} <a href="#/mrp/demand">{V("Mở MRP", "Open MRP")}</a></div></section>;
 
   const { H } = v;
+  const fcBar = fcDiff ? <p className="psp-msg bad" role="status">{V(`Số ở phần này theo forecast "${raw.versionName}" đã duyệt cho lần chạy MRP, khác forecast đang hiện ở trên (ví dụ ${mHead(fcDiff.month)}: MRP ${q0(fcDiff.mrp)}, bảng trên ${q0(fcDiff.live)}). Để cập nhật: bấm "Duyệt cho MRP" ở bảng Forecast, rồi vào MRP bấm "Chạy MRP".`, `These numbers use the forecast "${raw.versionName}" approved for the MRP run, which differs from the forecast above (e.g. ${mHead(fcDiff.month)}: MRP ${q0(fcDiff.mrp)}, above ${q0(fcDiff.live)}). To update: press "Approve for MRP" on the Forecast table, then "Run MRP" in MRP.`)} <a href="#/mrp/demand">{V("Mở MRP", "Open MRP")}</a></p> : null;
   const coverTxt = v.cover == null ? V(`Hơn ${H.length} tháng`, `Over ${H.length} months`) : `${nf(1).format(v.cover)} ${V("tháng", "months")}`;
   const outIdx = v.cover == null ? -1 : Math.floor(v.cover + 1e-9);
   const outTxt = v.cover == null || outIdx >= H.length ? V(`Sau ${mHead(H[H.length - 1])}`, `After ${mHead(H[H.length - 1])}`) : mLong(H[outIdx]);
@@ -138,6 +147,7 @@ export default function PartStockPlan({ partNumber }: { partNumber: string }) {
     return (
       <section className="drilldown-section psp">
         {head}
+        {fcBar}
         <div className="psp-kpis">
           <article><span>{v.off ? V("Tồn thành phẩm đầu tháng này", "Finished stock at month start") : V("Tồn thành phẩm hiện tại", "Finished stock now")}</span><strong>{q0(v.start)}</strong><small>{v.off ? V(`tồn ${q0(v.fg.stock)} trừ phần đã bán các tháng trước · `, `stock ${q0(v.fg.stock)} less earlier months · `) : ""}{stockNote}</small></article>
           <article className={coverCls}><span>{V("Đủ bán", "Covers")}</span><strong>{coverTxt}</strong><small>{V("tồn thành phẩm ÷ forecast từng tháng", "finished stock vs monthly forecast")}</small></article>
@@ -195,6 +205,7 @@ export default function PartStockPlan({ partNumber }: { partNumber: string }) {
   return (
     <section className="drilldown-section psp">
       {head}
+      {fcBar}
       <div className="psp-kpis">
         <article><span>{v.off ? V("Tồn đầu tháng này (dự kiến)", "Stock at month start (projected)") : V("Tồn hiện tại", "Stock now")}</span><strong>{q0(v.stock)} <em>{unit}</em></strong><small>{r.isSet ? V(`Thành phẩm + vỏ áo (Cover/QPAD) quy ra bộ · ${stockNote}`, `Finished + shells (Cover/QPAD) as sets · ${stockNote}`) : stockNote}</small></article>
         <article className={coverCls}><span>{V("Đủ bán", "Covers")}</span><strong>{coverTxt}</strong><small>{V("tồn + hàng đang về tới từng tháng, trừ forecast", "stock + receipts as they arrive, less forecast")}{v.engineCover != null ? V(` · BTP (tính cả ${q0(onWay)} bộ đang về): ${nf(1).format(v.engineCover)} tháng`, ` · BTP (all ${q0(onWay)} on the way): ${nf(1).format(v.engineCover)} months`) : ""}</small></article>
