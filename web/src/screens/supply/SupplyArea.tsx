@@ -15,8 +15,8 @@ import Purchasing from "./Purchasing";
 import Mrp from "./Mrp";
 import SupplyOverview from "./SupplyOverview";
 
-export const SUPPLY_READY = new Set(["forecasting", "bom", "demand", "inventory", "ongoing", "supplierPricing", "mrp", "supplyOverview"]);
-export const SUPPLY_MANAGE_ROLES = new Set(["admin", "supply_admin", "planner"]);
+import { SUPPLY_MANAGE_ROLES } from "./roles";
+export { SUPPLY_MANAGE_ROLES, SUPPLY_READY } from "./roles";
 
 export default function SupplyArea({ page, access, salesRows, onPartsChanged }: { page: string; access: Access; salesRows: SalesRow[] | null; onPartsChanged?: () => void }) {
   const overview = page === "supplyOverview";
@@ -31,7 +31,11 @@ export default function SupplyArea({ page, access, salesRows, onPartsChanged }: 
   if (overview) return <SupplyOverview />;
   if (err) return <LoadError what="Không tải được Part Master" error={err} onRetry={() => { setErr(""); supplyParts(true).then((r) => { setParts(r.rows); setPartsImport(r.meta?.id || ""); }).catch((e) => setErr(e instanceof Error ? e.message : String(e))); }} />;
   if (parts && (page === "ongoing" || page === "supplierPricing")) return <>{page === "ongoing" ? <PlanStatusBar /> : null}<Purchasing page={page} parts={parts} canEdit={SUPPLY_MANAGE_ROLES.has(access.profile.role_key)} /></>;
-  if (!parts || !salesRows) return <section className="panel"><h2>Đang tải dữ liệu từ Supabase…</h2></section>;
+  const needSales = page === "forecasting" || page === "forecastAlerts" || page === "demand" || page === "mrp";
+  if (!parts || (needSales && !salesRows)) return <section className="panel load-wait" aria-busy="true"><span className="psp-spin" /><h2>{!parts ? "Đang tải Part Master…" : "Đang tải dữ liệu bán hàng để tính forecast…"}</h2></section>;
+  if (page === "inventory") return <Inventory parts={parts} />;
+  if (page === "bom") return <Bom parts={parts} canManage={SUPPLY_MANAGE_ROLES.has(access.profile.role_key)} />;
+  if (!salesRows) return null;
   if (page === "forecasting" || page === "forecastAlerts") return <Forecasting view={page === "forecastAlerts" ? "alerts" : "table"} salesRows={salesRows} parts={parts} settings={settings} settingsError={settingsErr}
     canApprove={["admin", "supply_admin"].includes(access.profile.role_key)} partsImport={SUPPLY_MANAGE_ROLES.has(access.profile.role_key) ? partsImport : ""}
     onPartSaved={(n) => { setParts((ps) => (ps || []).map((p) => (p.sourceRow === n.sourceRow ? n : p))); void supplyParts(true); onPartsChanged?.(); }} />;
