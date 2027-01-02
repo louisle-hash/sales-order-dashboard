@@ -12554,12 +12554,16 @@ td > select[aria-label^="Sales Person"] { min-width: 180px; } /* U159: accounts 
 @media (max-width: 700px) { .mrp-card table.mrp-grid-table tbody tr.mg-row:not(.demand-group-row):not(.demand-detail-row) > td.mg-item { width: 150px !important; min-width: 150px !important; max-width: 150px !important; } .mg-itembox { width: 138px !important; } .mg-desc { font-size: 10px; } }
 /* full Part Description on MPS, Purchase Order, Forecast, Ongoing, Havas overview */
 .mrp-card table.mrp-mps-table .mrp-fg .mg-desc { font-size: 10px; }
-.mrp-plan-tab .plan-module .po-card .mrp-grid-table>thead>tr>th:first-child, .mrp-plan-tab .plan-module .po-card .mrp-grid-table>tbody>tr.mg-row>td.mg-item { width: 200px !important; min-width: 200px !important; max-width: 200px !important; }
+.mrp-plan-tab .plan-module .po-card .mrp-grid-table>thead>tr>th:first-child, .mrp-plan-tab .plan-module .po-card .mrp-grid-table>tbody>tr.mg-row>td.mg-item { width: 220px !important; min-width: 220px !important; max-width: 220px !important; }
+@media (max-width: 700px) { .mrp-plan-tab .plan-module .po-card .mrp-grid-table>thead>tr>th:first-child, .mrp-plan-tab .plan-module .po-card .mrp-grid-table>tbody>tr.mg-row>td.mg-item { width: 150px !important; min-width: 150px !important; max-width: 150px !important; } }
 .fc-desc { max-width: 260px; font-size: 10px !important; color: #486581 !important; font-weight: 400 !important; }
 .ongoing-po td.ongoing-pin { min-width: 220px; max-width: 280px; white-space: normal; }
 .hvo-table td.hvo-pin small { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; max-width: none !important; color: #243b53; font-size: 11px; }
-.mrp-plan-tab .plan-module .po-card .mrp-grid-table>thead>tr>th:nth-child(2), .mrp-plan-tab .plan-module .po-card .mrp-grid-table>tbody>tr.mg-row>td.mg-label { left: 199px !important; }
-@media (max-width: 600px) { .mrp-plan-tab .plan-module .po-card .mrp-grid-table>thead>tr>th:first-child, .mrp-plan-tab .plan-module .po-card .mrp-grid-table>tbody>tr.mg-row>td.mg-item { width: 120px !important; min-width: 120px !important; max-width: 120px !important; } .mrp-plan-tab .plan-module .po-card .mrp-grid-table>thead>tr>th:nth-child(2), .mrp-plan-tab .plan-module .po-card .mrp-grid-table>tbody>tr.mg-row>td.mg-label { left: 119px !important; } }
+.mrp-plan-tab .plan-module .po-card .mrp-grid-table>thead>tr>th:nth-child(2), .mrp-plan-tab .plan-module .po-card .mrp-grid-table>tbody>tr.mg-row>td.mg-label { left: 219px !important; }
+@media (max-width: 700px) { .mrp-plan-tab .plan-module .po-card .mrp-grid-table>thead>tr>th:nth-child(2), .mrp-plan-tab .plan-module .po-card .mrp-grid-table>tbody>tr.mg-row>td.mg-label { left: 149px !important; } }
 .mrp-card table.mrp-grid-table tbody tr.mg-row:not(.demand-group-row):not(.demand-detail-row) > td.mg-label, .mrp-card table.mrp-grid-table thead th:nth-child(2) { left: 220px; }
 @media (max-width: 700px) { .mrp-card table.mrp-grid-table tbody tr.mg-row:not(.demand-group-row):not(.demand-detail-row) > td.mg-label, .mrp-card table.mrp-grid-table thead th:nth-child(2) { left: 150px; } .mrp-card table.mrp-grid-table thead th:first-child { width: 150px; min-width: 150px; } }
 .mrp-card table.mrp-grid-table thead th:first-child { width: 220px; min-width: 220px; }
+@media (max-width: 700px) { .mrp-card table.mrp-grid-table thead th:first-child { width: 150px; min-width: 150px; } }
+/* U274: full description on the forecast warnings tab too */
+td.missed-desc { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; max-width: 360px; min-width: 200px; }
